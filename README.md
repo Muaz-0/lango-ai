@@ -4,6 +4,8 @@
 
 One codebase ships to **iOS, Android and the web** (Expo SDK 58 + Expo Router).
 
+**Live app:** https://lango-ai-alpha.vercel.app
+
 ## How it works
 
 ```
@@ -41,7 +43,7 @@ For the phone to reach your local API, set `EXPO_PUBLIC_API_URL` in `.env.local`
 
 ## Build the mobile apps
 
-1. Put your Vercel URL into both `EXPO_PUBLIC_API_URL` entries in `eas.json`.
+1. `eas.json` already points the apps at https://lango-ai-alpha.vercel.app.
 2. `npx eas-cli@latest login` (free Expo account), then `npx eas-cli@latest init`.
 3. Android APK anyone can install: `npx eas-cli@latest build -p android --profile preview`
 4. Google Play: `npx eas-cli@latest build -p android --profile production` then `npx eas-cli@latest submit -p android` (Play Console account, one time 25 USD).

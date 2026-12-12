@@ -4,11 +4,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-YOUR-VERCEL-URL" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://lango-ai-alpha.vercel.app", "EXPO_PUBLIC_APP_URL": "https://lango-ai-alpha.vercel.app" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-YOUR-VERCEL-URL" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://lango-ai-alpha.vercel.app", "EXPO_PUBLIC_APP_URL": "https://lango-ai-alpha.vercel.app" }
     }
   },
   "submit": { "production": {} }

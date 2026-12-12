@@ -1,6 +1,6 @@
 // "Text your coach": people text a sentence to the Lango number over iMessage or SMS,
 // Linq forwards it here, and we reply in the same chat with a correction.
-import { cors, readBody, send, clean, fetchWithTimeout } from './_lib/util.js';
+import { cors, readBody, send, clean, env, fetchWithTimeout } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { textCoachPrompt } from './_lib/prompts.js';
 
@@ -12,7 +12,7 @@ const HELP = 'Hi, I am Lango, your English coach. Text me any sentence and I wil
 async function reply(chatId, text) {
   const r = await fetchWithTimeout(`${LINQ}/chats/${encodeURIComponent(chatId)}/messages`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.LINQ_API_TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${env('LINQ_API_TOKEN')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ parts: [{ type: 'text', value: text }] }),
   }, 15000);
   if (!r.ok) console.error('linq send failed', r.status, (await r.text()).slice(0, 200));
@@ -22,10 +22,10 @@ export default async function handler(req, res) {
   cors(res);
   if (req.method !== 'POST') return send(res, 200, { ok: true, service: 'lango-text-coach' });
 
-  const secret = process.env.LINQ_WEBHOOK_SECRET;
+  const secret = env('LINQ_WEBHOOK_SECRET');
   const url = new URL(req.url, 'http://x');
   if (secret && url.searchParams.get('secret') !== secret) return send(res, 401, { error: 'unauthorized' });
-  if (!process.env.LINQ_API_TOKEN) return send(res, 503, { error: 'Linq is not configured' });
+  if (!env('LINQ_API_TOKEN')) return send(res, 503, { error: 'Linq is not configured' });
 
   try {
     const evt = await readBody(req);

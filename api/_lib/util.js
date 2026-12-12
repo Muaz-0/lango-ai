@@ -1,5 +1,10 @@
 // Shared helpers for the serverless API (works on Vercel and in scripts/dev-api.js).
 
+/** Read a secret from the environment, stripping stray whitespace or line breaks. */
+export function env(name) {
+  return (process.env[name] || '').replace(/[\s\uFEFF]+/g, '');
+}
+
 export function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');

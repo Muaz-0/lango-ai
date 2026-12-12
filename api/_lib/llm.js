@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from './util.js';
+import { env, fetchWithTimeout } from './util.js';
 
 // Analysis runs on open-weight models. Nebius Token Factory is tried first when a key
 // is set, then Groq (free tier). Each provider has a list of models so a retired or busy
@@ -9,14 +9,14 @@ const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'meta-llama/Llama-3.3-70B-Instruct
 function candidates() {
   const list = [];
   const uniq = (arr) => [...new Set(arr.filter(Boolean))];
-  if (process.env.NEBIUS_API_KEY) {
+  if (env('NEBIUS_API_KEY')) {
     for (const model of uniq([process.env.NEBIUS_MODEL, ...NEBIUS_MODELS])) {
-      list.push({ name: 'nebius', url: 'https://api.tokenfactory.nebius.com/v1/chat/completions', key: process.env.NEBIUS_API_KEY, model });
+      list.push({ name: 'nebius', url: 'https://api.tokenfactory.nebius.com/v1/chat/completions', key: env('NEBIUS_API_KEY'), model });
     }
   }
-  if (process.env.GROQ_API_KEY) {
+  if (env('GROQ_API_KEY')) {
     for (const model of uniq([process.env.GROQ_MODEL, ...GROQ_MODELS])) {
-      list.push({ name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model });
+      list.push({ name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: env('GROQ_API_KEY'), model });
     }
   }
   return list;
@@ -67,7 +67,9 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2 }
       }, 30000);
       if (!r.ok) {
         const t = await r.text();
-        throw new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
+        const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
+        err.code = `${p.name}_${r.status}`;
+        throw err;
       }
       const data = await r.json();
       const content = (data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
@@ -76,6 +78,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2 }
       throw new Error(`${p.name} ${p.model} returned no JSON`);
     } catch (e) {
       lastErr = e;
+      if (!e.code) e.code = e.name === 'AbortError' ? 'timeout' : 'network';
       console.error('llm attempt failed:', e?.message);
     }
   }

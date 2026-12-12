@@ -67,6 +67,6 @@ export default async function handler(req, res) {
     return send(res, 200, { ...result, engine: { provider, model } });
   } catch (e) {
     console.error('analyze failed', e?.message);
-    return send(res, 502, { error: 'Analysis service is busy.' });
+    return send(res, 502, { error: 'Analysis service is busy.', code: e?.code || 'unknown' });
   }
 }

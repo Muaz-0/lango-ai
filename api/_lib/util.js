@@ -27,7 +27,7 @@ export function send(res, status, data) {
 export function clean(text) {
   if (typeof text !== 'string') return '';
   return text
-    .replace(/\s*[—―]\s*/g, ', ')
+    .replace(/\s*[\u2014\u2015]\s*/g, ', ')
     .replace(/–/g, '-')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")

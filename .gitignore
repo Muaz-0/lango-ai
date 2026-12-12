@@ -43,3 +43,6 @@ yarn-error.*
 .env
 .env.local
 .vercel
+
+.vercel
+.env*

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { mistakeTotal } from '@/lib/analysis';
-import { shareUrl } from '@/lib/share';
+import { shareText, shareUrl } from '@/lib/share';
 import { colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 
@@ -41,11 +41,9 @@ export default function SessionScreen() {
 
   const share = async () => {
     const url = shareUrl();
-    try {
-      await Share.share({
-        message: `I scored ${a.overall.toFixed(1)}/10 on my English speaking practice with Lango AI${a.level ? ` (level ${a.level})` : ''}. ${m.fillers} filler words and ${m.grammar} grammar fixes to work on.${url ? ` Try it: ${url}` : ''}`,
-      });
-    } catch {}
+    await shareText(
+        `I scored ${a.overall.toFixed(1)}/10 on my English speaking practice with Lango AI${a.level ? ` (level ${a.level})` : ''}. ${m.fillers} filler words and ${m.grammar} grammar fixes to work on.${url ? ` Try it: ${url}` : ''}`,
+    );
   };
 
   return (

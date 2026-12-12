@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { getHealth, Health, hasApi } from '@/lib/api';
-import { confirm, shareUrl } from '@/lib/share';
+import { confirm, shareText, shareUrl } from '@/lib/share';
 import { useStats, useStore } from '@/lib/store';
 import { colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 
@@ -31,7 +31,7 @@ export default function Profile() {
 
   const invite = async () => {
     const url = shareUrl();
-    try { await Share.share({ message: `I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.${url ? ` ${url}` : ''}` }); } catch {}
+    await shareText(`I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.${url ? ` ${url}` : ''}`);
   };
 
   const textCoach = () => {

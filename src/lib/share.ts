@@ -19,3 +19,16 @@ export async function confirm(title: string, message: string, ok = 'Delete'): Pr
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   );
 }
+
+/** Opens the share sheet. Desktop browsers without one get the text copied instead. */
+export async function shareText(message: string) {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !(navigator as any).share) {
+    try {
+      await navigator.clipboard.writeText(message);
+      window.alert('Copied to your clipboard. Paste it anywhere to share.');
+    } catch {}
+    return;
+  }
+  const { Share } = await import('react-native');
+  try { await Share.share({ message }); } catch {}
+}

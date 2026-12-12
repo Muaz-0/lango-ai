@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
 import { StoreProvider } from '@/lib/store';
 import { colors } from '@/lib/theme';
+import { WebShell } from '@/components/WebShell';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -33,12 +33,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      {Platform.OS === 'web' ? (
-        // On desktop browsers the app sits in a phone sized column so it still feels like the mobile app.
-        <View style={{ flex: 1, backgroundColor: '#E9E9F0', alignItems: 'center' }}>
-          <View style={{ flex: 1, width: '100%', maxWidth: 480, backgroundColor: colors.bg, overflow: 'hidden' }}>{app}</View>
-        </View>
-      ) : app}
+      <WebShell>{app}</WebShell>
     </SafeAreaProvider>
   );
 }

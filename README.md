@@ -25,7 +25,7 @@ History, streaks, stats stored on device (AsyncStorage). No account needed.
 
 ```powershell
 npm install
-copy .env.example .env.local   # then put your GROQ_API_KEY in it
+.\scripts\set-key.ps1          # paste your free Groq key (hidden), saved to .env.local
 npm run api                    # API on http://localhost:8787
 npx expo start                 # press w for web, or scan the QR code with Expo Go
 ```

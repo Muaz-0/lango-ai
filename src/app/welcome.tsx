@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Chip, Logo, T } from '@/components/ui';
+import { useStore } from '@/lib/store';
+import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
+
+const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
+  { icon: 'mic', title: 'Talk like you normally do', body: 'Record a real conversation or a quick practice answer.' },
+  { icon: 'sparkles', title: 'Get coached in seconds', body: 'Grammar, filler words, pronunciation and better phrasing.' },
+  { icon: 'trending-up', title: 'Watch yourself improve', body: 'Daily scores, streaks and the habits to fix next.' },
+];
+
+export default function Welcome() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { saveProfile, profile } = useStore();
+  const [name, setName] = useState(profile?.name || '');
+  const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
+  const ok = name.trim().length >= 1;
+
+  const start = async () => {
+    await saveProfile({ name: name.trim().slice(0, 30), goal, createdAt: profile?.createdAt || Date.now() });
+    router.replace('/practice');
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.brand }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+        <LinearGradient colors={['#F0386A', colors.brand, '#D61F52']} style={[styles.hero, { paddingTop: insets.top + 36 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Logo size={64} />
+            <View>
+              <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
+              <T size={14} color="rgba(255,255,255,0.92)">Speak smarter. Learn faster.</T>
+            </View>
+          </View>
+          <T w="bold" size={26} color={colors.white} style={{ marginTop: 34, lineHeight: 34 }}>
+            Turn daily conversations into fluency.
+          </T>
+          <T size={15} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
+            Smarter than practice. Personal like a coach.
+          </T>
+        </LinearGradient>
+
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
+          {POINTS.map((p) => (
+            <View key={p.title} style={styles.point}>
+              <View style={styles.pointIcon}><Ionicons name={p.icon} size={20} color={colors.brand} /></View>
+              <View style={{ flex: 1 }}>
+                <T w="semibold" size={15}>{p.title}</T>
+                <T size={13} color={colors.inkSoft}>{p.body}</T>
+              </View>
+            </View>
+          ))}
+
+          <T w="semibold" size={15} style={{ marginTop: 22, marginBottom: 8 }}>What should we call you?</T>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Your first name"
+            placeholderTextColor={colors.inkFaint}
+            style={styles.input}
+            autoCapitalize="words"
+            returnKeyType="done"
+            maxLength={30}
+            onSubmitEditing={() => ok && start()}
+          />
+
+          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>Where do you want to sound better?</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CONTEXTS.map((c) => (
+              <Chip key={c.key} label={c.label} icon={c.icon as any} active={goal === c.key} onPress={() => setGoal(c.key)} />
+            ))}
+          </View>
+
+          <Button label="Start my first practice" icon="arrow-forward" onPress={start} disabled={!ok} style={{ marginTop: 28 }} />
+          <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
+            No account needed. Your history stays on this device.
+          </T>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { paddingHorizontal: 26, paddingBottom: 46 },
+  sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -24, padding: 24 },
+  point: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 14 },
+  pointIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  input: { height: 54, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.medium, color: colors.ink },
+});

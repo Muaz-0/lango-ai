@@ -1,0 +1,168 @@
+import React from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, StyleProp } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Rect, Path } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
+import { colors, fonts, radius, shadow } from '@/lib/theme';
+
+export function tap(kind: 'light' | 'medium' | 'success' = 'light') {
+  if (Platform.OS === 'web') return;
+  try {
+    if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
+  } catch {}
+}
+
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
+export function T({ w = 'regular', size = 15, color = colors.ink, style, ...rest }: TextProps & { w?: Weight; size?: number; color?: string }) {
+  return <Text {...rest} style={[{ fontFamily: fonts[w], fontSize: size, color, lineHeight: Math.round(size * 1.45) }, style]} />;
+}
+
+export function Card({ children, style, muted }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; muted?: boolean }) {
+  return <View style={[styles.card, muted ? { backgroundColor: colors.cardMuted } : shadow, style]}>{children}</View>;
+}
+
+export function Button({ label, onPress, icon, variant = 'primary', loading, disabled, style }: {
+  label: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; variant?: 'primary' | 'secondary' | 'ghost' | 'dark';
+  loading?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
+}) {
+  const bg = { primary: colors.brand, secondary: colors.brandSoft, ghost: 'transparent', dark: colors.ink }[variant];
+  const fg = { primary: colors.white, secondary: colors.brand, ghost: colors.brand, dark: colors.white }[variant];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled || loading}
+      onPress={() => { tap(); onPress(); }}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}
+    >
+      {loading ? <ActivityIndicator color={fg} /> : (
+        <>
+          {icon ? <Ionicons name={icon} size={19} color={fg} /> : null}
+          <T w="semibold" size={16} color={fg}>{label}</T>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export function Chip({ label, active, onPress, icon, color = colors.brand }: { label: string; active?: boolean; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap; color?: string }) {
+  return (
+    <Pressable
+      onPress={() => { tap(); onPress?.(); }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
+      style={[styles.chip, { borderColor: active ? color : colors.line, backgroundColor: active ? color : colors.card }]}
+    >
+      {icon ? <Ionicons name={icon} size={15} color={active ? colors.white : colors.inkSoft} /> : null}
+      <T w="medium" size={14} color={active ? colors.white : colors.inkSoft}>{label}</T>
+    </Pressable>
+  );
+}
+
+export function Screen({ children, edges = ['top'] as const, style }: { children: React.ReactNode; edges?: readonly ('top' | 'bottom')[]; style?: StyleProp<ViewStyle> }) {
+  return <SafeAreaView edges={edges as any} style={[{ flex: 1, backgroundColor: colors.bg }, style]}>{children}</SafeAreaView>;
+}
+
+export function Header({ title, right, onBack }: { title: string; right?: React.ReactNode; onBack?: () => void }) {
+  const router = useRouter();
+  const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={back} hitSlop={12} accessibilityLabel="Back" style={styles.headerBtn}>
+        <Ionicons name="chevron-back" size={26} color={colors.ink} />
+      </Pressable>
+      <T w="semibold" size={17} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</T>
+      <View style={styles.headerBtn}>{right}</View>
+    </View>
+  );
+}
+
+export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
+      <T w="bold" size={19}>{children}</T>
+      {right}
+    </View>
+  );
+}
+
+export function Logo({ size = 64, color = colors.white, accent = colors.brand }: { size?: number; color?: string; accent?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Rect x="10" y="4" width="27" height="88" rx="13.5" fill={color} />
+      <Path d="M40 92 L46 80 L52 92 Z" fill={color} />
+      <Rect x="41" y="50" width="54" height="38" rx="19" fill={color} />
+      <Circle cx="56" cy="69" r="4.2" fill={accent} />
+      <Circle cx="68" cy="69" r="4.2" fill={accent} />
+      <Circle cx="80" cy="69" r="4.2" fill={accent} />
+    </Svg>
+  );
+}
+
+export function ScoreRing({ score, size = 132, stroke = 12, color = colors.white, track = 'rgba(255,255,255,0.25)', label = 'out of 10', textColor = colors.white }: {
+  score: number; size?: number; stroke?: number; color?: string; track?: string; label?: string; textColor?: string;
+}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, score / 10));
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeDasharray={`${c} ${c}`} strokeDashoffset={c * (1 - pct)} strokeLinecap="round" />
+      </Svg>
+      <T w="extrabold" size={size * 0.27} color={textColor} style={{ lineHeight: size * 0.34 }}>{score.toFixed(1)}</T>
+      <T size={12} color={textColor} style={{ opacity: 0.85 }}>{label}</T>
+    </View>
+  );
+}
+
+export function Bar({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+        <T w="medium" size={14} color={colors.inkSoft}>{label}</T>
+        <T w="semibold" size={14}>{value.toFixed(1)}</T>
+      </View>
+      <View style={{ height: 8, borderRadius: 8, backgroundColor: colors.cardMuted, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.max(4, value * 10)}%`, height: '100%', borderRadius: 8, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+export function IconBadge({ icon, color, bg, size = 46 }: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size * 0.48} color={color} />
+    </View>
+  );
+}
+
+export const fmtTime = (s: number | null | undefined) => {
+  if (s == null || !Number.isFinite(s)) return '';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+};
+
+export const fmtDate = (t: number) => {
+  const d = new Date(t);
+  const today = new Date();
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return `Today, ${time}`;
+  if (d.toDateString() === y.toDateString()) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+};
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 18 },
+  btn: { height: 56, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 12, borderWidth: 1.5 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, backgroundColor: colors.bg },
+  headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+});

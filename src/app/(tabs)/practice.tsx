@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
+import { Analyzing } from '@/components/Analyzing';
+import { FriendlyError, getHealth, hasApi, transcribe } from '@/lib/api';
+import { countWords } from '@/lib/analysis';
+import { PROMPTS, SAMPLES } from '@/lib/samples';
+import { useStore } from '@/lib/store';
+import { useRunSession } from '@/lib/useRunSession';
+import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
+
+const MAX_SEC = 180;
+const MIN_SEC = 3;
+
+const PRESET = {
+  ...RecordingPresets.HIGH_QUALITY,
+  numberOfChannels: 1,
+  bitRate: 64000,
+  isMeteringEnabled: true,
+  web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
+};
+
+type Problem = { message: string; uri?: string; duration?: number; permission?: boolean };
+
+export default function Practice() {
+  const router = useRouter();
+  const { profile } = useStore();
+  const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
+  const [promptIdx, setPromptIdx] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [showSamples, setShowSamples] = useState(false);
+  const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
+  const { step, setStep, run } = useRunSession();
+  const busy = useRef(false);
+
+  const recorder = useAudioRecorder(PRESET as any);
+  const rs = useAudioRecorderState(recorder, 120);
+  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
+  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+
+  useEffect(() => {
+    if (!hasApi) return;
+    getHealth().then((h) => setVoiceReady(Boolean(h?.transcription)));
+  }, []);
+
+  useEffect(() => {
+    if (recording && seconds >= MAX_SEC) stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds, recording]);
+
+  const prompts = PROMPTS[context];
+
+  async function start() {
+    if (busy.current) return;
+    busy.current = true;
+    setProblem(null);
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+      tap('medium');
+    } catch {
+      setProblem({ message: Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.' });
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function stop(cancel = false) {
+    if (busy.current) return;
+    busy.current = true;
+    const duration = (rs.durationMillis || 0) / 1000;
+    try {
+      await recorder.stop();
+    } catch {}
+    setRecording(false);
+    setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    busy.current = false;
+    if (cancel) return;
+    tap('medium');
+    const uri = recorder.uri;
+    if (!uri) return setProblem({ message: 'The recording did not save. Please try again.' });
+    if (duration < MIN_SEC) return setProblem({ message: `Talk for at least ${MIN_SEC} seconds so there is something to coach.` });
+    process(uri, duration);
+  }
+
+  async function process(uri: string, duration: number) {
+    setProblem(null);
+    setStep('upload');
+    const t = setTimeout(() => setStep('transcribe'), 900);
+    try {
+      const res = await transcribe(uri);
+      clearTimeout(t);
+      if (countWords(res.text) < 3) {
+        setStep(null);
+        return setProblem({ message: 'We could not hear enough speech. Try again a little closer to the mic.' });
+      }
+      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration });
+    } catch (e) {
+      clearTimeout(t);
+      setStep(null);
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
+    }
+  }
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
+        <T w="bold" size={27} style={{ lineHeight: 34 }}>Practice</T>
+        <T size={14} color={colors.inkSoft}>Talk naturally for 30 seconds or more. We will coach you after.</T>
+
+        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>Conversation type</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {CONTEXTS.map((c) => (
+            <Chip key={c.key} label={c.label} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
+          ))}
+        </View>
+
+        <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <T w="semibold" size={12} color={colors.brand}>NEED AN IDEA?</T>
+            <T w="medium" size={15} style={{ marginTop: 2 }}>{prompts[promptIdx % prompts.length]}</T>
+          </View>
+          <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel="Another idea" style={styles.shuffle}>
+            <Ionicons name="shuffle" size={20} color={colors.brand} />
+          </Pressable>
+        </Card>
+
+        <View style={styles.micArea}>
+          <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Pressable
+            onPress={() => (recording ? stop() : start())}
+            accessibilityRole="button"
+            accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+            disabled={voiceReady === false}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
+          >
+            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />
+            </LinearGradient>
+          </Pressable>
+          <T w="bold" size={30} style={{ marginTop: 22, fontVariant: ['tabular-nums'] }}>
+            {recording ? fmtTime(seconds) : '0:00'}
+          </T>
+          <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
+            {recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking'}
+          </T>
+          {recording ? (
+            <Pressable onPress={() => stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">
+              <T w="semibold" size={14} color={colors.inkFaint}>Cancel</T>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {problem ? (
+          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Ionicons name="information-circle" size={22} color={colors.grammar} />
+              <T size={14} style={{ flex: 1 }}>{problem.message}</T>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              {problem.uri ? <Chip label="Try again" icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
+              {problem.permission && Platform.OS !== 'web' ? <Chip label="Open settings" icon="settings" onPress={() => Linking.openSettings()} /> : null}
+              <Chip label="Type instead" icon="create" onPress={() => router.push({ pathname: '/write', params: { context } })} />
+            </View>
+          </Card>
+        ) : null}
+
+        {!recording ? (
+          <>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Option icon="create-outline" title="Type or paste" body="Check a message or email" onPress={() => router.push({ pathname: '/write', params: { context } })} />
+              <Option icon="play-circle-outline" title="Try a sample" body="See how coaching works" onPress={() => setShowSamples((v) => !v)} />
+            </View>
+            {showSamples ? (
+              <View style={{ marginTop: 12, gap: 10 }}>
+                {SAMPLES.map((s) => (
+                  <Pressable key={s.title} onPress={() => { tap(); run({ transcript: s.text, context: s.context, source: 'sample' }); }} style={styles.sample}>
+                    <View style={{ flex: 1 }}>
+                      <T w="semibold" size={15}>{s.title}</T>
+                      <T size={13} color={colors.inkSoft} numberOfLines={2}>{s.text}</T>
+                    </View>
+                    <Ionicons name="arrow-forward-circle" size={28} color={colors.brand} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.privacy}>
+              <Ionicons name="lock-closed" size={14} color={colors.inkFaint} />
+              <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>Recordings are used only to create your feedback and are not kept on our servers.</T>
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+      {step ? <Analyzing step={step} /> : null}
+    </Screen>
+  );
+}
+
+function Option({ icon, title, body, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.option, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={title}>
+      <Ionicons name={icon} size={24} color={colors.brand} />
+      <T w="semibold" size={15} style={{ marginTop: 8 }}>{title}</T>
+      <T size={12} color={colors.inkSoft}>{body}</T>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  micArea: { alignItems: 'center', paddingVertical: 34 },
+  halo: { position: 'absolute', top: 14, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(236,45,94,0.14)' },
+  mic: { width: 164, height: 164, borderRadius: 82, alignItems: 'center', justifyContent: 'center', ...shadow },
+  option: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadow },
+  sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
+  privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 22, paddingHorizontal: 4 },
+});

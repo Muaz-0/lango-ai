@@ -1,0 +1,21 @@
+import { Platform } from 'react-native';
+import { API_BASE } from './api';
+
+export function shareUrl(): string {
+  const env = (process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  if (env) return env;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && !/localhost|127\.0\.0\.1/.test(window.location.host)) return window.location.origin;
+  return API_BASE;
+}
+
+/** Cross platform yes/no confirm (Alert does not show on web). */
+export async function confirm(title: string, message: string, ok = 'Delete'): Promise<boolean> {
+  if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.confirm(`${title}\n\n${message}`) : false;
+  const { Alert } = await import('react-native');
+  return new Promise((resolve) =>
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: ok, style: 'destructive', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
+}

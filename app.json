@@ -1,25 +1,66 @@
 {
   "expo": {
-    "name": "lango",
-    "slug": "lango",
+    "name": "Lango AI",
+    "slug": "lango-ai",
+    "scheme": "lango",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#F6F6F9",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.langoai.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Lango AI listens to your practice recordings so it can give you feedback on your English.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.langoai.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#EC2D5E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Lango AI",
+      "shortName": "Lango",
+      "themeColor": "#EC2D5E",
+      "backgroundColor": "#F6F6F9",
+      "description": "Speak smarter. Learn faster. Your personal AI English coach."
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on your English."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#EC2D5E"
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": false
     }
   }
 }

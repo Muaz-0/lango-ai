@@ -1,0 +1,59 @@
+import { Platform } from 'react-native';
+
+export const colors = {
+  brand: '#EC2D5E',
+  brandDark: '#C81E4C',
+  brandSoft: '#FDE8EE',
+  bg: '#F6F6F9',
+  card: '#FFFFFF',
+  cardMuted: '#F2F2F6',
+  ink: '#1C2033',
+  inkSoft: '#5B6075',
+  inkFaint: '#9A9EB0',
+  line: '#E8E8EE',
+  white: '#FFFFFF',
+  violet1: '#6A7DEB',
+  violet2: '#7A4DAE',
+  filler: '#FF8A00',
+  fillerSoft: '#FFF3E3',
+  grammar: '#E5383B',
+  grammarSoft: '#FDECEC',
+  pron: '#A24FE0',
+  pronSoft: '#F4EAFD',
+  vocab: '#1E88E5',
+  vocabSoft: '#E7F1FD',
+  good: '#22B55E',
+  goodSoft: '#E6F7EE',
+  gold: '#F5B400',
+  goldSoft: '#FFF8E1',
+};
+
+export const fonts = {
+  regular: 'Poppins_400Regular',
+  medium: 'Poppins_500Medium',
+  semibold: 'Poppins_600SemiBold',
+  bold: 'Poppins_700Bold',
+  extrabold: 'Poppins_800ExtraBold',
+};
+
+export const radius = { sm: 10, md: 16, lg: 22, xl: 28 };
+
+export const shadow = Platform.select({
+  web: { boxShadow: '0 6px 20px rgba(28,32,51,0.06)' } as object,
+  default: {
+    shadowColor: '#1C2033',
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  },
+}) as object;
+
+export const CONTEXTS = [
+  { key: 'casual', label: 'Casual', icon: 'people' },
+  { key: 'professional', label: 'Professional', icon: 'briefcase' },
+  { key: 'academic', label: 'Academic', icon: 'school' },
+  { key: 'presentation', label: 'Presentation', icon: 'easel' },
+] as const;
+
+export type ContextKey = (typeof CONTEXTS)[number]['key'];

@@ -1,0 +1,254 @@
+import type { Analysis, FillerCount, GrammarItem, Segment, VocabItem } from './types';
+import type { ContextKey } from './theme';
+
+// Everything shown in the app goes through clean(): no long dashes, tidy spaces.
+export function clean(text: unknown): string {
+  if (typeof text !== 'string') return '';
+  return text
+    .replace(/\s*[—―]\s*/g, ', ')
+    .replace(/–/g, '-')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function countWords(text: string): number {
+  const m = text.match(/[A-Za-z0-9']+/g);
+  return m ? m.length : 0;
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const clamp = (n: number, lo = 0, hi = 10) => Math.max(lo, Math.min(hi, n));
+
+/* ------------------------------------------------------------------ */
+/* Filler words: counted on device so the numbers are exact and free. */
+/* ------------------------------------------------------------------ */
+
+const ALWAYS = new Map<string, string>([
+  ['um', 'um'], ['umm', 'um'], ['ummm', 'um'], ['uhm', 'um'], ['erm', 'um'],
+  ['uh', 'uh'], ['uhh', 'uh'], ['er', 'uh'], ['ah', 'uh'], ['ahh', 'uh'],
+  ['hmm', 'hmm'], ['hmmm', 'hmm'], ['mm', 'hmm'], ['mhm', 'mhm'], ['mmhmm', 'mhm'],
+  ['basically', 'basically'], ['literally', 'literally'],
+]);
+const LIKE_OK_BEFORE = new Set(['i', 'you', 'we', 'they', 'would', "i'd", "you'd", "we'd", "they'd", 'feel', 'feels', 'felt', 'look', 'looks', 'looked', 'sound', 'sounds', 'seem', 'seems', 'something', 'anything', 'nothing', 'not', "don't", "didn't", "doesn't", 'really', 'also', 'kinda', 'more', 'much', 'exactly', 'he', 'she', 'it', 'people', 'who', 'that', 'dislike', 'to']);
+const LIKE_FILLER_BEFORE = new Set(['um', 'uh', 'so', 'and', 'but', 'was', 'were', 'is', 'are', "it's", "i'm", "he's", "she's", "they're", "we're", 'totally', 'literally']);
+const KNOW_OK_AFTER = new Set(['what', 'how', 'that', 'the', 'why', 'where', 'who', 'if', 'when', 'it', 'him', 'her', 'them', 'me', 'about', 'this', 'a', 'an', 'my', 'your', 'whether', 'which']);
+
+type Tok = { w: string; commaAfter: boolean; sentenceStart: boolean };
+
+function tokenize(text: string): Tok[] {
+  const out: Tok[] = [];
+  const re = /([A-Za-z']+)([^A-Za-z']*)/g;
+  let m: RegExpExecArray | null;
+  let nextStart = true;
+  while ((m = re.exec(text))) {
+    const trail = m[2] || '';
+    out.push({ w: m[1].toLowerCase(), commaAfter: /[,]/.test(trail), sentenceStart: nextStart });
+    nextStart = /[.!?]/.test(trail);
+  }
+  return out;
+}
+
+export function countFillers(text: string): { fillers: FillerCount[]; total: number; repeats: number } {
+  const t = tokenize(text);
+  const counts = new Map<string, number>();
+  const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);
+  let repeats = 0;
+
+  for (let i = 0; i < t.length; i++) {
+    const cur = t[i];
+    const prev = t[i - 1];
+    const next = t[i + 1];
+
+    const always = ALWAYS.get(cur.w);
+    if (always) { add(always); continue; }
+
+    if (cur.w === 'like') {
+      const commaAround = cur.commaAfter || (prev && prev.commaAfter);
+      if (prev && LIKE_OK_BEFORE.has(prev.w) && !commaAround) continue;
+      if (commaAround || cur.sentenceStart || (prev && LIKE_FILLER_BEFORE.has(prev.w))) add('like');
+      continue;
+    }
+    if (cur.w === 'know' && prev?.w === 'you') {
+      const endsClause = cur.commaAfter || !next || next.sentenceStart;
+      const afterComma = Boolean(t[i - 2]?.commaAfter) && (!next || !KNOW_OK_AFTER.has(next.w));
+      if (endsClause || afterComma) add('you know');
+      continue;
+    }
+    if (cur.w === 'mean' && prev?.w === 'i' && (cur.commaAfter || prev.sentenceStart)) { add('I mean'); continue; }
+    if (cur.w === 'yeah' && (next?.w === 'so' || prev?.w === 'so' || prev?.w === 'yeah')) { add('yeah'); continue; }
+    if (cur.w === 'so' && cur.sentenceStart && (cur.commaAfter || next?.w === 'um' || next?.w === 'uh' || next?.w === 'yeah')) { add('so'); continue; }
+
+    // Stutters such as "I I think" or "the the".
+    if (prev && prev.w === cur.w && cur.w.length < 6 && !['had', 'that', 'very', 'bye', 'no', 'ha', 'yeah', 'so'].includes(cur.w)) repeats++;
+  }
+
+  const fillers = [...counts.entries()]
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count);
+  return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats };
+}
+
+/* ------------------------------------------------------------------ */
+/* Offline grammar and vocabulary checks (used when the AI is offline). */
+/* ------------------------------------------------------------------ */
+
+type Rule = { re: RegExp; issue: string; fix: (m: RegExpMatchArray) => string; explanation: string };
+
+const VOWEL_EXCEPT = /^(uni|use|usu|uti|eu|one|once|ure|uk|us\b)/i;
+const SILENT_H = /^(hour|honest|honou?r|heir)/i;
+const PAST_TO_BASE: Record<string, string> = { went: 'go', saw: 'see', came: 'come', did: 'do', had: 'have', made: 'make', took: 'take', gave: 'give', got: 'get', ate: 'eat', wrote: 'write', said: 'say', told: 'tell', knew: 'know', bought: 'buy', thought: 'think', found: 'find' };
+
+const RULES: Rule[] = [
+  { re: /\b(could|should|would|must|might) of\b/gi, issue: "Use 'have', not 'of'", fix: (m) => `${m[1]} have`, explanation: "It sounds like 'of' but the verb is 'have'." },
+  { re: /\b(he|she|it) don't\b/gi, issue: "Use 'doesn't' with he, she, it", fix: (m) => `${m[1]} doesn't`, explanation: 'Third person singular takes does.' },
+  { re: /\b(he|she|it) have (?!to\b)/gi, issue: "Use 'has' with he, she, it", fix: (m) => `${m[1]} has `, explanation: 'Third person singular takes has.' },
+  { re: /\bI (is|are)\b/g, issue: "Use 'am' with I", fix: () => 'I am', explanation: "'I' always pairs with 'am'." },
+  { re: /\b(we|they|you) was\b/gi, issue: "Use 'were' with we, you, they", fix: (m) => `${m[1]} were`, explanation: 'Plural subjects take were.' },
+  { re: /\bmore (better|easier|faster|bigger|smaller|worse|cheaper)\b/gi, issue: 'Double comparative', fix: (m) => m[1], explanation: "The word is already comparative, drop 'more'." },
+  { re: /\b(didn't|did not|doesn't|does not|don't|do not) (went|saw|came|did|had|made|took|gave|got|ate|wrote|said|told|knew|bought|thought|found)\b/gi, issue: 'Use the base verb after do or did', fix: (m) => `${m[1]} ${PAST_TO_BASE[m[2].toLowerCase()]}`, explanation: "After 'did' or 'don't', the verb stays in its base form." },
+  { re: /\bsince (\d+|two|three|four|five|six|seven|eight|nine|ten|many|several) (years|months|weeks|days|hours)\b/gi, issue: "Use 'for' with a length of time", fix: (m) => `for ${m[1]} ${m[2]}`, explanation: "'Since' needs a starting point, 'for' needs a duration." },
+  { re: /\bdiscuss about\b/gi, issue: "'Discuss' needs no 'about'", fix: () => 'discuss', explanation: "You discuss something, not about something." },
+  { re: /\bexplain me\b/gi, issue: "Say 'explain to me'", fix: () => 'explain to me', explanation: "'Explain' needs 'to' before the person." },
+  { re: /\b(informations|advices|furnitures|equipments|feedbacks|knowledges)\b/gi, issue: 'Uncountable noun', fix: (m) => m[1].toLowerCase().replace(/s$/, ''), explanation: 'This noun has no plural form.' },
+  { re: /\bpeoples\b(?! of)/gi, issue: "'People' is already plural", fix: () => 'people', explanation: "Use 'people' for more than one person." },
+  { re: /(^|[.!?]\s+|\s)i(\s|')/g, issue: "Capitalize 'I'", fix: (m) => `${m[1]}I${m[2]}`, explanation: "'I' is always a capital letter." },
+];
+
+function articleChecks(text: string): GrammarItem[] {
+  const out: GrammarItem[] = [];
+  const re = /\b(a|an) ([A-Za-z]+)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const art = m[1].toLowerCase();
+    const word = m[2];
+    const vowel = /^[aeiou]/i.test(word) && !VOWEL_EXCEPT.test(word);
+    const needsAn = vowel || SILENT_H.test(word);
+    if (art === 'a' && needsAn) out.push({ quote: m[0], issue: "Use 'an' before a vowel sound", fix: `an ${word}`, explanation: "'An' goes before words that start with a vowel sound.", time: null });
+    if (art === 'an' && !needsAn && /^[a-z]/i.test(word) && !/^[aeiou]/i.test(word) && word.length > 1 && !/^(mba|fbi|mri|x|hr|sms|nba|nfl|l|f|m|n|s|r)$/i.test(word)) out.push({ quote: m[0], issue: "Use 'a' before a consonant sound", fix: `a ${word}`, explanation: "'A' goes before words that start with a consonant sound.", time: null });
+  }
+  return out;
+}
+
+const VOCAB: { re: RegExp; better: string; explanation: string; contexts?: ContextKey[] }[] = [
+  { re: /\bvery good\b/i, better: 'great, excellent', explanation: 'One strong word sounds more natural than very + weak word.' },
+  { re: /\bvery bad\b/i, better: 'terrible, awful', explanation: 'A stronger single word is more expressive.' },
+  { re: /\bvery big\b/i, better: 'huge, massive', explanation: 'A stronger single word is more expressive.' },
+  { re: /\bvery important\b/i, better: 'crucial, essential', explanation: 'Sounds more precise and confident.' },
+  { re: /\bvery tired\b/i, better: 'exhausted', explanation: 'A stronger single word is more expressive.' },
+  { re: /\bvery happy\b/i, better: 'thrilled, delighted', explanation: 'A stronger single word is more expressive.' },
+  { re: /\bgonna\b/i, better: 'going to', explanation: "Fine with friends, but 'going to' sounds more polished.", contexts: ['professional', 'academic', 'presentation'] },
+  { re: /\bwanna\b/i, better: 'want to', explanation: "Fine with friends, but 'want to' sounds more polished.", contexts: ['professional', 'academic', 'presentation'] },
+  { re: /\b(stuff|things like that)\b/i, better: 'a specific noun', explanation: 'Naming the exact thing makes you sound clearer.', contexts: ['professional', 'academic', 'presentation'] },
+  { re: /\breturn back\b/i, better: 'return', explanation: "'Return' already means go back." },
+  { re: /\brepeat again\b/i, better: 'repeat', explanation: "'Repeat' already means do again." },
+];
+
+export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample'): Analysis {
+  const words = Math.max(1, countWords(text));
+  const { fillers, total: fillerTotal, repeats } = countFillers(text);
+
+  const grammar: GrammarItem[] = [];
+  for (const rule of RULES) {
+    if (source !== 'text' && rule.issue.startsWith('Capitalize')) continue;
+    rule.re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = rule.re.exec(text)) && grammar.length < 8) {
+      grammar.push({ quote: m[0].trim(), issue: rule.issue, fix: rule.fix(m).trim(), explanation: rule.explanation, time: null });
+      if (!rule.re.global) break;
+    }
+  }
+  grammar.push(...articleChecks(text));
+
+  const vocabulary: VocabItem[] = VOCAB.filter((v) => (!v.contexts || v.contexts.includes(context)) && v.re.test(text))
+    .slice(0, 4)
+    .map((v) => ({ quote: (text.match(v.re) || [''])[0], better: v.better, explanation: v.explanation, time: null }));
+
+  const tokens = (text.toLowerCase().match(/[a-z']+/g) || []).filter((w) => !ALWAYS.has(w));
+  const ttr = tokens.length ? new Set(tokens).size / tokens.length : 0.5;
+  const fillerRate = (fillerTotal + repeats) / words;
+
+  const scores = {
+    grammar: round1(clamp(10 - (grammar.length / words) * 100 * 0.9, 3)),
+    fluency: round1(clamp(10 - fillerRate * 45, 2)),
+    vocabulary: round1(clamp(4.5 + ttr * 6 - vocabulary.length * 0.4, 3)),
+    clarity: round1(clamp(8.4 - (words < 15 ? 1 : 0))),
+  };
+  const overall = round1(scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2);
+
+  const strengths: string[] = [];
+  if (scores.grammar >= 8.5) strengths.push('Your sentences were grammatically solid.');
+  if (scores.fluency >= 8) strengths.push('You kept a smooth flow with very few fillers.');
+  if (ttr > 0.6) strengths.push('You used a nice variety of words.');
+  if (words >= 60) strengths.push('You kept talking with confidence for a good stretch.');
+  if (!strengths.length) strengths.push('You showed up and practiced, which is how fluency is built.');
+
+  const top = fillers[0];
+  return {
+    overall,
+    level: overall >= 8.6 ? 'C1' : overall >= 7.2 ? 'B2' : overall >= 5.5 ? 'B1' : 'A2',
+    scores,
+    summary: clean(
+      `${overall >= 8 ? 'Strong session.' : overall >= 6 ? 'Good effort.' : 'A solid start.'} ` +
+        (top ? `Your most used filler was "${top.word}" (${top.count}x), so that is the habit to work on next.` : grammar.length ? 'Focus on the grammar fixes below and you will hear the difference fast.' : 'Keep practicing longer answers to stretch your range.'),
+    ),
+    fillers,
+    grammar: grammar.slice(0, 6),
+    vocabulary,
+    pronunciation: [],
+    strengths: strengths.slice(0, 3),
+    nextStep: top
+      ? `Tomorrow, talk for 60 seconds about your day and replace every "${top.word}" with a short silent pause.`
+      : 'Tomorrow, describe your favorite place for 60 seconds without stopping.',
+    improved: '',
+    engine: 'offline',
+  };
+}
+
+/** Combine the AI result with exact on-device filler counts. */
+export function mergeAnalysis(ai: any, text: string): Analysis {
+  const words = Math.max(1, countWords(text));
+  const { fillers, total, repeats } = countFillers(text);
+  const localFluency = clamp(10 - ((total + repeats) / words) * 45, 2);
+  const s = ai?.scores || {};
+  const scores = {
+    grammar: round1(clamp(Number(s.grammar) || 7)),
+    vocabulary: round1(clamp(Number(s.vocabulary) || 7)),
+    fluency: round1(clamp(((Number(s.fluency) || 7) + localFluency) / 2)),
+    clarity: round1(clamp(Number(s.clarity) || 7)),
+  };
+  const weighted = scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2;
+  const aiOverall = Number(ai?.overall);
+  const overall = round1(clamp(Number.isFinite(aiOverall) ? (weighted + aiOverall) / 2 : weighted));
+
+  const list = (v: any) => (Array.isArray(v) ? v : []);
+  return {
+    overall,
+    level: typeof ai?.level === 'string' ? ai.level : null,
+    scores,
+    summary: clean(ai?.summary) || 'Here is your breakdown.',
+    fillers,
+    grammar: list(ai?.grammar).map((g: any) => ({ quote: clean(g.quote), issue: clean(g.issue), fix: clean(g.fix), explanation: clean(g.explanation), time: g.time ?? null })),
+    vocabulary: list(ai?.vocabulary).map((v: any) => ({ quote: clean(v.quote), better: clean(v.better), explanation: clean(v.explanation), time: v.time ?? null })),
+    pronunciation: list(ai?.pronunciation).map((p: any) => ({ word: clean(p.word), tip: clean(p.tip), time: p.time ?? null })),
+    strengths: list(ai?.strengths).map(clean).filter(Boolean),
+    nextStep: clean(ai?.nextStep),
+    improved: clean(ai?.improved),
+    engine: 'ai',
+  };
+}
+
+/** Find when a phrase was said, using Whisper segments. */
+export function findTime(segments: Segment[], quote: string): number | null {
+  if (!quote || !segments.length) return null;
+  const q = quote.toLowerCase().replace(/[^a-z0-9' ]/g, '').trim();
+  if (!q) return null;
+  const hit = segments.find((s) => s.text.toLowerCase().replace(/[^a-z0-9' ]/g, '').includes(q));
+  return hit ? hit.start : null;
+}
+
+export function mistakeTotal(a: Analysis) {
+  const fillers = a.fillers.reduce((s, f) => s + f.count, 0);
+  return { fillers, grammar: a.grammar.length, pronunciation: a.pronunciation.length, vocabulary: a.vocabulary.length, all: fillers + a.grammar.length + a.pronunciation.length };
+}

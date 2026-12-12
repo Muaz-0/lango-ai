@@ -1,0 +1,38 @@
+import { analyzeRemote } from './api';
+import { clean, countWords, findTime, mergeAnalysis, offlineAnalysis } from './analysis';
+import type { Analysis, Segment, Session } from './types';
+import type { ContextKey } from './theme';
+
+export async function buildSession(input: {
+  transcript: string;
+  segments?: Segment[];
+  context: ContextKey;
+  source: Session['source'];
+  durationSec?: number | null;
+}): Promise<Session> {
+  const transcript = clean(input.transcript);
+  const segments = input.segments || [];
+  let analysis: Analysis;
+  try {
+    const ai = await analyzeRemote(transcript, input.context, segments, input.source === 'text' ? 'text' : 'voice');
+    analysis = mergeAnalysis(ai, transcript);
+  } catch {
+    analysis = offlineAnalysis(transcript, input.context, input.source);
+  }
+  if (input.source !== 'voice') analysis.pronunciation = [];
+  for (const g of analysis.grammar) if (g.time == null) g.time = findTime(segments, g.quote);
+  for (const v of analysis.vocabulary) if (v.time == null) v.time = findTime(segments, v.quote);
+  for (const p of analysis.pronunciation) if (p.time == null) p.time = findTime(segments, p.word);
+
+  return {
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: Date.now(),
+    context: input.context,
+    source: input.source,
+    durationSec: input.durationSec ?? null,
+    transcript,
+    segments,
+    wordCount: countWords(transcript.replace(/\b(um+|uh+|erm|hmm+|mhm)\b/gi, '')),
+    analysis,
+  };
+}

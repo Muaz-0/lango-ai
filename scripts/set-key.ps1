@@ -1,20 +1,45 @@
-# Saves an API key into .env.local without showing it on screen.
-# Usage: .\scripts\set-key.ps1            (Groq, the default)
-#        .\scripts\set-key.ps1 NEBIUS_API_KEY
+# Saves an API key into .env.local without showing it on screen, checks it,
+# and (if the project is linked to Vercel) sends it to Vercel too.
+# Usage: powershell -ExecutionPolicy Bypass -File .\scripts\set-key.ps1            (Groq, the default)
+#        powershell -ExecutionPolicy Bypass -File .\scripts\set-key.ps1 NEBIUS_API_KEY
 param([string]$Name = 'GROQ_API_KEY')
 
-$envFile = Join-Path (Split-Path $PSScriptRoot -Parent) '.env.local'
+$root = Split-Path $PSScriptRoot -Parent
+$envFile = Join-Path $root '.env.local'
 Write-Host ''
 Write-Host "Paste your $Name and press Enter (it stays hidden):" -ForegroundColor Magenta
 $secure = Read-Host -AsSecureString
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() }
+try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) -replace '\s', '' }
 finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 
 if (-not $key) { Write-Host 'Nothing was pasted. Run it again.' -ForegroundColor Red; exit 1 }
+
+if ($Name -eq 'GROQ_API_KEY') {
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://api.groq.com/openai/v1/models' -Headers @{ Authorization = "Bearer $key" } | Out-Null
+    Write-Host 'Groq accepted this key.' -ForegroundColor Green
+  } catch {
+    $code = $_.Exception.Response.StatusCode.value__
+    Write-Host "Groq rejected this key (HTTP $code). Create a new key at console.groq.com/keys, copy all of it, and run this again." -ForegroundColor Red
+    exit 1
+  }
+}
 
 $lines = @()
 if (Test-Path $envFile) { $lines = @(Get-Content $envFile | Where-Object { $_ -notmatch "^\s*$Name\s*=" }) }
 $lines += "$Name=$key"
 Set-Content -Path $envFile -Value $lines -Encoding ascii
-Write-Host "Saved $Name ($($key.Length) characters). You can go back to Claude now." -ForegroundColor Green
+Write-Host "Saved $Name ($($key.Length) characters)." -ForegroundColor Green
+
+if (Test-Path (Join-Path $root '.vercel\project.json')) {
+  Write-Host 'Sending it to Vercel...' -ForegroundColor Cyan
+  Push-Location $root
+  $key | npx vercel env add $Name -e production -e preview --sensitive --force --yes
+  $ok = $LASTEXITCODE -eq 0
+  Pop-Location
+  if ($ok) { Write-Host 'Vercel updated. You can go back to Claude now.' -ForegroundColor Green }
+  else { Write-Host 'Saved locally, but sending to Vercel failed (see above).' -ForegroundColor Red }
+} else {
+  Write-Host 'You can go back to Claude now.' -ForegroundColor Green
+}

@@ -20,9 +20,11 @@ export async function buildSession(input: {
     analysis = offlineAnalysis(transcript, input.context, input.source);
   }
   if (input.source !== 'voice') analysis.pronunciation = [];
-  for (const g of analysis.grammar) if (g.time == null) g.time = findTime(segments, g.quote);
-  for (const v of analysis.vocabulary) if (v.time == null) v.time = findTime(segments, v.quote);
-  for (const p of analysis.pronunciation) if (p.time == null) p.time = findTime(segments, p.word);
+  if (segments.length >= 2) {
+    for (const g of analysis.grammar) if (g.time == null) g.time = findTime(segments, g.quote);
+    for (const v of analysis.vocabulary) if (v.time == null) v.time = findTime(segments, v.quote);
+    for (const p of analysis.pronunciation) if (p.time == null) p.time = findTime(segments, p.word);
+  }
 
   return {
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,

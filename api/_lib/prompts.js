@@ -40,7 +40,7 @@ Return JSON with exactly these keys:
   "summary": "two short sentences about how they did, addressed to them as 'you'",
   "grammar": [ { "quote": "exact words", "issue": "what is wrong", "fix": "corrected version", "explanation": "why", "time": seconds or null } ],
   "vocabulary": [ { "quote": "exact words", "better": "more natural or precise option", "explanation": "why", "time": seconds or null } ],
-  "pronunciation": [ { "word": "word or phrase", "tip": "how to say it clearly", "time": seconds or null } ],
+  "pronunciation": [ { "word": "a word that appears in the unsure segments above", "tip": "how to say it clearly", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well" ],
   "nextStep": "one concrete drill for tomorrow",
   "improved": "their main message rewritten as a natural, fluent version for this context"

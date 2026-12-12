@@ -1,25 +1,30 @@
 import { fetchWithTimeout } from './util.js';
 
-// Analysis runs on open models. Nebius Token Factory is used when a key is set,
-// otherwise Groq (free tier). Both expose an OpenAI compatible API.
-export function llmProvider() {
+// Analysis runs on open-weight models. Nebius Token Factory is tried first when a key
+// is set, then Groq (free tier). Each provider has a list of models so a retired or busy
+// model never takes the app down: we simply move on to the next one.
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen3-32B'];
+
+function candidates() {
+  const list = [];
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
   if (process.env.NEBIUS_API_KEY) {
-    return {
-      name: 'nebius',
-      url: 'https://api.tokenfactory.nebius.com/v1/chat/completions',
-      key: process.env.NEBIUS_API_KEY,
-      model: process.env.NEBIUS_MODEL || 'meta-llama/Llama-3.3-70B-Instruct',
-    };
+    for (const model of uniq([process.env.NEBIUS_MODEL, ...NEBIUS_MODELS])) {
+      list.push({ name: 'nebius', url: 'https://api.tokenfactory.nebius.com/v1/chat/completions', key: process.env.NEBIUS_API_KEY, model });
+    }
   }
   if (process.env.GROQ_API_KEY) {
-    return {
-      name: 'groq',
-      url: 'https://api.groq.com/openai/v1/chat/completions',
-      key: process.env.GROQ_API_KEY,
-      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-    };
+    for (const model of uniq([process.env.GROQ_MODEL, ...GROQ_MODELS])) {
+      list.push({ name: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model });
+    }
   }
-  return null;
+  return list;
+}
+
+export function llmProvider() {
+  const c = candidates()[0];
+  return c ? { name: c.name, model: c.model } : null;
 }
 
 function extractJson(text) {
@@ -34,35 +39,45 @@ function extractJson(text) {
 }
 
 export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2 } = {}) {
-  const p = llmProvider();
-  if (!p) throw new Error('No AI provider configured');
+  const list = candidates();
+  if (!list.length) throw new Error('No AI provider configured');
 
+  const started = Date.now();
   let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const p of list) {
+    if (Date.now() - started > 40000) break;
+    const reasoning = /gpt-oss|qwen3/i.test(p.model);
+    const body = {
+      model: p.model,
+      messages,
+      temperature,
+      // Reasoning models spend tokens thinking before they answer.
+      max_tokens: reasoning ? maxTokens + 2500 : maxTokens,
+      response_format: { type: 'json_object' },
+    };
+    if (reasoning && p.name === 'groq') {
+      if (/gpt-oss/i.test(p.model)) body.reasoning_effort = 'low';
+      body.reasoning_format = 'hidden';
+    }
     try {
-      const body = {
-        model: p.model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-      };
       const r = await fetchWithTimeout(p.url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      }, 40000);
+      }, 30000);
       if (!r.ok) {
         const t = await r.text();
-        throw new Error(`${p.name} ${r.status}: ${t.slice(0, 200)}`);
+        throw new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
       }
       const data = await r.json();
-      const json = extractJson(data?.choices?.[0]?.message?.content);
+      const content = (data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+      const json = extractJson(content);
       if (json) return { json, provider: p.name, model: p.model };
-      throw new Error('Model did not return JSON');
+      throw new Error(`${p.name} ${p.model} returned no JSON`);
     } catch (e) {
       lastErr = e;
+      console.error('llm attempt failed:', e?.message);
     }
   }
-  throw lastErr;
+  throw lastErr || new Error('All AI models failed');
 }

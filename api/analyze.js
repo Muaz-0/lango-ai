@@ -8,6 +8,7 @@ const num = (v, d = null) => {
 };
 const clamp10 = (v) => Math.max(0, Math.min(10, num(v, 7)));
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 function normalize(j) {
   const s = j.scores || {};
@@ -22,16 +23,16 @@ function normalize(j) {
     },
     summary: clean(j.summary),
     grammar: arr(j.grammar, 6)
-      .map((g) => ({ quote: clean(g.quote), issue: clean(g.issue), fix: clean(g.fix), explanation: clean(g.explanation), time: num(g.time) }))
+      .map((g) => ({ quote: clean(g.quote), issue: cap(clean(g.issue)), fix: clean(g.fix), explanation: cap(clean(g.explanation)), time: num(g.time) }))
       .filter((g) => g.issue && g.fix),
     vocabulary: arr(j.vocabulary, 4)
-      .map((v) => ({ quote: clean(v.quote), better: clean(v.better), explanation: clean(v.explanation), time: num(v.time) }))
+      .map((v) => ({ quote: clean(v.quote), better: clean(v.better), explanation: cap(clean(v.explanation)), time: num(v.time) }))
       .filter((v) => v.quote && v.better),
     pronunciation: arr(j.pronunciation, 4)
-      .map((p) => ({ word: clean(p.word), tip: clean(p.tip), time: num(p.time) }))
+      .map((p) => ({ word: clean(p.word), tip: cap(clean(p.tip)), time: num(p.time) }))
       .filter((p) => p.word && p.tip),
     strengths: arr(j.strengths, 3).map(clean).filter(Boolean),
-    nextStep: clean(j.nextStep),
+    nextStep: cap(clean(j.nextStep)),
     improved: clean(j.improved),
   };
 }
@@ -48,7 +49,21 @@ export default async function handler(req, res) {
     }
     const { json, provider, model } = await chatJSON(analysisPrompt({ transcript, context, segments, source }));
     const result = normalize(json);
-    if (source === 'text') result.pronunciation = [];
+
+    // Pronunciation tips are only kept for words the speech model actually struggled with,
+    // so we never invent problems the learner did not have.
+    const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z' ]/g, ' ');
+    const unsure = segments.filter((s) => typeof s.confidence === 'number' && s.confidence < 0.75).map((s) => norm(s.text)).join(' ');
+    const spoken = norm(transcript);
+    result.pronunciation = source === 'text' ? [] : result.pronunciation.filter((p) => {
+      const w = norm(p.word).trim();
+      return w && spoken.includes(w) && unsure.includes(w);
+    });
+
+    // A single long segment gives no useful timing, so hide timestamps instead of showing 0:00.
+    if (segments.length < 2) {
+      for (const list of [result.grammar, result.vocabulary, result.pronunciation]) for (const item of list) item.time = null;
+    }
     return send(res, 200, { ...result, engine: { provider, model } });
   } catch (e) {
     console.error('analyze failed', e?.message);

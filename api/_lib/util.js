@@ -28,9 +28,11 @@ export function clean(text) {
   if (typeof text !== 'string') return '';
   return text
     .replace(/\s*[\u2014\u2015]\s*/g, ', ')
-    .replace(/–/g, '-')
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
+    .replace(/[\u2010-\u2013\u2212]/g, '-')
+    .replace(/\s*[\u2192\u21D2]\s*/g, ' to ')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
 }

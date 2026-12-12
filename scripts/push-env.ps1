@@ -13,7 +13,7 @@ foreach ($name in $names) {
   $value = ($line -split '=', 2)[1].Trim().Trim('"').Trim("'")
   if (-not $value) { continue }
   Write-Host "Sending $name to Vercel..." -ForegroundColor Cyan
-  $value | npx vercel env add $name --environment production,preview --sensitive --force --yes
+  $value | npx vercel env add $name -e production -e preview --sensitive --force --yes
   if ($LASTEXITCODE -eq 0) { $sent++; Write-Host "  OK" -ForegroundColor Green }
   else { Write-Host "  Failed (see message above)" -ForegroundColor Red }
 }

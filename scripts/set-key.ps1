@@ -26,6 +26,20 @@ if ($Name -eq 'GROQ_API_KEY') {
   }
 }
 
+if ($Name -eq 'LINQ_API_TOKEN') {
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://api.linqapp.com/api/partner/v3/chats?limit=1' -Headers @{ Authorization = "Bearer $key" } | Out-Null
+    Write-Host 'Linq accepted this key.' -ForegroundColor Green
+  } catch {
+    $code = $_.Exception.Response.StatusCode.value__
+    if ($code -eq 401 -or $code -eq 403) {
+      Write-Host "Linq rejected this key (HTTP $code). Copy the full API token from your Linq dashboard and run this again." -ForegroundColor Red
+      exit 1
+    }
+    Write-Host "Linq answered HTTP $code. Saving the key anyway; Claude will check it." -ForegroundColor Yellow
+  }
+}
+
 $lines = @()
 if (Test-Path $envFile) { $lines = @(Get-Content $envFile | Where-Object { $_ -notmatch "^\s*$Name\s*=" }) }
 $lines += "$Name=$key"

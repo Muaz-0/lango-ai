@@ -1,0 +1,120 @@
+// Speech to text and coaching, shared by the app endpoints and the iMessage coach.
+import { clean, env, fetchWithTimeout } from './util.js';
+import { chatJSON } from './llm.js';
+import { analysisPrompt } from './prompts.js';
+
+const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/aac': 'm4a', 'audio/x-caf': 'caf' };
+
+export class SpeechError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
+export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename) {
+  if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
+  const type = String(mimeType).split(';')[0].trim();
+  const form = new FormData();
+  form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
+  form.append('model', process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo');
+  form.append('response_format', 'verbose_json');
+  form.append('language', 'en');
+  form.append('temperature', '0');
+  // Whisper tends to delete fillers. Priming it keeps "um" and "uh" in the text so we can coach on them.
+  form.append('prompt', 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.');
+
+  const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}` },
+    body: form,
+  }, 50000);
+  if (!r.ok) {
+    console.error('transcribe failed', r.status, (await r.text()).slice(0, 300));
+    throw new SpeechError('Transcription service is busy.', `groq_${r.status}`);
+  }
+  const data = await r.json();
+  const segments = (data.segments || []).map((s) => ({
+    start: Math.round((s.start || 0) * 10) / 10,
+    end: Math.round((s.end || 0) * 10) / 10,
+    text: clean(s.text),
+    confidence: typeof s.avg_logprob === 'number' ? Math.round(Math.exp(s.avg_logprob) * 100) / 100 : null,
+  })).filter((s) => s.text);
+  return { text: clean(data.text), duration: data.duration || null, segments };
+}
+
+const num = (v, d = null) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+};
+const clamp10 = (v) => Math.max(0, Math.min(10, num(v, 7)));
+const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+function normalize(j) {
+  const s = j.scores || {};
+  return {
+    overall: Math.round(clamp10(j.overall) * 10) / 10,
+    level: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(j.level) ? j.level : null,
+    scores: {
+      grammar: clamp10(s.grammar),
+      vocabulary: clamp10(s.vocabulary),
+      fluency: clamp10(s.fluency),
+      clarity: clamp10(s.clarity),
+    },
+    summary: clean(j.summary),
+    grammar: arr(j.grammar, 6)
+      .map((g) => ({ quote: clean(g.quote), issue: cap(clean(g.issue)), fix: clean(g.fix), explanation: cap(clean(g.explanation)), time: num(g.time) }))
+      .filter((g) => g.issue && g.fix),
+    vocabulary: arr(j.vocabulary, 4)
+      .map((v) => ({ quote: clean(v.quote), better: clean(v.better), explanation: cap(clean(v.explanation)), time: num(v.time) }))
+      .filter((v) => v.quote && v.better),
+    pronunciation: arr(j.pronunciation, 4)
+      .map((p) => ({ word: clean(p.word), tip: cap(clean(p.tip)), time: num(p.time) }))
+      .filter((p) => p.word && p.tip),
+    strengths: arr(j.strengths, 3).map(clean).filter(Boolean),
+    nextStep: cap(clean(j.nextStep)),
+    improved: clean(j.improved),
+  };
+}
+
+/** Runs the coaching model over a transcript and returns the cleaned analysis. */
+export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice' }) {
+  const { json, provider, model } = await chatJSON(analysisPrompt({ transcript, context, segments, source }));
+  const result = normalize(json);
+
+  // Pronunciation tips are only kept for words the speech model actually struggled with,
+  // so we never invent problems the learner did not have.
+  const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z' ]/g, ' ');
+  const unsure = segments.filter((s) => typeof s.confidence === 'number' && s.confidence < 0.75).map((s) => norm(s.text)).join(' ');
+  const spoken = norm(transcript);
+  result.pronunciation = source === 'text' ? [] : result.pronunciation.filter((p) => {
+    const w = norm(p.word).trim();
+    return w && spoken.includes(w) && unsure.includes(w);
+  });
+
+  // A single long segment gives no useful timing, so hide timestamps instead of showing 0:00.
+  if (segments.length < 2) {
+    for (const list of [result.grammar, result.vocabulary, result.pronunciation]) for (const item of list) item.time = null;
+  }
+  return { ...result, engine: { provider, model } };
+}
+
+const FILLERS = [
+  ['um', /\b(?:um+|erm+)\b/gi],
+  ['uh', /\buh+\b/gi],
+  ['like', /(?:\blike,|, like\b)/gi],
+  ['you know', /\byou know\b/gi],
+  ['I mean', /\bI mean\b/gi],
+  ['basically', /\bbasically\b/gi],
+  ['literally', /\bliterally\b/gi],
+  ['actually', /\bactually\b/gi],
+];
+
+/** Counts common filler words, most frequent first. */
+export function countFillers(text) {
+  return FILLERS.map(([word, re]) => ({ word, count: (String(text).match(re) || []).length }))
+    .filter((f) => f.count > 0)
+    .sort((a, b) => b.count - a.count);
+}

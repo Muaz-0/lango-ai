@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
+import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 
 const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/8f21ae7c-ff9d-44ff-8574-be19fd05411b';
 
@@ -88,6 +89,16 @@ export function WebShell({ children }: { children: React.ReactNode }) {
             </Pressable>
           </View>
         </View>
+
+        {TEXT_NUMBER ? (
+          <Pressable onPress={() => openTextCoach()} style={({ hovered }: any) => [styles.imsg, hovered && { backgroundColor: 'rgba(255,255,255,0.22)' }]} accessibilityRole="link">
+            <View style={styles.imsgIcon}><Ionicons name="chatbubble-ellipses" size={18} color={colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={15} color={colors.white}>No app needed: text a voice note to {prettyNumber()}</T>
+              <T size={13} color="rgba(255,255,255,0.85)">Lango replies in iMessage with your score, fixes and a better way to say it.</T>
+            </View>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={[styles.phone, { width: screenW + 24, height: screenH + 24 }]}>
@@ -107,6 +118,8 @@ const styles = StyleSheet.create({
   tryRow: { flexDirection: 'row', gap: 18, alignItems: 'center', marginTop: 34, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16 },
   qrBox: { backgroundColor: colors.white, borderRadius: 14, padding: 6 },
   android: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, height: 38, borderRadius: 12 },
+  imsg: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16 },
+  imsgIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
   phone: { backgroundColor: '#111318', borderRadius: 56, padding: 12, boxShadow: '0 30px 80px rgba(40,10,30,0.45)' } as any,
   screen: { borderRadius: 44, overflow: 'hidden', backgroundColor: colors.bg },
   status: { height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 26, backgroundColor: colors.bg },

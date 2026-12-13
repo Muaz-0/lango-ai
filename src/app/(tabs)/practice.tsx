@@ -12,6 +12,7 @@ import { PROMPTS, SAMPLES } from '@/lib/samples';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
+import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 
 const MAX_SEC = 180;
 const MIN_SEC = 3;
@@ -183,6 +184,16 @@ export default function Practice() {
               <Option icon="create-outline" title="Type or paste" body="Check a message or email" onPress={() => router.push({ pathname: '/write', params: { context } })} />
               <Option icon="play-circle-outline" title="Try a sample" body="See how coaching works" onPress={() => setShowSamples((v) => !v)} />
             </View>
+            {TEXT_NUMBER ? (
+              <Pressable onPress={() => { tap(); openTextCoach(); }} style={({ pressed }) => [styles.imessage, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel="Coach me over iMessage">
+                <View style={styles.imessageIcon}><Ionicons name="chatbubble-ellipses" size={20} color={colors.white} /></View>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold" size={15}>Coach me over iMessage</T>
+                  <T size={12} color={colors.inkSoft}>Send a voice note to {prettyNumber()}</T>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
+              </Pressable>
+            ) : null}
             {showSamples ? (
               <View style={{ marginTop: 12, gap: 10 }}>
                 {SAMPLES.map((s) => (
@@ -225,5 +236,7 @@ const styles = StyleSheet.create({
   mic: { width: 164, height: 164, borderRadius: 82, alignItems: 'center', justifyContent: 'center', ...shadow },
   option: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadow },
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
+  imessage: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft },
+  imessageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
   privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 22, paddingHorizontal: 4 },
 });

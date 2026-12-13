@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
@@ -7,8 +7,8 @@ import { getHealth, Health, hasApi } from '@/lib/api';
 import { confirm, shareText, shareUrl } from '@/lib/share';
 import { useStats, useStore } from '@/lib/store';
 import { colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
+import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 
-const TEXT_NUMBER = process.env.EXPO_PUBLIC_LINQ_NUMBER || '';
 
 export default function Profile() {
   const router = useRouter();
@@ -34,11 +34,6 @@ export default function Profile() {
     await shareText(`I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.${url ? ` ${url}` : ''}`);
   };
 
-  const textCoach = () => {
-    const body = encodeURIComponent('Hi Lango! Can you check this: ');
-    const sep = Platform.OS === 'ios' ? '&' : '?';
-    Linking.openURL(`sms:${TEXT_NUMBER}${sep}body=${body}`).catch(() => {});
-  };
 
   return (
     <Screen>
@@ -75,11 +70,11 @@ export default function Profile() {
         {TEXT_NUMBER ? (
           <>
             <SectionTitle>Text your coach</SectionTitle>
-            <Pressable onPress={() => { tap(); textCoach(); }} style={[styles.row, { borderWidth: 1.5, borderColor: colors.brandSoft }]}>
+            <Pressable onPress={() => { tap(); openTextCoach(); }} style={[styles.row, { borderWidth: 1.5, borderColor: colors.brandSoft }]}>
               <IconBadge icon="chatbubbles" color={colors.brand} bg={colors.brandSoft} />
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <T w="semibold" size={15}>Text Lango anytime</T>
-                <T size={13} color={colors.inkSoft}>Send any sentence to {TEXT_NUMBER} by iMessage or SMS and get it corrected.</T>
+                <T w="semibold" size={15}>Coach me over iMessage</T>
+                <T size={13} color={colors.inkSoft}>Send a voice note or any sentence to {prettyNumber()} and get coached in the chat.</T>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
             </Pressable>

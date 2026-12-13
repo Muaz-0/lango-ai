@@ -43,19 +43,20 @@ async function rawBody(req) {
 }
 
 /** Standard Webhooks signature check (webhook-id, webhook-timestamp, webhook-signature). */
-function verified(raw, headers, secret) {
+function verify(raw, headers, secret) {
   const id = headers['webhook-id'];
   const ts = headers['webhook-timestamp'];
   const sig = headers['webhook-signature'];
-  if (!id || !ts || !sig) return false;
-  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  if (!id || !ts || !sig) return 'missing_headers';
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return 'stale';
   const key = Buffer.from(secret.startsWith('whsec_') ? secret.slice(6) : secret, 'base64');
   const expected = crypto.createHmac('sha256', key).update(`${id}.${ts}.${raw}`).digest();
-  return String(sig).split(' ').some((s) => {
+  const ok = String(sig).split(' ').some((s) => {
     if (!s.startsWith('v1,')) return false;
     const got = Buffer.from(s.slice(3), 'base64');
     return got.length === expected.length && crypto.timingSafeEqual(got, expected);
   });
+  return ok ? 'ok' : 'mismatch';
 }
 
 function voiceReport(a, transcript) {
@@ -145,7 +146,10 @@ export default async function handler(req, res) {
   try {
     const raw = await rawBody(req);
     const secret = env('LINQ_WEBHOOK_SECRET');
-    if (secret && !verified(raw, req.headers, secret)) return send(res, 401, { error: 'bad signature' });
+    if (secret) {
+      const why = verify(raw, req.headers, secret);
+      if (why !== 'ok') return send(res, 401, { error: 'bad signature', why, size: raw.length, key: secret.length });
+    }
     evt = JSON.parse(raw || '{}');
   } catch {
     return send(res, 400, { error: 'bad request' });

@@ -94,7 +94,8 @@ export function WebShell({ children }: { children: React.ReactNode }) {
           <Pressable onPress={() => openTextCoach()} style={({ hovered }: any) => [styles.imsg, hovered && { backgroundColor: 'rgba(255,255,255,0.22)' }]} accessibilityRole="link">
             <View style={styles.imsgIcon}><Ionicons name="chatbubble-ellipses" size={18} color={colors.white} /></View>
             <View style={{ flex: 1 }}>
-              <T w="semibold" size={15} color={colors.white}>No app needed: text a voice note to {prettyNumber()}</T>
+              <T size={13} color="rgba(255,255,255,0.85)">No app needed. Send a voice note to</T>
+              <T w="bold" size={19} color={colors.white} style={{ lineHeight: 26 }}>{prettyNumber()}</T>
               <T size={13} color="rgba(255,255,255,0.85)">Lango replies in iMessage with your score, fixes and a better way to say it.</T>
             </View>
           </Pressable>

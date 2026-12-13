@@ -148,7 +148,7 @@ export default async function handler(req, res) {
     const secret = env('LINQ_WEBHOOK_SECRET');
     if (secret) {
       const why = verify(raw, req.headers, secret);
-      if (why !== 'ok') return send(res, 401, { error: 'bad signature', why, size: raw.length, key: secret.length });
+      if (why !== 'ok') return send(res, 401, { error: 'bad signature', why });
     }
     evt = JSON.parse(raw || '{}');
   } catch {

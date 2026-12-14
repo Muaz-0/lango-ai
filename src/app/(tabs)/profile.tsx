@@ -8,6 +8,7 @@ import { confirm, shareText, shareUrl } from '@/lib/share';
 import { useStats, useStore } from '@/lib/store';
 import { colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
+import { VoiceSettingRow } from '@/components/Voice';
 
 
 export default function Profile() {
@@ -74,12 +75,15 @@ export default function Profile() {
               <IconBadge icon="chatbubbles" color={colors.brand} bg={colors.brandSoft} />
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <T w="semibold" size={15}>Coach me over iMessage</T>
-                <T size={13} color={colors.inkSoft}>Send a voice note or any sentence to {prettyNumber()} and get coached in the chat.</T>
+                <T size={13} color={colors.inkSoft}>Text {prettyNumber()} any sentence to get it corrected. On iPhone, send a voice note and get a spoken reply.</T>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
             </Pressable>
           </>
         ) : null}
+
+        <SectionTitle>Settings</SectionTitle>
+        <VoiceSettingRow />
 
         <SectionTitle>More</SectionTitle>
         <Row icon="gift" color={colors.good} bg={colors.goodSoft} title="Invite a friend" sub="Practice together and keep each other going" onPress={invite} />

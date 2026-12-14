@@ -38,4 +38,6 @@ export type Profile = {
   name: string;
   goal: ContextKey;
   createdAt: number;
+  /** Read corrections aloud. On unless turned off. */
+  voice?: boolean;
 };

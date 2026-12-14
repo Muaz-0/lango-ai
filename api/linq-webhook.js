@@ -14,11 +14,11 @@ const seen = new Set();
 
 const HELP = `Hi, I am Lango, your English speaking coach.
 
-Send me a voice note (15 to 60 seconds) about anything: your day, your job, a story. I will score your spoken English and show you exactly what to fix.
+On iPhone: send me a voice note (15 to 60 seconds) about anything, like your day or your job. I will score your spoken English, show you what to fix, and send back a voice note of how to say it naturally.
 
-You can also text me any sentence and I will correct it.
+Any phone: text me a sentence and I will correct it.
 
-Full practice app: ${APP_URL}`;
+Voice practice on Android: ${APP_URL}`;
 
 const linq = (path, method = 'POST', body) =>
   fetchWithTimeout(`${LINQ}${path}`, {

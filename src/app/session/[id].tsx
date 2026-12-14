@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
+import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
+import { speak, stopSpeaking } from '@/lib/voice';
 import { mistakeTotal } from '@/lib/analysis';
 import { shareText, shareUrl } from '@/lib/share';
 import { colors, CONTEXTS, fonts, radius } from '@/lib/theme';
@@ -17,6 +19,15 @@ export default function SessionScreen() {
   const router = useRouter();
   const { sessions } = useStore();
   const s = sessions.find((x) => x.id === id);
+
+  const voice = useVoiceSetting();
+  const improved = s?.analysis?.improved || '';
+  // Read the better version aloud once when fresh results open, if the voice coach is on.
+  useEffect(() => {
+    if (fresh && voice.on && improved) speak(`improved-${id}`, improved);
+    return () => stopSpeaking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   useEffect(() => {
     if (fresh && s) tap('success');
@@ -94,9 +105,10 @@ export default function SessionScreen() {
 
         {a.improved ? (
           <>
-            <SectionTitle>Say it better</SectionTitle>
+            <SectionTitle right={<VoiceToggle />}>Say it better</SectionTitle>
             <Card style={{ borderLeftWidth: 4, borderLeftColor: colors.good }}>
               <T size={15} style={{ lineHeight: 24 }}>{a.improved}</T>
+              {voice.on ? <ListenButton id={`improved-${id}`} text={a.improved} label="Hear it said naturally" /> : null}
             </Card>
           </>
         ) : null}
@@ -111,7 +123,7 @@ export default function SessionScreen() {
                   {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
                 </View>
                 {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike}>{g.quote}</T> : null}
-                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }}>{g.fix}</T></View>
+                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }}>{g.fix}</T>{voice.on ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} label="Hear the fix" compact /> : null}</View>
                 {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
               </Card>
             ))}

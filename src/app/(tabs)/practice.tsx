@@ -189,7 +189,7 @@ export default function Practice() {
                 <View style={styles.imessageIcon}><Ionicons name="chatbubble-ellipses" size={20} color={colors.white} /></View>
                 <View style={{ flex: 1 }}>
                   <T w="semibold" size={15}>Coach me over iMessage</T>
-                  <T size={12} color={colors.inkSoft}>Send a voice note to {prettyNumber()}</T>
+                  <T size={12} color={colors.inkSoft}>Voice note (iPhone) or text to {prettyNumber()}</T>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
               </Pressable>

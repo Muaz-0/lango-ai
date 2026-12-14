@@ -134,7 +134,29 @@ export async function synthesizeSpeech(text, voice = process.env.GROQ_TTS_VOICE 
     console.error('tts failed', r.status, (await r.text()).slice(0, 300));
     throw new SpeechError('Speech service is busy.', `groq_tts_${r.status}`);
   }
-  return Buffer.from(await r.arrayBuffer());
+  return fixWavHeader(Buffer.from(await r.arrayBuffer()));
+}
+
+/**
+ * Groq streams WAV with "unknown length" (0xFFFFFFFF) in the header.
+ * Some players, including iPhones and iMessage voice memos, want real sizes, so write them in.
+ */
+export function fixWavHeader(buf) {
+  if (buf.length < 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') return buf;
+  const out = Buffer.from(buf);
+  out.writeUInt32LE(out.length - 8, 4);
+  let pos = 12;
+  while (pos + 8 <= out.length) {
+    const id = out.toString('ascii', pos, pos + 4);
+    if (id === 'data') {
+      out.writeUInt32LE(out.length - (pos + 8), pos + 4);
+      break;
+    }
+    const size = out.readUInt32LE(pos + 4);
+    if (size === 0xffffffff) break;
+    pos += 8 + size + (size % 2);
+  }
+  return out;
 }
 
 /** Picks whole sentences that fit within max characters, so the voice note never stops mid-sentence. */

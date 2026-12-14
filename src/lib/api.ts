@@ -74,3 +74,8 @@ export async function transcribe(uri: string): Promise<{ text: string; segments:
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string) {
   return post<any>('/api/analyze', { transcript, context, segments, source }, 60000);
 }
+
+/** Spoken version of a sentence (WAV, base64) in the same voice the iMessage coach uses. */
+export async function speakRemote(text: string): Promise<{ audio: string; mimeType: string }> {
+  return post('/api/speak', { text }, 30000);
+}

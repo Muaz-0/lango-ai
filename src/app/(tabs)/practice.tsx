@@ -29,12 +29,12 @@ type Problem = { message: string; uri?: string; duration?: number; permission?: 
 
 export default function Practice() {
   const router = useRouter();
-  const { profile } = useStore();
+  const { profile, sessions } = useStore();
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [showSamples, setShowSamples] = useState(false);
+  const [showSamples, setShowSamples] = useState(() => sessions.length === 0);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
   const busy = useRef(false);

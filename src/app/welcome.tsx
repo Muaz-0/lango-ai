@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -25,6 +25,11 @@ export default function Welcome() {
   const start = async () => {
     await saveProfile({ name: name.trim().slice(0, 30), goal, createdAt: profile?.createdAt || Date.now() });
     router.replace('/practice');
+  };
+
+  const seeSample = async () => {
+    if (ok) await saveProfile({ name: name.trim().slice(0, 30), goal, createdAt: profile?.createdAt || Date.now() });
+    router.replace('/demo');
   };
 
   return (
@@ -78,6 +83,10 @@ export default function Welcome() {
           </View>
 
           <Button label="Start my first practice" icon="arrow-forward" onPress={start} disabled={!ok} style={{ marginTop: 28 }} />
+          <Pressable onPress={seeSample} style={({ pressed }) => [styles.sample, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel="See a sample analysis first">
+            <Ionicons name="play-circle" size={22} color={colors.brand} />
+            <T w="semibold" size={15} color={colors.brand}>Just looking? See a sample analysis</T>
+          </Pressable>
           <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
             No account needed. Your history stays on this device.
           </T>
@@ -92,5 +101,6 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -24, padding: 24 },
   point: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 14 },
   pointIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  sample: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.brandSoft, backgroundColor: colors.card },
   input: { height: 54, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.medium, color: colors.ink },
 });

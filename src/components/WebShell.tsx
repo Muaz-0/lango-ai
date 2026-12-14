@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
@@ -82,6 +83,10 @@ export function WebShell({ children }: { children: React.ReactNode }) {
           </View>
           <View style={{ flex: 1, gap: 10 }}>
             <T w="semibold" size={16} color={colors.white}>Try it right here, or scan to open on your phone.</T>
+            <Pressable onPress={() => { try { router.push('/demo'); } catch {} }} style={({ hovered }: any) => [styles.demo, hovered && { backgroundColor: '#FFE3EB' }]} accessibilityRole="button" accessibilityLabel="See a sample analysis now">
+              <Ionicons name="play-circle" size={18} color={colors.brand} />
+              <T w="semibold" size={14} color={colors.brand}>See a sample analysis now</T>
+            </Pressable>
             <T size={13} color="rgba(255,255,255,0.85)">No signup and nothing to install. On a phone, use Add to Home Screen to keep it like an app.</T>
             <Pressable onPress={() => Linking.openURL(ANDROID_URL)} style={({ hovered }: any) => [styles.android, hovered && { backgroundColor: '#fff' }]} accessibilityRole="link">
               <Ionicons name="logo-android" size={18} color={colors.brand} />
@@ -118,6 +123,7 @@ const styles = StyleSheet.create({
   dot: { width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   tryRow: { flexDirection: 'row', gap: 18, alignItems: 'center', marginTop: 34, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16 },
   qrBox: { backgroundColor: colors.white, borderRadius: 14, padding: 6 },
+  demo: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.white, paddingHorizontal: 14, height: 40, borderRadius: 12 },
   android: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, height: 38, borderRadius: 12 },
   imsg: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16 },
   imsgIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },

@@ -37,3 +37,16 @@ Submit closes **Sat 19 Dec, 23:59 PT**. Judging is 100 points:
 3. Show the score, grammar fix, fillers highlighted in the transcript, "Say it better". (20s)
 4. Dashboard: streak, today's mistakes, week chart. (10s)
 5. Text the Lango number from a phone, get the correction back. (10s)
+
+## Feedback received and shipped
+
+**Note from a judge (Merry Shipmas):** "The embedded preview and the phone frame both started blank, so I had to open it in a new tab and hunt for the 'Try a sample coach' entry. A visible loading state in the phone frame, and surfacing the sample option on the home screen, would get a first-time visitor to the magic moment faster."
+
+**What we changed:**
+1. The page now shows a Lango loading screen the instant it opens, before any code runs, and the phone frame shows the same loading screen instead of staying blank.
+2. The whole web app now ships as one bundle, so the phone frame no longer waits on a chain of screen downloads (the cause of the blank frame).
+3. Fonts no longer hold the screen. After a short wait the app appears and the brand font swaps in.
+4. One tap to the magic moment: a new link, /demo, opens a full sample analysis with no signup. It is on the welcome screen ("Just looking? See a sample analysis"), on the dashboard for new users, on the laptop page next to the QR code, and samples are open by default on the Record screen for first-time visitors.
+5. Embedded frames that block storage no longer stop the app from starting.
+
+Try it: https://lango-ai-alpha.vercel.app/demo

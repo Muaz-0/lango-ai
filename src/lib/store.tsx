@@ -22,7 +22,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
+    // Some embedded frames block storage. Start fresh instead of getting stuck.
+    let read: Promise<string | null>;
+    try {
+      read = AsyncStorage.getItem(KEY);
+    } catch {
+      read = Promise.resolve(null);
+    }
+    read
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
@@ -30,26 +37,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {})
       .finally(() => setReady(true));
+    const t = setTimeout(() => setReady(true), 2500);
+    return () => clearTimeout(t);
   }, []);
 
-  const persist = useCallback((next: Data) => {
-    setData(next);
-    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+  // Always build on the latest state, so two saves in a row (profile, then a session) never undo each other.
+  const update = useCallback((fn: (d: Data) => Data) => {
+    setData((prev) => {
+      const next = fn(prev);
+      try {
+        AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+      } catch {}
+      return next;
+    });
   }, []);
 
   const value = useMemo<Store>(
     () => ({
       ...data,
       ready,
-      saveProfile: async (p) => persist({ ...data, profile: p }),
-      addSession: async (s) => persist({ ...data, sessions: [s, ...data.sessions].slice(0, 300) }),
-      removeSession: async (id) => persist({ ...data, sessions: data.sessions.filter((s) => s.id !== id) }),
+      saveProfile: async (p) => update((d) => ({ ...d, profile: p })),
+      addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
+      removeSession: async (id) => update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })),
       resetAll: async () => {
-        await AsyncStorage.removeItem(KEY).catch(() => {});
+        try { await AsyncStorage.removeItem(KEY); } catch {}
         setData({ profile: null, sessions: [] });
       },
     }),
-    [data, ready, persist],
+    [data, ready, update],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

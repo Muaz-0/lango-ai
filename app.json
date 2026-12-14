@@ -42,7 +42,15 @@
       "description": "Speak smarter. Learn faster. Your personal AI English coach."
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false,
+            "default": false
+          }
+        }
+      ],
       "expo-status-bar",
       [
         "expo-audio",

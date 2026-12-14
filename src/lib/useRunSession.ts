@@ -12,12 +12,14 @@ export function useRunSession() {
   const [step, setStep] = useState<Step | null>(null);
 
   const run = useCallback(
-    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null }) => {
+    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null }, opts?: { replace?: boolean }) => {
       setStep('analyze');
       try {
         const session = await buildSession(input);
         await addSession(session);
-        router.push({ pathname: '/session/[id]', params: { id: session.id, fresh: '1' } });
+        const target = { pathname: '/session/[id]' as const, params: { id: session.id, fresh: '1' } };
+        if (opts?.replace) router.replace(target);
+        else router.push(target);
       } finally {
         setStep(null);
       }

@@ -53,6 +53,17 @@ export default function Home() {
           </LinearGradient>
         </Pressable>
 
+        {sessions.length === 0 ? (
+          <Pressable onPress={() => { tap(); router.push('/demo'); }} style={({ pressed }) => [styles.sampleCard, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel="See a sample analysis">
+            <View style={styles.sampleIcon}><Ionicons name="play" size={22} color={colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={16}>New here? See a sample analysis</T>
+              <T size={13} color={colors.inkSoft}>A real job interview answer, coached in seconds.</T>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
+          </Pressable>
+        ) : null}
+
         <SectionTitle>{"Today's Mistakes"}</SectionTitle>
         {rows.map((r) => (
           <Pressable
@@ -135,6 +146,8 @@ function Tile({ icon, color, bg, value, label, sub }: { icon: keyof typeof Ionic
 }
 
 const styles = StyleSheet.create({
+  sampleCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft },
+  sampleIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.card, paddingHorizontal: 12, height: 38, borderRadius: 19, ...shadow },
   hero: { marginTop: 18, borderRadius: radius.xl, padding: 22, flexDirection: 'row', alignItems: 'center' },
   pill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, marginTop: 12 },

@@ -6,7 +6,7 @@ import { waitUntil } from '@vercel/functions';
 import { cors, send, clean, env, fetchWithTimeout } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { textCoachPrompt } from './_lib/prompts.js';
-import { transcribeAudio, analyzeSpeech, countFillers } from './_lib/speech.js';
+import { transcribeAudio, analyzeSpeech, countFillers, synthesizeSpeech, speakable } from './_lib/speech.js';
 
 const LINQ = 'https://api.linqapp.com/api/partner/v3';
 const APP_URL = process.env.EXPO_PUBLIC_APP_URL || 'https://lango-ai-alpha.vercel.app';
@@ -31,6 +31,17 @@ async function reply(chatId, text) {
   const r = await linq(`/chats/${encodeURIComponent(chatId)}/messages`, 'POST', { message: { parts: [{ type: 'text', value: text }] } });
   if (!r.ok) console.error('linq send failed', r.status, (await r.text()).slice(0, 300));
   return r.ok;
+}
+
+/** Uploads audio to Linq and sends it as an iMessage voice memo bubble. */
+async function sendVoiceMemo(chatId, wav) {
+  const up = await linq('/attachments', 'POST', { filename: 'lango-say-it-like-this.wav', content_type: 'audio/wav', size_bytes: wav.length });
+  if (!up.ok) throw new Error(`attachment ${up.status} ${(await up.text()).slice(0, 200)}`);
+  const u = await up.json();
+  const put = await fetchWithTimeout(u.upload_url, { method: u.http_method || 'PUT', headers: u.required_headers || { 'Content-Type': 'audio/wav' }, body: wav }, 20000);
+  if (!put.ok) throw new Error(`upload ${put.status}`);
+  const r = await linq(`/chats/${encodeURIComponent(chatId)}/voicememo`, 'POST', { attachment_id: u.attachment_id });
+  if (!r.ok) throw new Error(`voicememo ${r.status} ${(await r.text()).slice(0, 200)}`);
 }
 
 async function rawBody(req) {
@@ -82,7 +93,7 @@ function voiceReport(a, transcript) {
 
   if (a.improved) {
     lines.push('');
-    lines.push('A more natural way to say it:');
+    lines.push('A more natural way to say it (listen to the voice note below):');
     lines.push(`"${a.improved.length > 420 ? `${a.improved.slice(0, 417).replace(/\s+\S*$/, '')}..."` : `${a.improved}"`}`);
   }
   if (a.nextStep) {
@@ -101,7 +112,7 @@ async function coachVoice(media) {
   const words = stt.text.split(/\s+/).filter(Boolean).length;
   if (words < 4) return 'I could not hear much in that one. Send a voice note of 15 to 60 seconds and talk like you normally would.';
   const a = await analyzeSpeech({ transcript: stt.text, context: 'casual', segments: stt.segments, source: 'voice' });
-  return voiceReport(a, stt.text);
+  return { text: voiceReport(a, stt.text), speak: speakable(a.improved) };
 }
 
 async function coachText(text) {
@@ -126,15 +137,26 @@ async function handle(evt) {
   await Promise.all([linq(`/chats/${c}/read`), linq(`/chats/${c}/typing`)]);
 
   let answer;
+  let speak = '';
   try {
-    if (audio) answer = await coachVoice(audio);
-    else if (text) answer = await coachText(text);
+    if (audio) {
+      const v = await coachVoice(audio);
+      if (typeof v === 'string') answer = v;
+      else ({ text: answer, speak } = v);
+    } else if (text) answer = await coachText(text);
     else answer = 'I can coach voice notes and text messages. Send me a voice note about your day and I will score your English.';
   } catch (e) {
     console.error('coach failed', e?.code || e?.message);
     answer = 'Sorry, I could not check that one right now. Please send it again in a minute.';
   }
+  // Make the spoken version first, so the text only promises a voice note when there is one.
+  const wav = speak ? await synthesizeSpeech(speak).catch((e) => { console.error('tts', e?.code || e?.message); return null; }) : null;
+  if (!wav) answer = answer.replace(' (listen to the voice note below):', ':');
   await reply(chatId, answer.slice(0, 1800));
+  if (wav) {
+    await linq(`/chats/${encodeURIComponent(chatId)}/typing`);
+    await sendVoiceMemo(chatId, wav).catch((e) => console.error('voice memo failed', e?.message));
+  }
 }
 
 export default async function handler(req, res) {

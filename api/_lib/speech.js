@@ -118,3 +118,34 @@ export function countFillers(text) {
     .filter((f) => f.count > 0)
     .sort((a, b) => b.count - a.count);
 }
+
+/**
+ * Turns text into spoken audio (WAV) with Orpheus on Groq.
+ * Used to send learners a voice note of the natural version so they can hear it.
+ */
+export async function synthesizeSpeech(text, voice = process.env.GROQ_TTS_VOICE || 'diana') {
+  if (!env('GROQ_API_KEY')) throw new SpeechError('Speech is not configured', 'no_key');
+  const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/speech', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: process.env.GROQ_TTS_MODEL || 'canopylabs/orpheus-v1-english', voice, input: text, response_format: 'wav' }),
+  }, 30000);
+  if (!r.ok) {
+    console.error('tts failed', r.status, (await r.text()).slice(0, 300));
+    throw new SpeechError('Speech service is busy.', `groq_tts_${r.status}`);
+  }
+  return Buffer.from(await r.arrayBuffer());
+}
+
+/** Picks whole sentences that fit within max characters, so the voice note never stops mid-sentence. */
+export function speakable(text, max = 240) {
+  const t = String(text || '').trim();
+  if (t.length <= max) return t;
+  const sentences = t.match(/[^.!?]+[.!?]+["')\]]*\s*/g) || [t];
+  let out = '';
+  for (const s of sentences) {
+    if ((out + s).trim().length > max) break;
+    out += s;
+  }
+  return out.trim() || t.slice(0, max).replace(/\s+\S*$/, '');
+}

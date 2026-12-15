@@ -1,7 +1,9 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform } from 'react-native';
 import { colors, fonts } from '@/lib/theme';
+import { useStore } from '@/lib/store';
+import { Loading } from '@/components/Loading';
 
 function icon(name: keyof typeof Ionicons.glyphMap) {
   function TabIcon({ color, size }: { color: any; size: number }) {
@@ -11,6 +13,10 @@ function icon(name: keyof typeof Ionicons.glyphMap) {
 }
 
 export default function TabsLayout() {
+  // A link straight to a tab (like /profile) from someone new: wait for saved data, then start at the welcome screen.
+  const { ready, profile } = useStore();
+  if (!ready) return <Loading />;
+  if (!profile) return <Redirect href="/welcome" />;
   return (
     <Tabs
       screenOptions={{

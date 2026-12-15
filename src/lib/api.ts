@@ -75,6 +75,11 @@ export async function analyzeRemote(transcript: string, context: ContextKey, seg
   return post<any>('/api/analyze', { transcript, context, segments, source }, 60000);
 }
 
+/** Sends a feedback message to the Lango team. */
+export async function sendFeedback(body: { kind: string; message: string; email: string; name: string; platform: string; version: string; sessions: number }) {
+  return post<{ ok: boolean }>('/api/feedback', body, 20000);
+}
+
 /** Flags AI feedback as wrong or inappropriate. */
 export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', feedback: string) {
   return post<{ ok: boolean }>('/api/report', { reason, feedback, platform: Platform.OS }, 15000);

@@ -99,12 +99,14 @@ Images are in `store/images`.
 | Do you provide a way for users to request that their data is deleted? | Yes (Profile, Erase my data; nothing is kept on our servers) |
 | **Audio: Voice or sound recordings** | Collected, not shared. Processed ephemerally: Yes. Optional (users can type instead). Purpose: App functionality |
 | **App activity: Other user-generated content** (typed text) | Collected, not shared. Processed ephemerally: Yes. Optional. Purpose: App functionality |
-| Name, email, location, contacts, IDs | Not collected (the first name stays on the device) |
+| **Personal info: Email address** | Collected only if the user adds it to a feedback message. Not shared. Optional. Purpose: Developer communications |
+| **App activity: Other user-generated content** (feedback messages) | Covered by the row above: also used for Developer communications |
+| Name, location, contacts, IDs | Not collected (the first name stays on the device; it is included only in feedback messages the user chooses to send) |
 
 ### Apple: App Privacy
 
 - Data Used to Track You: **None**
-- Data Linked to You: **None**
+- Data Linked to You: **Contact Info: Email Address**, only when someone adds it to a feedback message, for **App Functionality** (replying to them)
 - Data Not Linked to You: **User Content: Audio Data** and **User Content: Other User Content**, both for **App Functionality**
 
 ## Ratings and audience

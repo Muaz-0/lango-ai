@@ -1,0 +1,75 @@
+// Feedback from the app, emailed to the team. The address lives only in the FEEDBACK_EMAIL
+// setting on the server, never in the app or this public repo.
+import { cors, env, readBody, send } from './_lib/util.js';
+
+const KINDS = { idea: 'Idea', problem: 'Problem', praise: 'Praise' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const recent = new Map(); // ip -> timestamps, best effort per instance
+
+function limited(ip) {
+  const now = Date.now();
+  const list = (recent.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  list.push(now);
+  recent.set(ip, list);
+  return list.length > 5;
+}
+
+const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000B-\u001F]/g, '').trim().slice(0, n);
+
+export default async function handler(req, res) {
+  cors(res);
+  if (req.method === 'OPTIONS') return send(res, 200, {});
+  if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+
+  const b = (await readBody(req).catch(() => ({}))) || {};
+  const message = cut(b.message, 2000);
+  if (message.length < 3) return send(res, 400, { error: 'Please write a few words first.' });
+  const email = cut(b.email, 120);
+  const replyTo = EMAIL_RE.test(email) ? email : '';
+  const kind = KINDS[b.kind] || 'Feedback';
+  const name = cut(b.name, 30);
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (limited(ip)) return send(res, 429, { error: 'Thanks! You have sent a lot just now. Please try again in a few minutes.' });
+
+  const text = [
+    `${kind} from ${name || 'a Lango user'}`,
+    '',
+    message,
+    '',
+    '---',
+    `Reply to: ${replyTo || 'not given'}`,
+    `Device: ${cut(b.platform, 10) || '?'}, app version ${cut(b.version, 12) || '?'}, ${Number(b.sessions) || 0} sessions`,
+    `Sent: ${new Date().toISOString()}`,
+  ].join('\n');
+
+  const to = env('FEEDBACK_EMAIL');
+  const key = env('RESEND_API_KEY');
+  if (!to || !key) {
+    // Not set up yet: keep it in the server log so nothing is lost.
+    console.log('feedback (email not configured)', JSON.stringify({ kind, name, replyTo: Boolean(replyTo), message }));
+    return send(res, 200, { ok: true, emailed: false });
+  }
+
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: (process.env.FEEDBACK_FROM || '').trim() || 'Lango AI Feedback <onboarding@resend.dev>',
+        to: [to],
+        subject: `Lango feedback: ${kind}${name ? ` from ${name}` : ''}`,
+        text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      }),
+    });
+    if (!r.ok) {
+      console.error('feedback email failed', r.status, (await r.text()).slice(0, 300));
+      console.log('feedback (kept in log)', JSON.stringify({ kind, name, message }));
+      return send(res, 502, { error: 'Could not send it right now. Please try again in a minute.' });
+    }
+    return send(res, 200, { ok: true, emailed: true });
+  } catch (e) {
+    console.error('feedback email error', e?.message);
+    return send(res, 502, { error: 'Could not send it right now. Please try again in a minute.' });
+  }
+}

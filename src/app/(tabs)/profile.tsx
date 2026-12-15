@@ -115,6 +115,9 @@ export default function Profile() {
           }}
         />
 
+        <SectionTitle>Help us improve</SectionTitle>
+        <Row icon="chatbox-ellipses" color={colors.brand} bg={colors.brandSoft} title="Send feedback" sub="Ideas, problems or praise. We read every message." onPress={() => router.push('/feedback')} />
+
         <View style={{ alignItems: 'center', marginTop: 30, gap: 6 }}>
           <View style={{ backgroundColor: colors.brand, borderRadius: 14, padding: 8 }}><Logo size={30} /></View>
           <T w="semibold" size={14}>Lango AI</T>

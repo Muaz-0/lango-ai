@@ -41,6 +41,7 @@ export default function RootLayout() {
         <Stack.Screen name="demo" options={{ animation: 'fade' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
     </StoreProvider>
   );

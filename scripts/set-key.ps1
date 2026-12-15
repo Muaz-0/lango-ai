@@ -40,6 +40,16 @@ if ($Name -eq 'LINQ_API_TOKEN') {
   }
 }
 
+if ($Name -eq 'RESEND_API_KEY') {
+  if (-not $key.StartsWith('re_')) { Write-Host 'Resend keys start with re_. Copy the full key from resend.com/api-keys and run this again.' -ForegroundColor Red; exit 1 }
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://api.resend.com/domains' -Headers @{ Authorization = "Bearer $key" } | Out-Null
+    Write-Host 'Resend accepted this key.' -ForegroundColor Green
+  } catch {
+    Write-Host 'Saved. Claude will check this key with a test email.' -ForegroundColor Yellow
+  }
+}
+
 $lines = @()
 if (Test-Path $envFile) { $lines = @(Get-Content $envFile | Where-Object { $_ -notmatch "^\s*$Name\s*=" }) }
 $lines += "$Name=$key"

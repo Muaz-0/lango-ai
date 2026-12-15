@@ -7,7 +7,7 @@ import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 
-const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/dd266a3c-b508-4aaf-b97f-3ce518ba6023';
+const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/c6c0e880-ea44-4e34-8804-ff9c46c7ecfb';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: 'mic', text: 'Talk naturally, like in a real conversation' },

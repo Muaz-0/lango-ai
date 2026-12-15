@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Profile, Session } from './types';
 import { mistakeTotal } from './analysis';
@@ -37,6 +38,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {})
       .finally(() => setReady(true));
+    // Web only: a frame that blocks storage can leave the read hanging. On phones, always wait for the real data.
+    if (Platform.OS !== 'web') return;
     const t = setTimeout(() => setReady(true), 2500);
     return () => clearTimeout(t);
   }, []);

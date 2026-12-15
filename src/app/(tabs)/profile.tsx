@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
+import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
@@ -9,6 +10,7 @@ import { useStats, useStore } from '@/lib/store';
 import { colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { VoiceSettingRow } from '@/components/Voice';
+import { PRIVACY_URL } from '@/lib/consent';
 
 
 export default function Profile() {
@@ -98,6 +100,7 @@ export default function Profile() {
           </View>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: health === undefined ? colors.gold : coachOnline ? colors.good : colors.inkFaint }} />
         </View>
+        <Row icon="shield-checkmark" color={colors.vocab} bg={colors.vocabSoft} title="Privacy policy" sub="What Lango sends, and what it never keeps" onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
         <Row
           icon="trash"
           color={colors.grammar}
@@ -115,7 +118,7 @@ export default function Profile() {
         <View style={{ alignItems: 'center', marginTop: 30, gap: 6 }}>
           <View style={{ backgroundColor: colors.brand, borderRadius: 14, padding: 8 }}><Logo size={30} /></View>
           <T w="semibold" size={14}>Lango AI</T>
-          <T size={12} color={colors.inkFaint}>Speak smarter. Learn faster. Version 1.0</T>
+          <T size={12} color={colors.inkFaint}>Speak smarter. Learn faster. Version {Constants.expoConfig?.version || '1.0.0'}</T>
         </View>
       </ScrollView>
     </Screen>

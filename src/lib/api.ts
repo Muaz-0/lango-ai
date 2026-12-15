@@ -75,6 +75,11 @@ export async function analyzeRemote(transcript: string, context: ContextKey, seg
   return post<any>('/api/analyze', { transcript, context, segments, source }, 60000);
 }
 
+/** Flags AI feedback as wrong or inappropriate. */
+export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', feedback: string) {
+  return post<{ ok: boolean }>('/api/report', { reason, feedback, platform: Platform.OS }, 15000);
+}
+
 /** Spoken version of a sentence (WAV, base64) in the same voice the iMessage coach uses. */
 export async function speakRemote(text: string): Promise<{ audio: string; mimeType: string }> {
   return post('/api/speak', { text }, 30000);

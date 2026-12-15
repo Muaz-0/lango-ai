@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -13,6 +13,8 @@ import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
+import { ensureAiConsent } from '@/lib/consent';
+import { stopSpeaking } from '@/lib/voice';
 
 const MAX_SEC = 180;
 const MIN_SEC = 3;
@@ -29,7 +31,7 @@ type Problem = { message: string; uri?: string; duration?: number; permission?: 
 
 export default function Practice() {
   const router = useRouter();
-  const { profile, sessions } = useStore();
+  const { profile, sessions, saveProfile } = useStore();
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -38,6 +40,8 @@ export default function Practice() {
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
   const busy = useRef(false);
+  const recordingRef = useRef(false);
+  useEffect(() => { recordingRef.current = recording; }, [recording]);
 
   const recorder = useAudioRecorder(PRESET as any);
   const rs = useAudioRecorderState(recorder, 120);
@@ -46,7 +50,20 @@ export default function Practice() {
 
   useEffect(() => {
     if (!hasApi) return;
-    getHealth().then((h) => setVoiceReady(Boolean(h?.transcription)));
+    // Only switch the mic off when the server says voice is down, not when the check itself fails.
+    getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
+  }, []);
+
+  // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active' && recordingRef.current) {
+        stop(true);
+        setProblem({ message: 'Recording stopped because you left the app. Tap the mic to try again.' });
+      }
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -61,6 +78,8 @@ export default function Practice() {
     busy.current = true;
     setProblem(null);
     try {
+      if (!(await ensureAiConsent(profile, saveProfile))) return;
+      stopSpeaking();
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });

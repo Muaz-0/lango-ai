@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
 import { speak, stopSpeaking } from '@/lib/voice';
 import { mistakeTotal } from '@/lib/analysis';
 import { shareText, shareUrl } from '@/lib/share';
+import { reportFeedback } from '@/lib/api';
 import { colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 
@@ -210,8 +211,37 @@ export default function SessionScreen() {
 
         <Button label="Practice again" icon="mic" onPress={() => router.replace('/practice')} style={{ marginTop: 24 }} />
         <Button label="Share my score" icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
+        <ReportLink s={s} />
       </ScrollView>
     </Screen>
+  );
+}
+
+/** Lets people flag feedback that looks wrong or inappropriate. Only the AI's output is sent. */
+function ReportLink({ s }: { s: Session }) {
+  const [done, setDone] = useState(false);
+  const send = (reason: 'wrong' | 'offensive') => {
+    const a = s.analysis;
+    const feedback = JSON.stringify({ overall: a.overall, improved: a.improved, grammar: a.grammar.slice(0, 5).map((g) => g.fix), nextStep: a.nextStep });
+    setDone(true);
+    reportFeedback(reason, feedback).catch(() => {});
+  };
+  const ask = () => {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm('Report this feedback?\n\nTell us the coach got something wrong or said something inappropriate. We use reports to improve Lango.')) send('wrong');
+      return;
+    }
+    Alert.alert('Report this feedback', 'What is the problem?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'It is wrong', onPress: () => send('wrong') },
+      { text: 'It is inappropriate', onPress: () => send('offensive') },
+    ]);
+  };
+  return (
+    <Pressable onPress={done ? undefined : ask} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }}>
+      <Ionicons name={done ? 'checkmark-circle' : 'flag-outline'} size={15} color={colors.inkFaint} />
+      <T size={13} color={colors.inkFaint}>{done ? 'Thanks, we will look at this' : 'Report this feedback'}</T>
+    </Pressable>
   );
 }
 

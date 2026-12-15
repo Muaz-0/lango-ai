@@ -1,0 +1,29 @@
+import { Alert, Platform } from 'react-native';
+import type { Profile } from './types';
+
+export const PRIVACY_URL = 'https://lango-ai-alpha.vercel.app/privacy';
+
+const TITLE = 'Before Lango coaches you';
+const MESSAGE =
+  'To create your feedback, Lango sends your recording or text over a secure connection to Groq, the AI service that powers the coach. ' +
+  'Lango does not keep it on its servers, and your history stays on this device. You can read the full privacy policy in Profile.';
+
+/** Asks once for permission to send the person's voice or text to the AI service. Resolves true when allowed. */
+export async function ensureAiConsent(profile: Profile | null, saveProfile: (p: Profile) => Promise<void>): Promise<boolean> {
+  if (profile?.aiConsent) return true;
+  const ok = await ask();
+  if (ok && profile) await saveProfile({ ...profile, aiConsent: Date.now() });
+  return ok;
+}
+
+function ask(): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    return Promise.resolve(typeof window !== 'undefined' ? window.confirm(`${TITLE}\n\n${MESSAGE}`) : false);
+  }
+  return new Promise((resolve) =>
+    Alert.alert(TITLE, MESSAGE, [
+      { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'I agree', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
+}

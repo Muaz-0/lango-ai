@@ -8,11 +8,12 @@ import { countWords } from '@/lib/analysis';
 import { SAMPLES } from '@/lib/samples';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
+import { ensureAiConsent } from '@/lib/consent';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 export default function Write() {
   const params = useLocalSearchParams<{ context?: string }>();
-  const { profile } = useStore();
+  const { profile, saveProfile } = useStore();
   const initial = (CONTEXTS.some((c) => c.key === params.context) ? params.context : profile?.goal || 'casual') as ContextKey;
   const [context, setContext] = useState<ContextKey>(initial);
   const [text, setText] = useState('');
@@ -48,7 +49,9 @@ export default function Write() {
             label={words < 5 ? 'Write at least 5 words' : 'Check my English'}
             icon="sparkles"
             disabled={words < 5}
-            onPress={() => run({ transcript: text, context, source: 'text' })}
+            onPress={async () => {
+              if (await ensureAiConsent(profile, saveProfile)) run({ transcript: text, context, source: 'text' });
+            }}
             style={{ marginTop: 16 }}
           />
 

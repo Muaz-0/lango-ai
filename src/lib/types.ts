@@ -40,4 +40,6 @@ export type Profile = {
   createdAt: number;
   /** Read corrections aloud. On unless turned off. */
   voice?: boolean;
+  /** When the person agreed to send their voice and text to the AI service. */
+  aiConsent?: number;
 };

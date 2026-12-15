@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Logo, T } from '@/components/ui';
 import { useStore } from '@/lib/store';
+import { PRIVACY_URL } from '@/lib/consent';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
@@ -90,6 +91,9 @@ export default function Welcome() {
           <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
             No account needed. Your history stays on this device.
           </T>
+          <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link" hitSlop={8}>
+            <T w="semibold" size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6, textDecorationLine: 'underline' }}>Privacy policy</T>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

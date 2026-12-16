@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { langInText } from '@/lib/i18n';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
@@ -56,7 +57,7 @@ export default function Write() {
             {text ? <Pressable onPress={() => setText('')}><T w="semibold" size={12} color={colors.brand}>{t('Clear')}</T></Pressable> : null}
           </View>
           <Button
-            label={words < 5 ? t('Write at least 5 words') : t('Check my {language}', { language: t(targetName(target)) })}
+            label={words < 5 ? t('Write at least 5 words') : t('Check my {language}', { language: langInText(targetName(target)) })}
             icon="sparkles"
             disabled={words < 5}
             onPress={async () => {

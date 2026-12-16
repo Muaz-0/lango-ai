@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Profile, Session } from './types';
 import { mistakeTotal } from './analysis';
-import { deviceLang, setCurrentLang, type Lang } from './i18n';
+import { deviceLang, setCurrentLang, type Lang, isLang } from './i18n';
 
 const KEY = 'lango:v1';
 
@@ -39,7 +39,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        setData({ profile: parsed.profile ?? null, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [], lang: parsed.lang === 'ar' || parsed.lang === 'en' ? parsed.lang : null });
+        setData({ profile: parsed.profile ?? null, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [], lang: isLang(parsed.lang) ? parsed.lang : null });
       })
       .catch(() => {})
       .finally(() => setReady(true));

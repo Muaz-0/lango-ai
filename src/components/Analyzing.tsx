@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import { langInText, tr } from '@/lib/i18n';
 import { targetName, type Target } from '@/lib/target';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
-import { tr } from '@/lib/i18n';
 
 export type Step = 'upload' | 'transcribe' | 'analyze';
 const STEPS: { key: Step; label: string }[] = [
@@ -29,7 +29,7 @@ export function Analyzing({ step, textOnly, target = 'en' }: { step: Step; textO
       <Animated.View style={[styles.logo, { transform: [{ scale }] }]}>
         <Logo size={64} />
       </Animated.View>
-      <T w="bold" size={21} style={{ marginTop: 28 }}>{tr('Analyzing your {language}...', { language: tr(targetName(target)) })}</T>
+      <T w="bold" size={21} style={{ marginTop: 28 }}>{tr('Analyzing your {language}...', { language: langInText(targetName(target)) })}</T>
       <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('This usually takes a few seconds')}</T>
       <View style={{ marginTop: 28, gap: 14, alignSelf: 'stretch', paddingHorizontal: 40 }}>
         {steps.map((s, i) => {
@@ -38,7 +38,7 @@ export function Analyzing({ step, textOnly, target = 'en' }: { step: Step; textO
           return (
             <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Ionicons name={done ? 'checkmark-circle' : active ? 'ellipse' : 'ellipse-outline'} size={22} color={done ? colors.good : active ? colors.brand : colors.line} />
-              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{s.key === 'analyze' ? tr('Coaching your {language}', { language: tr(targetName(target)) }) : tr(s.label)}</T>
+              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{s.key === 'analyze' ? tr('Coaching your {language}', { language: langInText(targetName(target)) }) : tr(s.label)}</T>
             </View>
           );
         })}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +15,6 @@ import { reportFeedback } from '@/lib/api';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
-import { dirIcon, isRTL, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
 
 const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
 
@@ -73,7 +73,7 @@ export default function SessionScreen() {
     const url = shareUrl();
     await shareText(
       t('I scored {score}/10 on my {language} speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}', {
-        language: t(targetName(target)),
+        language: langInText(targetName(target)),
         score: a.overall.toFixed(1),
         level: a.level ? t(' (level {level})', { level: a.level }) : '',
         f: m.fillers,
@@ -101,7 +101,7 @@ export default function SessionScreen() {
               {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
             </T>
             <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>
-              {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target === 'fr' ? `${t('French')} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
+              {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
             </T>
             <T size={12} color="rgba(255,255,255,0.75)">{fmtDate(s.createdAt)}</T>
           </View>
@@ -292,10 +292,10 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
 }
 
 function Transcript({ s }: { s: Session }) {
-  if (s.target === 'fr') {
+  if (s.target === 'fr' || s.target === 'es') {
     return (
       <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
-        {fillerSpans(s.transcript, 'fr').map((p, i) =>
+        {fillerSpans(s.transcript, s.target).map((p, i) =>
           p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: fonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
         )}
       </Text>

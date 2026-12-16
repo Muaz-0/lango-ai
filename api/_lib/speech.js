@@ -1,7 +1,7 @@
 // Speech to text and coaching, shared by the app endpoints and the iMessage coach.
 import { clean, env, fetchWithTimeout } from './util.js';
 import { chatJSON } from './llm.js';
-import { analysisPrompt, arabicAnalysisPrompt, frenchAnalysisPrompt } from './prompts.js';
+import { analysisPrompt, arabicAnalysisPrompt, romanceAnalysisPrompt } from './prompts.js';
 
 const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/aac': 'm4a', 'audio/x-caf': 'caf' };
 
@@ -17,6 +17,7 @@ const PRIMERS = {
   en: 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.',
   ar: 'اممم، يعني، آآ... طيب، يعني، خليني أفكر... ممم، إيه.',
   fr: 'Euh, bon, alors... ben, tu vois, genre, euh... Hmm, du coup, voilà.',
+  es: 'Eh, bueno, este... o sea, pues, ¿sabes?, ehh... Mmm, tipo, vale.',
 };
 
 /** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
@@ -89,14 +90,14 @@ function normalize(j) {
 
 /** Runs the coaching model over a transcript and returns the cleaned analysis. */
 export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en', target = 'en', variety = 'msa' }) {
-  const explain = lang === 'ar' ? 'ar' : 'en';
+  const explain = ['ar', 'fr', 'es'].includes(lang) ? lang : 'en';
   const prompt = target === 'ar'
     ? arabicAnalysisPrompt({ transcript, context, segments, source, lang: explain, variety })
-    : target === 'fr'
-      ? frenchAnalysisPrompt({ transcript, context, segments, source, lang: explain })
+    : target === 'fr' || target === 'es'
+      ? romanceAnalysisPrompt({ transcript, context, segments, source, lang: explain, target })
       : analysisPrompt({ transcript, context, segments, source, lang: explain });
   // Grammar in a language the learner is still building needs more careful thinking; it costs a few seconds.
-  const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : target === 'fr' ? process.env.FR_EFFORT || 'medium' : null;
+  const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : target === 'fr' || target === 'es' ? process.env.FR_EFFORT || 'medium' : null;
   const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2400 } : undefined);
   const result = normalize(json);
   // Extra help for learners: what the better version means, and for Arabic how it sounds in Latin letters.

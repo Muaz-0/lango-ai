@@ -1,4 +1,4 @@
-// Checks the Arabic translation: every English text the app shows has an Arabic version,
+// Checks the translations: every English text the app shows has an Arabic, French and Spanish version,
 // placeholders match, and no long dashes slip in. Run: node scripts/check-i18n.cjs
 const fs = require('fs');
 const path = require('path');
@@ -72,7 +72,8 @@ for (const f of ['analyze.js', 'transcribe.js', 'speak.js', 'feedback.js']) {
   while ((m = re.exec(code))) if (m[1] !== 'Use POST') note(m[1], `api/${f}`);
 }
 
-const IGNORE = new Set(['Lango AI', 'SMTWTFS']);
+// Language names written in their own language, shown as they are.
+const IGNORE = new Set(['Lango AI', 'SMTWTFS', 'Français', 'Español']);
 const problems = [];
 for (const [s, where] of used) {
   if (IGNORE.has(s)) continue;
@@ -86,9 +87,27 @@ for (const [en, ar] of Object.entries(dict)) {
   if (!ar.trim()) problems.push(`Empty Arabic for "${en}"`);
 }
 
+// French and Spanish: every text the Arabic dictionary has, with the same placeholders.
+for (const [file, name, marker] of [['i18n-fr.ts', 'French', 'export const FR'], ['i18n-es.ts', 'Spanish', 'export const ES']]) {
+  const code = fs.readFileSync(path.join(src, 'lib', file), 'utf8');
+  const other = {};
+  const re = new RegExp(pair.source, 'g');
+  const part = code.slice(code.indexOf(marker));
+  while ((m = re.exec(part))) other[m[2].replace(/\\(['"])/g, '$1')] = m[4].replace(/\\(['"])/g, '$1');
+  for (const [s] of used) if (!IGNORE.has(s) && !(s in other)) problems.push(`Missing ${name} for "${s}"`);
+  for (const [en, tx] of Object.entries(other)) {
+    const want = (en.match(/\{\w+\}/g) || []).sort().join();
+    const got = (tx.match(/\{\w+\}/g) || []).sort().join();
+    if (want !== got) problems.push(`Placeholders differ in ${name} for "${en}": ${got || 'none'}`);
+    if (/[\u2013\u2014]/.test(tx)) problems.push(`Long dash in ${name} for "${en}"`);
+    if (!tx.trim()) problems.push(`Empty ${name} for "${en}"`);
+  }
+  console.log(`${Object.keys(other).length} ${name} entries.`);
+}
+
 console.log(`${Object.keys(dict).length} Arabic entries, ${used.size} texts used in the app.`);
 if (problems.length) {
   console.log(problems.join('\n'));
   process.exit(1);
 }
-console.log('Every text has an Arabic version.');
+console.log('Every text has an Arabic, French and Spanish version.');

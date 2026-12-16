@@ -115,17 +115,61 @@ export const PROMPTS_FR: Record<ContextKey, { text: string; en: string }[]> = {
   ],
 };
 
+/** Spanish learner answers with the mistakes English speakers often make. */
+export const SAMPLES_ES: { title: string; context: ContextKey; text: string }[] = [
+  {
+    title: 'Job interview answer',
+    context: 'professional',
+    text: 'Hola, me llamo John. Eh, soy 28 años y trabajo como desarrollador desde tres años. En mi último trabajo, fui responsable por el backend. Estoy muy excitado de trabajar con su equipo, este, porque yo gusto los nuevos desafíos.',
+  },
+  {
+    title: 'Weekend catch up',
+    context: 'casual',
+    text: 'Bueno, el fin de semana pasado, fui a la playa con mis amigos. El tiempo era más mejor que pensábamos. O sea, comimos helados y jugamos voleibol. Estaba muy cansado pero valió la pena, ¿sabes?',
+  },
+  {
+    title: 'Startup pitch',
+    context: 'presentation',
+    text: 'Hola a todos. Hoy quiero hablar de nuestra aplicación. Mucha gente aprende español pero tienen miedo de hablar. Nuestra aplicación escucha a ti y da correcciones. Eh, tenemos diez usuarios y practican cada día.',
+  },
+];
+
+/** Speaking ideas in simple Spanish, with their meaning for learners who read the app in English. */
+export const PROMPTS_ES: Record<ContextKey, { text: string; en: string }[]> = {
+  casual: [
+    { text: 'Háblame del mejor viaje que has hecho.', en: 'Tell me about the best trip you have taken.' },
+    { text: '¿Qué hiciste el fin de semana pasado?', en: 'What did you do last weekend?' },
+    { text: 'Describe tu comida favorita y cómo se prepara.', en: 'Describe your favorite food and how it is made.' },
+  ],
+  professional: [
+    { text: 'Preséntate como si estuvieras en una entrevista de trabajo.', en: 'Introduce yourself as if you were in a job interview.' },
+    { text: 'Explica un problema que resolviste en el trabajo hace poco.', en: 'Explain a problem you solved at work recently.' },
+    { text: 'Da una breve actualización de un proyecto en el que trabajas.', en: 'Give a short update on a project you are working on.' },
+  ],
+  academic: [
+    { text: 'Explícale a un compañero un tema que estudiaste hace poco.', en: 'Explain a topic you studied recently to a classmate.' },
+    { text: '¿Estás a favor o en contra de los deberes en la escuela? ¿Por qué?', en: 'Are you for or against homework in schools? Why?' },
+    { text: 'Resume un libro o un artículo que leíste.', en: 'Summarize a book or article you read.' },
+  ],
+  presentation: [
+    { text: 'Presenta el producto de tus sueños en un minuto.', en: 'Pitch your dream product in one minute.' },
+    { text: 'Presenta tu ciudad natal a unos turistas.', en: 'Present your hometown to tourists.' },
+    { text: 'Haz un brindis corto en la boda de un amigo.', en: "Give a short toast at a friend's wedding." },
+  ],
+};
+
 type Sample = { title: string; context: ContextKey; text: string; variety?: Variety };
 
 /** Samples for the language being practiced. */
 export function samplesFor(target: Target): Sample[] {
-  return target === 'ar' ? SAMPLES_AR : target === 'fr' ? SAMPLES_FR : SAMPLES;
+  return target === 'ar' ? SAMPLES_AR : target === 'fr' ? SAMPLES_FR : target === 'es' ? SAMPLES_ES : SAMPLES;
 }
 
 /** Speaking ideas for the language being practiced, with an English meaning for other languages. */
 export function ideasFor(target: Target, context: ContextKey): { text: string; en: string }[] {
   if (target === 'ar') return PROMPTS_AR[context];
   if (target === 'fr') return PROMPTS_FR[context];
+  if (target === 'es') return PROMPTS_ES[context];
   return PROMPTS[context].map((text) => ({ text, en: '' }));
 }
 
@@ -134,4 +178,5 @@ export const WRITE_EXAMPLE: Record<Target, string> = {
   en: 'For example: Yesterday I go to the office and we discuss about the new project...',
   ar: 'مثلاً: أمس أنا ذهبت إلى المكتب ونحن تكلمنا عن المشروع الجديد...',
   fr: 'Par exemple : Hier je vais au bureau et nous discutons sur le nouveau projet...',
+  es: 'Por ejemplo: Ayer yo voy a la oficina y nosotros discutimos sobre el nuevo proyecto...',
 };

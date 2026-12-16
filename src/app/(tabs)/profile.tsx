@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +14,6 @@ import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { targetName } from '@/lib/target';
 import { useT } from '@/lib/useT';
-import { dirIcon, hasArabic, ltr, startSpace } from '@/lib/i18n';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { VoiceSettingRow } from '@/components/Voice';
 import { PRIVACY_URL } from '@/lib/consent';
@@ -42,7 +42,7 @@ export default function Profile() {
 
   const invite = async () => {
     const url = shareUrl();
-    await shareText(t('I am practicing my spoken {language} with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}', { language: t(targetName(target)), url: url ? ` ${url}` : '' }));
+    await shareText(t('I am practicing my spoken {language} with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}', { language: langInText(targetName(target)), url: url ? ` ${url}` : '' }));
   };
 
 

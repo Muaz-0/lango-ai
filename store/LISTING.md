@@ -53,12 +53,13 @@ Images are in `store/images`.
 > TRACK YOUR PROGRESS
 > Daily streaks, your average score, and the mistakes you repeat most, so you know exactly what to work on.
 >
-> PRACTICE ARABIC OR FRENCH TOO
+> PRACTICE ARABIC, FRENCH OR SPANISH TOO
 > Learning Arabic? Switch the practice language to Arabic and pick Fusha (Modern Standard Arabic) or a spoken dialect: Egyptian, Levantine or Gulf. Lango corrects your Arabic in Arabic script with vowel marks, shows how to pronounce it in Latin letters, tells you what it means, and reads it aloud with a native Arabic voice.
 > Learning French? Pick French and Lango catches the mistakes learners really make, like "je suis 28 ans" or "j'ai allé", explains each fix, translates the better version, and reads it aloud with your phone's French voice.
+> Learning Spanish? Pick Spanish and Lango catches mistakes like "soy 28 años", "yo gusto" or "estoy excitado", accepts both Spain and Latin American Spanish, and reads the better version aloud.
 >
-> IN ENGLISH OR ARABIC
-> Use the app in English or Arabic. In Arabic, the whole app reads right to left and the coach explains your mistakes in Arabic.
+> IN YOUR LANGUAGE
+> Use the app in English, Arabic, French or Spanish, and the coach explains your mistakes in that language. In Arabic, the whole app reads right to left.
 >
 > PRIVATE BY DESIGN
 > No account and no ads. Your history stays on your phone. Recordings are used only to create your feedback and are not kept on our servers.
@@ -94,8 +95,8 @@ Images are in `store/images`.
 > To test voice: open the Record tab, tap the mic, agree to the AI data prompt, and speak for about 10 seconds. The result opens automatically and the improved answer is read aloud (switch "Voice on/off" on the result screen).
 > The app sends the recording or typed text to our AI service (Groq) only after the user agrees. Nothing is stored on our servers. History stays on the device and can be erased in Profile.
 > The optional "Coach me over iMessage" card opens Messages with our coaching number; the app itself does not read messages.
-> The app can be switched to Arabic in Profile > App language (or on the first screen). In Arabic the layout is right to left and the coach explains in Arabic.
-> The language being practiced (English, Arabic or French) is chosen on the first screen, on Practice, or in Profile > Language to practice.
+> The app language (English, Arabic, French or Spanish) can be changed in Profile > App language or on the first screen. In Arabic the layout is right to left.
+> The language being practiced (English, Arabic, French or Spanish) is chosen on the first screen, on Practice, or in Profile > Language to practice.
 
 ## Arabic listing (العربية)
 
@@ -149,12 +150,12 @@ The app now works fully in Arabic, so add an Arabic version of the store page to
 > تابع تقدّمك
 > أيام متتالية، ومتوسط نتيجتك، والأخطاء التي تكررها أكثر، لتعرف بالضبط ما الذي تعمل عليه.
 >
-> تدرّب على العربية أو الفرنسية أيضاً
+> تدرّب على العربية أو الفرنسية أو الإسبانية أيضاً
 > تتعلّم العربية؟ اختر العربية كلغة للتدريب، ثم اختر الفصحى أو لهجة محكية: المصرية أو الشامية أو الخليجية. يصحّح Lango كلامك بالعربية مع التشكيل، ويقرأ لك الصياغة الأفضل بصوت عربي.
-> وتتعلّم الفرنسية؟ اختر الفرنسية، وسيصحّح Lango أخطاءك ويشرحها لك بالعربية، ويترجم الصياغة الأفضل ويقرأها بصوت فرنسي.
+> وتتعلّم الفرنسية أو الإسبانية؟ اختر اللغة، وسيصحّح Lango أخطاءك ويشرحها لك بالعربية، ويترجم الصياغة الأفضل ويقرأها لك.
 >
-> بالعربية أو بالإنجليزية
-> استخدم التطبيق بالعربية أو بالإنجليزية. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار، ويشرح المدرّب أخطاءك بالعربية.
+> بلغتك
+> استخدم التطبيق بالعربية أو الإنجليزية أو الفرنسية أو الإسبانية، ويشرح لك المدرّب أخطاءك بهذه اللغة. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار.
 >
 > خصوصيتك أولاً
 > بدون حساب وبدون إعلانات. يبقى سجلّك على هاتفك. تُستخدم التسجيلات فقط لإعداد ملاحظاتك، ولا نحتفظ بها على خوادمنا.

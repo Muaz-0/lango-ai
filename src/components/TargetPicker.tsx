@@ -9,7 +9,7 @@ export function TargetPicker({ target, variety, onChange, light = false }: { tar
   const { t } = useT();
   return (
     <View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {TARGETS.map((o) => {
           const on = target === o.key;
           return (
@@ -44,6 +44,6 @@ export function TargetPicker({ target, variety, onChange, light = false }: { tar
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 11, paddingHorizontal: 11 },
+  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 11, paddingHorizontal: 11 },
   tileOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
 });

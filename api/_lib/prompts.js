@@ -5,6 +5,18 @@ export const CONTEXTS = {
   presentation: 'a presentation or pitch. Expect confident, structured, concise delivery with few fillers.',
 };
 
+/** Languages the coach can explain in (the app language). */
+export const LANG_NAMES = { en: 'English', ar: 'Arabic', fr: 'French', es: 'Spanish' };
+const INFORMAL = { ar: 'addressed to the learner as "you" (أنت)', fr: 'addressed to the learner informally as "tu"', es: 'addressed to the learner informally as "tú"' };
+
+/** For learners who read the app in French or Spanish. What they should say stays in English. */
+const otherNote = (L, lang) => `
+Language of your feedback: the learner reads the app in ${L}.
+- Write "summary", "issue", "explanation", "tip", every item in "strengths", and "nextStep" in clear, simple ${L}, ${INFORMAL[lang]}.
+- Keep "quote", "fix", "better", "word" and "improved" in English, exactly as English the learner should say.
+- When you mention an English word or phrase inside ${L} text, keep it in English inside single quotes.
+- Never use the long dash character in either language.`;
+
 // Learners who use the app in Arabic get explanations in Arabic. What they should say stays in English.
 const ARABIC_NOTE = `
 Language of your feedback: the learner reads the app in Arabic.
@@ -30,12 +42,13 @@ Rules:
 - Never use the long dash character. Use commas or periods instead.
 - Keep each field short: issue under 12 words, explanation under 20 words.
 - If there is nothing to flag in a category, return an empty array. Never invent mistakes.
-- Do not count filler words (um, uh, like, you know). The app counts those itself.${lang === 'ar' ? ARABIC_NOTE : ''}`;
+- Do not count filler words (um, uh, like, you know). The app counts those itself.${lang === 'ar' ? ARABIC_NOTE : LANG_NAMES[lang] && lang !== 'en' ? otherNote(LANG_NAMES[lang], lang) : ''}`;
 
   // In Arabic mode every explanation field says so right where the model writes it.
-  const ar = lang === 'ar';
-  const A = ar ? ' (write this in Arabic)' : '';
-  const E = ar ? ' (English)' : '';
+  // When explaining in another language, every explanation field says so right where the model writes it.
+  const other = lang !== 'en' && LANG_NAMES[lang];
+  const A = other ? ` (write this in ${LANG_NAMES[lang]})` : '';
+  const E = other ? ' (English)' : '';
   const user = `Context: ${ctx}
 Input type: ${source === 'text' ? 'typed text (skip pronunciation entirely, return [])' : 'speech transcribed by Whisper'}
 
@@ -57,7 +70,7 @@ Return JSON with exactly these keys:
   "nextStep": "one concrete drill for tomorrow${A}",
   "improved": "their main message rewritten as a natural, fluent version for this context${E}"
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${ar ? '\nReminder: summary, issue, explanation, tip, strengths and nextStep are in Arabic. quote, fix, better, word and improved stay in English.' : ''}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
 
   return [
     { role: 'system', content: system },
@@ -108,7 +121,7 @@ const AR_CONTEXTS = {
 export function arabicAnalysisPrompt({ transcript, context, segments, source, lang = 'en', variety = 'msa' }) {
   const v = VARIETIES[variety] || VARIETIES.msa;
   const ctx = AR_CONTEXTS[context] || AR_CONTEXTS.casual;
-  const L = lang === 'ar' ? 'Arabic' : 'English';
+  const L = LANG_NAMES[lang] || 'English';
   const lowConf = (segments || [])
     .filter((s) => typeof s.confidence === 'number' && s.confidence < 0.6)
     .slice(0, 8)
@@ -151,7 +164,7 @@ Return JSON with exactly these keys:
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
   "improved": "their main message rewritten as natural, fluent ${v.name} for this context (Arabic script)",
   "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
-  "meaning": "a faithful translation of the improved version into English, sentence by sentence"`}
+  "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
 Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
 
@@ -161,10 +174,34 @@ Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
   ];
 }
 
-// Coaching for people learning French by speaking.
-export function frenchAnalysisPrompt({ transcript, context, segments, source, lang = 'en' }) {
+// Coaching for people learning French or Spanish by speaking.
+const ROMANCE = {
+  fr: {
+    name: 'French',
+    rules: `Coach toward natural, correct everyday French as spoken in France.
+- Spoken French is not written French. Do NOT flag normal spoken forms: dropping "ne" in negatives (je sais pas), "on" for "nous", "ça", "y a", "t'as", sentence fragments, or missing punctuation.
+- Do flag real mistakes: noun gender and article agreement, adjective agreement, verb conjugation and tense, the wrong auxiliary in the passé composé (j'ai allé instead of je suis allé), missing elision (je aime, que on), prepositions (à, de, en, pour, chez), partitives (du, de la, des), pronoun placement, "être" for age, double comparatives (plus meilleur), and English calques or false friends (je suis excité, responsable pour, beaucoup des gens).
+- Whisper wrote the transcript and cannot hear spelling. Never flag spelling, accents, or words that sound the same (a and à, et and est, ces and ses, -er and -é endings).`,
+    fillers: 'euh, ben, genre, tu vois, du coup, um',
+    pron: 'the French r, u versus ou, or a nasal vowel',
+  },
+  es: {
+    name: 'Spanish',
+    rules: `Coach toward natural, correct everyday Spanish. Accept both Spain and Latin American Spanish.
+- Spoken Spanish is not written Spanish. Do NOT flag dropped subject pronouns, regional choices (vosotros or ustedes, voseo, coger or agarrar, ordenador or computadora, coche or carro), seseo, sentence fragments, or missing punctuation.
+- Do flag real mistakes: ser versus estar, noun gender and article agreement, adjective agreement, verb conjugation, preterite versus imperfect, the subjunctive after querer que, esperar que, para que, por versus para, gustar-type verbs (yo gusto instead of me gusta), "ser" for age (soy 28 instead of tengo 28 años), the personal "a", missing or extra articles, and English calques or false friends (estoy excitado, aplicar para un trabajo, realizar for darse cuenta, embarazada, soy aburrido for estoy aburrido).
+- Whisper wrote the transcript and cannot hear spelling. Never flag spelling, accents, b and v, ll and y, or words that sound the same (a and ha, hecho and echo).`,
+    fillers: 'eh, este, o sea, pues, bueno, tipo, en plan, ¿sabes?, um',
+    pron: 'the rolled rr, the tapped r, the j sound, or pure vowels',
+  },
+};
+
+export function romanceAnalysisPrompt({ transcript, context, segments, source, lang = 'en', target = 'fr' }) {
+  const T = ROMANCE[target] || ROMANCE.fr;
   const ctx = AR_CONTEXTS[context] || AR_CONTEXTS.casual;
-  const L = lang === 'ar' ? 'Arabic' : 'English';
+  const L = LANG_NAMES[lang] || 'English';
+  // No translation is needed when the learner reads the app in the language they practice.
+  const sameLang = lang === target;
   const lowConf = (segments || [])
     .filter((s) => typeof s.confidence === 'number' && s.confidence < 0.6)
     .slice(0, 8)
@@ -172,20 +209,17 @@ export function frenchAnalysisPrompt({ transcript, context, segments, source, la
     .join('\n');
   const timed = (segments || []).slice(0, 80).map((s) => `[${s.start}s] ${s.text}`).join('\n');
 
-  const system = `You are Lango, a warm, sharp French speaking coach for people learning French as a foreign language.
+  const system = `You are Lango, a warm, sharp ${T.name} speaking coach for people learning ${T.name} as a foreign language.
 You analyze a transcript of the learner's own speech and return ONLY a JSON object.
-Coach toward natural, correct everyday French as spoken in France.
-- Spoken French is not written French. Do NOT flag normal spoken forms: dropping "ne" in negatives (je sais pas), "on" for "nous", "ça", "y a", "t'as", sentence fragments, or missing punctuation.
-- Do flag real mistakes: noun gender and article agreement, adjective agreement, verb conjugation and tense, the wrong auxiliary in the passé composé (j'ai allé instead of je suis allé), missing elision (je aime, que on), prepositions (à, de, en, pour, chez), partitives (du, de la, des), pronoun placement, "être" for age, double comparatives (plus meilleur), and English calques or false friends (je suis excité, responsable pour, beaucoup des gens).
-- Whisper wrote the transcript and cannot hear spelling. Never flag spelling, accents, or words that sound the same (a and à, et and est, ces and ses, -er and -é endings).
+${T.rules}
 - Be specific and kind. Every correction must quote the learner's exact words.
-- The learner reads explanations in ${L}. Write "summary", "issue", "explanation", "tip", every item in "strengths", "nextStep" and "meaning" in simple ${L}. When you mention a French word inside ${L} text, keep it in French inside single quotes.
-- Keep "quote", "fix", "better", "word" and "improved" in French, with correct accents.
+- The learner reads explanations in ${L}. Write "summary", "issue", "explanation", "tip", every item in "strengths"${sameLang ? '' : ', "meaning"'} and "nextStep" in simple ${L}${INFORMAL[lang] ? `, ${INFORMAL[lang]}` : ''}. When you mention a ${T.name} word inside ${L} text, keep it in ${T.name} inside single quotes.
+- Keep "quote", "fix", "better", "word" and "improved" in ${T.name}, with correct accents.
 - "vocabulary" is only for word choices that are correct but could sound more natural. Never repeat a grammar item there, and never comment on spelling or hyphens.
 - Never use the long dash character. Use commas or periods instead.
 - Keep each field short: issue under 12 words, explanation under 20 words.
 - If there is nothing to flag in a category, return an empty array. Never invent mistakes.
-- Do not count filler words or hesitations (euh, ben, genre, tu vois, du coup, um). The app counts those itself.`;
+- Do not count filler words or hesitations (${T.fillers}). The app counts those itself.`;
 
   const user = `Context: ${ctx}
 Input type: ${source === 'text' ? 'typed text (skip pronunciation entirely, return [])' : 'speech transcribed by Whisper'}
@@ -201,13 +235,13 @@ Return JSON with exactly these keys:
   "overall": 0-10 (one decimal),
   "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
   "summary": "two short sentences about how they did, addressed to them as 'you' (${L})",
-  "grammar": [ { "quote": "exact words (French)", "issue": "what is wrong (${L})", "fix": "corrected version (French)", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
-  "vocabulary": [ { "quote": "exact words (French)", "better": "more natural or precise option (French)", "explanation": "why (${L})", "time": seconds or null } ],
-  "pronunciation": [ { "word": "a French word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example the French r, u versus ou, or a nasal vowel (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
+  "grammar": [ { "quote": "exact words (${T.name})", "issue": "what is wrong (${L})", "fix": "corrected version (${T.name})", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
+  "vocabulary": [ { "quote": "exact words (${T.name})", "better": "more natural or precise option (${T.name})", "explanation": "why (${L})", "time": seconds or null } ],
+  "pronunciation": [ { "word": "a ${T.name} word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ${T.pron} (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
-  "improved": "their main message rewritten as natural, fluent French for this context",
-  "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"
+  "improved": "their main message rewritten as natural, fluent ${T.name} for this context"${sameLang ? '' : `,
+  "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
 Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
 

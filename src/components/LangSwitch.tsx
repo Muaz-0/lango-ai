@@ -7,9 +7,11 @@ import type { Lang } from '@/lib/i18n';
 const OPTIONS: { key: Lang; label: string }[] = [
   { key: 'en', label: 'English' },
   { key: 'ar', label: 'العربية' },
+  { key: 'fr', label: 'Français' },
+  { key: 'es', label: 'Español' },
 ];
 
-/** English or Arabic. Each option is written in its own language so anyone can find theirs. */
+/** The app language. Each option is written in its own language so anyone can find theirs. */
 export function LangSwitch({ light = false }: { light?: boolean }) {
   const { lang, setLang, t } = useT();
   return (
@@ -37,7 +39,7 @@ export function LangSwitch({ light = false }: { light?: boolean }) {
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', backgroundColor: colors.cardMuted, borderRadius: 12, padding: 3, gap: 2 },
   wrapLight: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  opt: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 9, minWidth: 72, alignItems: 'center' },
+  opt: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 9, minWidth: 62, alignItems: 'center' },
   on: { backgroundColor: colors.brand },
   onLight: { backgroundColor: colors.white },
 });

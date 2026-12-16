@@ -38,8 +38,8 @@ async function audioUri(text: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* French is read by the phone's own speech engine (or the browser's): */
-/* the AI voice service has no French voice.                           */
+/* French and Spanish are read by the phone's own speech engine (or   */
+/* the browser's): the AI voice service has no voice for them.         */
 /* ------------------------------------------------------------------ */
 
 type SpeechModule = typeof import('expo-speech');
@@ -61,7 +61,7 @@ function deviceSpeech(): SpeechModule | null {
   return speechModule;
 }
 
-const DEVICE_LANG: Partial<Record<Target, string>> = { fr: 'fr' };
+const DEVICE_LANG: Partial<Record<Target, string>> = { fr: 'fr', es: 'es' };
 const deviceVoices = new Map<string, Promise<string | null>>();
 
 /** Finds an installed voice for the language. Resolves to its id, '' to use the default, or null for none. */
@@ -74,10 +74,12 @@ function deviceVoice(target: Target): Promise<string | null> {
     const timeout = new Promise<null>((r) => setTimeout(() => r(null), 2500));
     found = Promise.race([speech.getAvailableVoicesAsync(), timeout])
       .then((voices) => {
-        const mine = (voices || []).filter((v) => (v.language || '').toLowerCase().replace('_', '-').startsWith(code));
+        const tag = (l?: string) => (l || '').toLowerCase().replace('_', '-');
+        const mine = (voices || []).filter((v) => tag(v.language).startsWith(code));
         if (!mine.length) return null;
-        // Prefer France French and the better quality voice.
-        mine.sort((a, b) => Number(/fr-fr/i.test(b.language)) - Number(/fr-fr/i.test(a.language)) || Number(b.quality === 'Enhanced') - Number(a.quality === 'Enhanced'));
+        // Prefer the main accent (France French, Spain or Mexico Spanish) and the better quality voice.
+        const main = /^(fr-fr|es-es|es-mx|es-us)/i;
+        mine.sort((a, b) => Number(main.test(tag(b.language))) - Number(main.test(tag(a.language))) || Number(b.quality === 'Enhanced') - Number(a.quality === 'Enhanced'));
         return mine[0].identifier || '';
       })
       .catch(() => null);
@@ -98,7 +100,7 @@ async function speakOnDevice(key: string, text: string, target: Target) {
   deviceKey = key;
   playingKey = key;
   notify();
-  speech.speak(text, { language: target === 'fr' ? 'fr-FR' : undefined, voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
+  speech.speak(text, { language: target === 'fr' ? 'fr-FR' : target === 'es' ? 'es-ES' : undefined, voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
 }
 
 export function stopSpeaking() {

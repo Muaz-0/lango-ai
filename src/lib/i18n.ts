@@ -1,8 +1,13 @@
-// App language. The interface can be English or Arabic; practice and corrections stay in English.
-// Text is looked up by its English wording, so anything missing simply shows in English.
+// App language. The interface can be English, Arabic, French or Spanish. It is separate from the
+// language being practiced (see target.ts). Text is looked up by its English wording, so anything
+// missing simply shows in English.
 import { Platform } from 'react-native';
+import { ES } from './i18n-es';
+import { FR } from './i18n-fr';
 
-export type Lang = 'en' | 'ar';
+export type Lang = 'en' | 'ar' | 'fr' | 'es';
+export const LANGS: Lang[] = ['en', 'ar', 'fr', 'es'];
+export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang);
 
 let current: Lang = 'en';
 export const setCurrentLang = (l: Lang) => { current = l; };
@@ -25,7 +30,8 @@ export function deviceLang(): Lang {
     const tag = Platform.OS === 'web'
       ? (typeof navigator !== 'undefined' ? navigator.language : '')
       : Intl.DateTimeFormat().resolvedOptions().locale;
-    return /^ar\b/i.test(String(tag || '')) ? 'ar' : 'en';
+    const code = String(tag || '').slice(0, 2).toLowerCase();
+    return isLang(code) ? code : 'en';
   } catch {
     return 'en';
   }
@@ -35,13 +41,43 @@ type Vars = Record<string, string | number>;
 const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
 
 export function translate(lang: Lang, s: string, vars?: Vars) {
-  const out = lang === 'ar' ? AR[s] ?? s : s;
+  const dict = lang === 'ar' ? AR : lang === 'fr' ? FR : lang === 'es' ? ES : null;
+  const out = dict ? dict[s] ?? s : s;
   return fill(out, vars);
 }
 
 /** Translate with the current language. Safe to call anywhere, including outside components. */
 export function tr(s: string, vars?: Vars) {
   return translate(current, s, vars);
+}
+
+/**
+ * A language name inside a sentence ("Check my {language}"). French and Spanish write
+ * language names in lower case there, unlike on a label.
+ */
+export function langInText(englishName: string, lang: Lang = current) {
+  const s = translate(lang, englishName);
+  return lang === 'fr' || lang === 'es' ? s.toLocaleLowerCase(lang) : s;
+}
+
+/** Short weekday letters, Sunday first, matching Date.getDay(). */
+const DAY_LETTERS: Record<Lang, string[]> = {
+  en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+  ar: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
+  fr: ['D', 'L', 'M', 'M', 'J', 'V', 'S'],
+  es: ['D', 'L', 'M', 'X', 'J', 'V', 'S'],
+};
+export const dayLetter = (day: number) => DAY_LETTERS[current][day] ?? '';
+
+const MONTHS: Partial<Record<Lang, string[]>> = {
+  fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+};
+/** Date and time in French or Spanish style (24 hour clock). Null for other languages. */
+export function latinDate(d: Date): { date: string; time: string } | null {
+  const months = MONTHS[current];
+  if (!months) return null;
+  return { date: `${d.getDate()} ${months[d.getMonth()]}`, time: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` };
 }
 
 /** Icons that point "forward" are mirrored in Arabic. */
@@ -192,7 +228,9 @@ export const AR: Record<string, string> = {
   'Coaching your {language}': 'تقييم لغتك {language}',
   'Tomorrow, talk for 60 seconds about your day in {language} without stopping.': 'غداً، تحدّث باللغة {language} عن يومك لمدة 60 ثانية دون توقّف.',
   'Travel, work, life': 'السفر والعمل والحياة',
-  'Practice speaking English, Arabic or French': 'تدرّب على التحدّث بالإنجليزية أو العربية أو الفرنسية',
+  'Practice speaking English, Arabic, French or Spanish': 'تدرّب على التحدّث بالإنجليزية أو العربية أو الفرنسية أو الإسبانية',
+  'Spanish': 'الإسبانية',
+  'Spain and Latin America': 'إسبانيا وأمريكا اللاتينية',
   'Practice': 'تدريب',
   'Talk naturally for 30 seconds or more. We will coach you after.': 'تحدّث بشكل طبيعي لمدة 30 ثانية أو أكثر، ثم نقدّم لك ملاحظاتنا.',
   'Conversation type': 'نوع المحادثة',

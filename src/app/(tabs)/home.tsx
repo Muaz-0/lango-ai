@@ -7,7 +7,7 @@ import { Card, IconBadge, Screen, SectionTitle, T, fmtDate, tap } from '@/compon
 import { useStats, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
-import { AR_DAY_LETTERS, dirIcon, startSpace } from '@/lib/i18n';
+import { dayLetter, dirIcon, startSpace } from '@/lib/i18n';
 
 function greeting() {
   const h = new Date().getHours();
@@ -18,7 +18,7 @@ export default function Home() {
   const router = useRouter();
   const { profile, sessions } = useStore();
   const st = useStats();
-  const { t, rtl } = useT();
+  const { t } = useT();
   const maxWeek = Math.max(1, ...st.week.map((d) => d.words));
 
   const rows = [
@@ -101,7 +101,7 @@ export default function Home() {
                     <LinearGradient colors={[colors.violet2, colors.violet1]} style={{ width: '100%', height: `${Math.max(10, (d.words / maxWeek) * 100)}%`, borderRadius: 14 }} />
                   ) : null}
                 </View>
-                <T w={d.isToday ? 'bold' : 'medium'} size={13} color={d.isToday ? colors.violet1 : colors.inkFaint} style={{ marginTop: 8 }}>{rtl ? AR_DAY_LETTERS[d.day] : d.label}</T>
+                <T w={d.isToday ? 'bold' : 'medium'} size={13} color={d.isToday ? colors.violet1 : colors.inkFaint} style={{ marginTop: 8 }}>{dayLetter(d.day)}</T>
                 <T size={11} color={colors.inkFaint}>{d.words || '-'}</T>
               </View>
             ))}

@@ -1,4 +1,5 @@
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { langInText, startSpace } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button, Screen, T, fmtDate, fmtTime } from '@/components/ui';
@@ -9,7 +10,6 @@ import { mistakeTotal } from '@/lib/analysis';
 import { confirm } from '@/lib/share';
 import { colors, CONTEXTS, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
-import { startSpace } from '@/lib/i18n';
 
 export default function Sessions() {
   const router = useRouter();
@@ -33,7 +33,7 @@ export default function Sessions() {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 }}>
             <View style={styles.emptyIcon}><Ionicons name="mic" size={36} color={colors.brand} /></View>
             <T w="semibold" size={17} style={{ marginTop: 14 }}>{t('No sessions yet')}</T>
-            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t('Record 30 seconds of {language} and get your first score.', { language: t(targetName(target)) })}</T>
+            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t('Record 30 seconds of {language} and get your first score.', { language: langInText(targetName(target)) })}</T>
             <Button label={t('Start practicing')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 20, alignSelf: 'stretch' }} />
           </View>
         }

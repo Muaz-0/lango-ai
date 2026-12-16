@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect, Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { arFonts, colors, fonts, radius, shadow } from '@/lib/theme';
-import { arDate, arTime, dirIcon, isRTL, mostlyArabic, tr } from '@/lib/i18n';
+import { arDate, arTime, dirIcon, isRTL, latinDate, mostlyArabic, tr } from '@/lib/i18n';
 
 export function tap(kind: 'light' | 'medium' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -193,10 +193,13 @@ export const fmtDate = (t: number) => {
   const today = new Date();
   const y = new Date(); y.setDate(y.getDate() - 1);
   const ar = isRTL();
-  const time = ar ? arTime(d) : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const latin = latinDate(d);
+  const time = ar ? arTime(d) : latin ? latin.time : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (d.toDateString() === today.toDateString()) return tr('Today, {time}', { time });
   if (d.toDateString() === y.toDateString()) return tr('Yesterday, {time}', { time });
-  return ar ? `${arDate(d)}، ${time}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+  if (ar) return `${arDate(d)}، ${time}`;
+  if (latin) return `${latin.date}, ${time}`;
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
 };
 
 const styles = StyleSheet.create({

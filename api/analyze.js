@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     if (!transcript || typeof transcript !== 'string' || transcript.trim().split(/\s+/).length < 3) {
       return send(res, 400, { error: 'Say a little more so there is something to analyze.' });
     }
-    return send(res, 200, await analyzeSpeech({ transcript, context, segments: Array.isArray(segments) ? segments : [], source, lang: lang === 'ar' ? 'ar' : 'en', target: ['ar', 'fr'].includes(target) ? target : 'en', variety: ['msa', 'egy', 'lev', 'gulf'].includes(variety) ? variety : 'msa' }));
+    return send(res, 200, await analyzeSpeech({ transcript, context, segments: Array.isArray(segments) ? segments : [], source, lang: ['ar', 'fr', 'es'].includes(lang) ? lang : 'en', target: ['ar', 'fr', 'es'].includes(target) ? target : 'en', variety: ['msa', 'egy', 'lev', 'gulf'].includes(variety) ? variety : 'msa' }));
   } catch (e) {
     console.error('analyze failed', e?.message);
     return send(res, 502, { error: 'Analysis service is busy.', code: e?.code || 'unknown' });

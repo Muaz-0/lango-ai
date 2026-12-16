@@ -4,7 +4,7 @@ import { env, fetchWithTimeout } from './util.js';
 // is set, then Groq (free tier). Each provider has a list of models so a retired or busy
 // model never takes the app down: we simply move on to the next one.
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
-const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen3-32B'];
+const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'Qwen/Qwen3.8-27B', 'deepseek-ai/DeepSeek-V4.1-Flash-1017'];
 
 function candidates() {
   const list = [];
@@ -44,8 +44,11 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
 
   const started = Date.now();
   let lastErr;
+  // A provider that refuses the key or has no credit left is skipped for its other models too.
+  const skip = new Set();
   for (const p of list) {
     if (Date.now() - started > 40000) break;
+    if (skip.has(p.name)) continue;
     const reasoning = /gpt-oss|qwen3/i.test(p.model);
     const body = {
       model: p.model,
@@ -55,10 +58,8 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
       max_tokens: reasoning ? maxTokens + (effort === 'low' ? 2500 : 5000) : maxTokens,
       response_format: { type: 'json_object' },
     };
-    if (reasoning && p.name === 'groq') {
-      if (/gpt-oss/i.test(p.model)) body.reasoning_effort = effort;
-      body.reasoning_format = 'hidden';
-    }
+    if (reasoning && /gpt-oss/i.test(p.model)) body.reasoning_effort = effort;
+    if (reasoning && p.name === 'groq') body.reasoning_format = 'hidden';
     try {
       const r = await fetchWithTimeout(p.url, {
         method: 'POST',
@@ -69,6 +70,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
         const t = await r.text();
         const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
         err.code = `${p.name}_${r.status}`;
+        if ([401, 402, 403].includes(r.status)) skip.add(p.name);
         throw err;
       }
       const data = await r.json();

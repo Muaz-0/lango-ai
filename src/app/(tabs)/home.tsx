@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { targetName } from '@/lib/target';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -123,7 +124,7 @@ export default function Home() {
                 <View style={styles.scoreDot}><T w="bold" size={15} color={colors.brand}>{s.analysis.overall.toFixed(1)}</T></View>
                 <View style={[{ flex: 1 }, startSpace(12)]}>
                   <T w="medium" size={14} numberOfLines={1} content>{s.transcript}</T>
-                  <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)}</T>
+                  <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)}{s.target && s.target !== 'en' ? ` · ${t(targetName(s.target))}` : ''}</T>
                 </View>
                 <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
               </Pressable>

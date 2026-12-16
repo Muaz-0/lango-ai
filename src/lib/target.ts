@@ -1,11 +1,13 @@
 // The language a person practices speaking. Separate from the app language (see i18n.ts):
-// someone can use the app in English while practicing Arabic, or the other way round.
-export type Target = 'en' | 'ar';
+// someone can use the app in English while practicing Arabic or French, or the other way round.
+export type Target = 'en' | 'ar' | 'fr';
 export type Variety = 'msa' | 'egy' | 'lev' | 'gulf';
 
-export const TARGETS: { key: Target; label: string }[] = [
-  { key: 'en', label: 'English' },
-  { key: 'ar', label: 'Arabic' },
+// t('Work, study, travel') t('Fusha or dialects') t('Travel, work, life')
+export const TARGETS: { key: Target; label: string; sub: string }[] = [
+  { key: 'en', label: 'English', sub: 'Work, study, travel' },
+  { key: 'ar', label: 'Arabic', sub: 'Fusha or dialects' },
+  { key: 'fr', label: 'French', sub: 'Travel, work, life' },
 ];
 
 /** Fusha first: it is understood everywhere and is what most courses teach. */
@@ -16,5 +18,9 @@ export const VARIETIES: { key: Variety; label: string }[] = [
   { key: 'gulf', label: 'Gulf' },
 ];
 
+export const isTarget = (v: unknown): v is Target => TARGETS.some((x) => x.key === v);
+export const asTarget = (v: unknown): Target => (isTarget(v) ? v : 'en');
 export const isVariety = (v: unknown): v is Variety => VARIETIES.some((x) => x.key === v);
 export const varietyLabel = (v?: Variety | null) => VARIETIES.find((x) => x.key === v)?.label || 'Fusha (MSA)';
+/** English name of the language, to pass through t() for the app language. */
+export const targetName = (t?: Target | null) => TARGETS.find((x) => x.key === t)?.label || 'English';

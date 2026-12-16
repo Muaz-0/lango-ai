@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.langoai.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Lango AI listens to your practice recordings so it can give you feedback on your English.",
+        "NSMicrophoneUsageDescription": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
@@ -74,7 +74,7 @@
       "shortName": "Lango",
       "themeColor": "#EC2D5E",
       "backgroundColor": "#F6F6F9",
-      "description": "Speak smarter. Learn faster. Your personal AI English coach."
+      "description": "Speak smarter. Learn faster. Your personal AI speaking coach for English, Arabic and French."
     },
     "plugins": [
       [
@@ -90,7 +90,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on your English.",
+          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }

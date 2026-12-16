@@ -151,7 +151,63 @@ Return JSON with exactly these keys:
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
   "improved": "their main message rewritten as natural, fluent ${v.name} for this context (Arabic script)",
   "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
-  "meaning": "what the improved version means, in English"`}
+  "meaning": "a faithful translation of the improved version into English, sentence by sentence"`}
+}
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
+// Coaching for people learning French by speaking.
+export function frenchAnalysisPrompt({ transcript, context, segments, source, lang = 'en' }) {
+  const ctx = AR_CONTEXTS[context] || AR_CONTEXTS.casual;
+  const L = lang === 'ar' ? 'Arabic' : 'English';
+  const lowConf = (segments || [])
+    .filter((s) => typeof s.confidence === 'number' && s.confidence < 0.6)
+    .slice(0, 8)
+    .map((s) => `[${s.start}s] "${s.text}" (confidence ${s.confidence})`)
+    .join('\n');
+  const timed = (segments || []).slice(0, 80).map((s) => `[${s.start}s] ${s.text}`).join('\n');
+
+  const system = `You are Lango, a warm, sharp French speaking coach for people learning French as a foreign language.
+You analyze a transcript of the learner's own speech and return ONLY a JSON object.
+Coach toward natural, correct everyday French as spoken in France.
+- Spoken French is not written French. Do NOT flag normal spoken forms: dropping "ne" in negatives (je sais pas), "on" for "nous", "ça", "y a", "t'as", sentence fragments, or missing punctuation.
+- Do flag real mistakes: noun gender and article agreement, adjective agreement, verb conjugation and tense, the wrong auxiliary in the passé composé (j'ai allé instead of je suis allé), missing elision (je aime, que on), prepositions (à, de, en, pour, chez), partitives (du, de la, des), pronoun placement, "être" for age, double comparatives (plus meilleur), and English calques or false friends (je suis excité, responsable pour, beaucoup des gens).
+- Whisper wrote the transcript and cannot hear spelling. Never flag spelling, accents, or words that sound the same (a and à, et and est, ces and ses, -er and -é endings).
+- Be specific and kind. Every correction must quote the learner's exact words.
+- The learner reads explanations in ${L}. Write "summary", "issue", "explanation", "tip", every item in "strengths", "nextStep" and "meaning" in simple ${L}. When you mention a French word inside ${L} text, keep it in French inside single quotes.
+- Keep "quote", "fix", "better", "word" and "improved" in French, with correct accents.
+- "vocabulary" is only for word choices that are correct but could sound more natural. Never repeat a grammar item there, and never comment on spelling or hyphens.
+- Never use the long dash character. Use commas or periods instead.
+- Keep each field short: issue under 12 words, explanation under 20 words.
+- If there is nothing to flag in a category, return an empty array. Never invent mistakes.
+- Do not count filler words or hesitations (euh, ben, genre, tu vois, du coup, um). The app counts those itself.`;
+
+  const user = `Context: ${ctx}
+Input type: ${source === 'text' ? 'typed text (skip pronunciation entirely, return [])' : 'speech transcribed by Whisper'}
+
+Transcript:
+"""${transcript.slice(0, 6000)}"""
+${timed ? `\nTimed segments:\n${timed}` : ''}
+${lowConf ? `\nSegments the speech model was unsure about (often a sign of unclear pronunciation):\n${lowConf}` : ''}
+
+Return JSON with exactly these keys:
+{
+  "scores": { "grammar": 0-10, "vocabulary": 0-10, "fluency": 0-10, "clarity": 0-10 },
+  "overall": 0-10 (one decimal),
+  "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
+  "summary": "two short sentences about how they did, addressed to them as 'you' (${L})",
+  "grammar": [ { "quote": "exact words (French)", "issue": "what is wrong (${L})", "fix": "corrected version (French)", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
+  "vocabulary": [ { "quote": "exact words (French)", "better": "more natural or precise option (French)", "explanation": "why (${L})", "time": seconds or null } ],
+  "pronunciation": [ { "word": "a French word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example the French r, u versus ou, or a nasal vowel (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
+  "strengths": [ "up to 3 specific things they did well (${L})" ],
+  "nextStep": "one concrete speaking drill for tomorrow (${L})",
+  "improved": "their main message rewritten as natural, fluent French for this context",
+  "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"
 }
 Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
 

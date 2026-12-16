@@ -12,7 +12,7 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/c6c0e880-ea44-4e34-8804-ff9c46c7ecfb';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
-  { icon: 'mic', text: 'Practice speaking English or Arabic, including dialects' },
+  { icon: 'mic', text: 'Practice speaking English, Arabic or French' },
   { icon: 'sparkles', text: 'Instant coaching on grammar, fillers and pronunciation' },
   { icon: 'trending-up', text: 'Daily scores and streaks that show your progress' },
 ];

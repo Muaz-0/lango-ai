@@ -6,9 +6,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
-import { speak, stopSpeaking, useArabicVoice } from '@/lib/voice';
-import { arabicFillerSpans, mistakeTotal } from '@/lib/analysis';
-import { varietyLabel } from '@/lib/target';
+import { speak, stopSpeaking, useVoiceReady } from '@/lib/voice';
+import { fillerSpans, mistakeTotal } from '@/lib/analysis';
+import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
@@ -26,27 +26,27 @@ export default function SessionScreen() {
   const s = sessions.find((x) => x.id === id);
 
   const voice = useVoiceSetting();
-  const arabic = s?.target === 'ar';
-  const arVoice = useArabicVoice(arabic);
-  const voiceReady = !arabic || arVoice;
+  const target = asTarget(s?.target);
+  // English plays at once. Arabic and French wait until we know a voice is there.
+  const voiceReady = useVoiceReady(target);
   const canSpeak = voice.on && voiceReady;
   const improved = s?.analysis?.improved || '';
   // Read the better version aloud once when fresh results open, if the voice coach is on.
   useEffect(() => {
-    if (fresh && voice.on && improved && !arabic) speak(`improved-${id}`, improved);
+    if (fresh && voice.on && improved && target === 'en') speak(`improved-${id}`, improved);
     return () => stopSpeaking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Arabic is read aloud only after the server confirms its voice works.
-  const spokeArabic = useRef(false);
+  // Arabic and French are read aloud once we know their voice works.
+  const spokeLate = useRef(false);
   useEffect(() => {
-    if (fresh && arabic && arVoice && voice.on && improved && !spokeArabic.current) {
-      spokeArabic.current = true;
-      speak(`improved-${id}`, improved);
+    if (fresh && target !== 'en' && voiceReady && voice.on && improved && !spokeLate.current) {
+      spokeLate.current = true;
+      speak(`improved-${id}`, improved, target);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arVoice]);
+  }, [voiceReady]);
 
   useEffect(() => {
     if (fresh && s) tap('success');
@@ -72,7 +72,8 @@ export default function SessionScreen() {
   const share = async () => {
     const url = shareUrl();
     await shareText(
-      t(arabic ? 'I scored {score}/10 on my Arabic speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}' : 'I scored {score}/10 on my English speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}', {
+      t('I scored {score}/10 on my {language} speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}', {
+        language: t(targetName(target)),
         score: a.overall.toFixed(1),
         level: a.level ? t(' (level {level})', { level: a.level }) : '',
         f: m.fillers,
@@ -100,7 +101,7 @@ export default function SessionScreen() {
               {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
             </T>
             <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>
-              {arabic ? `${t(varietyLabel(s.variety))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
+              {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target === 'fr' ? `${t('French')} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
             </T>
             <T size={12} color="rgba(255,255,255,0.75)">{fmtDate(s.createdAt)}</T>
           </View>
@@ -145,7 +146,7 @@ export default function SessionScreen() {
                   <T size={14} color={colors.inkSoft}>{a.meaning}</T>
                 </>
               ) : null}
-              {canSpeak ? <ListenButton id={`improved-${id}`} text={a.improved} label={t('Hear it said naturally')} /> : null}
+              {canSpeak ? <ListenButton id={`improved-${id}`} text={a.improved} target={target} label={t('Hear it said naturally')} /> : null}
             </Card>
           </>
         ) : null}
@@ -160,7 +161,7 @@ export default function SessionScreen() {
                   {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
                 </View>
                 {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} content>{g.quote}</T> : null}
-                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} label={t('Hear the fix')} compact /> : null}</View>
+                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the fix')} compact /> : null}</View>
                 {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
               </Card>
             ))}
@@ -291,10 +292,19 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
 }
 
 function Transcript({ s }: { s: Session }) {
+  if (s.target === 'fr') {
+    return (
+      <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
+        {fillerSpans(s.transcript, 'fr').map((p, i) =>
+          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: fonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
+        )}
+      </Text>
+    );
+  }
   if (s.target === 'ar') {
     return (
       <Text style={{ fontFamily: arFonts.regular, fontSize: 16, lineHeight: 30, color: colors.ink, textAlign: 'right', writingDirection: 'rtl' }}>
-        {arabicFillerSpans(s.transcript).map((p, i) =>
+        {fillerSpans(s.transcript, 'ar').map((p, i) =>
           p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: arFonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
         )}
       </Text>

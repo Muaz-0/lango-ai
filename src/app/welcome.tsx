@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Logo, T, inputText } from '@/components/ui';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
-import { isVariety, type Target, type Variety } from '@/lib/target';
+import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
@@ -26,7 +26,7 @@ export default function Welcome() {
   const { t } = useT();
   const [name, setName] = useState(profile?.name || '');
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
-  const [target, setTarget] = useState<Target>(profile?.target === 'ar' ? 'ar' : 'en');
+  const [target, setTarget] = useState<Target>(asTarget(profile?.target));
   const [variety, setVariety] = useState<Variety>(isVariety(profile?.variety) ? profile.variety : 'msa');
   const ok = name.trim().length >= 1;
   const info = () => ({ ...profile, name: name.trim().slice(0, 30), goal, target, variety, createdAt: profile?.createdAt || Date.now() });

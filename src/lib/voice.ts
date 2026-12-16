@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
+import { requireOptionalNativeModule } from 'expo';
 import { arabicVoiceCheck, speakRemote } from './api';
+import type { Target } from './target';
 
 const cache = new Map<string, string>();
 let player: AudioPlayer | null = null;
@@ -35,7 +37,75 @@ async function audioUri(text: string) {
   return uri;
 }
 
+/* ------------------------------------------------------------------ */
+/* French is read by the phone's own speech engine (or the browser's): */
+/* the AI voice service has no French voice.                           */
+/* ------------------------------------------------------------------ */
+
+type SpeechModule = typeof import('expo-speech');
+let speechModule: SpeechModule | null | undefined;
+let deviceKey: string | null = null;
+
+/** The device speech engine, or null on app builds made before it was added. */
+function deviceSpeech(): SpeechModule | null {
+  if (speechModule !== undefined) return speechModule;
+  try {
+    const ok = Platform.OS === 'web'
+      ? typeof window !== 'undefined' && 'speechSynthesis' in window
+      : !!requireOptionalNativeModule('ExpoSpeech');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    speechModule = ok ? (require('expo-speech') as SpeechModule) : null;
+  } catch {
+    speechModule = null;
+  }
+  return speechModule;
+}
+
+const DEVICE_LANG: Partial<Record<Target, string>> = { fr: 'fr' };
+const deviceVoices = new Map<string, Promise<string | null>>();
+
+/** Finds an installed voice for the language. Resolves to its id, '' to use the default, or null for none. */
+function deviceVoice(target: Target): Promise<string | null> {
+  const code = DEVICE_LANG[target];
+  const speech = deviceSpeech();
+  if (!code || !speech) return Promise.resolve(null);
+  let found = deviceVoices.get(code);
+  if (!found) {
+    const timeout = new Promise<null>((r) => setTimeout(() => r(null), 2500));
+    found = Promise.race([speech.getAvailableVoicesAsync(), timeout])
+      .then((voices) => {
+        const mine = (voices || []).filter((v) => (v.language || '').toLowerCase().replace('_', '-').startsWith(code));
+        if (!mine.length) return null;
+        // Prefer France French and the better quality voice.
+        mine.sort((a, b) => Number(/fr-fr/i.test(b.language)) - Number(/fr-fr/i.test(a.language)) || Number(b.quality === 'Enhanced') - Number(a.quality === 'Enhanced'));
+        return mine[0].identifier || '';
+      })
+      .catch(() => null);
+    deviceVoices.set(code, found);
+    found.then((v) => { if (v === null) deviceVoices.delete(code); });
+  }
+  return found;
+}
+
+async function speakOnDevice(key: string, text: string, target: Target) {
+  const speech = deviceSpeech();
+  const voice = await deviceVoice(target);
+  if (!speech || voice === null) return;
+  const done = () => {
+    if (deviceKey === key) deviceKey = null;
+    if (playingKey === key) { playingKey = null; notify(); }
+  };
+  deviceKey = key;
+  playingKey = key;
+  notify();
+  speech.speak(text, { language: target === 'fr' ? 'fr-FR' : undefined, voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
+}
+
 export function stopSpeaking() {
+  if (deviceKey) {
+    deviceKey = null;
+    deviceSpeech()?.stop().catch(() => {});
+  }
   if (player) {
     try { player.pause(); player.remove(); } catch {}
   }
@@ -45,13 +115,14 @@ export function stopSpeaking() {
 }
 
 /** Plays the sentence aloud. Tapping the same one again stops it. */
-export async function speak(key: string, text: string) {
+export async function speak(key: string, text: string, target: Target = 'en') {
   if (playingKey === key || loadingKey === key) {
     loadingKey = null;
     stopSpeaking();
     return;
   }
   stopSpeaking();
+  if (DEVICE_LANG[target]) return speakOnDevice(key, text, target);
   loadingKey = key;
   notify();
   try {
@@ -84,21 +155,30 @@ export function useSpeaker() {
   return { playingKey, loadingKey };
 }
 
-/* Arabic read-aloud is only offered once the server confirms the Arabic voice works. */
+/*
+ * Can this language be read aloud here? English always can. Arabic needs the server's
+ * Arabic voice, French needs a French voice on the device. Buttons only show when it works.
+ */
 let arVoice: Promise<boolean> | null = null;
 let arVoiceAt = 0;
-export function useArabicVoice(needed: boolean) {
-  const [ok, setOk] = useState(false);
+function arabicVoice() {
+  // A "no" is asked again after a few minutes, so the voice appears once it is switched on.
+  if (!arVoice || Date.now() - arVoiceAt > 5 * 60 * 1000) {
+    arVoiceAt = Date.now();
+    arVoice = arabicVoiceCheck().then((v) => { if (v) arVoiceAt = Infinity; return v; });
+  }
+  return arVoice;
+}
+
+export function useVoiceReady(target: Target) {
+  // Remembers which language the answer is for, so a change of language never shows a stale yes.
+  const [found, setFound] = useState<{ target: Target; ok: boolean } | null>(null);
   useEffect(() => {
-    if (!needed) return;
+    if (target === 'en') return;
     let live = true;
-    // A "no" is asked again after a few minutes, so the voice appears once it is switched on.
-    if (!arVoice || Date.now() - arVoiceAt > 5 * 60 * 1000) {
-      arVoiceAt = Date.now();
-      arVoice = arabicVoiceCheck().then((v) => { if (v) arVoiceAt = Infinity; return v; });
-    }
-    arVoice.then((v) => { if (live) setOk(v); });
+    const check = target === 'ar' ? arabicVoice() : deviceVoice(target).then((v) => v !== null);
+    check.then((ok) => { if (live) setFound({ target, ok }); });
     return () => { live = false; };
-  }, [needed]);
-  return ok;
+  }, [target]);
+  return target === 'en' || (found?.target === target && found.ok);
 }

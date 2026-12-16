@@ -5,6 +5,7 @@ import { colors, radius, shadow } from '@/lib/theme';
 import { speak, stopSpeaking, useSpeaker } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { startSpace, tr } from '@/lib/i18n';
+import type { Target } from '@/lib/target';
 
 /** Is the voice coach on? It is on unless the learner turned it off. */
 export function useVoiceSetting() {
@@ -18,7 +19,7 @@ export function useVoiceSetting() {
 }
 
 /** Round speaker button that reads a sentence aloud. */
-export function ListenButton({ id, text, label: rawLabel, compact }: { id: string; text: string; label?: string; compact?: boolean }) {
+export function ListenButton({ id, text, label: rawLabel, compact, target = 'en' }: { id: string; text: string; label?: string; compact?: boolean; target?: Target }) {
   const { playingKey, loadingKey } = useSpeaker();
   const playing = playingKey === id;
   const loading = loadingKey === id;
@@ -27,13 +28,13 @@ export function ListenButton({ id, text, label: rawLabel, compact }: { id: strin
   const a11y = playing ? tr('Stop') : `${label}: ${text}`;
   if (compact) {
     return (
-      <Pressable onPress={() => { tap(); speak(id, text); }} hitSlop={10} style={[styles.mini, playing && styles.miniOn]} accessibilityRole="button" accessibilityLabel={a11y}>
+      <Pressable onPress={() => { tap(); speak(id, text, target); }} hitSlop={10} style={[styles.mini, playing && styles.miniOn]} accessibilityRole="button" accessibilityLabel={a11y}>
         {loading ? <ActivityIndicator size="small" color={colors.good} /> : <Ionicons name={icon} size={16} color={playing ? colors.white : colors.good} />}
       </Pressable>
     );
   }
   return (
-    <Pressable onPress={() => { tap(); speak(id, text); }} style={({ pressed }) => [styles.listen, playing && styles.listenOn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={a11y}>
+    <Pressable onPress={() => { tap(); speak(id, text, target); }} style={({ pressed }) => [styles.listen, playing && styles.listenOn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={a11y}>
       {loading ? <ActivityIndicator size="small" color={playing ? colors.white : colors.good} /> : <Ionicons name={icon} size={18} color={playing ? colors.white : colors.good} />}
       <T w="semibold" size={14} color={playing ? colors.white : colors.good}>{loading ? tr('Loading voice') : playing ? tr('Stop') : label}</T>
     </Pressable>

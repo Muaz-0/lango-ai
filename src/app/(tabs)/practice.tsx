@@ -8,10 +8,10 @@ import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
-import { PROMPTS, PROMPTS_AR, SAMPLES, SAMPLES_AR } from '@/lib/samples';
+import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { varietyLabel, type Variety } from '@/lib/target';
+import { varietyLabel } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
@@ -79,9 +79,9 @@ export default function Practice() {
   }, [seconds, recording]);
 
   // Arabic ideas come with their meaning for people who read the app in English.
-  const prompts = target === 'ar' ? PROMPTS_AR[context].map((p) => ({ text: p.ar, meaning: lang === 'en' ? p.en : '' })) : PROMPTS[context].map((p) => ({ text: p, meaning: '' }));
+  const prompts = ideasFor(target, context).map((p) => ({ text: p.text, meaning: lang === 'en' ? p.en : '' }));
   const idea = prompts[promptIdx % prompts.length];
-  const sampleList: { title: string; context: ContextKey; text: string; variety?: Variety }[] = target === 'ar' ? SAMPLES_AR : SAMPLES;
+  const sampleList = samplesFor(target);
 
   async function start() {
     if (busy.current) return;

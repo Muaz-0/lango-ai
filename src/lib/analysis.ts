@@ -1,7 +1,7 @@
 import type { Analysis, FillerCount, GrammarItem, Segment, VocabItem } from './types';
 import type { ContextKey } from './theme';
 import { tr } from './i18n';
-import type { Target } from './target';
+import { targetName, type Target } from './target';
 
 // Everything shown in the app goes through clean(): no long dashes, tidy spaces.
 export function clean(text: unknown): string {
@@ -19,7 +19,9 @@ export function clean(text: unknown): string {
 
 // Arabic letters and digits (vowel marks included), without Arabic punctuation such as ، and ؟.
 const AR_CHARS = '\u0621-\u065F\u0660-\u0669\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F';
-const WORD_RE = new RegExp(`[A-Za-z0-9'${AR_CHARS}]+`, 'g');
+// Latin letters with accents (é, à, ç, ñ...), leaving out the × and ÷ signs.
+const LATIN_X = '\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F';
+const WORD_RE = new RegExp(`[A-Za-z0-9'${LATIN_X}${AR_CHARS}]+`, 'g');
 
 export function countWords(text: string): number {
   const m = text.match(WORD_RE);
@@ -69,6 +71,99 @@ export function arabicFillerSpans(text: string): { text: string; filler: boolean
       prev = m[1];
     } else out.push({ text: m[2], filler: false });
   }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* French fillers: euh, ben, genre, tu vois, du coup, en fait...      */
+/* ------------------------------------------------------------------ */
+
+const FR_ALWAYS = new Map<string, string>([
+  ['euh', 'euh'], ['euhh', 'euh'], ['euhhh', 'euh'], ['heu', 'euh'], ['heuu', 'euh'],
+  ['hum', 'hum'], ['humm', 'hum'], ['hmm', 'hum'], ['hmmm', 'hum'], ['mmh', 'hum'],
+  ['bah', 'bah'], ['beh', 'bah'], ['ben', 'ben'],
+  ['um', 'um'], ['uh', 'uh'],
+]);
+const FR_HESITATION = new Set(['euh', 'hum', 'um', 'uh']);
+
+/** Marks which French words are fillers. Returns the filler name per word, or '' for normal words. */
+function frenchFillerMarks(t: { w: string; commaAfter: boolean; sentenceStart: boolean }[]) {
+  const marks: string[] = t.map(() => '');
+  for (let i = 0; i < t.length; i++) {
+    const cur = t[i];
+    const prev = t[i - 1];
+    const next = t[i + 1];
+    const always = FR_ALWAYS.get(cur.w);
+    if (always) { marks[i] = always; continue; }
+    const clauseEnd = cur.commaAfter || !next || next.sentenceStart;
+    if (cur.w === 'genre' && (cur.commaAfter || prev?.commaAfter || cur.sentenceStart)) { marks[i] = 'genre'; continue; }
+    if ((cur.w === 'vois' || cur.w === 'sais') && prev?.w === 'tu' && (clauseEnd || t[i - 2]?.commaAfter)) {
+      marks[i - 1] = marks[i] = `tu ${cur.w}`;
+      continue;
+    }
+    if (cur.w === 'coup' && prev?.w === 'du' && (cur.commaAfter || (prev.sentenceStart && next?.w !== 'de' && next?.w !== "d'" && !next?.w.startsWith("d'")))) { marks[i - 1] = marks[i] = 'du coup'; continue; }
+    if (cur.w === 'fait' && prev?.w === 'en' && cur.commaAfter) { marks[i - 1] = marks[i] = 'en fait'; continue; }
+    if ((cur.w === 'bon' || cur.w === 'alors' || cur.w === 'bref') && cur.sentenceStart && cur.commaAfter) { marks[i] = cur.w; continue; }
+    if (cur.w === 'quoi' && prev?.commaAfter && clauseEnd) { marks[i] = 'quoi'; continue; }
+  }
+  return marks;
+}
+
+function latinTokens(text: string) {
+  const out: { w: string; raw: string; commaAfter: boolean; sentenceStart: boolean; start: number; end: number }[] = [];
+  const re = new RegExp(`([A-Za-z'${LATIN_X}]+)([^A-Za-z'${LATIN_X}]*)`, 'g');
+  let m: RegExpExecArray | null;
+  let nextStart = true;
+  while ((m = re.exec(text))) {
+    const trail = m[2] || '';
+    out.push({ w: m[1].toLowerCase().replace(/^'+|'+$/g, ''), raw: m[1], commaAfter: /,/.test(trail), sentenceStart: nextStart, start: m.index, end: m.index + m[1].length });
+    nextStart = /[.!?]/.test(trail);
+  }
+  return out;
+}
+
+function countFillersFr(text: string) {
+  const t = latinTokens(text);
+  const marks = frenchFillerMarks(t);
+  const counts = new Map<string, number>();
+  let repeats = 0;
+  for (let i = 0; i < t.length; i++) {
+    const k = marks[i];
+    // Two-word fillers are marked on both words; count them once.
+    if (k && !(i > 0 && marks[i - 1] === k && k.includes(' '))) counts.set(k, (counts.get(k) || 0) + 1);
+    if (!k && i > 0 && t[i - 1].w === t[i].w && t[i].w.length < 6 && !['très', 'non', 'oui', 'si', 'ha', 'nous', 'vous'].includes(t[i].w)) repeats++;
+  }
+  const fillers = [...counts.entries()].map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count);
+  return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats };
+}
+
+/** Hesitation sounds only (um, euh, اممم), so they are not counted as words. */
+export function hesitationCount(text: string, target: Target = 'en'): number {
+  if (target === 'ar') return arTokens(text).filter((x, i, all) => x.w !== 'يعني' && x.w !== 'يعنى' && isArabicFiller(x.w, all[i - 1]?.w)).length + (text.match(/\b(um+|uh+)\b/gi) || []).length;
+  if (target === 'fr') return latinTokens(text).filter((x) => FR_HESITATION.has(FR_ALWAYS.get(x.w) || '')).length;
+  return (text.match(/\b(um+|uh+|erm|hmm+|mhm)\b/gi) || []).length;
+}
+
+/** Splits a transcript into pieces, marking the fillers, for highlighting. Arabic and French. */
+export function fillerSpans(text: string, target: Target): { text: string; filler: boolean }[] {
+  if (target === 'ar') return arabicFillerSpans(text);
+  const t = latinTokens(text);
+  const marks = frenchFillerMarks(t);
+  const out: { text: string; filler: boolean }[] = [];
+  let pos = 0;
+  t.forEach((tok, i) => {
+    if (!marks[i]) return;
+    // Join a two-word filler and the space between into one highlight.
+    const joinPrev = i > 0 && marks[i - 1] === marks[i] && marks[i].includes(' ');
+    if (joinPrev && out.length && out[out.length - 1].filler) {
+      out[out.length - 1].text += text.slice(pos, tok.end);
+    } else {
+      if (tok.start > pos) out.push({ text: text.slice(pos, tok.start), filler: false });
+      out.push({ text: text.slice(tok.start, tok.end), filler: true });
+    }
+    pos = tok.end;
+  });
+  if (pos < text.length) out.push({ text: text.slice(pos), filler: false });
   return out;
 }
 
@@ -124,6 +219,7 @@ function tokenize(text: string): Tok[] {
 
 export function countFillers(text: string, target: Target = 'en'): { fillers: FillerCount[]; total: number; repeats: number } {
   if (target === 'ar') return countFillersAr(text);
+  if (target === 'fr') return countFillersFr(text);
   const t = tokenize(text);
   const counts = new Map<string, number>();
   const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);
@@ -219,7 +315,7 @@ const VOCAB: { re: RegExp; better: string; explanation: string; contexts?: Conte
 ];
 
 export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample', target: Target = 'en'): Analysis {
-  if (target === 'ar') return offlineAnalysisAr(text);
+  if (target !== 'en') return offlineAnalysisForeign(text, target);
   const words = Math.max(1, countWords(text));
   const { fillers, total: fillerTotal, repeats } = countFillers(text);
 
@@ -281,9 +377,9 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
 }
 
 /** Without the AI coach we cannot judge Arabic grammar, so this only reports fillers and pace. */
-function offlineAnalysisAr(text: string): Analysis {
+function offlineAnalysisForeign(text: string, target: Target): Analysis {
   const words = Math.max(1, countWords(text));
-  const { fillers, total, repeats } = countFillersAr(text);
+  const { fillers, total, repeats } = countFillers(text, target);
   const fluency = round1(clamp(10 - ((total + repeats) / words) * 45, 2));
   const scores = { grammar: 7, vocabulary: round1(clamp(5 + Math.min(words, 80) / 40, 3)), fluency, clarity: 7.5 };
   const overall = round1(scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2);
@@ -300,7 +396,7 @@ function offlineAnalysisAr(text: string): Analysis {
     vocabulary: [],
     pronunciation: [],
     strengths: [tr('You showed up and practiced, which is how fluency is built.')],
-    nextStep: tr('Tomorrow, talk for 60 seconds about your day in Arabic without stopping.'),
+    nextStep: tr('Tomorrow, talk for 60 seconds about your day in {language} without stopping.', { language: tr(targetName(target)) }),
     improved: '',
     engine: 'offline',
   };
@@ -335,7 +431,8 @@ export function mergeAnalysis(ai: any, text: string, target: Target = 'en'): Ana
     strengths: list(ai?.strengths).map(clean).filter(Boolean),
     nextStep: clean(ai?.nextStep),
     improved: clean(ai?.improved),
-    ...(target === 'ar' ? { romanized: clean(ai?.romanized), meaning: clean(ai?.meaning) } : null),
+    ...(target === 'ar' ? { romanized: clean(ai?.romanized) } : null),
+    ...(target !== 'en' ? { meaning: clean(ai?.meaning) } : null),
     engine: 'ai',
   };
 }
@@ -343,7 +440,7 @@ export function mergeAnalysis(ai: any, text: string, target: Target = 'en'): Ana
 /** Find when a phrase was said, using Whisper segments. */
 export function findTime(segments: Segment[], quote: string): number | null {
   if (!quote || !segments.length) return null;
-  const norm = (t: string) => stripMarks(t.toLowerCase()).replace(new RegExp(`[^a-z0-9' ${AR_CHARS}]`, 'g'), '').replace(/\s+/g, ' ').trim();
+  const norm = (t: string) => stripMarks(t.toLowerCase()).replace(new RegExp(`[^a-z0-9' ${LATIN_X}${AR_CHARS}]`, 'g'), '').replace(/\s+/g, ' ').trim();
   const q = norm(quote);
   if (!q) return null;
   const hit = segments.find((s) => norm(s.text).includes(q));

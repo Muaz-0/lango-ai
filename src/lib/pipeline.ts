@@ -1,8 +1,8 @@
 import { analyzeRemote } from './api';
-import { clean, countWords, findTime, mergeAnalysis, offlineAnalysis } from './analysis';
+import { clean, countWords, findTime, hesitationCount, mergeAnalysis, offlineAnalysis } from './analysis';
 import type { Analysis, Segment, Session } from './types';
 import type { ContextKey } from './theme';
-import type { Target, Variety } from './target';
+import { asTarget, type Target, type Variety } from './target';
 
 export async function buildSession(input: {
   transcript: string;
@@ -13,7 +13,7 @@ export async function buildSession(input: {
   target?: Target;
   variety?: Variety;
 }): Promise<Session> {
-  const target: Target = input.target === 'ar' ? 'ar' : 'en';
+  const target: Target = asTarget(input.target);
   const variety = target === 'ar' ? input.variety || 'msa' : undefined;
   const transcript = clean(input.transcript);
   const segments = input.segments || [];
@@ -39,8 +39,8 @@ export async function buildSession(input: {
     durationSec: input.durationSec ?? null,
     transcript,
     segments,
-    wordCount: countWords(transcript.replace(/\b(um+|uh+|erm|hmm+|mhm)\b/gi, '')),
+    wordCount: Math.max(0, countWords(transcript) - hesitationCount(transcript, target)),
     analysis,
-    ...(target === 'ar' ? { target, variety } : null),
+    ...(target !== 'en' ? { target, variety } : null),
   };
 }

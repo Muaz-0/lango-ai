@@ -1,7 +1,7 @@
 // Speech to text and coaching, shared by the app endpoints and the iMessage coach.
 import { clean, env, fetchWithTimeout } from './util.js';
 import { chatJSON } from './llm.js';
-import { analysisPrompt, arabicAnalysisPrompt } from './prompts.js';
+import { analysisPrompt, arabicAnalysisPrompt, frenchAnalysisPrompt } from './prompts.js';
 
 const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/aac': 'm4a', 'audio/x-caf': 'caf' };
 
@@ -16,11 +16,12 @@ export class SpeechError extends Error {
 const PRIMERS = {
   en: 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.',
   ar: 'اممم، يعني، آآ... طيب، يعني، خليني أفكر... ممم، إيه.',
+  fr: 'Euh, bon, alors... ben, tu vois, genre, euh... Hmm, du coup, voilà.',
 };
 
 /** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
 export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, language = 'en') {
-  const lang = language === 'ar' ? 'ar' : 'en';
+  const lang = PRIMERS[language] ? language : 'en';
   if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
   const type = String(mimeType).split(';')[0].trim();
   const form = new FormData();
@@ -91,15 +92,16 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
   const explain = lang === 'ar' ? 'ar' : 'en';
   const prompt = target === 'ar'
     ? arabicAnalysisPrompt({ transcript, context, segments, source, lang: explain, variety })
-    : analysisPrompt({ transcript, context, segments, source, lang: explain });
-  // Arabic grammar and vowel marks need more careful thinking; it costs a few seconds.
-  const { json, provider, model } = await chatJSON(prompt, target === 'ar' ? { effort: process.env.AR_EFFORT || 'medium', maxTokens: 2400 } : undefined);
+    : target === 'fr'
+      ? frenchAnalysisPrompt({ transcript, context, segments, source, lang: explain })
+      : analysisPrompt({ transcript, context, segments, source, lang: explain });
+  // Grammar in a language the learner is still building needs more careful thinking; it costs a few seconds.
+  const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : target === 'fr' ? process.env.FR_EFFORT || 'medium' : null;
+  const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2400 } : undefined);
   const result = normalize(json);
-  if (target === 'ar') {
-    // Extra help for Arabic learners: how the better version sounds in Latin letters, and what it means.
-    result.romanized = clean(json.romanized);
-    result.meaning = clean(json.meaning);
-  }
+  // Extra help for learners: what the better version means, and for Arabic how it sounds in Latin letters.
+  if (target === 'ar') result.romanized = clean(json.romanized);
+  if (target !== 'en') result.meaning = clean(json.meaning);
 
   // Pronunciation tips are only kept for words the speech model actually struggled with,
   // so we never invent problems the learner did not have.

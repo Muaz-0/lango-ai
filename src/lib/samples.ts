@@ -1,5 +1,5 @@
 import type { ContextKey } from './theme';
-import type { Variety } from './target';
+import type { Target, Variety } from './target';
 
 export const SAMPLES: { title: string; context: ContextKey; text: string }[] = [
   {
@@ -49,25 +49,89 @@ export const SAMPLES_AR: { title: string; context: ContextKey; variety: Variety;
 ];
 
 /** Speaking ideas in simple Fusha, with their meaning for learners who read the app in English. */
-export const PROMPTS_AR: Record<ContextKey, { ar: string; en: string }[]> = {
+export const PROMPTS_AR: Record<ContextKey, { text: string; en: string }[]> = {
   casual: [
-    { ar: 'حدّثني عن أفضل رحلة قمت بها.', en: 'Tell me about the best trip you have taken.' },
-    { ar: 'ماذا فعلت في عطلة نهاية الأسبوع؟', en: 'What did you do last weekend?' },
-    { ar: 'صف أكلتك المفضلة وكيف تُحضَّر.', en: 'Describe your favorite food and how it is made.' },
+    { text: 'حدّثني عن أفضل رحلة قمت بها.', en: 'Tell me about the best trip you have taken.' },
+    { text: 'ماذا فعلت في عطلة نهاية الأسبوع؟', en: 'What did you do last weekend?' },
+    { text: 'صف أكلتك المفضلة وكيف تُحضَّر.', en: 'Describe your favorite food and how it is made.' },
   ],
   professional: [
-    { ar: 'عرّف بنفسك كأنك في مقابلة عمل.', en: 'Introduce yourself as if you were in a job interview.' },
-    { ar: 'تحدّث عن مشكلة حللتها في العمل مؤخراً.', en: 'Explain a problem you solved at work recently.' },
-    { ar: 'قدّم تحديثاً قصيراً عن مشروع تعمل عليه.', en: 'Give a short update on a project you are working on.' },
+    { text: 'عرّف بنفسك كأنك في مقابلة عمل.', en: 'Introduce yourself as if you were in a job interview.' },
+    { text: 'تحدّث عن مشكلة حللتها في العمل مؤخراً.', en: 'Explain a problem you solved at work recently.' },
+    { text: 'قدّم تحديثاً قصيراً عن مشروع تعمل عليه.', en: 'Give a short update on a project you are working on.' },
   ],
   academic: [
-    { ar: 'اشرح لزميلك موضوعاً درسته مؤخراً.', en: 'Explain a topic you studied recently to a classmate.' },
-    { ar: 'هل أنت مع الواجبات المدرسية أم ضدها؟ ولماذا؟', en: 'Are you for or against homework in schools? Why?' },
-    { ar: 'لخّص كتاباً أو مقالاً قرأته.', en: 'Summarize a book or article you read.' },
+    { text: 'اشرح لزميلك موضوعاً درسته مؤخراً.', en: 'Explain a topic you studied recently to a classmate.' },
+    { text: 'هل أنت مع الواجبات المدرسية أم ضدها؟ ولماذا؟', en: 'Are you for or against homework in schools? Why?' },
+    { text: 'لخّص كتاباً أو مقالاً قرأته.', en: 'Summarize a book or article you read.' },
   ],
   presentation: [
-    { ar: 'قدّم فكرة منتج تحلم به في دقيقة واحدة.', en: 'Pitch your dream product in one minute.' },
-    { ar: 'عرّف السياح بمدينتك.', en: 'Present your hometown to tourists.' },
-    { ar: 'ألقِ كلمة قصيرة في حفل زفاف صديقك.', en: "Give a short toast at a friend's wedding." },
+    { text: 'قدّم فكرة منتج تحلم به في دقيقة واحدة.', en: 'Pitch your dream product in one minute.' },
+    { text: 'عرّف السياح بمدينتك.', en: 'Present your hometown to tourists.' },
+    { text: 'ألقِ كلمة قصيرة في حفل زفاف صديقك.', en: "Give a short toast at a friend's wedding." },
   ],
+};
+
+/** French learner answers with the mistakes English speakers often make. */
+export const SAMPLES_FR: { title: string; context: ContextKey; text: string }[] = [
+  {
+    title: 'Job interview answer',
+    context: 'professional',
+    text: "Bonjour, je m'appelle John. Euh, je suis 28 ans et je travaille comme développeur depuis trois années. Dans mon dernier travail, j'étais responsable pour le backend. Je suis très excité de travailler avec votre équipe, euh, parce que je aime les nouveaux défis.",
+  },
+  {
+    title: 'Weekend catch up',
+    context: 'casual',
+    text: "Alors, le weekend dernier, j'ai allé à la plage avec mes amis. Le temps était plus meilleur que on pensait. Genre, on a mangé des glaces et on a joué au volley. C'était très fatigant mais, euh, ça valait la peine, tu vois.",
+  },
+  {
+    title: 'Startup pitch',
+    context: 'presentation',
+    text: "Bonjour à tous. Aujourd'hui je veux parler de notre application. Beaucoup des gens apprennent le français mais ils ont peur de parler. Notre application écoute vous et donne des corrections. Euh, nous avons dix utilisateurs et ils pratiquent chaque jour.",
+  },
+];
+
+/** Speaking ideas in simple French, with their meaning for learners who read the app in English. */
+export const PROMPTS_FR: Record<ContextKey, { text: string; en: string }[]> = {
+  casual: [
+    { text: 'Parle-moi du plus beau voyage que tu as fait.', en: 'Tell me about the best trip you have taken.' },
+    { text: "Qu'est-ce que tu as fait le week-end dernier ?", en: 'What did you do last weekend?' },
+    { text: 'Décris ton plat préféré et comment on le prépare.', en: 'Describe your favorite food and how it is made.' },
+  ],
+  professional: [
+    { text: "Présente-toi comme dans un entretien d'embauche.", en: 'Introduce yourself as if you were in a job interview.' },
+    { text: "Explique un problème que tu as résolu au travail récemment.", en: 'Explain a problem you solved at work recently.' },
+    { text: 'Fais un court point sur un projet en cours.', en: 'Give a short update on a project you are working on.' },
+  ],
+  academic: [
+    { text: "Explique à un camarade un sujet que tu as étudié récemment.", en: 'Explain a topic you studied recently to a classmate.' },
+    { text: "Es-tu pour ou contre les devoirs à l'école ? Pourquoi ?", en: 'Are you for or against homework in schools? Why?' },
+    { text: 'Résume un livre ou un article que tu as lu.', en: 'Summarize a book or article you read.' },
+  ],
+  presentation: [
+    { text: 'Présente le produit de tes rêves en une minute.', en: 'Pitch your dream product in one minute.' },
+    { text: 'Présente ta ville natale à des touristes.', en: 'Present your hometown to tourists.' },
+    { text: "Porte un petit toast au mariage d'un ami.", en: "Give a short toast at a friend's wedding." },
+  ],
+};
+
+type Sample = { title: string; context: ContextKey; text: string; variety?: Variety };
+
+/** Samples for the language being practiced. */
+export function samplesFor(target: Target): Sample[] {
+  return target === 'ar' ? SAMPLES_AR : target === 'fr' ? SAMPLES_FR : SAMPLES;
+}
+
+/** Speaking ideas for the language being practiced, with an English meaning for other languages. */
+export function ideasFor(target: Target, context: ContextKey): { text: string; en: string }[] {
+  if (target === 'ar') return PROMPTS_AR[context];
+  if (target === 'fr') return PROMPTS_FR[context];
+  return PROMPTS[context].map((text) => ({ text, en: '' }));
+}
+
+/** Example shown in the empty Write box, with the kind of mistakes Lango catches. */
+export const WRITE_EXAMPLE: Record<Target, string> = {
+  en: 'For example: Yesterday I go to the office and we discuss about the new project...',
+  ar: 'مثلاً: أمس أنا ذهبت إلى المكتب ونحن تكلمنا عن المشروع الجديد...',
+  fr: 'Par exemple : Hier je vais au bureau et nous discutons sur le nouveau projet...',
 };

@@ -16,7 +16,7 @@ export default async function handler(req, res) {
     if (buf.length < 1000) return send(res, 400, { error: 'Recording is too short' });
     if (buf.length > 20 * 1024 * 1024) return send(res, 413, { error: 'Recording is too long' });
 
-    return send(res, 200, await transcribeAudio(buf, mimeType, undefined, language === 'ar' ? 'ar' : 'en'));
+    return send(res, 200, await transcribeAudio(buf, mimeType, undefined, ['ar', 'fr'].includes(language) ? language : 'en'));
   } catch (e) {
     console.error('transcribe failed', e?.message);
     if (e?.code?.startsWith?.('groq_')) return send(res, 502, { error: 'Transcription service is busy. Please try again.', code: e.code });

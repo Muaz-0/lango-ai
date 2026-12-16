@@ -6,10 +6,10 @@ import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui
 import { useT } from '@/lib/useT';
 import { Analyzing } from '@/components/Analyzing';
 import { countWords } from '@/lib/analysis';
-import { SAMPLES, SAMPLES_AR } from '@/lib/samples';
+import { samplesFor, WRITE_EXAMPLE } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { varietyLabel, type Variety } from '@/lib/target';
+import { targetName, varietyLabel } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { ensureAiConsent } from '@/lib/consent';
@@ -25,7 +25,7 @@ export default function Write() {
   const { t } = useT();
   const words = countWords(text);
   const { target, variety, setPractice } = usePracticeLanguage();
-  const samples: { title: string; context: ContextKey; text: string; variety?: Variety }[] = target === 'ar' ? SAMPLES_AR : SAMPLES;
+  const samples = samplesFor(target);
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -45,9 +45,9 @@ export default function Write() {
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={target === 'ar' ? 'مثلاً: أمس أنا ذهبت إلى المكتب ونحن تكلمنا عن المشروع الجديد...' : 'For example: Yesterday I go to the office and we discuss about the new project...'}
+            placeholder={WRITE_EXAMPLE[target]}
             placeholderTextColor={colors.inkFaint}
-            style={[styles.input, inputText(text, target === 'ar' ? 'مثلاً' : '', true)]}
+            style={[styles.input, inputText(text, WRITE_EXAMPLE[target], true)]}
             textAlignVertical="top"
             maxLength={4000}
           />
@@ -56,7 +56,7 @@ export default function Write() {
             {text ? <Pressable onPress={() => setText('')}><T w="semibold" size={12} color={colors.brand}>{t('Clear')}</T></Pressable> : null}
           </View>
           <Button
-            label={t(words < 5 ? 'Write at least 5 words' : target === 'ar' ? 'Check my Arabic' : 'Check my English')}
+            label={words < 5 ? t('Write at least 5 words') : t('Check my {language}', { language: t(targetName(target)) })}
             icon="sparkles"
             disabled={words < 5}
             onPress={async () => {

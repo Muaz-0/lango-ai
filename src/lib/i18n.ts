@@ -171,25 +171,28 @@ export const AR: Record<string, string> = {
   'Language to practice': 'اللغة التي تتدرّب عليها',
   'The language Lango listens to and corrects.': 'اللغة التي يستمع إليها Lango ويصحّحها.',
   'Menus and tips are shown in this language.': 'تظهر القوائم والنصائح بهذه اللغة.',
-  'I scored {score}/10 on my Arabic speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}': 'حصلت على {score}/10 في تدريب المحادثة بالعربية مع Lango AI{level}. أمامي {f} من كلمات الحشو و{g} من تصحيحات القواعد لأعمل عليها.{url}',
   'HOW TO SAY IT': 'طريقة النطق',
   'MEANING': 'المعنى',
   'Which language do you want to speak better?': 'أي لغة تريد أن تتحدّثها بشكل أفضل؟',
-  'Check my Arabic': 'راجع لغتي العربية',
-  'Analyzing your Arabic...': 'نحلّل لغتك العربية...',
-  'Coaching your Arabic': 'تقييم لغتك العربية',
   'Fusha is understood everywhere. Dialects are what people speak every day.': 'الفصحى مفهومة في كل مكان، واللهجات هي ما يتحدّث به الناس كل يوم.',
   'Nice flow. Connect to the internet to get your grammar and vocabulary checked.': 'كلامك سلس. اتصل بالإنترنت لمراجعة القواعد والمفردات.',
-  'Tomorrow, talk for 60 seconds about your day in Arabic without stopping.': 'غداً، تحدّث بالعربية عن يومك لمدة 60 ثانية دون توقّف.',
   'Arabic': 'العربية',
   'Fusha (MSA)': 'الفصحى',
   'Egyptian': 'المصرية',
   'Levantine': 'الشامية',
   'Gulf': 'الخليجية',
-  'For work, study and travel': 'للعمل والدراسة والسفر',
-  'Fusha or a spoken dialect': 'الفصحى أو لهجة محكية',
-  'Record 30 seconds of Arabic and get your first score.': 'سجّل 30 ثانية بالعربية واحصل على أول نتيجة لك.',
-  'I am practicing my spoken Arabic with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}': 'أتدرّب على التحدّث بالعربية مع Lango AI. يستمع إلى طريقة كلامك ويدرّبك على القواعد وكلمات الحشو والنطق.{url}',
+  'Work, study, travel': 'العمل والدراسة والسفر',
+  'Fusha or dialects': 'الفصحى أو اللهجات',
+  'I am practicing my spoken {language} with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}': 'أتدرّب على التحدّث باللغة {language} مع Lango AI. يستمع إلى طريقة كلامك ويدرّبك على القواعد وكلمات الحشو والنطق.{url}',
+  'Record 30 seconds of {language} and get your first score.': 'سجّل 30 ثانية باللغة {language} واحصل على أول نتيجة لك.',
+  'I scored {score}/10 on my {language} speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}': 'حصلت على {score}/10 في تدريب المحادثة باللغة {language} مع Lango AI{level}. أمامي {f} من كلمات الحشو و{g} من تصحيحات القواعد لأعمل عليها.{url}',
+  'French': 'الفرنسية',
+  'Check my {language}': 'راجع لغتي {language}',
+  'Analyzing your {language}...': 'نحلّل لغتك {language}...',
+  'Coaching your {language}': 'تقييم لغتك {language}',
+  'Tomorrow, talk for 60 seconds about your day in {language} without stopping.': 'غداً، تحدّث باللغة {language} عن يومك لمدة 60 ثانية دون توقّف.',
+  'Travel, work, life': 'السفر والعمل والحياة',
+  'Practice speaking English, Arabic or French': 'تدرّب على التحدّث بالإنجليزية أو العربية أو الفرنسية',
   'Practice': 'تدريب',
   'Talk naturally for 30 seconds or more. We will coach you after.': 'تحدّث بشكل طبيعي لمدة 30 ثانية أو أكثر، ثم نقدّم لك ملاحظاتنا.',
   'Conversation type': 'نوع المحادثة',
@@ -241,8 +244,6 @@ export const AR: Record<string, string> = {
   // Analyzing
   'Uploading your recording': 'جارٍ رفع تسجيلك',
   'Turning speech into text': 'تحويل الكلام إلى نص',
-  'Coaching your English': 'تقييم لغتك الإنجليزية',
-  'Analyzing your English...': 'نحلّل لغتك الإنجليزية...',
   'This usually takes a few seconds': 'يستغرق ذلك عادةً بضع ثوانٍ',
 
   // Result
@@ -278,8 +279,6 @@ export const AR: Record<string, string> = {
   'You wrote': 'ما كتبته',
   'Practice again': 'تدرّب مرة أخرى',
   'Share my score': 'شارك نتيجتي',
-  'I scored {score}/10 on my English speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}':
-    'حصلت على {score}/10 في تدريب المحادثة الإنجليزية مع Lango AI{level}. أمامي {f} من كلمات الحشو و{g} من تصحيحات القواعد لأعمل عليها.{url}',
   ' (level {level})': ' (المستوى {level})',
   ' Try it: {url}': ' جرّبه: {url}',
   'Report this feedback': 'الإبلاغ عن هذه الملاحظات',
@@ -295,7 +294,6 @@ export const AR: Record<string, string> = {
   '{n} practice sessions. Long press to delete.': 'عدد جلسات التدريب: {n}. اضغط مطولاً للحذف.',
   'Your practice history will show up here.': 'سيظهر سجل تدريبك هنا.',
   'No sessions yet': 'لا توجد جلسات بعد',
-  'Record 30 seconds of English and get your first score.': 'سجّل 30 ثانية بالإنجليزية واحصل على أول نتيجة لك.',
   'Start practicing': 'ابدأ التدريب',
   'Delete this session?': 'حذف هذه الجلسة؟',
   'This removes it from your history.': 'سيؤدي هذا إلى إزالتها من سجلّك.',
@@ -323,7 +321,6 @@ export const AR: Record<string, string> = {
   'Paste a message, an email, or write what you want to say. Lango will check it like a coach.': 'الصق رسالة أو بريداً إلكترونياً، أو اكتب ما تريد قوله. سيراجعه Lango كمدرّب.',
   'Clear': 'مسح',
   'Write at least 5 words': 'اكتب 5 كلمات على الأقل',
-  'Check my English': 'راجع لغتي الإنجليزية',
   'Or start from a sample': 'أو ابدأ من مثال',
   'Use': 'استخدم',
 
@@ -356,8 +353,6 @@ export const AR: Record<string, string> = {
   'Send feedback': 'أرسل رأيك',
   'Ideas, problems or praise. We read every message.': 'أفكار أو مشكلات أو إشادة. نقرأ كل رسالة.',
   'Speak smarter. Learn faster. Version {v}': 'تحدّث بذكاء. تعلّم أسرع. الإصدار {v}',
-  'I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}':
-    'أتدرّب على التحدّث بالإنجليزية مع Lango AI. يستمع إلى طريقة كلامك ويدرّبك على القواعد وكلمات الحشو والنطق.{url}',
 
   // Voice
   'Listen': 'استمع',
@@ -450,7 +445,6 @@ export const AR: Record<string, string> = {
   'Here is your breakdown.': 'إليك تفاصيل أدائك.',
 
   // Desktop web page
-  'Practice speaking English or Arabic, including dialects': 'تدرّب على التحدّث بالإنجليزية أو العربية، بما فيها اللهجات',
   'Instant coaching on grammar, fillers and pronunciation': 'ملاحظات فورية على القواعد وكلمات الحشو والنطق',
   'Daily scores and streaks that show your progress': 'نتائج يومية وأيام متتالية تُظهر تقدّمك',
   'QR code to open Lango AI on your phone': 'رمز QR لفتح Lango AI على هاتفك',

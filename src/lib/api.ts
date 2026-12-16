@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { Target } from './target';
 import { File } from 'expo-file-system';
 import type { Segment } from './types';
 import type { ContextKey } from './theme';
@@ -72,12 +73,12 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
   return { audio, mimeType };
 }
 
-export async function transcribe(uri: string, language: 'en' | 'ar' = 'en'): Promise<{ text: string; segments: Segment[]; duration: number | null }> {
+export async function transcribe(uri: string, language: Target = 'en'): Promise<{ text: string; segments: Segment[]; duration: number | null }> {
   const payload = await readAudio(uri);
   return post('/api/transcribe', { ...payload, language }, 60000);
 }
 
-export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: 'en' | 'ar' = 'en', variety?: string) {
+export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string) {
   // The coach explains in the app language. Corrections stay in the language being practiced.
   return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang(), target, variety }, 60000);
 }

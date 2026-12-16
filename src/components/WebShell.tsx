@@ -12,7 +12,7 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/c6c0e880-ea44-4e34-8804-ff9c46c7ecfb';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
-  { icon: 'mic', text: 'Talk naturally, like in a real conversation' },
+  { icon: 'mic', text: 'Practice speaking English or Arabic, including dialects' },
   { icon: 'sparkles', text: 'Instant coaching on grammar, fillers and pronunciation' },
   { icon: 'trending-up', text: 'Daily scores and streaks that show your progress' },
 ];
@@ -111,7 +111,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
             <View style={styles.imsgIcon}><Ionicons name="chatbubble-ellipses" size={18} color={colors.white} /></View>
             <View style={{ flex: 1 }}>
               <T size={13} color="rgba(255,255,255,0.85)">{t('No app needed. Send a voice note (iPhone) or a text to')}</T>
-              <T w="bold" size={19} color={colors.white} style={{ lineHeight: 26 }} en>{prettyNumber()}</T>
+              <T w="bold" size={19} color={colors.white} style={{ lineHeight: 26 }} content>{prettyNumber()}</T>
               <T size={13} color="rgba(255,255,255,0.85)">{t('Lango replies in iMessage with your score, fixes and a better way to say it.')}</T>
             </View>
           </Pressable>

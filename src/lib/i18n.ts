@@ -11,6 +11,13 @@ export const isRTL = () => current === 'ar';
 
 const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 export const hasArabic = (s: string) => ARABIC.test(s);
+/** True when Arabic letters outnumber Latin ones, so an English tip quoting one Arabic word stays English. */
+export function mostlyArabic(s: string) {
+  if (!ARABIC.test(s)) return false;
+  const ar = (s.match(/[\u0621-\u064A\u066E-\u06D3\u0750-\u077F]/g) || []).length;
+  const latin = (s.match(/[A-Za-z]/g) || []).length;
+  return ar >= latin;
+}
 
 /** The phone or browser language, used until the person picks one. */
 export function deviceLang(): Lang {
@@ -92,11 +99,10 @@ export const AR: Record<string, string> = {
   'Copied to your clipboard. Paste it anywhere to share.': 'تم النسخ. الصقه في أي مكان لمشاركته.',
   'Speak smarter. Learn faster.': 'تحدّث بذكاء. تعلّم أسرع.',
   'Privacy policy': 'سياسة الخصوصية',
-  'English': 'English',
+  'English': 'الإنجليزية',
   'العربية': 'العربية',
   'Language': 'اللغة',
   'App language': 'لغة التطبيق',
-  'Coaching stays in English. Tips are explained in your language.': 'التدريب يبقى بالإنجليزية، والشرح بلغتك.',
 
   // Contexts
   'Casual': 'يومي',
@@ -117,7 +123,7 @@ export const AR: Record<string, string> = {
   'Grammar, filler words, pronunciation and better phrasing.': 'القواعد، كلمات الحشو، النطق، وصياغة أفضل.',
   'Watch yourself improve': 'لاحظ تحسّنك',
   'Daily scores, streaks and the habits to fix next.': 'نتائج يومية، أيام متتالية، والعادات التي ستعمل عليها بعد ذلك.',
-  'Turn daily conversations into fluency.': 'حوّل محادثاتك اليومية إلى طلاقة في الإنجليزية.',
+  'Turn daily conversations into fluency.': 'حوّل محادثاتك اليومية إلى طلاقة.',
   'Smarter than practice. Personal like a coach.': 'أذكى من مجرد تدريب، وشخصي كمدرّب خاص.',
   'What should we call you?': 'بماذا نناديك؟',
   'Your first name': 'اسمك الأول',
@@ -162,8 +168,30 @@ export const AR: Record<string, string> = {
   'Recent': 'الأحدث',
 
   // Practice
+  'Language to practice': 'اللغة التي تتدرّب عليها',
+  'The language Lango listens to and corrects.': 'اللغة التي يستمع إليها Lango ويصحّحها.',
+  'Menus and tips are shown in this language.': 'تظهر القوائم والنصائح بهذه اللغة.',
+  'I scored {score}/10 on my Arabic speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}': 'حصلت على {score}/10 في تدريب المحادثة بالعربية مع Lango AI{level}. أمامي {f} من كلمات الحشو و{g} من تصحيحات القواعد لأعمل عليها.{url}',
+  'HOW TO SAY IT': 'طريقة النطق',
+  'MEANING': 'المعنى',
+  'Which language do you want to speak better?': 'أي لغة تريد أن تتحدّثها بشكل أفضل؟',
+  'Check my Arabic': 'راجع لغتي العربية',
+  'Analyzing your Arabic...': 'نحلّل لغتك العربية...',
+  'Coaching your Arabic': 'تقييم لغتك العربية',
+  'Fusha is understood everywhere. Dialects are what people speak every day.': 'الفصحى مفهومة في كل مكان، واللهجات هي ما يتحدّث به الناس كل يوم.',
+  'Nice flow. Connect to the internet to get your grammar and vocabulary checked.': 'كلامك سلس. اتصل بالإنترنت لمراجعة القواعد والمفردات.',
+  'Tomorrow, talk for 60 seconds about your day in Arabic without stopping.': 'غداً، تحدّث بالعربية عن يومك لمدة 60 ثانية دون توقّف.',
+  'Arabic': 'العربية',
+  'Fusha (MSA)': 'الفصحى',
+  'Egyptian': 'المصرية',
+  'Levantine': 'الشامية',
+  'Gulf': 'الخليجية',
+  'For work, study and travel': 'للعمل والدراسة والسفر',
+  'Fusha or a spoken dialect': 'الفصحى أو لهجة محكية',
+  'Record 30 seconds of Arabic and get your first score.': 'سجّل 30 ثانية بالعربية واحصل على أول نتيجة لك.',
+  'I am practicing my spoken Arabic with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}': 'أتدرّب على التحدّث بالعربية مع Lango AI. يستمع إلى طريقة كلامك ويدرّبك على القواعد وكلمات الحشو والنطق.{url}',
   'Practice': 'تدريب',
-  'Talk naturally for 30 seconds or more. We will coach you after.': 'تحدّث بالإنجليزية بشكل طبيعي لمدة 30 ثانية أو أكثر، ثم نقدّم لك ملاحظاتنا.',
+  'Talk naturally for 30 seconds or more. We will coach you after.': 'تحدّث بشكل طبيعي لمدة 30 ثانية أو أكثر، ثم نقدّم لك ملاحظاتنا.',
   'Conversation type': 'نوع المحادثة',
   'NEED AN IDEA?': 'تحتاج فكرة؟',
   'Another idea': 'فكرة أخرى',
@@ -292,7 +320,7 @@ export const AR: Record<string, string> = {
   'Try: {better}': 'جرّب: {better}',
 
   // Write
-  'Paste a message, an email, or write what you want to say. Lango will check it like a coach.': 'الصق رسالة أو بريداً إلكترونياً، أو اكتب ما تريد قوله بالإنجليزية. سيراجعه Lango كمدرّب.',
+  'Paste a message, an email, or write what you want to say. Lango will check it like a coach.': 'الصق رسالة أو بريداً إلكترونياً، أو اكتب ما تريد قوله. سيراجعه Lango كمدرّب.',
   'Clear': 'مسح',
   'Write at least 5 words': 'اكتب 5 كلمات على الأقل',
   'Check my English': 'راجع لغتي الإنجليزية',
@@ -422,7 +450,7 @@ export const AR: Record<string, string> = {
   'Here is your breakdown.': 'إليك تفاصيل أدائك.',
 
   // Desktop web page
-  'Talk naturally, like in a real conversation': 'تحدّث بشكل طبيعي، كما في محادثة حقيقية',
+  'Practice speaking English or Arabic, including dialects': 'تدرّب على التحدّث بالإنجليزية أو العربية، بما فيها اللهجات',
   'Instant coaching on grammar, fillers and pronunciation': 'ملاحظات فورية على القواعد وكلمات الحشو والنطق',
   'Daily scores and streaks that show your progress': 'نتائج يومية وأيام متتالية تُظهر تقدّمك',
   'QR code to open Lango AI on your phone': 'رمز QR لفتح Lango AI على هاتفك',

@@ -65,6 +65,102 @@ Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${ar ? '\nReminde
   ];
 }
 
+// Coaching for people learning Arabic. The learner picks Modern Standard Arabic (Fusha) or a spoken dialect.
+export const VARIETIES = {
+  msa: {
+    name: 'Modern Standard Arabic (Fusha)',
+    rules: `Coach toward correct Modern Standard Arabic (Fusha).
+- Check verb conjugation (person, number, gender), noun and adjective agreement (gender, number, definiteness), number and counted noun rules, prepositions that go with verbs, the idafa construction, and word order.
+- Case endings (i'rab) are not required in speech. Only flag them when a clearly wrong ending is spoken.
+- If the learner uses a dialect word, suggest the Fusha word in "vocabulary" instead of calling it a grammar error.
+- Write "fix" and "improved" with tashkeel (short vowel marks) on every word so a learner can read them aloud correctly. Check each word: the vowelled word must be the same real word the learner needs.`,
+  },
+  egy: {
+    name: 'Egyptian Arabic',
+    rules: `Coach toward natural spoken Egyptian Arabic (Cairo).
+- Do NOT treat Egyptian forms as mistakes because they differ from Fusha (for example: ده/دي, مش, عايز, بـ before present verbs, حـ for the future, إمبارح).
+- Do flag real mistakes in Egyptian: wrong gender or number agreement, wrong verb conjugation, wrong prepositions, Fusha words that sound stiff in conversation (suggest the everyday Egyptian word), and phrases no Egyptian would say.
+- Write "fix" and "improved" the way Egyptians write colloquial Arabic, without tashkeel.`,
+  },
+  lev: {
+    name: 'Levantine Arabic (Syrian, Lebanese, Palestinian, Jordanian)',
+    rules: `Coach toward natural spoken Levantine Arabic.
+- Do NOT treat Levantine forms as mistakes because they differ from Fusha (for example: هيك, شو, بدي, هلق, منيح, عم before verbs, رح for the future).
+- Do flag real mistakes in Levantine: wrong gender or number agreement, wrong verb conjugation, wrong prepositions, Fusha words that sound stiff in conversation (suggest the everyday Levantine word), and phrases no Levantine speaker would say.
+- Write "fix" and "improved" the way Levantine speakers write colloquial Arabic, without tashkeel.`,
+  },
+  gulf: {
+    name: 'Gulf Arabic (Khaleeji)',
+    rules: `Coach toward natural spoken Gulf Arabic.
+- Do NOT treat Gulf forms as mistakes because they differ from Fusha (for example: شلون, وايد, أبي/أبغى, الحين, زين, چ and گ sounds).
+- Do flag real mistakes in Gulf Arabic: wrong gender or number agreement, wrong verb conjugation, wrong prepositions, Fusha words that sound stiff in conversation (suggest the everyday Gulf word), and phrases no Gulf speaker would say.
+- Write "fix" and "improved" the way Gulf speakers write colloquial Arabic, without tashkeel.`,
+  },
+};
+
+const AR_CONTEXTS = {
+  casual: 'a casual conversation with friends. Relaxed, everyday speech is fine. Only flag real errors.',
+  professional: 'a professional or workplace conversation (meetings, interviews, calls). Expect clear, polite, precise speech.',
+  academic: 'an academic setting (class discussion, seminar). Expect precise vocabulary and well formed sentences.',
+  presentation: 'a presentation or pitch. Expect confident, structured, concise delivery with few fillers.',
+};
+
+export function arabicAnalysisPrompt({ transcript, context, segments, source, lang = 'en', variety = 'msa' }) {
+  const v = VARIETIES[variety] || VARIETIES.msa;
+  const ctx = AR_CONTEXTS[context] || AR_CONTEXTS.casual;
+  const L = lang === 'ar' ? 'Arabic' : 'English';
+  const lowConf = (segments || [])
+    .filter((s) => typeof s.confidence === 'number' && s.confidence < 0.6)
+    .slice(0, 8)
+    .map((s) => `[${s.start}s] "${s.text}" (confidence ${s.confidence})`)
+    .join('\n');
+  const timed = (segments || []).slice(0, 80).map((s) => `[${s.start}s] ${s.text}`).join('\n');
+
+  const system = `You are Lango, a warm, sharp Arabic speaking coach for people learning Arabic as a foreign or second language.
+The learner is practicing ${v.name}. You analyze a transcript of their own speech and return ONLY a JSON object.
+${v.rules}
+Rules:
+- Spoken language is not written language. Do not flag sentence fragments that are natural in speech, or missing punctuation.
+- Whisper wrote the transcript, so small spelling slips (ة or ه, ى or ي, hamza seats) are not the learner's fault. Never flag spelling, hamza or letter shapes.
+- Be specific and kind. Every correction must quote the learner's exact words.
+- The learner reads explanations in ${L}. Write "summary", "issue", "explanation", "tip", every item in "strengths", and "nextStep" in simple ${L}. When you mention an Arabic word inside ${L} text, write it in Arabic script.
+- Keep "quote", "fix", "better", "word" and "improved" in Arabic script, in ${v.name}.
+- Never use the long dash character. Use commas or periods instead.
+- Keep each field short: issue under 12 words, explanation under 20 words.
+- If there is nothing to flag in a category, return an empty array. Never invent mistakes.
+- Do not count filler words or hesitations (يعني, اممم, آآ, um, uh). The app counts those itself.`;
+
+  const user = `Context: ${ctx}
+Input type: ${source === 'text' ? 'typed text (skip pronunciation entirely, return [])' : 'speech transcribed by Whisper'}
+
+Transcript:
+"""${transcript.slice(0, 6000)}"""
+${timed ? `\nTimed segments:\n${timed}` : ''}
+${lowConf ? `\nSegments the speech model was unsure about (often a sign of unclear pronunciation):\n${lowConf}` : ''}
+
+Return JSON with exactly these keys:
+{
+  "scores": { "grammar": 0-10, "vocabulary": 0-10, "fluency": 0-10, "clarity": 0-10 },
+  "overall": 0-10 (one decimal),
+  "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
+  "summary": "two short sentences about how they did, addressed to them as 'you' (${L})",
+  "grammar": [ { "quote": "exact words (Arabic)", "issue": "what is wrong (${L})", "fix": "corrected version (Arabic)", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
+  "vocabulary": [ { "quote": "exact words (Arabic)", "better": "more natural or precise option (Arabic)", "explanation": "why (${L})", "time": seconds or null } ],
+  "pronunciation": [ { "word": "an Arabic word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ع, ح, ق, خ or a long vowel (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
+  "strengths": [ "up to 3 specific things they did well (${L})" ],
+  "nextStep": "one concrete speaking drill for tomorrow (${L})",
+  "improved": "their main message rewritten as natural, fluent ${v.name} for this context (Arabic script)",
+  "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
+  "meaning": "what the improved version means, in English"`}
+}
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
 export function textCoachPrompt(message) {
   return [
     {

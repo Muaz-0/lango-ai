@@ -72,14 +72,14 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
   return { audio, mimeType };
 }
 
-export async function transcribe(uri: string): Promise<{ text: string; segments: Segment[]; duration: number | null }> {
+export async function transcribe(uri: string, language: 'en' | 'ar' = 'en'): Promise<{ text: string; segments: Segment[]; duration: number | null }> {
   const payload = await readAudio(uri);
-  return post('/api/transcribe', payload, 60000);
+  return post('/api/transcribe', { ...payload, language }, 60000);
 }
 
-export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string) {
-  // The coach explains in the app language; corrections themselves stay in English.
-  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang() }, 60000);
+export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: 'en' | 'ar' = 'en', variety?: string) {
+  // The coach explains in the app language. Corrections stay in the language being practiced.
+  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang(), target, variety }, 60000);
 }
 
 /** Sends a feedback message to the Lango team. */
@@ -93,6 +93,16 @@ export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', fe
 }
 
 /** Spoken version of a sentence (WAV, base64) in the same voice the iMessage coach uses. */
+/** Asks the server whether Arabic can be read aloud right now. */
+export async function arabicVoiceCheck(): Promise<boolean> {
+  try {
+    const r = await post<{ ok?: boolean }>('/api/speak', { check: 'ar' }, 20000);
+    return !!r?.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function speakRemote(text: string): Promise<{ audio: string; mimeType: string }> {
   return post('/api/speak', { text }, 30000);
 }

@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button, Screen, T, fmtDate, fmtTime } from '@/components/ui';
 import { useStore } from '@/lib/store';
+import { usePracticeLanguage } from '@/lib/usePractice';
 import { mistakeTotal } from '@/lib/analysis';
 import { confirm } from '@/lib/share';
 import { colors, CONTEXTS, radius, shadow } from '@/lib/theme';
@@ -13,6 +14,7 @@ export default function Sessions() {
   const router = useRouter();
   const { sessions, removeSession } = useStore();
   const { t } = useT();
+  const { target } = usePracticeLanguage();
 
   return (
     <Screen>
@@ -30,7 +32,7 @@ export default function Sessions() {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 }}>
             <View style={styles.emptyIcon}><Ionicons name="mic" size={36} color={colors.brand} /></View>
             <T w="semibold" size={17} style={{ marginTop: 14 }}>{t('No sessions yet')}</T>
-            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t('Record 30 seconds of English and get your first score.')}</T>
+            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t(target === 'ar' ? 'Record 30 seconds of Arabic and get your first score.' : 'Record 30 seconds of English and get your first score.')}</T>
             <Button label={t('Start practicing')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 20, alignSelf: 'stretch' }} />
           </View>
         }
@@ -47,7 +49,7 @@ export default function Sessions() {
                 <T w="bold" size={17} color={colors.brand}>{s.analysis.overall.toFixed(1)}</T>
               </View>
               <View style={[{ flex: 1 }, startSpace(14)]}>
-                <T w="medium" size={15} numberOfLines={2} en>{s.transcript}</T>
+                <T w="medium" size={15} numberOfLines={2} content>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>

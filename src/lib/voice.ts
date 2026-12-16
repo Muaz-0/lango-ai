@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
-import { speakRemote } from './api';
+import { arabicVoiceCheck, speakRemote } from './api';
 
 const cache = new Map<string, string>();
 let player: AudioPlayer | null = null;
@@ -82,4 +82,23 @@ export function useSpeaker() {
     return () => { listeners.delete(l); };
   }, []);
   return { playingKey, loadingKey };
+}
+
+/* Arabic read-aloud is only offered once the server confirms the Arabic voice works. */
+let arVoice: Promise<boolean> | null = null;
+let arVoiceAt = 0;
+export function useArabicVoice(needed: boolean) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    if (!needed) return;
+    let live = true;
+    // A "no" is asked again after a few minutes, so the voice appears once it is switched on.
+    if (!arVoice || Date.now() - arVoiceAt > 5 * 60 * 1000) {
+      arVoiceAt = Date.now();
+      arVoice = arabicVoiceCheck().then((v) => { if (v) arVoiceAt = Infinity; return v; });
+    }
+    arVoice.then((v) => { if (live) setOk(v); });
+    return () => { live = false; };
+  }, [needed]);
+  return ok;
 }

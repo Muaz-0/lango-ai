@@ -12,7 +12,7 @@ const STEPS: { key: Step; label: string }[] = [
   { key: 'analyze', label: 'Coaching your English' },
 ];
 
-export function Analyzing({ step, textOnly }: { step: Step; textOnly?: boolean }) {
+export function Analyzing({ step, textOnly, target = 'en' }: { step: Step; textOnly?: boolean; target?: 'en' | 'ar' }) {
   const [spin] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }));
@@ -28,7 +28,7 @@ export function Analyzing({ step, textOnly }: { step: Step; textOnly?: boolean }
       <Animated.View style={[styles.logo, { transform: [{ scale }] }]}>
         <Logo size={64} />
       </Animated.View>
-      <T w="bold" size={21} style={{ marginTop: 28 }}>{tr('Analyzing your English...')}</T>
+      <T w="bold" size={21} style={{ marginTop: 28 }}>{tr(target === 'ar' ? 'Analyzing your Arabic...' : 'Analyzing your English...')}</T>
       <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('This usually takes a few seconds')}</T>
       <View style={{ marginTop: 28, gap: 14, alignSelf: 'stretch', paddingHorizontal: 40 }}>
         {steps.map((s, i) => {
@@ -37,7 +37,7 @@ export function Analyzing({ step, textOnly }: { step: Step; textOnly?: boolean }
           return (
             <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Ionicons name={done ? 'checkmark-circle' : active ? 'ellipse' : 'ellipse-outline'} size={22} color={done ? colors.good : active ? colors.brand : colors.line} />
-              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{tr(s.label)}</T>
+              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{tr(s.key === 'analyze' && target === 'ar' ? 'Coaching your Arabic' : s.label)}</T>
             </View>
           );
         })}

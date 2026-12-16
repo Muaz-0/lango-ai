@@ -122,7 +122,7 @@ export default function Home() {
               <Pressable key={s.id} onPress={() => router.push(`/session/${s.id}`)} style={[styles.row, { paddingVertical: 14 }]}>
                 <View style={styles.scoreDot}><T w="bold" size={15} color={colors.brand}>{s.analysis.overall.toFixed(1)}</T></View>
                 <View style={[{ flex: 1 }, startSpace(12)]}>
-                  <T w="medium" size={14} numberOfLines={1} en>{s.transcript}</T>
+                  <T w="medium" size={14} numberOfLines={1} content>{s.transcript}</T>
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)}</T>
                 </View>
                 <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />

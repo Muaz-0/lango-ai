@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect, Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { arFonts, colors, fonts, radius, shadow } from '@/lib/theme';
-import { arDate, arTime, dirIcon, hasArabic, isRTL, tr } from '@/lib/i18n';
+import { arDate, arTime, dirIcon, isRTL, mostlyArabic, tr } from '@/lib/i18n';
 
 export function tap(kind: 'light' | 'medium' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -28,15 +28,17 @@ function textOf(c: React.ReactNode): string {
 
 /**
  * App text. Arabic text gets the Cairo font and a taller line so marks never clip.
- * In the Arabic interface, text lines up on the right; pass `en` for English content
- * (transcripts, corrections) so it reads left to right.
+ * Interface text follows the app language. Pass `content` for what the learner said or
+ * should say (transcripts, corrections, prompts): it lines up by its own script, so English
+ * reads left to right and Arabic right to left, whatever the app language is.
  */
-export function T({ w = 'regular', size = 15, color = colors.ink, style, children, en, ...rest }: TextProps & { w?: Weight; size?: number; color?: string; en?: boolean }) {
-  const ar = hasArabic(textOf(children));
+export function T({ w = 'regular', size = 15, color = colors.ink, style, children, content, ...rest }: TextProps & { w?: Weight; size?: number; color?: string; content?: boolean }) {
+  const ar = mostlyArabic(textOf(children));
   const base: TextStyle = { fontFamily: ar ? arFonts[w] : fonts[w], fontSize: size, color, lineHeight: Math.round(size * (ar ? AR_LINE : 1.45)) };
-  const dir: TextStyle | null = !isRTL() ? null
+  const dir: TextStyle | null = content
+    ? ar ? { textAlign: 'right', writingDirection: 'rtl' } : isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null
+    : !isRTL() ? null
     : ar ? { textAlign: 'right', writingDirection: 'rtl' }
-    : en ? { textAlign: 'left', writingDirection: 'ltr' }
     : { textAlign: 'right', writingDirection: 'ltr' };
   let fix: TextStyle | null = null;
   if (ar) {
@@ -46,11 +48,14 @@ export function T({ w = 'regular', size = 15, color = colors.ink, style, childre
   return <Text {...rest} style={[base, dir, style, fix]}>{children}</Text>;
 }
 
-/** Font and direction for a text box, following what is typed (or the placeholder). */
-export function inputText(value: string, placeholder = '', en = false): TextStyle {
-  const ar = !en && hasArabic(value || placeholder);
+/** Font and direction for a text box. `content` boxes follow the script of what is typed. */
+export function inputText(value: string, placeholder = '', content = false): TextStyle {
+  const ar = mostlyArabic(value || placeholder);
+  if (content) {
+    if (ar) return { fontFamily: arFonts.regular, textAlign: 'right', writingDirection: 'rtl' };
+    return isRTL() ? { fontFamily: fonts.regular, textAlign: 'left', writingDirection: 'ltr' } : {};
+  }
   if (!isRTL()) return ar ? { fontFamily: arFonts.regular } : {};
-  if (en) return { textAlign: 'left', writingDirection: 'ltr' };
   return { fontFamily: ar ? arFonts.regular : fonts.regular, textAlign: 'right', writingDirection: ar ? 'rtl' : 'ltr' };
 }
 

@@ -1,7 +1,7 @@
 // Speech to text and coaching, shared by the app endpoints and the iMessage coach.
 import { clean, env, fetchWithTimeout } from './util.js';
 import { chatJSON } from './llm.js';
-import { analysisPrompt } from './prompts.js';
+import { analysisPrompt, arabicAnalysisPrompt } from './prompts.js';
 
 const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/aac': 'm4a', 'audio/x-caf': 'caf' };
 
@@ -12,18 +12,25 @@ export class SpeechError extends Error {
   }
 }
 
+// Whisper drops hesitations unless the prompt shows them. Each language gets its own primer.
+const PRIMERS = {
+  en: 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.',
+  ar: 'اممم، يعني، آآ... طيب، يعني، خليني أفكر... ممم، إيه.',
+};
+
 /** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
-export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename) {
+export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, language = 'en') {
+  const lang = language === 'ar' ? 'ar' : 'en';
   if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
   const type = String(mimeType).split(';')[0].trim();
   const form = new FormData();
   form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
   form.append('model', process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo');
   form.append('response_format', 'verbose_json');
-  form.append('language', 'en');
+  form.append('language', lang);
   form.append('temperature', '0');
   // Whisper tends to delete fillers. Priming it keeps "um" and "uh" in the text so we can coach on them.
-  form.append('prompt', 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.');
+  form.append('prompt', PRIMERS[lang]);
 
   const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
@@ -80,13 +87,24 @@ function normalize(j) {
 }
 
 /** Runs the coaching model over a transcript and returns the cleaned analysis. */
-export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en' }) {
-  const { json, provider, model } = await chatJSON(analysisPrompt({ transcript, context, segments, source, lang: lang === 'ar' ? 'ar' : 'en' }));
+export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en', target = 'en', variety = 'msa' }) {
+  const explain = lang === 'ar' ? 'ar' : 'en';
+  const prompt = target === 'ar'
+    ? arabicAnalysisPrompt({ transcript, context, segments, source, lang: explain, variety })
+    : analysisPrompt({ transcript, context, segments, source, lang: explain });
+  // Arabic grammar and vowel marks need more careful thinking; it costs a few seconds.
+  const { json, provider, model } = await chatJSON(prompt, target === 'ar' ? { effort: process.env.AR_EFFORT || 'medium', maxTokens: 2400 } : undefined);
   const result = normalize(json);
+  if (target === 'ar') {
+    // Extra help for Arabic learners: how the better version sounds in Latin letters, and what it means.
+    result.romanized = clean(json.romanized);
+    result.meaning = clean(json.meaning);
+  }
 
   // Pronunciation tips are only kept for words the speech model actually struggled with,
   // so we never invent problems the learner did not have.
-  const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z' ]/g, ' ');
+  // Letters of any script, without Arabic vowel marks, so Arabic words compare too.
+  const norm = (t) => String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[^\p{L}' ]/gu, ' ');
   const unsure = segments.filter((s) => typeof s.confidence === 'number' && s.confidence < 0.75).map((s) => norm(s.text)).join(' ');
   const spoken = norm(transcript);
   result.pronunciation = source === 'text' ? [] : result.pronunciation.filter((p) => {
@@ -123,13 +141,37 @@ export function countFillers(text) {
  * Turns text into spoken audio (WAV) with Orpheus on Groq.
  * Used to send learners a voice note of the natural version so they can hear it.
  */
-export async function synthesizeSpeech(text, voice = process.env.GROQ_TTS_VOICE || 'diana') {
-  if (!env('GROQ_API_KEY')) throw new SpeechError('Speech is not configured', 'no_key');
-  const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/speech', {
+const ARABIC_TEXT = /[\u0600-\u06FF]/;
+const AR_MODEL = process.env.GROQ_TTS_MODEL_AR || 'canopylabs/orpheus-arabic-saudi';
+// Tried in order until one is accepted; the first that works is remembered.
+let arVoices = (process.env.GROQ_TTS_VOICE_AR || 'noura,lulwa,aisha,fahad,sultan,abdullah').split(',').map((v) => v.trim()).filter(Boolean);
+
+async function ttsRequest(model, voice, text) {
+  return fetchWithTimeout('https://api.groq.com/openai/v1/audio/speech', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: process.env.GROQ_TTS_MODEL || 'canopylabs/orpheus-v1-english', voice, input: text, response_format: 'wav' }),
+    body: JSON.stringify({ model, voice, input: text, response_format: 'wav' }),
   }, 30000);
+}
+
+/** English goes to the English voice, Arabic to the Arabic one. */
+export async function synthesizeSpeech(text, voice) {
+  if (!env('GROQ_API_KEY')) throw new SpeechError('Speech is not configured', 'no_key');
+  if (ARABIC_TEXT.test(text)) {
+    for (const v of arVoices) {
+      const r = await ttsRequest(AR_MODEL, v, text);
+      if (r.ok) {
+        arVoices = [v, ...arVoices.filter((x) => x !== v)];
+        return fixWavHeader(Buffer.from(await r.arrayBuffer()));
+      }
+      const body = (await r.text()).slice(0, 300);
+      console.error('tts ar failed', r.status, v, body);
+      // Only a rejected voice name is worth another try; anything else will fail the same way.
+      if (!(r.status === 400 && /voice/i.test(body) && !/terms/i.test(body))) throw new SpeechError('Speech service is busy.', `groq_tts_${r.status}`);
+    }
+    throw new SpeechError('Speech service is busy.', 'groq_tts_voice');
+  }
+  const r = await ttsRequest(process.env.GROQ_TTS_MODEL || 'canopylabs/orpheus-v1-english', voice || process.env.GROQ_TTS_VOICE || 'diana', text);
   if (!r.ok) {
     console.error('tts failed', r.status, (await r.text()).slice(0, 300));
     throw new SpeechError('Speech service is busy.', `groq_tts_${r.status}`);
@@ -163,7 +205,7 @@ export function fixWavHeader(buf) {
 export function speakable(text, max = 240) {
   const t = String(text || '').trim();
   if (t.length <= max) return t;
-  const sentences = t.match(/[^.!?]+[.!?]+["')\]]*\s*/g) || [t];
+  const sentences = t.match(/[^.!?\u061F]+[.!?\u061F]+["')\]]*\s*/g) || [t];
   let out = '';
   for (const s of sentences) {
     if ((out + s).trim().length > max) break;

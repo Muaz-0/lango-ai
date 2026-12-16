@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,11 +6,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
-import { speak, stopSpeaking } from '@/lib/voice';
-import { mistakeTotal } from '@/lib/analysis';
+import { speak, stopSpeaking, useArabicVoice } from '@/lib/voice';
+import { arabicFillerSpans, mistakeTotal } from '@/lib/analysis';
+import { varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
-import { colors, CONTEXTS, fonts, radius } from '@/lib/theme';
+import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
 import { dirIcon, isRTL, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
@@ -25,13 +26,27 @@ export default function SessionScreen() {
   const s = sessions.find((x) => x.id === id);
 
   const voice = useVoiceSetting();
+  const arabic = s?.target === 'ar';
+  const arVoice = useArabicVoice(arabic);
+  const voiceReady = !arabic || arVoice;
+  const canSpeak = voice.on && voiceReady;
   const improved = s?.analysis?.improved || '';
   // Read the better version aloud once when fresh results open, if the voice coach is on.
   useEffect(() => {
-    if (fresh && voice.on && improved) speak(`improved-${id}`, improved);
+    if (fresh && voice.on && improved && !arabic) speak(`improved-${id}`, improved);
     return () => stopSpeaking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // Arabic is read aloud only after the server confirms its voice works.
+  const spokeArabic = useRef(false);
+  useEffect(() => {
+    if (fresh && arabic && arVoice && voice.on && improved && !spokeArabic.current) {
+      spokeArabic.current = true;
+      speak(`improved-${id}`, improved);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arVoice]);
 
   useEffect(() => {
     if (fresh && s) tap('success');
@@ -57,7 +72,7 @@ export default function SessionScreen() {
   const share = async () => {
     const url = shareUrl();
     await shareText(
-      t('I scored {score}/10 on my English speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}', {
+      t(arabic ? 'I scored {score}/10 on my Arabic speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}' : 'I scored {score}/10 on my English speaking practice with Lango AI{level}. {f} filler words and {g} grammar fixes to work on.{url}', {
         score: a.overall.toFixed(1),
         level: a.level ? t(' (level {level})', { level: a.level }) : '',
         f: m.fillers,
@@ -85,7 +100,7 @@ export default function SessionScreen() {
               {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
             </T>
             <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>
-              {ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
+              {arabic ? `${t(varietyLabel(s.variety))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
             </T>
             <T size={12} color="rgba(255,255,255,0.75)">{fmtDate(s.createdAt)}</T>
           </View>
@@ -115,10 +130,22 @@ export default function SessionScreen() {
 
         {a.improved ? (
           <>
-            <SectionTitle right={<VoiceToggle />}>{t('Say it better')}</SectionTitle>
+            <SectionTitle right={voiceReady ? <VoiceToggle /> : undefined}>{t('Say it better')}</SectionTitle>
             <Card style={startBorder(4, colors.good)}>
-              <T size={15} style={{ lineHeight: 24 }} en>{a.improved}</T>
-              {voice.on ? <ListenButton id={`improved-${id}`} text={a.improved} label={t('Hear it said naturally')} /> : null}
+              <T size={15} style={{ lineHeight: 24 }} content>{a.improved}</T>
+              {a.romanized ? (
+                <>
+                  <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 12 }}>{t('HOW TO SAY IT')}</T>
+                  <T size={14} color={colors.inkSoft} content>{a.romanized}</T>
+                </>
+              ) : null}
+              {a.meaning ? (
+                <>
+                  <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 10 }}>{t('MEANING')}</T>
+                  <T size={14} color={colors.inkSoft}>{a.meaning}</T>
+                </>
+              ) : null}
+              {canSpeak ? <ListenButton id={`improved-${id}`} text={a.improved} label={t('Hear it said naturally')} /> : null}
             </Card>
           </>
         ) : null}
@@ -132,8 +159,8 @@ export default function SessionScreen() {
                   <T w="semibold" size={15} color={colors.grammar} style={{ flex: 1 }}>{g.issue}</T>
                   {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
                 </View>
-                {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} en>{g.quote}</T> : null}
-                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} en>{g.fix}</T>{voice.on ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} label={t('Hear the fix')} compact /> : null}</View>
+                {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} content>{g.quote}</T> : null}
+                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} label={t('Hear the fix')} compact /> : null}</View>
                 {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
               </Card>
             ))}
@@ -164,7 +191,7 @@ export default function SessionScreen() {
               <Card key={i} style={{ marginBottom: 10, flexDirection: 'row', gap: 12 }}>
                 <IconBadge icon="mic" color={colors.pron} bg={colors.pronSoft} size={40} />
                 <View style={{ flex: 1 }}>
-                  <T w="semibold" size={15} color={colors.pron} en>{p.word}</T>
+                  <T w="semibold" size={15} color={colors.pron} content>{p.word}</T>
                   <T size={14} color={colors.inkSoft}>{p.tip}</T>
                 </View>
               </Card>
@@ -264,6 +291,15 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
 }
 
 function Transcript({ s }: { s: Session }) {
+  if (s.target === 'ar') {
+    return (
+      <Text style={{ fontFamily: arFonts.regular, fontSize: 16, lineHeight: 30, color: colors.ink, textAlign: 'right', writingDirection: 'rtl' }}>
+        {arabicFillerSpans(s.transcript).map((p, i) =>
+          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: arFonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
+        )}
+      </Text>
+    );
+  }
   const parts = s.transcript.split(FILLER_RE);
   return (
     <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>

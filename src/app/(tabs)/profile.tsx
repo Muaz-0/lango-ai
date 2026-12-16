@@ -9,6 +9,8 @@ import { confirm, shareText, shareUrl } from '@/lib/share';
 import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
+import { TargetPicker } from '@/components/TargetPicker';
+import { usePracticeLanguage } from '@/lib/usePractice';
 import { useT } from '@/lib/useT';
 import { dirIcon, hasArabic, ltr, startSpace } from '@/lib/i18n';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
@@ -21,6 +23,7 @@ export default function Profile() {
   const { profile, saveProfile, resetAll } = useStore();
   const st = useStats();
   const { t } = useT();
+  const { target, variety, setPractice } = usePracticeLanguage();
   const [name, setName] = useState(profile?.name || '');
   const [health, setHealth] = useState<Health | null | undefined>(undefined);
 
@@ -38,7 +41,7 @@ export default function Profile() {
 
   const invite = async () => {
     const url = shareUrl();
-    await shareText(t('I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}', { url: url ? ` ${url}` : '' }));
+    await shareText(t(target === 'ar' ? 'I am practicing my spoken Arabic with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}' : 'I am practicing my spoken English with Lango AI. It listens to how you talk and coaches you on grammar, filler words and pronunciation.{url}', { url: url ? ` ${url}` : '' }));
   };
 
 
@@ -91,10 +94,22 @@ export default function Profile() {
         <SectionTitle>{t('Settings')}</SectionTitle>
         <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <IconBadge icon="mic" color={colors.brand} bg={colors.brandSoft} />
+            <View style={[{ flex: 1 }, startSpace(14)]}>
+              <T w="semibold" size={15}>{t('Language to practice')}</T>
+              <T size={12} color={colors.inkSoft}>{t('The language Lango listens to and corrects.')}</T>
+            </View>
+          </View>
+          <View style={{ marginTop: 12 }}>
+            <TargetPicker target={target} variety={variety} onChange={setPractice} />
+          </View>
+        </View>
+        <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <IconBadge icon="language" color={colors.violet1} bg={colors.vocabSoft} />
             <View style={[{ flex: 1 }, startSpace(14)]}>
               <T w="semibold" size={15}>{t('App language')}</T>
-              <T size={12} color={colors.inkSoft}>{t('Coaching stays in English. Tips are explained in your language.')}</T>
+              <T size={12} color={colors.inkSoft}>{t('Menus and tips are shown in this language.')}</T>
             </View>
           </View>
           <View style={{ marginTop: 12, alignItems: 'flex-start' }}>

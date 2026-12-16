@@ -38,7 +38,7 @@ function extractJson(text) {
   return null;
 }
 
-export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2 } = {}) {
+export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low' } = {}) {
   const list = candidates();
   if (!list.length) throw new Error('No AI provider configured');
 
@@ -52,11 +52,11 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2 }
       messages,
       temperature,
       // Reasoning models spend tokens thinking before they answer.
-      max_tokens: reasoning ? maxTokens + 2500 : maxTokens,
+      max_tokens: reasoning ? maxTokens + (effort === 'low' ? 2500 : 5000) : maxTokens,
       response_format: { type: 'json_object' },
     };
     if (reasoning && p.name === 'groq') {
-      if (/gpt-oss/i.test(p.model)) body.reasoning_effort = 'low';
+      if (/gpt-oss/i.test(p.model)) body.reasoning_effort = effort;
       body.reasoning_format = 'hidden';
     }
     try {

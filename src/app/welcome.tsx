@@ -6,6 +6,8 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Logo, T, inputText } from '@/components/ui';
 import { LangSwitch } from '@/components/LangSwitch';
+import { TargetPicker } from '@/components/TargetPicker';
+import { isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
@@ -24,15 +26,18 @@ export default function Welcome() {
   const { t } = useT();
   const [name, setName] = useState(profile?.name || '');
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
+  const [target, setTarget] = useState<Target>(profile?.target === 'ar' ? 'ar' : 'en');
+  const [variety, setVariety] = useState<Variety>(isVariety(profile?.variety) ? profile.variety : 'msa');
   const ok = name.trim().length >= 1;
+  const info = () => ({ ...profile, name: name.trim().slice(0, 30), goal, target, variety, createdAt: profile?.createdAt || Date.now() });
 
   const start = async () => {
-    await saveProfile({ name: name.trim().slice(0, 30), goal, createdAt: profile?.createdAt || Date.now() });
+    await saveProfile(info());
     router.replace('/practice');
   };
 
   const seeSample = async () => {
-    if (ok) await saveProfile({ name: name.trim().slice(0, 30), goal, createdAt: profile?.createdAt || Date.now() });
+    if (ok) await saveProfile(info());
     router.replace('/demo');
   };
 
@@ -81,6 +86,9 @@ export default function Welcome() {
             maxLength={30}
             onSubmitEditing={() => ok && start()}
           />
+
+          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Which language do you want to speak better?')}</T>
+          <TargetPicker target={target} variety={variety} onChange={(tg, v) => { setTarget(tg); setVariety(v); }} />
 
           <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Where do you want to sound better?')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

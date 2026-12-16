@@ -6,7 +6,10 @@ import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui
 import { useT } from '@/lib/useT';
 import { Analyzing } from '@/components/Analyzing';
 import { countWords } from '@/lib/analysis';
-import { SAMPLES } from '@/lib/samples';
+import { SAMPLES, SAMPLES_AR } from '@/lib/samples';
+import { TargetPicker } from '@/components/TargetPicker';
+import { usePracticeLanguage } from '@/lib/usePractice';
+import { varietyLabel, type Variety } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { ensureAiConsent } from '@/lib/consent';
@@ -21,6 +24,8 @@ export default function Write() {
   const { step, run } = useRunSession();
   const { t } = useT();
   const words = countWords(text);
+  const { target, variety, setPractice } = usePracticeLanguage();
+  const samples: { title: string; context: ContextKey; text: string; variety?: Variety }[] = target === 'ar' ? SAMPLES_AR : SAMPLES;
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -28,6 +33,9 @@ export default function Write() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
           <T size={14} color={colors.inkSoft}>{t('Paste a message, an email, or write what you want to say. Lango will check it like a coach.')}</T>
+          <View style={{ marginTop: 16 }}>
+            <TargetPicker target={target} variety={variety} onChange={setPractice} />
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             {CONTEXTS.map((c) => (
               <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => setContext(c.key)} />
@@ -37,9 +45,9 @@ export default function Write() {
             value={text}
             onChangeText={setText}
             multiline
-            placeholder="For example: Yesterday I go to the office and we discuss about the new project..."
+            placeholder={target === 'ar' ? 'مثلاً: أمس أنا ذهبت إلى المكتب ونحن تكلمنا عن المشروع الجديد...' : 'For example: Yesterday I go to the office and we discuss about the new project...'}
             placeholderTextColor={colors.inkFaint}
-            style={[styles.input, inputText(text, '', true)]}
+            style={[styles.input, inputText(text, target === 'ar' ? 'مثلاً' : '', true)]}
             textAlignVertical="top"
             maxLength={4000}
           />
@@ -48,26 +56,26 @@ export default function Write() {
             {text ? <Pressable onPress={() => setText('')}><T w="semibold" size={12} color={colors.brand}>{t('Clear')}</T></Pressable> : null}
           </View>
           <Button
-            label={t(words < 5 ? 'Write at least 5 words' : 'Check my English')}
+            label={t(words < 5 ? 'Write at least 5 words' : target === 'ar' ? 'Check my Arabic' : 'Check my English')}
             icon="sparkles"
             disabled={words < 5}
             onPress={async () => {
-              if (await ensureAiConsent(profile, saveProfile)) run({ transcript: text, context, source: 'text' });
+              if (await ensureAiConsent(profile, saveProfile)) run({ transcript: text, context, source: 'text', target, variety });
             }}
             style={{ marginTop: 16 }}
           />
 
           <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 26, marginBottom: 10 }}>{t('Or start from a sample')}</T>
-          {SAMPLES.map((s) => (
-            <Pressable key={s.title} onPress={() => { tap(); setText(s.text); setContext(s.context); }} style={styles.sample}>
+          {samples.map((s) => (
+            <Pressable key={s.title} onPress={() => { tap(); setText(s.text); setContext(s.context); if (s.variety) setPractice('ar', s.variety); }} style={styles.sample}>
               <Ionicons name="document-text-outline" size={20} color={colors.brand} />
-              <T w="medium" size={14} style={{ flex: 1 }}>{t(s.title)}</T>
+              <T w="medium" size={14} style={{ flex: 1 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
               <T size={12} color={colors.inkFaint}>{t('Use')}</T>
             </Pressable>
           ))}
         </ScrollView>
       </KeyboardAvoidingView>
-      {step ? <Analyzing step={step} textOnly /> : null}
+      {step ? <Analyzing step={step} textOnly target={target} /> : null}
     </Screen>
   );
 }

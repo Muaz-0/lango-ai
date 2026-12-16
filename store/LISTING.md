@@ -53,8 +53,11 @@ Images are in `store/images`.
 > TRACK YOUR PROGRESS
 > Daily streaks, your average score, and the mistakes you repeat most, so you know exactly what to work on.
 >
+> PRACTICE ARABIC TOO
+> Learning Arabic? Switch the practice language to Arabic and pick Fusha (Modern Standard Arabic) or a spoken dialect: Egyptian, Levantine or Gulf. Lango corrects your Arabic in Arabic script with vowel marks, shows how to pronounce it in Latin letters, tells you what it means, and reads it aloud with a native Arabic voice.
+>
 > IN ENGLISH OR ARABIC
-> Use the app in English or Arabic. In Arabic, the whole app reads right to left and the coach explains your mistakes in Arabic, while the corrections stay in English.
+> Use the app in English or Arabic. In Arabic, the whole app reads right to left and the coach explains your mistakes in Arabic.
 >
 > PRIVATE BY DESIGN
 > No account and no ads. Your history stays on your phone. Recordings are used only to create your feedback and are not kept on our servers.
@@ -144,8 +147,11 @@ The app now works fully in Arabic, so add an Arabic version of the store page to
 > تابع تقدّمك
 > أيام متتالية، ومتوسط نتيجتك، والأخطاء التي تكررها أكثر، لتعرف بالضبط ما الذي تعمل عليه.
 >
+> تدرّب على العربية أيضاً
+> تتعلّم العربية؟ اختر العربية كلغة للتدريب، ثم اختر الفصحى أو لهجة محكية: المصرية أو الشامية أو الخليجية. يصحّح Lango كلامك بالعربية مع التشكيل، ويقرأ لك الصياغة الأفضل بصوت عربي.
+>
 > بالعربية أو بالإنجليزية
-> استخدم التطبيق بالعربية أو بالإنجليزية. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار، ويشرح المدرّب أخطاءك بالعربية، بينما تبقى التصحيحات بالإنجليزية.
+> استخدم التطبيق بالعربية أو بالإنجليزية. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار، ويشرح المدرّب أخطاءك بالعربية.
 >
 > خصوصيتك أولاً
 > بدون حساب وبدون إعلانات. يبقى سجلّك على هاتفك. تُستخدم التسجيلات فقط لإعداد ملاحظاتك، ولا نحتفظ بها على خوادمنا.

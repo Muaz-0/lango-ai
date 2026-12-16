@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   if (!env('GROQ_API_KEY')) return send(res, 503, { error: 'Transcription is not configured' });
 
   try {
-    const { audio, mimeType = 'audio/m4a' } = await readBody(req);
+    const { audio, mimeType = 'audio/m4a', language = 'en' } = await readBody(req);
     if (!audio || typeof audio !== 'string') return send(res, 400, { error: 'Missing audio' });
 
     const base64 = audio.includes(',') ? audio.split(',').pop() : audio;
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
     if (buf.length < 1000) return send(res, 400, { error: 'Recording is too short' });
     if (buf.length > 20 * 1024 * 1024) return send(res, 413, { error: 'Recording is too long' });
 
-    return send(res, 200, await transcribeAudio(buf, mimeType));
+    return send(res, 200, await transcribeAudio(buf, mimeType, undefined, language === 'ar' ? 'ar' : 'en'));
   } catch (e) {
     console.error('transcribe failed', e?.message);
     if (e?.code?.startsWith?.('groq_')) return send(res, 502, { error: 'Transcription service is busy. Please try again.', code: e.code });

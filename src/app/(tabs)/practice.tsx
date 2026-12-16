@@ -8,7 +8,10 @@ import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
-import { PROMPTS, SAMPLES } from '@/lib/samples';
+import { PROMPTS, PROMPTS_AR, SAMPLES, SAMPLES_AR } from '@/lib/samples';
+import { TargetPicker } from '@/components/TargetPicker';
+import { usePracticeLanguage } from '@/lib/usePractice';
+import { varietyLabel, type Variety } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
@@ -41,7 +44,8 @@ export default function Practice() {
   const [showSamples, setShowSamples] = useState(() => sessions.length === 0);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const { target, variety, setPractice } = usePracticeLanguage();
   const busy = useRef(false);
   const recordingRef = useRef(false);
   useEffect(() => { recordingRef.current = recording; }, [recording]);
@@ -74,7 +78,10 @@ export default function Practice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
-  const prompts = PROMPTS[context];
+  // Arabic ideas come with their meaning for people who read the app in English.
+  const prompts = target === 'ar' ? PROMPTS_AR[context].map((p) => ({ text: p.ar, meaning: lang === 'en' ? p.en : '' })) : PROMPTS[context].map((p) => ({ text: p, meaning: '' }));
+  const idea = prompts[promptIdx % prompts.length];
+  const sampleList: { title: string; context: ContextKey; text: string; variety?: Variety }[] = target === 'ar' ? SAMPLES_AR : SAMPLES;
 
   async function start() {
     if (busy.current) return;
@@ -123,13 +130,13 @@ export default function Practice() {
     setStep('upload');
     const timer = setTimeout(() => setStep('transcribe'), 900);
     try {
-      const res = await transcribe(uri);
+      const res = await transcribe(uri, target);
       clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
         return setProblem({ message: 'We could not hear enough speech. Try again a little closer to the mic.' });
       }
-      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration });
+      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target, variety });
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
@@ -143,6 +150,9 @@ export default function Practice() {
         <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Practice')}</T>
         <T size={14} color={colors.inkSoft}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
 
+        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Language to practice')}</T>
+        <TargetPicker target={target} variety={variety} onChange={(tg, v) => { if (!recording) { setPractice(tg, v); setPromptIdx(0); setProblem(null); } }} />
+
         <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Conversation type')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {CONTEXTS.map((c) => (
@@ -153,7 +163,8 @@ export default function Practice() {
         <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <T w="semibold" size={12} color={colors.brand}>{t('NEED AN IDEA?')}</T>
-            <T w="medium" size={15} style={{ marginTop: 2 }} en>{prompts[promptIdx % prompts.length]}</T>
+            <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
+            {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
           </View>
           <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
             <Ionicons name="shuffle" size={20} color={colors.brand} />
@@ -206,7 +217,7 @@ export default function Practice() {
               <Option icon="create-outline" title={t('Type or paste')} body={t('Check a message or email')} onPress={() => router.push({ pathname: '/write', params: { context } })} />
               <Option icon="play-circle-outline" title={t('Try a sample')} body={t('See how coaching works')} onPress={() => setShowSamples((v) => !v)} />
             </View>
-            {TEXT_NUMBER ? (
+            {TEXT_NUMBER && target === 'en' ? (
               <Pressable onPress={() => { tap(); openTextCoach(); }} style={({ pressed }) => [styles.imessage, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel={t('Coach me over iMessage')}>
                 <View style={styles.imessageIcon}><Ionicons name="chatbubble-ellipses" size={20} color={colors.white} /></View>
                 <View style={{ flex: 1 }}>
@@ -218,11 +229,11 @@ export default function Practice() {
             ) : null}
             {showSamples ? (
               <View style={{ marginTop: 12, gap: 10 }}>
-                {SAMPLES.map((s) => (
-                  <Pressable key={s.title} onPress={() => { tap(); run({ transcript: s.text, context: s.context, source: 'sample' }); }} style={styles.sample}>
+                {sampleList.map((s) => (
+                  <Pressable key={s.title} onPress={() => { tap(); run({ transcript: s.text, context: s.context, source: 'sample', target, variety: s.variety }); }} style={styles.sample}>
                     <View style={{ flex: 1 }}>
-                      <T w="semibold" size={15}>{t(s.title)}</T>
-                      <T size={13} color={colors.inkSoft} numberOfLines={2} en>{s.text}</T>
+                      <T w="semibold" size={15}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
+                      <T size={13} color={colors.inkSoft} numberOfLines={2} content>{s.text}</T>
                     </View>
                     <Ionicons name={dirIcon('arrow-forward-circle')} size={28} color={colors.brand} />
                   </Pressable>
@@ -236,7 +247,7 @@ export default function Practice() {
           </>
         ) : null}
       </ScrollView>
-      {step ? <Analyzing step={step} /> : null}
+      {step ? <Analyzing step={step} target={target} /> : null}
     </Screen>
   );
 }

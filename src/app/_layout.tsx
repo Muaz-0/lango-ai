@@ -28,9 +28,9 @@ const FONTS = { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Popp
 
 /** Lays the app out right to left for Arabic, the same way on phones and on the web. */
 function LangRoot({ children }: { children: React.ReactNode }) {
-  const { lang, profile } = useStore();
-  // An Arabic name needs the Arabic font even when the app is in English.
-  const needsArabic = lang === 'ar' || hasArabic(profile?.name || '');
+  const { lang, profile, sessions } = useStore();
+  // Arabic practice, or an Arabic name, needs the Arabic font even when the app is in English.
+  const needsArabic = lang === 'ar' || profile?.target === 'ar' || hasArabic(profile?.name || '') || sessions.some((s) => s.target === 'ar');
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.lang = lang;

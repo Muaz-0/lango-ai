@@ -1,6 +1,7 @@
 import type { Analysis, FillerCount, GrammarItem, Segment, VocabItem } from './types';
 import type { ContextKey } from './theme';
 import { tr } from './i18n';
+import type { Target } from './target';
 
 // Everything shown in the app goes through clean(): no long dashes, tidy spaces.
 export function clean(text: unknown): string {
@@ -16,9 +17,77 @@ export function clean(text: unknown): string {
     .trim();
 }
 
+// Arabic letters and digits (vowel marks included), without Arabic punctuation such as ، and ؟.
+const AR_CHARS = '\u0621-\u065F\u0660-\u0669\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F';
+const WORD_RE = new RegExp(`[A-Za-z0-9'${AR_CHARS}]+`, 'g');
+
 export function countWords(text: string): number {
-  const m = text.match(/[A-Za-z0-9']+/g);
+  const m = text.match(WORD_RE);
   return m ? m.length : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Arabic fillers: يعني, hesitation sounds, and English um/uh slipping in. */
+/* ------------------------------------------------------------------ */
+
+const stripMarks = (w: string) => w.replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+// Drawn out sounds: اممم, ممم, آآ, ااا, إمم, أمم, هممم. A single اه or آه is skipped: it often means "yes".
+const AR_HESITATION = /^(?:[اأإ]?م{2,}|[اأإآ]م+|آ{2,}|ا{2,}|آا+|ه+م{2,}|ا+ه{2,})$/;
+const YANI_NOT_FILLER_BEFORE = new Set(['ماذا', 'ما', 'شو', 'ايش', 'إيش', 'وش', 'ايه', 'إيه', 'شنو', 'اش']);
+
+function arTokens(text: string) {
+  const out: { w: string; commaAfter: boolean; sentenceStart: boolean }[] = [];
+  const re = new RegExp(`([A-Za-z'${AR_CHARS}]+)([^A-Za-z'${AR_CHARS}]*)`, 'g');
+  let m: RegExpExecArray | null;
+  let nextStart = true;
+  while ((m = re.exec(text))) {
+    const trail = m[2] || '';
+    out.push({ w: stripMarks(m[1]).toLowerCase(), commaAfter: /[,،]/.test(trail), sentenceStart: nextStart });
+    nextStart = /[.!?؟]/.test(trail);
+  }
+  return out;
+}
+
+/** True for a single word that is an Arabic filler or hesitation sound. */
+export function isArabicFiller(word: string, prev?: string) {
+  const w = stripMarks(word);
+  if (AR_HESITATION.test(w)) return true;
+  if (w === 'يعني' || w === 'يعنى') return !(prev && YANI_NOT_FILLER_BEFORE.has(stripMarks(prev)));
+  return false;
+}
+
+/** Splits Arabic text into pieces, marking the fillers, for highlighting in a transcript. */
+export function arabicFillerSpans(text: string): { text: string; filler: boolean }[] {
+  const out: { text: string; filler: boolean }[] = [];
+  const re = new RegExp(`([A-Za-z'${AR_CHARS}]+)|([^A-Za-z'${AR_CHARS}]+)`, 'g');
+  let m: RegExpExecArray | null;
+  let prev = '';
+  while ((m = re.exec(text))) {
+    if (m[1]) {
+      const latin = ALWAYS.get(m[1].toLowerCase());
+      out.push({ text: m[1], filler: latin === 'um' || latin === 'uh' || latin === 'hmm' || isArabicFiller(m[1], prev) });
+      prev = m[1];
+    } else out.push({ text: m[2], filler: false });
+  }
+  return out;
+}
+
+function countFillersAr(text: string) {
+  const t = arTokens(text);
+  const counts = new Map<string, number>();
+  const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);
+  let repeats = 0;
+  for (let i = 0; i < t.length; i++) {
+    const cur = t[i];
+    const prev = t[i - 1];
+    const latin = ALWAYS.get(cur.w);
+    if (latin === 'um' || latin === 'uh' || latin === 'hmm') { add(latin); continue; }
+    if (isArabicFiller(cur.w, prev?.w)) { add(/^(يعني|يعنى)$/.test(cur.w) ? 'يعني' : /م/.test(cur.w) ? 'اممم' : 'آآ'); continue; }
+    if (cur.w === 'طيب' && cur.sentenceStart && cur.commaAfter) { add('طيب'); continue; }
+    if (prev && prev.w === cur.w && cur.w.length < 6 && !['جدا', 'كتير', 'كثير', 'شوي', 'لا', 'آه', 'اه'].includes(cur.w)) repeats++;
+  }
+  const fillers = [...counts.entries()].map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count);
+  return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats };
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -53,7 +122,8 @@ function tokenize(text: string): Tok[] {
   return out;
 }
 
-export function countFillers(text: string): { fillers: FillerCount[]; total: number; repeats: number } {
+export function countFillers(text: string, target: Target = 'en'): { fillers: FillerCount[]; total: number; repeats: number } {
+  if (target === 'ar') return countFillersAr(text);
   const t = tokenize(text);
   const counts = new Map<string, number>();
   const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);
@@ -148,7 +218,8 @@ const VOCAB: { re: RegExp; better: string; explanation: string; contexts?: Conte
   { re: /\brepeat again\b/i, better: 'repeat', explanation: "'Repeat' already means do again." },
 ];
 
-export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample'): Analysis {
+export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample', target: Target = 'en'): Analysis {
+  if (target === 'ar') return offlineAnalysisAr(text);
   const words = Math.max(1, countWords(text));
   const { fillers, total: fillerTotal, repeats } = countFillers(text);
 
@@ -209,10 +280,36 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
   };
 }
 
-/** Combine the AI result with exact on-device filler counts. */
-export function mergeAnalysis(ai: any, text: string): Analysis {
+/** Without the AI coach we cannot judge Arabic grammar, so this only reports fillers and pace. */
+function offlineAnalysisAr(text: string): Analysis {
   const words = Math.max(1, countWords(text));
-  const { fillers, total, repeats } = countFillers(text);
+  const { fillers, total, repeats } = countFillersAr(text);
+  const fluency = round1(clamp(10 - ((total + repeats) / words) * 45, 2));
+  const scores = { grammar: 7, vocabulary: round1(clamp(5 + Math.min(words, 80) / 40, 3)), fluency, clarity: 7.5 };
+  const overall = round1(scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2);
+  const top = fillers[0];
+  return {
+    overall,
+    level: null,
+    scores,
+    summary: top
+      ? tr('Your most used filler was "{word}" ({count}x), so that is the habit to work on next.', { word: top.word, count: top.count })
+      : tr('Nice flow. Connect to the internet to get your grammar and vocabulary checked.'),
+    fillers,
+    grammar: [],
+    vocabulary: [],
+    pronunciation: [],
+    strengths: [tr('You showed up and practiced, which is how fluency is built.')],
+    nextStep: tr('Tomorrow, talk for 60 seconds about your day in Arabic without stopping.'),
+    improved: '',
+    engine: 'offline',
+  };
+}
+
+/** Combine the AI result with exact on-device filler counts. */
+export function mergeAnalysis(ai: any, text: string, target: Target = 'en'): Analysis {
+  const words = Math.max(1, countWords(text));
+  const { fillers, total, repeats } = countFillers(text, target);
   const localFluency = clamp(10 - ((total + repeats) / words) * 45, 2);
   const s = ai?.scores || {};
   const scores = {
@@ -238,6 +335,7 @@ export function mergeAnalysis(ai: any, text: string): Analysis {
     strengths: list(ai?.strengths).map(clean).filter(Boolean),
     nextStep: clean(ai?.nextStep),
     improved: clean(ai?.improved),
+    ...(target === 'ar' ? { romanized: clean(ai?.romanized), meaning: clean(ai?.meaning) } : null),
     engine: 'ai',
   };
 }
@@ -245,9 +343,10 @@ export function mergeAnalysis(ai: any, text: string): Analysis {
 /** Find when a phrase was said, using Whisper segments. */
 export function findTime(segments: Segment[], quote: string): number | null {
   if (!quote || !segments.length) return null;
-  const q = quote.toLowerCase().replace(/[^a-z0-9' ]/g, '').trim();
+  const norm = (t: string) => stripMarks(t.toLowerCase()).replace(new RegExp(`[^a-z0-9' ${AR_CHARS}]`, 'g'), '').replace(/\s+/g, ' ').trim();
+  const q = norm(quote);
   if (!q) return null;
-  const hit = segments.find((s) => s.text.toLowerCase().replace(/[^a-z0-9' ]/g, '').includes(q));
+  const hit = segments.find((s) => norm(s.text).includes(q));
   return hit ? hit.start : null;
 }
 

@@ -1,4 +1,5 @@
 import type { ContextKey } from './theme';
+import type { Target, Variety } from './target';
 
 export type Segment = { start: number; end: number; text: string; confidence?: number | null };
 
@@ -19,6 +20,9 @@ export type Analysis = {
   strengths: string[];
   nextStep: string;
   improved: string;
+  /** Arabic practice only: the better version in Latin letters, and what it means. */
+  romanized?: string;
+  meaning?: string;
   engine: 'ai' | 'offline';
 };
 
@@ -32,6 +36,9 @@ export type Session = {
   segments: Segment[];
   wordCount: number;
   analysis: Analysis;
+  /** Language practiced. Older sessions have none and are English. */
+  target?: Target;
+  variety?: Variety;
 };
 
 export type Profile = {
@@ -42,4 +49,7 @@ export type Profile = {
   voice?: boolean;
   /** When the person agreed to send their voice and text to the AI service. */
   aiConsent?: number;
+  /** Language they practice speaking, and for Arabic, which kind. */
+  target?: Target;
+  variety?: Variety;
 };

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Chip, Header, Screen, T, tap } from '@/components/ui';
+import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui';
+import { useT } from '@/lib/useT';
 import { Analyzing } from '@/components/Analyzing';
 import { countWords } from '@/lib/analysis';
 import { SAMPLES } from '@/lib/samples';
@@ -18,17 +19,18 @@ export default function Write() {
   const [context, setContext] = useState<ContextKey>(initial);
   const [text, setText] = useState('');
   const { step, run } = useRunSession();
+  const { t } = useT();
   const words = countWords(text);
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Header title="Type or paste" />
+      <Header title={t('Type or paste')} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
-          <T size={14} color={colors.inkSoft}>Paste a message, an email, or write what you want to say. Lango will check it like a coach.</T>
+          <T size={14} color={colors.inkSoft}>{t('Paste a message, an email, or write what you want to say. Lango will check it like a coach.')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             {CONTEXTS.map((c) => (
-              <Chip key={c.key} label={c.label} icon={c.icon as any} active={context === c.key} onPress={() => setContext(c.key)} />
+              <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => setContext(c.key)} />
             ))}
           </View>
           <TextInput
@@ -37,16 +39,16 @@ export default function Write() {
             multiline
             placeholder="For example: Yesterday I go to the office and we discuss about the new project..."
             placeholderTextColor={colors.inkFaint}
-            style={styles.input}
+            style={[styles.input, inputText(text, '', true)]}
             textAlignVertical="top"
             maxLength={4000}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-            <T size={12} color={colors.inkFaint}>{words} words</T>
-            {text ? <Pressable onPress={() => setText('')}><T w="semibold" size={12} color={colors.brand}>Clear</T></Pressable> : null}
+            <T size={12} color={colors.inkFaint}>{t('{n} words', { n: words })}</T>
+            {text ? <Pressable onPress={() => setText('')}><T w="semibold" size={12} color={colors.brand}>{t('Clear')}</T></Pressable> : null}
           </View>
           <Button
-            label={words < 5 ? 'Write at least 5 words' : 'Check my English'}
+            label={t(words < 5 ? 'Write at least 5 words' : 'Check my English')}
             icon="sparkles"
             disabled={words < 5}
             onPress={async () => {
@@ -55,12 +57,12 @@ export default function Write() {
             style={{ marginTop: 16 }}
           />
 
-          <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 26, marginBottom: 10 }}>Or start from a sample</T>
+          <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 26, marginBottom: 10 }}>{t('Or start from a sample')}</T>
           {SAMPLES.map((s) => (
             <Pressable key={s.title} onPress={() => { tap(); setText(s.text); setContext(s.context); }} style={styles.sample}>
               <Ionicons name="document-text-outline" size={20} color={colors.brand} />
-              <T w="medium" size={14} style={{ flex: 1 }}>{s.title}</T>
-              <T size={12} color={colors.inkFaint}>Use</T>
+              <T w="medium" size={14} style={{ flex: 1 }}>{t(s.title)}</T>
+              <T size={12} color={colors.inkFaint}>{t('Use')}</T>
             </Pressable>
           ))}
         </ScrollView>

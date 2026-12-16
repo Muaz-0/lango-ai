@@ -1,5 +1,6 @@
 import { Alert, Platform } from 'react-native';
 import type { Profile } from './types';
+import { tr } from './i18n';
 
 export const PRIVACY_URL = 'https://lango-ai-alpha.vercel.app/privacy';
 
@@ -18,12 +19,12 @@ export async function ensureAiConsent(profile: Profile | null, saveProfile: (p: 
 
 function ask(): Promise<boolean> {
   if (Platform.OS === 'web') {
-    return Promise.resolve(typeof window !== 'undefined' ? window.confirm(`${TITLE}\n\n${MESSAGE}`) : false);
+    return Promise.resolve(typeof window !== 'undefined' ? window.confirm(`${tr(TITLE)}\n\n${tr(MESSAGE)}`) : false);
   }
   return new Promise((resolve) =>
-    Alert.alert(TITLE, MESSAGE, [
-      { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
-      { text: 'I agree', onPress: () => resolve(true) },
+    Alert.alert(tr(TITLE), tr(MESSAGE), [
+      { text: tr('Not now'), style: 'cancel', onPress: () => resolve(false) },
+      { text: tr('I agree'), onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   );
 }

@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
+import { tr } from '@/lib/i18n';
 
 export type Step = 'upload' | 'transcribe' | 'analyze';
 const STEPS: { key: Step; label: string }[] = [
@@ -27,8 +28,8 @@ export function Analyzing({ step, textOnly }: { step: Step; textOnly?: boolean }
       <Animated.View style={[styles.logo, { transform: [{ scale }] }]}>
         <Logo size={64} />
       </Animated.View>
-      <T w="bold" size={21} style={{ marginTop: 28 }}>Analyzing your English...</T>
-      <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>This usually takes a few seconds</T>
+      <T w="bold" size={21} style={{ marginTop: 28 }}>{tr('Analyzing your English...')}</T>
+      <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('This usually takes a few seconds')}</T>
       <View style={{ marginTop: 28, gap: 14, alignSelf: 'stretch', paddingHorizontal: 40 }}>
         {steps.map((s, i) => {
           const done = i < idx;
@@ -36,7 +37,7 @@ export function Analyzing({ step, textOnly }: { step: Step; textOnly?: boolean }
           return (
             <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Ionicons name={done ? 'checkmark-circle' : active ? 'ellipse' : 'ellipse-outline'} size={22} color={done ? colors.good : active ? colors.brand : colors.line} />
-              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{s.label}</T>
+              <T w={active ? 'semibold' : 'regular'} size={15} color={done || active ? colors.ink : colors.inkFaint}>{tr(s.label)}</T>
             </View>
           );
         })}

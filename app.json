@@ -105,7 +105,8 @@
           "backgroundColor": "#EC2D5E"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/app-controls-direction.js"
     ],
     "experiments": {
       "typedRoutes": false

@@ -53,6 +53,9 @@ Images are in `store/images`.
 > TRACK YOUR PROGRESS
 > Daily streaks, your average score, and the mistakes you repeat most, so you know exactly what to work on.
 >
+> IN ENGLISH OR ARABIC
+> Use the app in English or Arabic. In Arabic, the whole app reads right to left and the coach explains your mistakes in Arabic, while the corrections stay in English.
+>
 > PRIVATE BY DESIGN
 > No account and no ads. Your history stays on your phone. Recordings are used only to create your feedback and are not kept on our servers.
 >
@@ -87,6 +90,67 @@ Images are in `store/images`.
 > To test voice: open the Record tab, tap the mic, agree to the AI data prompt, and speak for about 10 seconds. The result opens automatically and the improved answer is read aloud (switch "Voice on/off" on the result screen).
 > The app sends the recording or typed text to our AI service (Groq) only after the user agrees. Nothing is stored on our servers. History stays on the device and can be erased in Profile.
 > The optional "Coach me over iMessage" card opens Messages with our coaching number; the app itself does not read messages.
+> The app can be switched to Arabic in Profile > App language (or on the first screen). In Arabic the layout is right to left and the coach explains in Arabic; the English corrections stay in English.
+
+## Arabic listing (العربية)
+
+The app now works fully in Arabic, so add an Arabic version of the store page too. It helps Arabic speakers find Lango.
+
+- **Google Play:** Grow users > Store presence > Main store listing > Manage translations > Add your own translations > Arabic (ar). Paste the text below. Screenshots can stay the same.
+- **Apple:** App Store Connect > your app > the language menu at the top right of the App Information page > add Arabic. Paste the text below.
+
+**Short description / Google Play** (80 characters max)
+
+> تحدّث الإنجليزية بثقة. تكلّم، اعرف نتيجتك، واسمع كيف تقولها بشكل أفضل.
+
+**Subtitle / Apple** (30 characters max)
+
+> مدرّبك للتحدث بالإنجليزية
+
+**Promotional text / Apple** (170 characters max)
+
+> تحدّث 30 ثانية واحصل على نتيجتك في الإنجليزية، وتصحيح كل خطأ مع شرح بالعربية، واستمع إلى الصياغة الأفضل. بدون حساب.
+
+**Keywords / Apple** (100 characters max)
+
+> إنجليزي,محادثة,نطق,قواعد,طلاقة,ايلتس,توفل,مقابلة,تعلم,لغة,english,speaking
+
+**Full description** (both stores)
+
+> Lango AI هو مدرّبك الشخصي للتحدث باللغة الإنجليزية. تحدّث كما تتحدث عادةً، واحصل على ملاحظات واضحة ولطيفة خلال ثوانٍ.
+>
+> كيف يعمل
+> • اضغط على الميكروفون وأجب عن سؤال، أو سجّل محادثة حقيقية
+> • يحوّل Lango صوتك إلى نص ويقيّم لغتك كما يفعل المعلّم
+> • شاهد نتيجتك من 10، ثم استمع إلى الصياغة الأفضل بصوت طبيعي
+>
+> ما تحصل عليه بعد كل إجابة
+> • نتيجة للقواعد والطلاقة والمفردات والوضوح
+> • كل خطأ نحوي مع التصحيح وشرح قصير بالعربية
+> • عدد كلمات الحشو مثل um و uh و like و you know
+> • اختيارات أفضل للكلمات تبدو أكثر طبيعية
+> • «قلها بشكل أفضل»: إجابتك كاملة كما يقولها متحدث طليق، مقروءة بصوت طبيعي
+> • تمرين صغير لتتدرّب عليه بعد ذلك
+>
+> تدرّب لمواقف الحياة الحقيقية
+> • مقابلات العمل
+> • العروض التقديمية والاجتماعات
+> • المحادثات اليومية
+> • التحدث الأكاديمي
+>
+> لا وقت للكلام؟ اكتب بدلاً من ذلك
+> الصق رسالة أو بريداً إلكترونياً وسيراجعه Lango بالطريقة نفسها.
+>
+> تابع تقدّمك
+> أيام متتالية، ومتوسط نتيجتك، والأخطاء التي تكررها أكثر، لتعرف بالضبط ما الذي تعمل عليه.
+>
+> بالعربية أو بالإنجليزية
+> استخدم التطبيق بالعربية أو بالإنجليزية. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار، ويشرح المدرّب أخطاءك بالعربية، بينما تبقى التصحيحات بالإنجليزية.
+>
+> خصوصيتك أولاً
+> بدون حساب وبدون إعلانات. يبقى سجلّك على هاتفك. تُستخدم التسجيلات فقط لإعداد ملاحظاتك، ولا نحتفظ بها على خوادمنا.
+>
+> يقدّم Lango ملاحظات تدريبية من إعداد الذكاء الاصطناعي، وقد يخطئ أحياناً. استخدمه كمدرّب، وليس كاختبار رسمي للغة الإنجليزية.
 
 ## Privacy answers
 

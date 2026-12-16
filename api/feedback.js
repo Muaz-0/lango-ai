@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     '',
     '---',
     `Reply to: ${replyTo || 'not given'}`,
-    `Device: ${cut(b.platform, 10) || '?'}, app version ${cut(b.version, 12) || '?'}, ${Number(b.sessions) || 0} sessions`,
+    `Device: ${cut(b.platform, 10) || '?'}, app version ${cut(b.version, 12) || '?'}, ${Number(b.sessions) || 0} sessions, language ${b.lang === 'ar' ? 'Arabic' : 'English'}`,
     `Sent: ${new Date().toISOString()}`,
   ].join('\n');
 

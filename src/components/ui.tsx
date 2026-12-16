@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, StyleProp } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect, Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { arFonts, colors, fonts, radius, shadow } from '@/lib/theme';
+import { arDate, arTime, dirIcon, hasArabic, isRTL, tr } from '@/lib/i18n';
 
 export function tap(kind: 'light' | 'medium' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -16,8 +17,41 @@ export function tap(kind: 'light' | 'medium' | 'success' = 'light') {
 }
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
-export function T({ w = 'regular', size = 15, color = colors.ink, style, ...rest }: TextProps & { w?: Weight; size?: number; color?: string }) {
-  return <Text {...rest} style={[{ fontFamily: fonts[w], fontSize: size, color, lineHeight: Math.round(size * 1.45) }, style]} />;
+const AR_LINE = 1.7;
+
+/** Plain text inside a node, to pick the right font and direction. */
+function textOf(c: React.ReactNode): string {
+  if (typeof c === 'string' || typeof c === 'number') return String(c);
+  if (Array.isArray(c)) return c.map(textOf).join('');
+  return '';
+}
+
+/**
+ * App text. Arabic text gets the Cairo font and a taller line so marks never clip.
+ * In the Arabic interface, text lines up on the right; pass `en` for English content
+ * (transcripts, corrections) so it reads left to right.
+ */
+export function T({ w = 'regular', size = 15, color = colors.ink, style, children, en, ...rest }: TextProps & { w?: Weight; size?: number; color?: string; en?: boolean }) {
+  const ar = hasArabic(textOf(children));
+  const base: TextStyle = { fontFamily: ar ? arFonts[w] : fonts[w], fontSize: size, color, lineHeight: Math.round(size * (ar ? AR_LINE : 1.45)) };
+  const dir: TextStyle | null = !isRTL() ? null
+    : ar ? { textAlign: 'right', writingDirection: 'rtl' }
+    : en ? { textAlign: 'left', writingDirection: 'ltr' }
+    : { textAlign: 'right', writingDirection: 'ltr' };
+  let fix: TextStyle | null = null;
+  if (ar) {
+    const lh = StyleSheet.flatten(style)?.lineHeight;
+    if (lh != null && lh < size * AR_LINE) fix = { lineHeight: Math.round(size * AR_LINE) };
+  }
+  return <Text {...rest} style={[base, dir, style, fix]}>{children}</Text>;
+}
+
+/** Font and direction for a text box, following what is typed (or the placeholder). */
+export function inputText(value: string, placeholder = '', en = false): TextStyle {
+  const ar = !en && hasArabic(value || placeholder);
+  if (!isRTL()) return ar ? { fontFamily: arFonts.regular } : {};
+  if (en) return { textAlign: 'left', writingDirection: 'ltr' };
+  return { fontFamily: ar ? arFonts.regular : fonts.regular, textAlign: 'right', writingDirection: ar ? 'rtl' : 'ltr' };
 }
 
 export function Card({ children, style, muted }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; muted?: boolean }) {
@@ -40,7 +74,7 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
     >
       {loading ? <ActivityIndicator color={fg} /> : (
         <>
-          {icon ? <Ionicons name={icon} size={19} color={fg} /> : null}
+          {icon ? <Ionicons name={dirIcon(icon)} size={19} color={fg} /> : null}
           <T w="semibold" size={16} color={fg}>{label}</T>
         </>
       )}
@@ -63,7 +97,7 @@ export function Chip({ label, active, onPress, icon, color = colors.brand }: { l
 }
 
 export function Screen({ children, edges = ['top'] as const, style }: { children: React.ReactNode; edges?: readonly ('top' | 'bottom')[]; style?: StyleProp<ViewStyle> }) {
-  return <SafeAreaView edges={edges as any} style={[{ flex: 1, backgroundColor: colors.bg }, style]}>{children}</SafeAreaView>;
+  return <SafeAreaView edges={edges as any} style={[{ flex: 1, backgroundColor: colors.bg, direction: isRTL() ? 'rtl' : 'ltr' }, style]}>{children}</SafeAreaView>;
 }
 
 export function Header({ title, right, onBack }: { title: string; right?: React.ReactNode; onBack?: () => void }) {
@@ -71,8 +105,8 @@ export function Header({ title, right, onBack }: { title: string; right?: React.
   const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
   return (
     <View style={styles.header}>
-      <Pressable onPress={back} hitSlop={12} accessibilityLabel="Back" style={styles.headerBtn}>
-        <Ionicons name="chevron-back" size={26} color={colors.ink} />
+      <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')} style={styles.headerBtn}>
+        <Ionicons name={dirIcon('chevron-back')} size={26} color={colors.ink} />
       </Pressable>
       <T w="semibold" size={17} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</T>
       <View style={styles.headerBtn}>{right}</View>
@@ -102,7 +136,7 @@ export function Logo({ size = 64, color = colors.white, accent = colors.brand }:
   );
 }
 
-export function ScoreRing({ score, size = 132, stroke = 12, color = colors.white, track = 'rgba(255,255,255,0.25)', label = 'out of 10', textColor = colors.white }: {
+export function ScoreRing({ score, size = 132, stroke = 12, color = colors.white, track = 'rgba(255,255,255,0.25)', label = tr('out of 10'), textColor = colors.white }: {
   score: number; size?: number; stroke?: number; color?: string; track?: string; label?: string; textColor?: string;
 }) {
   const r = (size - stroke) / 2;
@@ -153,10 +187,11 @@ export const fmtDate = (t: number) => {
   const d = new Date(t);
   const today = new Date();
   const y = new Date(); y.setDate(y.getDate() - 1);
-  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (d.toDateString() === today.toDateString()) return `Today, ${time}`;
-  if (d.toDateString() === y.toDateString()) return `Yesterday, ${time}`;
-  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+  const ar = isRTL();
+  const time = ar ? arTime(d) : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return tr('Today, {time}', { time });
+  if (d.toDateString() === y.toDateString()) return tr('Yesterday, {time}', { time });
+  return ar ? `${arDate(d)}، ${time}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
 };
 
 const styles = StyleSheet.create({

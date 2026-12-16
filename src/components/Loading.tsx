@@ -1,9 +1,11 @@
 import { ActivityIndicator, Text, View } from 'react-native';
 import { colors } from '@/lib/theme';
 import { Logo } from './ui';
+import { tr } from '@/lib/i18n';
 
 /** Shown while the app starts, so nobody ever sees a blank screen. Uses system fonts on purpose. */
-export function Loading({ label = 'Getting your coach ready' }: { label?: string }) {
+export function Loading({ label: given }: { label?: string }) {
+  const label = given ?? tr('Getting your coach ready');
   return (
     <View style={{ flex: 1, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', gap: 18 }} accessibilityRole="progressbar" accessibilityLabel={label}>
       <Logo size={84} />

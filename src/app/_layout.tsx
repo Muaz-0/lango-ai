@@ -1,19 +1,46 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { I18nManager, Platform, View } from 'react-native';
+import * as Font from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
-import { StoreProvider } from '@/lib/store';
+import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Cairo_800ExtraBold } from '@expo-google-fonts/cairo';
+import { StoreProvider, useStore } from '@/lib/store';
+import { hasArabic } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// Direction is chosen inside the app (see LangRoot). Tell the phone not to mirror the app by itself.
+if (Platform.OS !== 'web') {
+  try {
+    I18nManager.allowRTL(false);
+  } catch {}
+}
+
+const CAIRO = { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Cairo_800ExtraBold };
+// Phones load the Arabic font up front (it ships inside the app). The web loads it only for Arabic visitors.
+const FONTS = { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, ...(Platform.OS === 'web' ? {} : CAIRO) };
+
+/** Lays the app out right to left for Arabic, the same way on phones and on the web. */
+function LangRoot({ children }: { children: React.ReactNode }) {
+  const { lang, profile } = useStore();
+  // An Arabic name needs the Arabic font even when the app is in English.
+  const needsArabic = lang === 'ar' || hasArabic(profile?.name || '');
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.lang = lang;
+    if (needsArabic) Font.loadAsync(CAIRO).catch(() => {});
+  }, [lang, needsArabic]);
+  return <View style={{ flex: 1, direction: lang === 'ar' ? 'rtl' : 'ltr' }}>{children}</View>;
+}
+
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold });
+  const [loaded, error] = useFonts(FONTS);
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});
@@ -29,12 +56,13 @@ export default function RootLayout() {
   }, []);
 
   if (!loaded && !error && !waited) {
-    return Platform.OS === 'web' ? <SafeAreaProvider><WebShell><Loading /></WebShell></SafeAreaProvider> : null;
+    return Platform.OS === 'web' ? <SafeAreaProvider><StoreProvider><WebShell><Loading /></WebShell></StoreProvider></SafeAreaProvider> : null;
   }
 
   const app = (
-    <StoreProvider>
+    <>
       <StatusBar style="dark" />
+      <LangRoot>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
@@ -43,12 +71,15 @@ export default function RootLayout() {
         <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
-    </StoreProvider>
+      </LangRoot>
+    </>
   );
 
   return (
     <SafeAreaProvider>
-      <WebShell>{app}</WebShell>
+      <StoreProvider>
+        <WebShell>{app}</WebShell>
+      </StoreProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { API_BASE } from './api';
+import { tr } from './i18n';
 
 export function shareUrl(): string {
   const env = (process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/$/, '');
@@ -9,12 +10,16 @@ export function shareUrl(): string {
 }
 
 /** Cross platform yes/no confirm (Alert does not show on web). */
+/** Yes or no question. Pass English text; it is shown in the app language. */
 export async function confirm(title: string, message: string, ok = 'Delete'): Promise<boolean> {
+  title = tr(title);
+  message = tr(message);
+  ok = tr(ok);
   if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.confirm(`${title}\n\n${message}`) : false;
   const { Alert } = await import('react-native');
   return new Promise((resolve) =>
     Alert.alert(title, message, [
-      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: tr('Cancel'), style: 'cancel', onPress: () => resolve(false) },
       { text: ok, style: 'destructive', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   );
@@ -25,7 +30,7 @@ export async function shareText(message: string) {
   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !(navigator as any).share) {
     try {
       await navigator.clipboard.writeText(message);
-      window.alert('Copied to your clipboard. Paste it anywhere to share.');
+      window.alert(tr('Copied to your clipboard. Paste it anywhere to share.'));
     } catch {}
     return;
   }

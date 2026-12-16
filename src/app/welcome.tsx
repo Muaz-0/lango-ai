@@ -4,7 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Logo, T } from '@/components/ui';
+import { Button, Chip, Logo, T, inputText } from '@/components/ui';
+import { LangSwitch } from '@/components/LangSwitch';
+import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
@@ -19,6 +21,7 @@ export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { saveProfile, profile } = useStore();
+  const { t } = useT();
   const [name, setName] = useState(profile?.name || '');
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
   const ok = name.trim().length >= 1;
@@ -36,19 +39,22 @@ export default function Welcome() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.brand }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <LinearGradient colors={['#F0386A', colors.brand, '#D61F52']} style={[styles.hero, { paddingTop: insets.top + 36 }]}>
+        <LinearGradient colors={['#F0386A', colors.brand, '#D61F52']} style={[styles.hero, { paddingTop: insets.top + 14 }]}>
+          <View style={{ alignItems: 'flex-end', marginBottom: 22 }}>
+            <LangSwitch light />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Logo size={64} />
             <View>
               <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
-              <T size={14} color="rgba(255,255,255,0.92)">Speak smarter. Learn faster.</T>
+              <T size={14} color="rgba(255,255,255,0.92)">{t('Speak smarter. Learn faster.')}</T>
             </View>
           </View>
           <T w="bold" size={26} color={colors.white} style={{ marginTop: 34, lineHeight: 34 }}>
-            Turn daily conversations into fluency.
+            {t('Turn daily conversations into fluency.')}
           </T>
           <T size={15} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
-            Smarter than practice. Personal like a coach.
+            {t('Smarter than practice. Personal like a coach.')}
           </T>
         </LinearGradient>
 
@@ -57,42 +63,42 @@ export default function Welcome() {
             <View key={p.title} style={styles.point}>
               <View style={styles.pointIcon}><Ionicons name={p.icon} size={20} color={colors.brand} /></View>
               <View style={{ flex: 1 }}>
-                <T w="semibold" size={15}>{p.title}</T>
-                <T size={13} color={colors.inkSoft}>{p.body}</T>
+                <T w="semibold" size={15}>{t(p.title)}</T>
+                <T size={13} color={colors.inkSoft}>{t(p.body)}</T>
               </View>
             </View>
           ))}
 
-          <T w="semibold" size={15} style={{ marginTop: 22, marginBottom: 8 }}>What should we call you?</T>
+          <T w="semibold" size={15} style={{ marginTop: 22, marginBottom: 8 }}>{t('What should we call you?')}</T>
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder="Your first name"
+            placeholder={t('Your first name')}
             placeholderTextColor={colors.inkFaint}
-            style={styles.input}
+            style={[styles.input, inputText(name, t('Your first name'))]}
             autoCapitalize="words"
             returnKeyType="done"
             maxLength={30}
             onSubmitEditing={() => ok && start()}
           />
 
-          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>Where do you want to sound better?</T>
+          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Where do you want to sound better?')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {CONTEXTS.map((c) => (
-              <Chip key={c.key} label={c.label} icon={c.icon as any} active={goal === c.key} onPress={() => setGoal(c.key)} />
+              <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={goal === c.key} onPress={() => setGoal(c.key)} />
             ))}
           </View>
 
-          <Button label="Start my first practice" icon="arrow-forward" onPress={start} disabled={!ok} style={{ marginTop: 28 }} />
-          <Pressable onPress={seeSample} style={({ pressed }) => [styles.sample, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel="See a sample analysis first">
+          <Button label={t('Start my first practice')} icon="arrow-forward" onPress={start} disabled={!ok} style={{ marginTop: 28 }} />
+          <Pressable onPress={seeSample} style={({ pressed }) => [styles.sample, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('See a sample analysis first')}>
             <Ionicons name="play-circle" size={22} color={colors.brand} />
-            <T w="semibold" size={15} color={colors.brand}>Just looking? See a sample analysis</T>
+            <T w="semibold" size={15} color={colors.brand}>{t('Just looking? See a sample analysis')}</T>
           </Pressable>
           <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
-            No account needed. Your history stays on this device.
+            {t('No account needed. Your history stays on this device.')}
           </T>
           <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link" hitSlop={8}>
-            <T w="semibold" size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6, textDecorationLine: 'underline' }}>Privacy policy</T>
+            <T w="semibold" size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6, textDecorationLine: 'underline' }}>{t('Privacy policy')}</T>
           </Pressable>
         </View>
       </ScrollView>

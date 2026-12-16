@@ -4,7 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Button, Chip, Header, Screen, T, tap } from '@/components/ui';
+import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui';
+import { useT } from '@/lib/useT';
 import { FriendlyError, sendFeedback } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import { colors, fonts, radius } from '@/lib/theme';
@@ -21,6 +22,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export default function Feedback() {
   const router = useRouter();
   const { profile, sessions } = useStore();
+  const { t, lang } = useT();
   const [kind, setKind] = useState<Kind>('idea');
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState('');
@@ -44,11 +46,12 @@ export default function Feedback() {
         platform: Platform.OS,
         version: Constants.expoConfig?.version || '',
         sessions: sessions.length,
+        lang,
       });
       tap('success');
       setSent(true);
     } catch (e) {
-      setError(e instanceof FriendlyError ? e.message : 'Could not send it. Please try again.');
+      setError(e instanceof FriendlyError ? e.message : t('Could not send it. Please try again.'));
     } finally {
       setSending(false);
     }
@@ -57,14 +60,14 @@ export default function Feedback() {
   if (sent) {
     return (
       <Screen edges={['top', 'bottom']}>
-        <Header title="Send feedback" />
+        <Header title={t('Send feedback')} />
         <View style={styles.done}>
           <View style={styles.doneIcon}><Ionicons name="checkmark" size={40} color={colors.white} /></View>
-          <T w="bold" size={22} style={{ marginTop: 18 }}>Thank you!</T>
+          <T w="bold" size={22} style={{ marginTop: 18 }}>{t('Thank you!')}</T>
           <T size={15} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6 }}>
-            {email.trim() ? 'We read every message, and we will reply to you by email.' : 'We read every message. It helps us make Lango better.'}
+            {t(email.trim() ? 'We read every message, and we will reply to you by email.' : 'We read every message. It helps us make Lango better.')}
           </T>
-          <Button label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} style={{ marginTop: 26, alignSelf: 'stretch' }} />
+          <Button label={t('Done')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} style={{ marginTop: 26, alignSelf: 'stretch' }} />
         </View>
       </Screen>
     );
@@ -72,14 +75,14 @@ export default function Feedback() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Header title="Send feedback" />
+      <Header title={t('Send feedback')} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <T size={14} color={colors.inkSoft}>Tell us what to improve, what went wrong, or what you enjoy. It goes straight to the Lango team.</T>
+          <T size={14} color={colors.inkSoft}>{t('Tell us what to improve, what went wrong, or what you enjoy. It goes straight to the Lango team.')}</T>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             {KINDS.map((k) => (
-              <Chip key={k.key} label={k.label} icon={k.icon} active={kind === k.key} onPress={() => setKind(k.key)} />
+              <Chip key={k.key} label={t(k.label)} icon={k.icon} active={kind === k.key} onPress={() => setKind(k.key)} />
             ))}
           </View>
 
@@ -87,29 +90,29 @@ export default function Feedback() {
             value={message}
             onChangeText={setMessage}
             multiline
-            placeholder={kind === 'problem' ? 'What happened? What did you expect?' : kind === 'praise' ? 'What do you like most?' : 'What would make Lango better for you?'}
+            placeholder={t(kind === 'problem' ? 'What happened? What did you expect?' : kind === 'praise' ? 'What do you like most?' : 'What would make Lango better for you?')}
             placeholderTextColor={colors.inkFaint}
-            style={[styles.input, { minHeight: 160 }]}
+            style={[styles.input, { minHeight: 160 }, inputText(message, t('What would make Lango better for you?'))]}
             textAlignVertical="top"
             maxLength={2000}
-            accessibilityLabel="Your feedback"
+            accessibilityLabel={t('Your feedback')}
           />
 
-          <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 18, marginBottom: 8 }}>Your email (optional, if you would like a reply)</T>
+          <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 18, marginBottom: 8 }}>{t('Your email (optional, if you would like a reply)')}</T>
           <TextInput
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
             placeholderTextColor={colors.inkFaint}
-            style={[styles.input, { marginTop: 0 }, !emailOk && { borderColor: colors.grammar }]}
+            style={[styles.input, { marginTop: 0 }, inputText(email, '', true), !emailOk && { borderColor: colors.grammar }]}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="email"
             maxLength={120}
-            accessibilityLabel="Your email, optional"
+            accessibilityLabel={t('Your email, optional')}
           />
-          {!emailOk ? <T size={12} color={colors.grammar} style={{ marginTop: 6 }}>That email does not look right.</T> : null}
+          {!emailOk ? <T size={12} color={colors.grammar} style={{ marginTop: 6 }}>{t('That email does not look right.')}</T> : null}
 
           {error ? (
             <View style={styles.error}>
@@ -118,9 +121,9 @@ export default function Feedback() {
             </View>
           ) : null}
 
-          <Button label={sending ? 'Sending...' : 'Send feedback'} icon="send" loading={sending} disabled={!canSend} onPress={submit} style={{ marginTop: 20 }} />
+          <Button label={t(sending ? 'Sending...' : 'Send feedback')} icon="send" loading={sending} disabled={!canSend} onPress={submit} style={{ marginTop: 20 }} />
           <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
-            We only use your email to reply to this message.
+            {t('We only use your email to reply to this message.')}
           </T>
         </ScrollView>
       </KeyboardAvoidingView>

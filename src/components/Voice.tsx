@@ -4,6 +4,7 @@ import { T, tap } from './ui';
 import { colors, radius, shadow } from '@/lib/theme';
 import { speak, stopSpeaking, useSpeaker } from '@/lib/voice';
 import { useStore } from '@/lib/store';
+import { startSpace, tr } from '@/lib/i18n';
 
 /** Is the voice coach on? It is on unless the learner turned it off. */
 export function useVoiceSetting() {
@@ -17,12 +18,13 @@ export function useVoiceSetting() {
 }
 
 /** Round speaker button that reads a sentence aloud. */
-export function ListenButton({ id, text, label = 'Listen', compact }: { id: string; text: string; label?: string; compact?: boolean }) {
+export function ListenButton({ id, text, label: rawLabel, compact }: { id: string; text: string; label?: string; compact?: boolean }) {
   const { playingKey, loadingKey } = useSpeaker();
   const playing = playingKey === id;
   const loading = loadingKey === id;
   const icon = playing ? 'stop' : 'volume-high';
-  const a11y = playing ? 'Stop' : `${label}: ${text}`;
+  const label = rawLabel ?? tr('Listen');
+  const a11y = playing ? tr('Stop') : `${label}: ${text}`;
   if (compact) {
     return (
       <Pressable onPress={() => { tap(); speak(id, text); }} hitSlop={10} style={[styles.mini, playing && styles.miniOn]} accessibilityRole="button" accessibilityLabel={a11y}>
@@ -33,7 +35,7 @@ export function ListenButton({ id, text, label = 'Listen', compact }: { id: stri
   return (
     <Pressable onPress={() => { tap(); speak(id, text); }} style={({ pressed }) => [styles.listen, playing && styles.listenOn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={a11y}>
       {loading ? <ActivityIndicator size="small" color={playing ? colors.white : colors.good} /> : <Ionicons name={icon} size={18} color={playing ? colors.white : colors.good} />}
-      <T w="semibold" size={14} color={playing ? colors.white : colors.good}>{loading ? 'Loading voice' : playing ? 'Stop' : label}</T>
+      <T w="semibold" size={14} color={playing ? colors.white : colors.good}>{loading ? tr('Loading voice') : playing ? tr('Stop') : label}</T>
     </Pressable>
   );
 }
@@ -42,9 +44,9 @@ export function ListenButton({ id, text, label = 'Listen', compact }: { id: stri
 export function VoiceToggle() {
   const { on, set } = useVoiceSetting();
   return (
-    <Pressable onPress={() => { tap(); set(!on); }} style={[styles.pill, on ? styles.pillOn : styles.pillOff]} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Voice coach">
+    <Pressable onPress={() => { tap(); set(!on); }} style={[styles.pill, on ? styles.pillOn : styles.pillOff]} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={tr('Voice coach')}>
       <Ionicons name={on ? 'volume-high' : 'volume-mute'} size={15} color={on ? colors.good : colors.inkFaint} />
-      <T w="semibold" size={12} color={on ? colors.good : colors.inkFaint}>{on ? 'Voice on' : 'Voice off'}</T>
+      <T w="semibold" size={12} color={on ? colors.good : colors.inkFaint}>{tr(on ? 'Voice on' : 'Voice off')}</T>
     </Pressable>
   );
 }
@@ -57,11 +59,14 @@ export function VoiceSettingRow() {
       <View style={[styles.badge, { backgroundColor: on ? colors.goodSoft : colors.cardMuted }]}>
         <Ionicons name={on ? 'volume-high' : 'volume-mute'} size={20} color={on ? colors.good : colors.inkFaint} />
       </View>
-      <View style={{ flex: 1, marginLeft: 14 }}>
-        <T w="semibold" size={15}>Voice coach</T>
-        <T size={13} color={colors.inkSoft}>{on ? 'Hear your corrections read aloud' : 'Corrections stay silent'}</T>
+      <View style={[{ flex: 1 }, startSpace(14)]}>
+        <T w="semibold" size={15}>{tr('Voice coach')}</T>
+        <T size={13} color={colors.inkSoft}>{tr(on ? 'Hear your corrections read aloud' : 'Corrections stay silent')}</T>
       </View>
-      <Switch value={on} onValueChange={(v) => { tap(); set(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel="Voice coach" />
+      {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
+      <View style={{ direction: 'ltr' }}>
+        <Switch value={on} onValueChange={(v) => { tap(); set(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={tr('Voice coach')} />
+      </View>
     </View>
   );
 }

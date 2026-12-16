@@ -80,8 +80,8 @@ function normalize(j) {
 }
 
 /** Runs the coaching model over a transcript and returns the cleaned analysis. */
-export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice' }) {
-  const { json, provider, model } = await chatJSON(analysisPrompt({ transcript, context, segments, source }));
+export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en' }) {
+  const { json, provider, model } = await chatJSON(analysisPrompt({ transcript, context, segments, source, lang: lang === 'ar' ? 'ar' : 'en' }));
   const result = normalize(json);
 
   // Pronunciation tips are only kept for words the speech model actually struggled with,

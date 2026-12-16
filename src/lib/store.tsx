@@ -3,13 +3,17 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Profile, Session } from './types';
 import { mistakeTotal } from './analysis';
+import { deviceLang, setCurrentLang, type Lang } from './i18n';
 
 const KEY = 'lango:v1';
 
-type Data = { profile: Profile | null; sessions: Session[] };
+type Data = { profile: Profile | null; sessions: Session[]; lang?: Lang | null };
 
-type Store = Data & {
+type Store = Omit<Data, 'lang'> & {
   ready: boolean;
+  /** The interface language: the saved choice, otherwise the device language. */
+  lang: Lang;
+  setLang: (l: Lang) => void;
   saveProfile: (p: Profile) => Promise<void>;
   addSession: (s: Session) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
@@ -21,6 +25,7 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>({ profile: null, sessions: [] });
   const [ready, setReady] = useState(false);
+  const [detected] = useState<Lang>(() => deviceLang());
 
   useEffect(() => {
     // Some embedded frames block storage. Start fresh instead of getting stuck.
@@ -34,7 +39,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        setData({ profile: parsed.profile ?? null, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [] });
+        setData({ profile: parsed.profile ?? null, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [], lang: parsed.lang === 'ar' || parsed.lang === 'en' ? parsed.lang : null });
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -55,19 +60,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const lang: Lang = data.lang ?? detected;
+  // Keep the module-level language in step before children render, so tr() is always right.
+  setCurrentLang(lang);
+
   const value = useMemo<Store>(
     () => ({
-      ...data,
+      profile: data.profile,
+      sessions: data.sessions,
       ready,
+      lang,
+      setLang: (l) => update((d) => ({ ...d, lang: l })),
       saveProfile: async (p) => update((d) => ({ ...d, profile: p })),
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
       removeSession: async (id) => update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })),
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}
-        setData({ profile: null, sessions: [] });
+        // Keep the chosen language after erasing.
+        setData((d) => {
+          const next = { profile: null, sessions: [], lang: d.lang ?? null };
+          if (next.lang) AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+          return next;
+        });
       },
     }),
-    [data, ready, update],
+    [data, ready, update, lang],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -100,7 +117,7 @@ export function useStats() {
       vocabulary: sum(todays, (s) => s.analysis.vocabulary.length),
     };
 
-    const week: { label: string; words: number; isToday: boolean }[] = [];
+    const week: { label: string; day: number; words: number; isToday: boolean }[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setHours(12, 0, 0, 0);
@@ -108,6 +125,7 @@ export function useStats() {
       const k = dayKey(d.getTime());
       week.push({
         label: 'SMTWTFS'[d.getDay()],
+        day: d.getDay(),
         words: sum(sessions.filter((s) => dayKey(s.createdAt) === k), (s) => s.wordCount),
         isToday: i === 0,
       });

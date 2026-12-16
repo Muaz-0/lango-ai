@@ -2,13 +2,19 @@ import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import type { Segment } from './types';
 import type { ContextKey } from './theme';
+import { getLang, tr } from './i18n';
 
 const ENV_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
 // On the web build the API lives on the same domain. Native builds need the deployed URL.
 export const API_BASE = ENV_URL;
 export const hasApi = Platform.OS === 'web' || Boolean(ENV_URL);
 
-export class FriendlyError extends Error {}
+/** An error that is safe to show. Its message is shown in the app language. */
+export class FriendlyError extends Error {
+  constructor(message: string) {
+    super(tr(message));
+  }
+}
 
 async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
   if (!hasApi) throw new FriendlyError('The AI coach is not connected in this build.');
@@ -72,11 +78,12 @@ export async function transcribe(uri: string): Promise<{ text: string; segments:
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string) {
-  return post<any>('/api/analyze', { transcript, context, segments, source }, 60000);
+  // The coach explains in the app language; corrections themselves stay in English.
+  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang() }, 60000);
 }
 
 /** Sends a feedback message to the Lango team. */
-export async function sendFeedback(body: { kind: string; message: string; email: string; name: string; platform: string; version: string; sessions: number }) {
+export async function sendFeedback(body: { kind: string; message: string; email: string; name: string; platform: string; version: string; sessions: number; lang?: string }) {
   return post<{ ok: boolean }>('/api/feedback', body, 20000);
 }
 

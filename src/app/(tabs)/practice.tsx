@@ -15,6 +15,8 @@ import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
+import { useT } from '@/lib/useT';
+import { dirIcon, ltr, tr } from '@/lib/i18n';
 
 const MAX_SEC = 180;
 const MIN_SEC = 3;
@@ -39,6 +41,7 @@ export default function Practice() {
   const [showSamples, setShowSamples] = useState(() => sessions.length === 0);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
+  const { t } = useT();
   const busy = useRef(false);
   const recordingRef = useRef(false);
   useEffect(() => { recordingRef.current = recording; }, [recording]);
@@ -111,24 +114,24 @@ export default function Practice() {
     tap('medium');
     const uri = recorder.uri;
     if (!uri) return setProblem({ message: 'The recording did not save. Please try again.' });
-    if (duration < MIN_SEC) return setProblem({ message: `Talk for at least ${MIN_SEC} seconds so there is something to coach.` });
+    if (duration < MIN_SEC) return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
     process(uri, duration);
   }
 
   async function process(uri: string, duration: number) {
     setProblem(null);
     setStep('upload');
-    const t = setTimeout(() => setStep('transcribe'), 900);
+    const timer = setTimeout(() => setStep('transcribe'), 900);
     try {
       const res = await transcribe(uri);
-      clearTimeout(t);
+      clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
         return setProblem({ message: 'We could not hear enough speech. Try again a little closer to the mic.' });
       }
       await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration });
     } catch (e) {
-      clearTimeout(t);
+      clearTimeout(timer);
       setStep(null);
       setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
     }
@@ -137,22 +140,22 @@ export default function Practice() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
-        <T w="bold" size={27} style={{ lineHeight: 34 }}>Practice</T>
-        <T size={14} color={colors.inkSoft}>Talk naturally for 30 seconds or more. We will coach you after.</T>
+        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Practice')}</T>
+        <T size={14} color={colors.inkSoft}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
 
-        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>Conversation type</T>
+        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Conversation type')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {CONTEXTS.map((c) => (
-            <Chip key={c.key} label={c.label} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
+            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
           ))}
         </View>
 
         <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <T w="semibold" size={12} color={colors.brand}>NEED AN IDEA?</T>
-            <T w="medium" size={15} style={{ marginTop: 2 }}>{prompts[promptIdx % prompts.length]}</T>
+            <T w="semibold" size={12} color={colors.brand}>{t('NEED AN IDEA?')}</T>
+            <T w="medium" size={15} style={{ marginTop: 2 }} en>{prompts[promptIdx % prompts.length]}</T>
           </View>
-          <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel="Another idea" style={styles.shuffle}>
+          <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
             <Ionicons name="shuffle" size={20} color={colors.brand} />
           </Pressable>
         </Card>
@@ -162,7 +165,7 @@ export default function Practice() {
           <Pressable
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"
-            accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+            accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
             disabled={voiceReady === false}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
           >
@@ -174,11 +177,11 @@ export default function Practice() {
             {recording ? fmtTime(seconds) : '0:00'}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking'}
+            {t(recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
             <Pressable onPress={() => stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">
-              <T w="semibold" size={14} color={colors.inkFaint}>Cancel</T>
+              <T w="semibold" size={14} color={colors.inkFaint}>{t('Cancel')}</T>
             </Pressable>
           ) : null}
         </View>
@@ -187,12 +190,12 @@ export default function Practice() {
           <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Ionicons name="information-circle" size={22} color={colors.grammar} />
-              <T size={14} style={{ flex: 1 }}>{problem.message}</T>
+              <T size={14} style={{ flex: 1 }}>{t(problem.message)}</T>
             </View>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-              {problem.uri ? <Chip label="Try again" icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
-              {problem.permission && Platform.OS !== 'web' ? <Chip label="Open settings" icon="settings" onPress={() => Linking.openSettings()} /> : null}
-              <Chip label="Type instead" icon="create" onPress={() => router.push({ pathname: '/write', params: { context } })} />
+              {problem.uri ? <Chip label={t('Try again')} icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
+              {problem.permission && Platform.OS !== 'web' ? <Chip label={t('Open settings')} icon="settings" onPress={() => Linking.openSettings()} /> : null}
+              <Chip label={t('Type instead')} icon="create" onPress={() => router.push({ pathname: '/write', params: { context } })} />
             </View>
           </Card>
         ) : null}
@@ -200,17 +203,17 @@ export default function Practice() {
         {!recording ? (
           <>
             <View style={{ flexDirection: 'row', gap: 12 }}>
-              <Option icon="create-outline" title="Type or paste" body="Check a message or email" onPress={() => router.push({ pathname: '/write', params: { context } })} />
-              <Option icon="play-circle-outline" title="Try a sample" body="See how coaching works" onPress={() => setShowSamples((v) => !v)} />
+              <Option icon="create-outline" title={t('Type or paste')} body={t('Check a message or email')} onPress={() => router.push({ pathname: '/write', params: { context } })} />
+              <Option icon="play-circle-outline" title={t('Try a sample')} body={t('See how coaching works')} onPress={() => setShowSamples((v) => !v)} />
             </View>
             {TEXT_NUMBER ? (
-              <Pressable onPress={() => { tap(); openTextCoach(); }} style={({ pressed }) => [styles.imessage, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel="Coach me over iMessage">
+              <Pressable onPress={() => { tap(); openTextCoach(); }} style={({ pressed }) => [styles.imessage, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel={t('Coach me over iMessage')}>
                 <View style={styles.imessageIcon}><Ionicons name="chatbubble-ellipses" size={20} color={colors.white} /></View>
                 <View style={{ flex: 1 }}>
-                  <T w="semibold" size={15}>Coach me over iMessage</T>
-                  <T size={12} color={colors.inkSoft}>Voice note (iPhone) or text to {prettyNumber()}</T>
+                  <T w="semibold" size={15}>{t('Coach me over iMessage')}</T>
+                  <T size={12} color={colors.inkSoft}>{t('Voice note (iPhone) or text to {number}', { number: ltr(prettyNumber()) })}</T>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
+                <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.inkFaint} />
               </Pressable>
             ) : null}
             {showSamples ? (
@@ -218,17 +221,17 @@ export default function Practice() {
                 {SAMPLES.map((s) => (
                   <Pressable key={s.title} onPress={() => { tap(); run({ transcript: s.text, context: s.context, source: 'sample' }); }} style={styles.sample}>
                     <View style={{ flex: 1 }}>
-                      <T w="semibold" size={15}>{s.title}</T>
-                      <T size={13} color={colors.inkSoft} numberOfLines={2}>{s.text}</T>
+                      <T w="semibold" size={15}>{t(s.title)}</T>
+                      <T size={13} color={colors.inkSoft} numberOfLines={2} en>{s.text}</T>
                     </View>
-                    <Ionicons name="arrow-forward-circle" size={28} color={colors.brand} />
+                    <Ionicons name={dirIcon('arrow-forward-circle')} size={28} color={colors.brand} />
                   </Pressable>
                 ))}
               </View>
             ) : null}
             <View style={styles.privacy}>
               <Ionicons name="lock-closed" size={14} color={colors.inkFaint} />
-              <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>Recordings are used only to create your feedback and are not kept on our servers.</T>
+              <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>{t('Recordings are used only to create your feedback and are not kept on our servers.')}</T>
             </View>
           </>
         ) : null}

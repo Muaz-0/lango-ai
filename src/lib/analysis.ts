@@ -1,5 +1,6 @@
 import type { Analysis, FillerCount, GrammarItem, Segment, VocabItem } from './types';
 import type { ContextKey } from './theme';
+import { tr } from './i18n';
 
 // Everything shown in the app goes through clean(): no long dashes, tidy spaces.
 export function clean(text: unknown): string {
@@ -127,8 +128,8 @@ function articleChecks(text: string): GrammarItem[] {
     const word = m[2];
     const vowel = /^[aeiou]/i.test(word) && !VOWEL_EXCEPT.test(word);
     const needsAn = vowel || SILENT_H.test(word);
-    if (art === 'a' && needsAn) out.push({ quote: m[0], issue: "Use 'an' before a vowel sound", fix: `an ${word}`, explanation: "'An' goes before words that start with a vowel sound.", time: null });
-    if (art === 'an' && !needsAn && /^[a-z]/i.test(word) && !/^[aeiou]/i.test(word) && word.length > 1 && !/^(mba|fbi|mri|x|hr|sms|nba|nfl|l|f|m|n|s|r)$/i.test(word)) out.push({ quote: m[0], issue: "Use 'a' before a consonant sound", fix: `a ${word}`, explanation: "'A' goes before words that start with a consonant sound.", time: null });
+    if (art === 'a' && needsAn) out.push({ quote: m[0], issue: tr("Use 'an' before a vowel sound"), fix: `an ${word}`, explanation: tr("'An' goes before words that start with a vowel sound."), time: null });
+    if (art === 'an' && !needsAn && /^[a-z]/i.test(word) && !/^[aeiou]/i.test(word) && word.length > 1 && !/^(mba|fbi|mri|x|hr|sms|nba|nfl|l|f|m|n|s|r)$/i.test(word)) out.push({ quote: m[0], issue: tr("Use 'a' before a consonant sound"), fix: `a ${word}`, explanation: tr("'A' goes before words that start with a consonant sound."), time: null });
   }
   return out;
 }
@@ -157,7 +158,7 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
     rule.re.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = rule.re.exec(text)) && grammar.length < 8) {
-      grammar.push({ quote: m[0].trim(), issue: rule.issue, fix: rule.fix(m).trim(), explanation: rule.explanation, time: null });
+      grammar.push({ quote: m[0].trim(), issue: tr(rule.issue), fix: rule.fix(m).trim(), explanation: tr(rule.explanation), time: null });
       if (!rule.re.global) break;
     }
   }
@@ -165,7 +166,7 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
 
   const vocabulary: VocabItem[] = VOCAB.filter((v) => (!v.contexts || v.contexts.includes(context)) && v.re.test(text))
     .slice(0, 4)
-    .map((v) => ({ quote: (text.match(v.re) || [''])[0], better: v.better, explanation: v.explanation, time: null }));
+    .map((v) => ({ quote: (text.match(v.re) || [''])[0], better: v.better, explanation: tr(v.explanation), time: null }));
 
   const tokens = (text.toLowerCase().match(/[a-z']+/g) || []).filter((w) => !ALWAYS.has(w));
   const ttr = tokens.length ? new Set(tokens).size / tokens.length : 0.5;
@@ -180,11 +181,11 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
   const overall = round1(scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2);
 
   const strengths: string[] = [];
-  if (scores.grammar >= 8.5) strengths.push('Your sentences were grammatically solid.');
-  if (scores.fluency >= 8) strengths.push('You kept a smooth flow with very few fillers.');
-  if (ttr > 0.6) strengths.push('You used a nice variety of words.');
-  if (words >= 60) strengths.push('You kept talking with confidence for a good stretch.');
-  if (!strengths.length) strengths.push('You showed up and practiced, which is how fluency is built.');
+  if (scores.grammar >= 8.5) strengths.push(tr('Your sentences were grammatically solid.'));
+  if (scores.fluency >= 8) strengths.push(tr('You kept a smooth flow with very few fillers.'));
+  if (ttr > 0.6) strengths.push(tr('You used a nice variety of words.'));
+  if (words >= 60) strengths.push(tr('You kept talking with confidence for a good stretch.'));
+  if (!strengths.length) strengths.push(tr('You showed up and practiced, which is how fluency is built.'));
 
   const top = fillers[0];
   return {
@@ -192,8 +193,8 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
     level: overall >= 8.6 ? 'C1' : overall >= 7.2 ? 'B2' : overall >= 5.5 ? 'B1' : 'A2',
     scores,
     summary: clean(
-      `${overall >= 8 ? 'Strong session.' : overall >= 6 ? 'Good effort.' : 'A solid start.'} ` +
-        (top ? `Your most used filler was "${top.word}" (${top.count}x), so that is the habit to work on next.` : grammar.length ? 'Focus on the grammar fixes below and you will hear the difference fast.' : 'Keep practicing longer answers to stretch your range.'),
+      `${tr(overall >= 8 ? 'Strong session.' : overall >= 6 ? 'Good effort.' : 'A solid start.')} ` +
+        (top ? tr('Your most used filler was "{word}" ({count}x), so that is the habit to work on next.', { word: top.word, count: top.count }) : tr(grammar.length ? 'Focus on the grammar fixes below and you will hear the difference fast.' : 'Keep practicing longer answers to stretch your range.')),
     ),
     fillers,
     grammar: grammar.slice(0, 6),
@@ -201,8 +202,8 @@ export function offlineAnalysis(text: string, context: ContextKey, source: 'voic
     pronunciation: [],
     strengths: strengths.slice(0, 3),
     nextStep: top
-      ? `Tomorrow, talk for 60 seconds about your day and replace every "${top.word}" with a short silent pause.`
-      : 'Tomorrow, describe your favorite place for 60 seconds without stopping.',
+      ? tr('Tomorrow, talk for 60 seconds about your day and replace every "{word}" with a short silent pause.', { word: top.word })
+      : tr('Tomorrow, describe your favorite place for 60 seconds without stopping.'),
     improved: '',
     engine: 'offline',
   };
@@ -229,7 +230,7 @@ export function mergeAnalysis(ai: any, text: string): Analysis {
     overall,
     level: typeof ai?.level === 'string' ? ai.level : null,
     scores,
-    summary: clean(ai?.summary) || 'Here is your breakdown.',
+    summary: clean(ai?.summary) || tr('Here is your breakdown.'),
     fillers,
     grammar: list(ai?.grammar).map((g: any) => ({ quote: clean(g.quote), issue: clean(g.issue), fix: clean(g.fix), explanation: clean(g.explanation), time: g.time ?? null })),
     vocabulary: list(ai?.vocabulary).map((v: any) => ({ quote: clean(v.quote), better: clean(v.better), explanation: clean(v.explanation), time: v.time ?? null })),

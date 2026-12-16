@@ -6,10 +6,13 @@ import { useStore } from '@/lib/store';
 import { mistakeTotal } from '@/lib/analysis';
 import { confirm } from '@/lib/share';
 import { colors, CONTEXTS, radius, shadow } from '@/lib/theme';
+import { useT } from '@/lib/useT';
+import { startSpace } from '@/lib/i18n';
 
 export default function Sessions() {
   const router = useRouter();
   const { sessions, removeSession } = useStore();
+  const { t } = useT();
 
   return (
     <Screen>
@@ -19,16 +22,16 @@ export default function Sessions() {
         contentContainerStyle={{ padding: 20, paddingBottom: 40, flexGrow: 1 }}
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
-            <T w="bold" size={27} style={{ lineHeight: 34 }}>Sessions</T>
-            <T size={14} color={colors.inkSoft}>{sessions.length ? `${sessions.length} practice ${sessions.length === 1 ? 'session' : 'sessions'}. Long press to delete.` : 'Your practice history will show up here.'}</T>
+            <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Sessions')}</T>
+            <T size={14} color={colors.inkSoft}>{sessions.length ? t(sessions.length === 1 ? '{n} practice session. Long press to delete.' : '{n} practice sessions. Long press to delete.', { n: sessions.length }) : t('Your practice history will show up here.')}</T>
           </View>
         }
         ListEmptyComponent={
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 }}>
             <View style={styles.emptyIcon}><Ionicons name="mic" size={36} color={colors.brand} /></View>
-            <T w="semibold" size={17} style={{ marginTop: 14 }}>No sessions yet</T>
-            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>Record 30 seconds of English and get your first score.</T>
-            <Button label="Start practicing" icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 20, alignSelf: 'stretch' }} />
+            <T w="semibold" size={17} style={{ marginTop: 14 }}>{t('No sessions yet')}</T>
+            <T size={14} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t('Record 30 seconds of English and get your first score.')}</T>
+            <Button label={t('Start practicing')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 20, alignSelf: 'stretch' }} />
           </View>
         }
         renderItem={({ item: s }) => {
@@ -43,16 +46,16 @@ export default function Sessions() {
               <View style={styles.score}>
                 <T w="bold" size={17} color={colors.brand}>{s.analysis.overall.toFixed(1)}</T>
               </View>
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <T w="medium" size={15} numberOfLines={2}>{s.transcript}</T>
+              <View style={[{ flex: 1 }, startSpace(14)]}>
+                <T w="medium" size={15} numberOfLines={2} en>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
-                  <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {ctx?.label}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
+                  <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-                  <Mini n={m.fillers} label="fillers" color={colors.filler} bg={colors.fillerSoft} />
-                  <Mini n={m.grammar} label="grammar" color={colors.grammar} bg={colors.grammarSoft} />
-                  {s.source === 'voice' ? <Mini n={m.pronunciation} label="pron." color={colors.pron} bg={colors.pronSoft} /> : null}
+                  <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
+                  <Mini n={m.grammar} label={t('grammar')} color={colors.grammar} bg={colors.grammarSoft} />
+                  {s.source === 'voice' ? <Mini n={m.pronunciation} label={t('pron.')} color={colors.pron} bg={colors.pronSoft} /> : null}
                 </View>
               </View>
             </Pressable>

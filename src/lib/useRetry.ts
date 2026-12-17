@@ -16,9 +16,9 @@ import { asTarget } from './target';
 import type { Retry, RetryFocus, Session } from './types';
 import type { Step } from '@/components/Analyzing';
 
-/** A second attempt is short and focused on one fix. */
+/** The same limits as a Practice recording. */
 export const RETRY_MIN_SEC = 3;
-export const RETRY_MAX_SEC = 60;
+export const RETRY_MAX_SEC = 180;
 
 // The same recording settings as the Practice screen.
 const PRESET = {

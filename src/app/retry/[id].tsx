@@ -1,4 +1,4 @@
-// Learning Loop second attempt: record up to 60 seconds aimed at one fix, then go back to the results,
+// Learning Loop second attempt: record up to 3 minutes aimed at one fix, then go back to the results,
 // where the comparison shows. Nothing is saved if the person leaves or something fails.
 import { useCallback } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';

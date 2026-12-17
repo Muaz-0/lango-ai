@@ -7,7 +7,7 @@ import { Button, Card, SectionTitle, T, tap } from './ui';
 import { ListenButton } from './Voice';
 import { compareAttempts, pickTopFix, type Comparison, type FillerSide } from '@/lib/learningLoop';
 import { colors, radius } from '@/lib/theme';
-import { getLang, startBorder, tr } from '@/lib/i18n';
+import { startBorder, tr } from '@/lib/i18n';
 import type { Target } from '@/lib/target';
 import type { RetryFocus, Session } from '@/lib/types';
 
@@ -95,11 +95,11 @@ const FILLER_TEXT = {
   more: { icon: 'trending-up', color: colors.grammar, title: 'More "{word}" for the words you said' },
 } as const;
 
-function sideText(x: FillerSide) {
-  // French and Spanish write decimals with a comma.
-  const rate = ['fr', 'es'].includes(getLang()) ? String(x.per100).replace('.', ',') : String(x.per100);
-  const vars = { count: x.count, words: x.words, rate };
-  return tr(x.count === 1 ? '1 time in {words} words ({rate} per 100 words)' : '{count} times in {words} words ({rate} per 100 words)', vars);
+/** Plain counts from the transcripts, never a score or percentage. */
+function sideText(x: FillerSide, first: boolean) {
+  const vars = { count: x.count, words: x.words };
+  if (first) return tr(x.count === 1 ? 'Before: 1 time in {words} words.' : 'Before: {count} times in {words} words.', vars);
+  return tr(x.count === 1 ? 'This try: 1 time in {words} words.' : 'This try: {count} times in {words} words.', vars);
 }
 
 function CompareView({ c }: { c: Comparison }) {
@@ -113,8 +113,8 @@ function CompareView({ c }: { c: Comparison }) {
       </View>
       {c.kind === 'filler' ? (
         <View style={{ marginTop: 10, gap: 8 }}>
-          <Row label={tr('First attempt')} text={sideText(c.first)} />
-          <Row label={tr('Second attempt')} text={sideText(c.second)} />
+          <Row text={sideText(c.first, true)} />
+          <Row text={sideText(c.second, false)} />
         </View>
       ) : (
         <>
@@ -131,11 +131,11 @@ function CompareView({ c }: { c: Comparison }) {
   );
 }
 
-function Row({ label, text, content, good }: { label: string; text: string; content?: boolean; good?: boolean }) {
+function Row({ label, text, content, good }: { label?: string; text: string; content?: boolean; good?: boolean }) {
   return (
     <View style={[styles.row, good ? { backgroundColor: colors.goodSoft } : null]}>
-      <T w="semibold" size={12} color={colors.inkFaint}>{label}</T>
-      <T size={14} style={{ marginTop: 2 }} content={content}>{text}</T>
+      {label ? <T w="semibold" size={12} color={colors.inkFaint}>{label}</T> : null}
+      <T size={14} style={label ? { marginTop: 2 } : null} content={content}>{text}</T>
     </View>
   );
 }

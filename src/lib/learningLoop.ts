@@ -76,7 +76,7 @@ export function changeWindow(before: string, after: string): { before: string[];
 /* ------------------------------------------------------------------ */
 
 /** Fillers said at least this often are worth a second try. */
-const MIN_FILLER_COUNT = 2;
+const MIN_FILLER_COUNT = 3;
 
 /**
  * One useful fix from a voice session, or null. Grammar first, then a better word, then the most
@@ -115,6 +115,7 @@ export type FixOutcome =
 
 export type FillerOutcome = 'none' | 'fewer' | 'same' | 'more';
 
+/** `per100` is only used to decide fewer or more between attempts of different lengths; it is not shown. */
 export type FillerSide = { count: number; words: number; per100: number };
 
 export type Comparison =

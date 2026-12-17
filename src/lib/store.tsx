@@ -16,6 +16,8 @@ type Store = Omit<Data, 'lang'> & {
   setLang: (l: Lang) => void;
   saveProfile: (p: Profile) => Promise<void>;
   addSession: (s: Session) => Promise<void>;
+  /** Changes one saved session in place: same id, date and place in the history. */
+  updateSession: (id: string, patch: Partial<Omit<Session, 'id' | 'createdAt'>>) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
   resetAll: () => Promise<void>;
 };
@@ -73,6 +75,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setLang: (l) => update((d) => ({ ...d, lang: l })),
       saveProfile: async (p) => update((d) => ({ ...d, profile: p })),
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
+      updateSession: async (id, patch) => update((d) => ({ ...d, sessions: d.sessions.map((s) => (s.id === id ? { ...s, ...patch, id: s.id, createdAt: s.createdAt } : s)) })),
       removeSession: async (id) => update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })),
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}

@@ -1,4 +1,4 @@
-// Fills in the French and Spanish interface text from the English wording, using the same AI
+// Fills in the French, Spanish and German interface text from the English wording, using the same AI
 // service as the app. Only missing entries are translated; existing ones are kept as reviewed.
 // Run: node scripts/translate-ui.cjs            (needs GROQ_API_KEY in the environment or .env.local)
 // Then run node scripts/check-i18n.cjs and read the result before shipping.
@@ -31,6 +31,7 @@ function readDict(file, marker) {
 const LANGS = {
   fr: { name: 'French', file: 'i18n-fr.ts', const: 'FR', note: 'Use "tu", friendly and simple. Use French typography: a regular space before ? ! : ;' },
   es: { name: 'Spanish', file: 'i18n-es.ts', const: 'ES', note: 'Use "tú", friendly and simple, neutral Spanish that reads well in Spain and Latin America. Use opening ¿ and ¡.' },
+  de: { name: 'German', file: 'i18n-de.ts', const: 'DE', note: 'Use "du", friendly and simple, as modern German apps do. Filler words are "Füllwörter". Keep button labels short.' },
 };
 
 const RULES = (L, note) => `You translate the interface of "Lango AI", a mobile app where people practice speaking a language and get coached on grammar, filler words and pronunciation.
@@ -39,7 +40,7 @@ Rules:
 - Keep the meaning and tone. Buttons and labels stay short. Text in ALL CAPS stays in all caps.
 - Keep every {placeholder} exactly as written, untranslated, for example {n}, {name}, {language}, {url}, {score}.
 - Keep these as they are: Lango, Lango AI, iMessage, Groq, Linq, Resend, Whisper, A1 to C2 levels, emails, numbers.
-- "English", "Arabic", "French", "Spanish" alone are language names shown as labels: translate them with a capital letter.
+- "English", "Arabic", "French", "Spanish", "German" alone are language names shown as labels: translate them with a capital letter.
 - "Fusha (MSA)", "Egyptian", "Levantine", "Gulf" are kinds of Arabic: translate as names of the dialects.
 - "pron." is a short form of pronunciation; "x" after a number means "times".
 - Never use the long dash or en dash characters. Use commas or periods.

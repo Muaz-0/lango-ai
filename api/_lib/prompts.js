@@ -6,10 +6,10 @@ export const CONTEXTS = {
 };
 
 /** Languages the coach can explain in (the app language). */
-export const LANG_NAMES = { en: 'English', ar: 'Arabic', fr: 'French', es: 'Spanish' };
-const INFORMAL = { ar: 'addressed to the learner as "you" (أنت)', fr: 'addressed to the learner informally as "tu"', es: 'addressed to the learner informally as "tú"' };
+export const LANG_NAMES = { en: 'English', ar: 'Arabic', fr: 'French', es: 'Spanish', de: 'German' };
+const INFORMAL = { ar: 'addressed to the learner as "you" (أنت)', fr: 'addressed to the learner informally as "tu"', es: 'addressed to the learner informally as "tú"', de: 'addressed to the learner informally as "du"' };
 
-/** For learners who read the app in French or Spanish. What they should say stays in English. */
+/** For learners who read the app in French, Spanish or German. What they should say stays in English. */
 const otherNote = (L, lang) => `
 Language of your feedback: the learner reads the app in ${L}.
 - Write "summary", "issue", "explanation", "tip", every item in "strengths", and "nextStep" in clear, simple ${L}, ${INFORMAL[lang]}.
@@ -174,7 +174,7 @@ Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
   ];
 }
 
-// Coaching for people learning French or Spanish by speaking.
+// Coaching for people learning French, Spanish or German by speaking.
 const ROMANCE = {
   fr: {
     name: 'French',
@@ -193,6 +193,16 @@ const ROMANCE = {
 - Whisper wrote the transcript and cannot hear spelling. Never flag spelling, accents, b and v, ll and y, or words that sound the same (a and ha, hecho and echo).`,
     fillers: 'eh, este, o sea, pues, bueno, tipo, en plan, ¿sabes?, um',
     pron: 'the rolled rr, the tapped r, the j sound, or pure vowels',
+  },
+  de: {
+    name: 'German',
+    rules: `Coach toward natural, correct everyday German. Accept German as spoken in Germany, Austria and Switzerland.
+- Spoken German is not written German. Do NOT flag normal spoken forms: dropped endings (ich hab, ich geh, ich glaub), "ne" or "'n" for "eine" or "ein", "wir haben's", main clause word order after "weil" in a casual conversation ("weil ich hab sie lange nicht gesehen" is fine there), regional words (Brötchen or Semmel, Tschüss or Servus), sentence fragments, or missing punctuation.
+- Do flag real mistakes: verb position (the verb second in a main clause, as in "Gestern bin ich" and not "Gestern ich bin"; the verb at the end after dass, wenn, ob, obwohl, and after weil outside casual talk), separable verbs, noun gender and articles, cases after prepositions and verbs (mit dem, für den, helfen plus dative), adjective endings, haben or sein in the Perfekt (ich habe gegangen), wrong participles (gebringt, geschwimmt), "seit" for a time that is still going on (not "für drei Jahre"), double comparatives (mehr besser), and English calques or false friends (ich bin kalt for mir ist kalt, bekommen for become, eventuell for eventually, aktuell for actually, also for also, will for the future, Sinn machen is fine).
+- Whisper wrote the transcript and cannot hear spelling. Never flag spelling, capital letters on nouns, ß or ss, umlaut spelling, or words that sound the same (das and dass, seit and seid, wieder and wider, end and ent).`,
+    fillers: 'äh, ähm, also, halt, sozusagen, quasi, na ja, weißt du, ne?, um',
+    pron: 'ü and ö, the ich and ach sounds, the German r, or long and short vowels',
+    keep: 'with correct spelling, umlauts and capital letters on nouns',
   },
 };
 
@@ -214,8 +224,8 @@ You analyze a transcript of the learner's own speech and return ONLY a JSON obje
 ${T.rules}
 - Be specific and kind. Every correction must quote the learner's exact words.
 - The learner reads explanations in ${L}. Write "summary", "issue", "explanation", "tip", every item in "strengths"${sameLang ? '' : ', "meaning"'} and "nextStep" in simple ${L}${INFORMAL[lang] ? `, ${INFORMAL[lang]}` : ''}. When you mention a ${T.name} word inside ${L} text, keep it in ${T.name} inside single quotes.
-- Keep "quote", "fix", "better", "word" and "improved" in ${T.name}, with correct accents.
-- "vocabulary" is only for word choices that are correct but could sound more natural. Never repeat a grammar item there, and never comment on spelling or hyphens.
+- Keep "quote", "fix", "better", "word" and "improved" in ${T.name}, ${T.keep || 'with correct accents'}.
+- "vocabulary" is only for word choices that are correct but could sound more natural. Word order, case, gender, agreement and verb form mistakes always go in "grammar", never in "vocabulary". Never repeat a grammar item there, never suggest just removing a word, and never comment on spelling or hyphens.
 - Never use the long dash character. Use commas or periods instead.
 - Keep each field short: issue under 12 words, explanation under 20 words.
 - If there is nothing to flag in a category, return an empty array. Never invent mistakes.

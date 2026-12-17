@@ -27,7 +27,7 @@ export default function SessionScreen() {
 
   const voice = useVoiceSetting();
   const target = asTarget(s?.target);
-  // English plays at once. Arabic and French wait until we know a voice is there.
+  // English plays at once. Other languages wait until we know a voice is there.
   const voiceReady = useVoiceReady(target);
   const canSpeak = voice.on && voiceReady;
   const improved = s?.analysis?.improved || '';
@@ -38,7 +38,7 @@ export default function SessionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Arabic and French are read aloud once we know their voice works.
+  // Other languages are read aloud once we know their voice works.
   const spokeLate = useRef(false);
   useEffect(() => {
     if (fresh && target !== 'en' && voiceReady && voice.on && improved && !spokeLate.current) {
@@ -292,7 +292,7 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
 }
 
 function Transcript({ s }: { s: Session }) {
-  if (s.target === 'fr' || s.target === 'es') {
+  if (s.target === 'fr' || s.target === 'es' || s.target === 'de') {
     return (
       <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
         {fillerSpans(s.transcript, s.target).map((p, i) =>

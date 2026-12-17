@@ -1,14 +1,15 @@
 // The language a person practices speaking. Separate from the app language (see i18n.ts):
-// someone can use the app in English while practicing Spanish, or in Arabic while practicing French.
-export type Target = 'en' | 'ar' | 'fr' | 'es';
+// someone can use the app in English while practicing Spanish, or in Arabic while practicing German.
+export type Target = 'en' | 'ar' | 'fr' | 'es' | 'de';
 export type Variety = 'msa' | 'egy' | 'lev' | 'gulf';
 
-// t('Work, study, travel') t('Fusha or dialects') t('Travel, work, life') t('Spain and Latin America')
+// t('Work, study, travel') t('Fusha or dialects') t('Travel, work, life') t('Spain and Latin America') t('Germany, Austria, Switzerland')
 export const TARGETS: { key: Target; label: string; sub: string }[] = [
   { key: 'en', label: 'English', sub: 'Work, study, travel' },
   { key: 'ar', label: 'Arabic', sub: 'Fusha or dialects' },
   { key: 'fr', label: 'French', sub: 'Travel, work, life' },
   { key: 'es', label: 'Spanish', sub: 'Spain and Latin America' },
+  { key: 'de', label: 'German', sub: 'Germany, Austria, Switzerland' },
 ];
 
 /** Fusha first: it is understood everywhere and is what most courses teach. */

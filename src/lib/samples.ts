@@ -158,11 +158,54 @@ export const PROMPTS_ES: Record<ContextKey, { text: string; en: string }[]> = {
   ],
 };
 
+/** German learner answers with the mistakes English speakers often make. */
+export const SAMPLES_DE: { title: string; context: ContextKey; text: string }[] = [
+  {
+    title: 'Job interview answer',
+    context: 'professional',
+    text: 'Hallo, ich heiße John. Äh, ich bin 28 Jahre alt und ich arbeite als Entwickler für drei Jahre. In meinem letzten Job ich war verantwortlich für das Backend. Ich freue mich sehr, mit Ihr Team zu arbeiten, ähm, weil ich mag neue Herausforderungen.',
+  },
+  {
+    title: 'Weekend catch up',
+    context: 'casual',
+    text: 'Also, letztes Wochenende ich bin mit meine Freunde zum Strand gefahren. Das Wetter war mehr besser als wir gedacht haben. Wir haben halt Eis gegessen und Volleyball gespielt. Am Abend ich war sehr kalt, aber es hat Spaß gemacht, weißt du?',
+  },
+  {
+    title: 'Startup pitch',
+    context: 'presentation',
+    text: 'Hallo zusammen. Heute ich möchte über unsere App sprechen. Viele Leute lernen Deutsch, aber sie haben Angst zu sprechen. Unsere App hört zu dir und gibt Korrekturen. Äh, wir haben zehn Benutzer und sie üben jeder Tag.',
+  },
+];
+
+/** Speaking ideas in simple German, with their meaning for learners who read the app in English. */
+export const PROMPTS_DE: Record<ContextKey, { text: string; en: string }[]> = {
+  casual: [
+    { text: 'Erzähl mir von der besten Reise, die du je gemacht hast.', en: 'Tell me about the best trip you have taken.' },
+    { text: 'Was hast du letztes Wochenende gemacht?', en: 'What did you do last weekend?' },
+    { text: 'Beschreib dein Lieblingsessen und wie man es macht.', en: 'Describe your favorite food and how it is made.' },
+  ],
+  professional: [
+    { text: 'Stell dich vor, als wärst du in einem Vorstellungsgespräch.', en: 'Introduce yourself as if you were in a job interview.' },
+    { text: 'Erklär ein Problem, das du vor Kurzem bei der Arbeit gelöst hast.', en: 'Explain a problem you solved at work recently.' },
+    { text: 'Gib ein kurzes Update zu einem Projekt, an dem du arbeitest.', en: 'Give a short update on a project you are working on.' },
+  ],
+  academic: [
+    { text: 'Erklär einem Mitstudenten ein Thema, das du vor Kurzem gelernt hast.', en: 'Explain a topic you studied recently to a classmate.' },
+    { text: 'Bist du für oder gegen Hausaufgaben in der Schule? Warum?', en: 'Are you for or against homework in schools? Why?' },
+    { text: 'Fass ein Buch oder einen Artikel zusammen, den du gelesen hast.', en: 'Summarize a book or article you read.' },
+  ],
+  presentation: [
+    { text: 'Stell dein Traumprodukt in einer Minute vor.', en: 'Pitch your dream product in one minute.' },
+    { text: 'Stell Touristen deine Heimatstadt vor.', en: 'Present your hometown to tourists.' },
+    { text: 'Halte einen kurzen Toast auf der Hochzeit eines Freundes.', en: "Give a short toast at a friend's wedding." },
+  ],
+};
+
 type Sample = { title: string; context: ContextKey; text: string; variety?: Variety };
 
 /** Samples for the language being practiced. */
 export function samplesFor(target: Target): Sample[] {
-  return target === 'ar' ? SAMPLES_AR : target === 'fr' ? SAMPLES_FR : target === 'es' ? SAMPLES_ES : SAMPLES;
+  return target === 'ar' ? SAMPLES_AR : target === 'fr' ? SAMPLES_FR : target === 'es' ? SAMPLES_ES : target === 'de' ? SAMPLES_DE : SAMPLES;
 }
 
 /** Speaking ideas for the language being practiced, with an English meaning for other languages. */
@@ -170,6 +213,7 @@ export function ideasFor(target: Target, context: ContextKey): { text: string; e
   if (target === 'ar') return PROMPTS_AR[context];
   if (target === 'fr') return PROMPTS_FR[context];
   if (target === 'es') return PROMPTS_ES[context];
+  if (target === 'de') return PROMPTS_DE[context];
   return PROMPTS[context].map((text) => ({ text, en: '' }));
 }
 
@@ -179,4 +223,5 @@ export const WRITE_EXAMPLE: Record<Target, string> = {
   ar: 'مثلاً: أمس أنا ذهبت إلى المكتب ونحن تكلمنا عن المشروع الجديد...',
   fr: 'Par exemple : Hier je vais au bureau et nous discutons sur le nouveau projet...',
   es: 'Por ejemplo: Ayer yo voy a la oficina y nosotros discutimos sobre el nuevo proyecto...',
+  de: 'Zum Beispiel: Gestern ich gehe ins Büro und wir diskutieren über das neue Projekt...',
 };

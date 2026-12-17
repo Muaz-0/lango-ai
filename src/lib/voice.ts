@@ -38,7 +38,7 @@ async function audioUri(text: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* French and Spanish are read by the phone's own speech engine (or   */
+/* French, Spanish and German are read by the phone's own speech engine (or   */
 /* the browser's): the AI voice service has no voice for them.         */
 /* ------------------------------------------------------------------ */
 
@@ -61,7 +61,8 @@ function deviceSpeech(): SpeechModule | null {
   return speechModule;
 }
 
-const DEVICE_LANG: Partial<Record<Target, string>> = { fr: 'fr', es: 'es' };
+const DEVICE_LANG: Partial<Record<Target, string>> = { fr: 'fr', es: 'es', de: 'de' };
+const SPEECH_TAG: Partial<Record<Target, string>> = { fr: 'fr-FR', es: 'es-ES', de: 'de-DE' };
 const deviceVoices = new Map<string, Promise<string | null>>();
 
 /** Finds an installed voice for the language. Resolves to its id, '' to use the default, or null for none. */
@@ -77,8 +78,8 @@ function deviceVoice(target: Target): Promise<string | null> {
         const tag = (l?: string) => (l || '').toLowerCase().replace('_', '-');
         const mine = (voices || []).filter((v) => tag(v.language).startsWith(code));
         if (!mine.length) return null;
-        // Prefer the main accent (France French, Spain or Mexico Spanish) and the better quality voice.
-        const main = /^(fr-fr|es-es|es-mx|es-us)/i;
+        // Prefer the main accent (France French, Spain or Mexico Spanish, Germany German) and the better quality voice.
+        const main = /^(fr-fr|es-es|es-mx|es-us|de-de)/i;
         mine.sort((a, b) => Number(main.test(tag(b.language))) - Number(main.test(tag(a.language))) || Number(b.quality === 'Enhanced') - Number(a.quality === 'Enhanced'));
         return mine[0].identifier || '';
       })
@@ -100,7 +101,7 @@ async function speakOnDevice(key: string, text: string, target: Target) {
   deviceKey = key;
   playingKey = key;
   notify();
-  speech.speak(text, { language: target === 'fr' ? 'fr-FR' : target === 'es' ? 'es-ES' : undefined, voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
+  speech.speak(text, { language: SPEECH_TAG[target], voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
 }
 
 export function stopSpeaking() {

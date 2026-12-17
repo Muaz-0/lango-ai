@@ -9,6 +9,7 @@ const OPTIONS: { key: Lang; label: string }[] = [
   { key: 'ar', label: 'العربية' },
   { key: 'fr', label: 'Français' },
   { key: 'es', label: 'Español' },
+  { key: 'de', label: 'Deutsch' },
 ];
 
 /** The app language. Each option is written in its own language so anyone can find theirs. */
@@ -28,7 +29,7 @@ export function LangSwitch({ light = false }: { light?: boolean }) {
             hitSlop={4}
             style={[styles.opt, on ? (light ? styles.onLight : styles.on) : null]}
           >
-            <T w="semibold" size={13} style={{ lineHeight: 20 }} color={on ? (light ? colors.brand : colors.white) : light ? colors.white : colors.inkSoft}>{o.label}</T>
+            <T w="semibold" size={12} style={{ lineHeight: 20 }} color={on ? (light ? colors.brand : colors.white) : light ? colors.white : colors.inkSoft}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -37,9 +38,10 @@ export function LangSwitch({ light = false }: { light?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', backgroundColor: colors.cardMuted, borderRadius: 12, padding: 3, gap: 2 },
+  // Wraps onto a second line on very narrow screens instead of running off the edge.
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: colors.cardMuted, borderRadius: 12, padding: 3, gap: 1 },
   wrapLight: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  opt: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 9, minWidth: 62, alignItems: 'center' },
+  opt: { paddingHorizontal: 6, paddingVertical: 5, borderRadius: 9, alignItems: 'center' },
   on: { backgroundColor: colors.brand },
   onLight: { backgroundColor: colors.white },
 });

@@ -18,6 +18,7 @@ const PRIMERS = {
   ar: 'اممم، يعني، آآ... طيب، يعني، خليني أفكر... ممم، إيه.',
   fr: 'Euh, bon, alors... ben, tu vois, genre, euh... Hmm, du coup, voilà.',
   es: 'Eh, bueno, este... o sea, pues, ¿sabes?, ehh... Mmm, tipo, vale.',
+  de: 'Äh, also, ähm... halt, sozusagen, ne? Na ja, weißt du, quasi, hm.',
 };
 
 /** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
@@ -88,16 +89,37 @@ function normalize(j) {
   };
 }
 
+/**
+ * The stretch of the transcript that best matches a quote that is off by a word or a typo,
+ * so the learner always sees what they really said.
+ */
+function exactWords(transcript, want, norm) {
+  const words = [...String(transcript).matchAll(/[\p{L}\p{M}'0-9]+/gu)];
+  const n = want.length;
+  if (!n || words.length < n) return null;
+  let best = null;
+  let bestHits = 0;
+  for (let i = 0; i + n <= words.length; i++) {
+    let hits = 0;
+    for (let k = 0; k < n; k++) if (norm(words[i + k][0]).trim() === want[k]) hits++;
+    if (hits > bestHits) { bestHits = hits; best = i; }
+  }
+  if (best === null || bestHits < n * 0.7) return null;
+  const end = words[best + n - 1];
+  return transcript.slice(words[best].index, end.index + end[0].length);
+}
+
 /** Runs the coaching model over a transcript and returns the cleaned analysis. */
 export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en', target = 'en', variety = 'msa' }) {
-  const explain = ['ar', 'fr', 'es'].includes(lang) ? lang : 'en';
+  const explain = ['ar', 'fr', 'es', 'de'].includes(lang) ? lang : 'en';
+  const foreign = ['fr', 'es', 'de'].includes(target);
   const prompt = target === 'ar'
     ? arabicAnalysisPrompt({ transcript, context, segments, source, lang: explain, variety })
-    : target === 'fr' || target === 'es'
+    : foreign
       ? romanceAnalysisPrompt({ transcript, context, segments, source, lang: explain, target })
       : analysisPrompt({ transcript, context, segments, source, lang: explain });
   // Grammar in a language the learner is still building needs more careful thinking; it costs a few seconds.
-  const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : target === 'fr' || target === 'es' ? process.env.FR_EFFORT || 'medium' : null;
+  const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : foreign ? process.env.FR_EFFORT || 'medium' : null;
   const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2400 } : undefined);
   const result = normalize(json);
   // Extra help for learners: what the better version means, and for Arabic how it sounds in Latin letters.
@@ -110,6 +132,24 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
   const norm = (t) => String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[^\p{L}' ]/gu, ' ');
   const unsure = segments.filter((s) => typeof s.confidence === 'number' && s.confidence < 0.75).map((s) => norm(s.text)).join(' ');
   const spoken = norm(transcript);
+  const flat = (t) => norm(t).replace(/\s+/g, ' ').trim();
+  const said = ` ${flat(transcript)} `;
+  const saidWords = new Set(said.split(' ').filter(Boolean));
+  // Corrections must quote what the person actually said. Grammar quotes may differ by a word,
+  // a better-word tip must match exactly, and it must not just repeat a grammar fix.
+  result.grammar = result.grammar.filter((g) => {
+    const w = flat(g.quote).split(' ').filter(Boolean);
+    if (!w.length) return true;
+    if (w.filter((x) => saidWords.has(x)).length / w.length < 0.7) return false;
+    if (!said.includes(` ${w.join(' ')} `)) g.quote = exactWords(transcript, w, norm) || g.quote;
+    return true;
+  });
+  const grammarQuotes = result.grammar.map((g) => flat(g.quote)).filter(Boolean);
+  result.vocabulary = result.vocabulary.filter((v) => {
+    const q = flat(v.quote);
+    if (!q || !said.includes(` ${q} `) || q === flat(v.better) || /^[([]/.test(v.better)) return false;
+    return !grammarQuotes.some((g) => q.includes(g));
+  });
   result.pronunciation = source === 'text' ? [] : result.pronunciation.filter((p) => {
     const w = norm(p.word).trim();
     return w && spoken.includes(w) && unsure.includes(w);

@@ -44,6 +44,7 @@ export function TargetPicker({ target, variety, onChange, light = false }: { tar
 }
 
 const styles = StyleSheet.create({
-  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 11, paddingHorizontal: 11 },
+  // Two per row; an odd last tile keeps the same width instead of stretching.
+  tile: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 11, paddingHorizontal: 11 },
   tileOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
 });

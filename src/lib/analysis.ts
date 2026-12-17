@@ -88,7 +88,14 @@ const ES_ALWAYS = new Map<string, string>([
   ['eh', 'eh'], ['ehh', 'eh'], ['ehhh', 'eh'], ['em', 'em'], ['emm', 'em'], ['emmm', 'em'],
   ['mm', 'mmm'], ['mmm', 'mmm'], ['mmmm', 'mmm'], ['um', 'um'], ['uh', 'uh'],
 ]);
-const HESITATION = new Set(['euh', 'hum', 'um', 'uh', 'eh', 'em', 'mmm']);
+const DE_ALWAYS = new Map<string, string>([
+  ['äh', 'äh'], ['ähh', 'äh'], ['ähhh', 'äh'], ['öh', 'äh'],
+  ['ähm', 'ähm'], ['ähmm', 'ähm'], ['öhm', 'ähm'], ['ehm', 'ähm'], ['hm', 'hm'], ['hmm', 'hm'], ['hmmm', 'hm'],
+  ['um', 'um'], ['uh', 'uh'], ['sozusagen', 'sozusagen'], ['quasi', 'quasi'], ['naja', 'na ja'],
+]);
+const HESITATION = new Set(['euh', 'hum', 'um', 'uh', 'eh', 'em', 'mmm', 'äh', 'ähm', 'hm']);
+const ALWAYS_FOR: Partial<Record<Target, Map<string, string>>> = { fr: FR_ALWAYS, es: ES_ALWAYS, de: DE_ALWAYS };
+const isLatinTarget = (target: Target) => target === 'fr' || target === 'es' || target === 'de';
 
 type LatinToken = { w: string; commaAfter: boolean; sentenceStart: boolean; questionAfter?: boolean };
 
@@ -111,6 +118,34 @@ function spanishFillerMarks(t: LatinToken[]) {
     if ((cur.w === 'pues' || cur.w === 'bueno' || cur.w === 'vale') && cur.commaAfter && (cur.sentenceStart || commaBefore)) { marks[i] = cur.w; continue; }
     if (cur.w === 'sabes' && commaBefore && (clauseEnd || cur.questionAfter)) { marks[i] = '¿sabes?'; continue; }
     if (cur.w === 'no' && commaBefore && cur.questionAfter && clauseEnd) { marks[i] = '¿no?'; continue; }
+  }
+  return marks;
+}
+
+const DE_ASK = new Set(['wo', 'was', 'wie', 'wann', 'warum', 'wer', 'wen', 'wem', 'wessen', 'woher', 'wohin', 'welche', 'welcher', 'welches', 'welchen', 'ob', 'dass', 'wieso', 'weshalb', 'womit', 'worüber']);
+
+/** Marks which German words are fillers. Returns the filler name per word, or '' for normal words. */
+function germanFillerMarks(t: LatinToken[]) {
+  const marks: string[] = t.map(() => '');
+  for (let i = 0; i < t.length; i++) {
+    const cur = t[i];
+    const prev = t[i - 1];
+    const next = t[i + 1];
+    const always = DE_ALWAYS.get(cur.w);
+    if (always) { marks[i] = always; continue; }
+    const clauseEnd = cur.commaAfter || !next || next.sentenceStart;
+    const commaBefore = !!prev?.commaAfter;
+    // "Halt!" at the start of a sentence is the word stop; anywhere else it is the filler.
+    if (cur.w === 'halt' && !cur.sentenceStart) { marks[i] = 'halt'; continue; }
+    if (cur.w === 'also' && cur.commaAfter && (cur.sentenceStart || commaBefore)) { marks[i] = 'also'; continue; }
+    if (cur.w === 'ja' && prev?.w === 'na' && !marks[i - 1]) { marks[i - 1] = marks[i] = 'na ja'; continue; }
+    // "Weißt du, wo..." is a real question; "..., weißt du?" and "Weißt du, ich..." are fillers.
+    if (cur.w === 'du' && prev?.w === 'weißt' && (cur.questionAfter || clauseEnd) && (t[i - 2]?.commaAfter || (prev.sentenceStart && cur.commaAfter && !DE_ASK.has(next?.w || '')))) {
+      marks[i - 1] = marks[i] = 'weißt du';
+      continue;
+    }
+    if (cur.w === 'weißte' && (cur.questionAfter || clauseEnd)) { marks[i] = 'weißt du'; continue; }
+    if ((cur.w === 'ne' || cur.w === 'nä' || cur.w === 'gell') && commaBefore && cur.questionAfter) { marks[i] = 'ne?'; continue; }
   }
   return marks;
 }
@@ -151,7 +186,7 @@ function latinTokens(text: string) {
   return out;
 }
 
-const latinMarks = (t: LatinToken[], target: Target) => (target === 'es' ? spanishFillerMarks(t) : frenchFillerMarks(t));
+const latinMarks = (t: LatinToken[], target: Target) => (target === 'es' ? spanishFillerMarks(t) : target === 'de' ? germanFillerMarks(t) : frenchFillerMarks(t));
 
 function countFillersLatin(text: string, target: Target) {
   const t = latinTokens(text);
@@ -162,7 +197,7 @@ function countFillersLatin(text: string, target: Target) {
     const k = marks[i];
     // Two-word fillers are marked on both words; count them once.
     if (k && !(i > 0 && marks[i - 1] === k && k.includes(' '))) counts.set(k, (counts.get(k) || 0) + 1);
-    if (!k && i > 0 && t[i - 1].w === t[i].w && t[i].w.length < 6 && !['très', 'non', 'oui', 'si', 'ha', 'nous', 'vous', 'muy', 'no', 'sí', 'ja', 'que'].includes(t[i].w)) repeats++;
+    if (!k && i > 0 && t[i - 1].w === t[i].w && t[i].w.length < 6 && !['très', 'non', 'oui', 'si', 'ha', 'nous', 'vous', 'muy', 'no', 'sí', 'ja', 'que', 'sehr', 'nein', 'die', 'das'].includes(t[i].w)) repeats++;
   }
   const fillers = [...counts.entries()].map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count);
   return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats };
@@ -171,11 +206,11 @@ function countFillersLatin(text: string, target: Target) {
 /** Hesitation sounds only (um, euh, اممم), so they are not counted as words. */
 export function hesitationCount(text: string, target: Target = 'en'): number {
   if (target === 'ar') return arTokens(text).filter((x, i, all) => x.w !== 'يعني' && x.w !== 'يعنى' && isArabicFiller(x.w, all[i - 1]?.w)).length + (text.match(/\b(um+|uh+)\b/gi) || []).length;
-  if (target === 'fr' || target === 'es') return latinTokens(text).filter((x) => HESITATION.has((target === 'fr' ? FR_ALWAYS : ES_ALWAYS).get(x.w) || '')).length;
+  if (isLatinTarget(target)) return latinTokens(text).filter((x) => HESITATION.has(ALWAYS_FOR[target]?.get(x.w) || '')).length;
   return (text.match(/\b(um+|uh+|erm|hmm+|mhm)\b/gi) || []).length;
 }
 
-/** Splits a transcript into pieces, marking the fillers, for highlighting. Arabic, French and Spanish. */
+/** Splits a transcript into pieces, marking the fillers, for highlighting. Arabic, French, Spanish and German. */
 export function fillerSpans(text: string, target: Target): { text: string; filler: boolean }[] {
   if (target === 'ar') return arabicFillerSpans(text);
   const t = latinTokens(text);
@@ -250,7 +285,7 @@ function tokenize(text: string): Tok[] {
 
 export function countFillers(text: string, target: Target = 'en'): { fillers: FillerCount[]; total: number; repeats: number } {
   if (target === 'ar') return countFillersAr(text);
-  if (target === 'fr' || target === 'es') return countFillersLatin(text, target);
+  if (isLatinTarget(target)) return countFillersLatin(text, target);
   const t = tokenize(text);
   const counts = new Map<string, number>();
   const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);

@@ -3,7 +3,8 @@ import { env, fetchWithTimeout } from './util.js';
 // Analysis runs on open-weight models. Nebius Token Factory is tried first when a key
 // is set, then Groq (free tier). Each provider has a list of models so a retired or busy
 // model never takes the app down: we simply move on to the next one.
-const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+// Each Groq model has its own free per-minute allowance, so a busy one hands over to the next.
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'Qwen/Qwen3.8-27B', 'deepseek-ai/DeepSeek-V4.1-Flash-1017'];
 
 function candidates() {
@@ -46,43 +47,60 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
   let lastErr;
   // A provider that refuses the key or has no credit left is skipped for its other models too.
   const skip = new Set();
-  for (const p of list) {
-    if (Date.now() - started > 40000) break;
-    if (skip.has(p.name)) continue;
-    const reasoning = /gpt-oss|qwen3/i.test(p.model);
-    const body = {
-      model: p.model,
-      messages,
-      temperature,
-      // Reasoning models spend tokens thinking before they answer.
-      max_tokens: reasoning ? maxTokens + (effort === 'low' ? 2500 : 5000) : maxTokens,
-      response_format: { type: 'json_object' },
-    };
-    if (reasoning && /gpt-oss/i.test(p.model)) body.reasoning_effort = effort;
-    if (reasoning && p.name === 'groq') body.reasoning_format = 'hidden';
-    try {
-      const r = await fetchWithTimeout(p.url, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }, 30000);
-      if (!r.ok) {
-        const t = await r.text();
-        const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
-        err.code = `${p.name}_${r.status}`;
-        if ([401, 402, 403].includes(r.status)) skip.add(p.name);
-        throw err;
+  // When every model is at its per-minute limit, wait the few seconds the provider asks for and go again.
+  for (let round = 0; round < 3; round++) {
+    let wait = Infinity;
+    for (const p of list) {
+      if (Date.now() - started > 45000) break;
+      if (skip.has(p.name)) continue;
+      const reasoning = /gpt-oss|qwen3/i.test(p.model);
+      const body = {
+        model: p.model,
+        messages,
+        temperature,
+        // Reasoning models spend tokens thinking before they answer (measured: under 1,500 at medium).
+        max_tokens: reasoning ? maxTokens + (effort === 'low' ? 1500 : 3000) : maxTokens,
+        response_format: { type: 'json_object' },
+      };
+      if (reasoning && /gpt-oss/i.test(p.model)) body.reasoning_effort = effort;
+      if (reasoning && p.name === 'groq') body.reasoning_format = 'hidden';
+      try {
+        const r = await fetchWithTimeout(p.url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }, 30000);
+        if (!r.ok) {
+          const t = await r.text();
+          const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
+          err.code = `${p.name}_${r.status}`;
+          if ([401, 402, 403].includes(r.status)) skip.add(p.name);
+          if (r.status === 429) wait = Math.min(wait, retryAfter(t, r.headers.get('retry-after')));
+          throw err;
+        }
+        const data = await r.json();
+        const content = (data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+        const json = extractJson(content);
+        if (json) return { json, provider: p.name, model: p.model };
+        throw new Error(`${p.name} ${p.model} returned no JSON`);
+      } catch (e) {
+        lastErr = e;
+        if (!e.code) e.code = e.name === 'AbortError' ? 'timeout' : 'network';
+        console.error('llm attempt failed:', e?.message);
       }
-      const data = await r.json();
-      const content = (data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
-      const json = extractJson(content);
-      if (json) return { json, provider: p.name, model: p.model };
-      throw new Error(`${p.name} ${p.model} returned no JSON`);
-    } catch (e) {
-      lastErr = e;
-      if (!e.code) e.code = e.name === 'AbortError' ? 'timeout' : 'network';
-      console.error('llm attempt failed:', e?.message);
     }
+    if (!(wait <= 20) || Date.now() - started + wait * 1000 > 48000) break;
+    await new Promise((r) => setTimeout(r, wait * 1000 + 300));
   }
   throw lastErr || new Error('All AI models failed');
+}
+
+/** Seconds until a rate limited model takes requests again ("Please try again in 1m2.5s"). */
+function retryAfter(text, header) {
+  // A daily allowance that ran out does not come back within this request.
+  if (/per day|try again in \d+h/i.test(String(text))) return Infinity;
+  const m = String(text).match(/try again in (?:(\d+)m)?([\d.]+)s/);
+  if (m) return Number(m[1] || 0) * 60 + Number(m[2]);
+  const h = Number(header);
+  return Number.isFinite(h) && h > 0 ? h : 5;
 }

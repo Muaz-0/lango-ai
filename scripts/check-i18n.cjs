@@ -1,4 +1,4 @@
-// Checks the translations: every English text the app shows has an Arabic, French and Spanish version,
+// Checks the translations: every English text the app shows has an Arabic, French, Spanish and German version,
 // placeholders match, and no long dashes slip in. Run: node scripts/check-i18n.cjs
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +73,7 @@ for (const f of ['analyze.js', 'transcribe.js', 'speak.js', 'feedback.js']) {
 }
 
 // Language names written in their own language, shown as they are.
-const IGNORE = new Set(['Lango AI', 'SMTWTFS', 'Français', 'Español']);
+const IGNORE = new Set(['Lango AI', 'SMTWTFS', 'Français', 'Español', 'Deutsch']);
 const problems = [];
 for (const [s, where] of used) {
   if (IGNORE.has(s)) continue;
@@ -87,8 +87,8 @@ for (const [en, ar] of Object.entries(dict)) {
   if (!ar.trim()) problems.push(`Empty Arabic for "${en}"`);
 }
 
-// French and Spanish: every text the Arabic dictionary has, with the same placeholders.
-for (const [file, name, marker] of [['i18n-fr.ts', 'French', 'export const FR'], ['i18n-es.ts', 'Spanish', 'export const ES']]) {
+// French, Spanish and German: every text the Arabic dictionary has, with the same placeholders.
+for (const [file, name, marker] of [['i18n-fr.ts', 'French', 'export const FR'], ['i18n-es.ts', 'Spanish', 'export const ES'], ['i18n-de.ts', 'German', 'export const DE']]) {
   const code = fs.readFileSync(path.join(src, 'lib', file), 'utf8');
   const other = {};
   const re = new RegExp(pair.source, 'g');
@@ -110,4 +110,4 @@ if (problems.length) {
   console.log(problems.join('\n'));
   process.exit(1);
 }
-console.log('Every text has an Arabic, French and Spanish version.');
+console.log('Every text has an Arabic, French, Spanish and German version.');

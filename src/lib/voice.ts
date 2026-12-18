@@ -11,6 +11,13 @@ let player: AudioPlayer | null = null;
 let playingKey: string | null = null;
 let loadingKey: string | null = null;
 const listeners = new Set<() => void>();
+// 1 is normal speed. Learners can ask for a slower voice.
+let rate = 1;
+
+/** Sets how fast sentences are read aloud (0.5 to 1). */
+export function setVoiceRate(r: number) {
+  rate = Math.max(0.5, Math.min(1, r || 1));
+}
 const notify = () => listeners.forEach((l) => l());
 
 function hash(s: string) {
@@ -91,7 +98,7 @@ function deviceVoice(target: Target): Promise<string | null> {
   return found;
 }
 
-async function speakOnDevice(key: string, text: string, target: Target) {
+async function speakOnDevice(key: string, text: string, target: Target, r = rate) {
   const speech = deviceSpeech();
   const voice = await deviceVoice(target);
   if (!speech || voice === null) return;
@@ -102,7 +109,7 @@ async function speakOnDevice(key: string, text: string, target: Target) {
   deviceKey = key;
   playingKey = key;
   notify();
-  speech.speak(text, { language: SPEECH_TAG[target], voice: voice || undefined, rate: 0.92, onDone: done, onStopped: done, onError: done });
+  speech.speak(text, { language: SPEECH_TAG[target], voice: voice || undefined, rate: 0.92 * r, onDone: done, onStopped: done, onError: done });
 }
 
 export function stopSpeaking() {
@@ -118,15 +125,16 @@ export function stopSpeaking() {
   notify();
 }
 
-/** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. */
-export async function speak(key: string, text: string, target: Target = 'en', coach?: string) {
+/** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. `slow` reads it slower once. */
+export async function speak(key: string, text: string, target: Target = 'en', coach?: string, slow = false) {
+  const r = slow ? Math.min(rate, 0.7) : rate;
   if (playingKey === key || loadingKey === key) {
     loadingKey = null;
     stopSpeaking();
     return;
   }
   stopSpeaking();
-  if (!hasApi && DEVICE_LANG[target]) return speakOnDevice(key, text, target);
+  if (!hasApi && DEVICE_LANG[target]) return speakOnDevice(key, text, target, r);
   loadingKey = key;
   notify();
   try {
@@ -134,6 +142,9 @@ export async function speak(key: string, text: string, target: Target = 'en', co
     if (loadingKey !== key) return;
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     const p = createAudioPlayer({ uri });
+    if (r !== 1) {
+      try { p.shouldCorrectPitch = true; p.setPlaybackRate(r, 'high'); } catch {}
+    }
     player = p;
     playingKey = key;
     p.addListener('playbackStatusUpdate', (s) => {
@@ -146,7 +157,7 @@ export async function speak(key: string, text: string, target: Target = 'en', co
     // The server voice failed: the device can still read French, Spanish and German.
     if (stillWanted && DEVICE_LANG[target]) {
       loadingKey = null;
-      return speakOnDevice(key, text, target);
+      return speakOnDevice(key, text, target, r);
     }
   } finally {
     if (loadingKey === key) loadingKey = null;

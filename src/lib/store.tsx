@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Profile, Session } from './types';
 import { mistakeTotal } from './analysis';
@@ -103,9 +103,19 @@ export const dayKey = (t: number) => {
 
 export function useStats() {
   const { sessions } = useStore();
-  const [now] = useState(() => Date.now());
+  // "Today" moves on at midnight and when the app comes back, so the numbers never stay on yesterday.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setNow(Date.now()); });
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 5, 0);
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(midnight.getTime() - now, 2 ** 31 - 1));
+    return () => { sub.remove(); clearTimeout(timer); };
+  }, [now]);
   return useMemo(() => {
-    const today = dayKey(now);
+    // A session saved just now always counts as today.
+    const at = Math.max(now, sessions[0]?.createdAt || 0);
+    const today = dayKey(at);
     const todays = sessions.filter((s) => dayKey(s.createdAt) === today);
     const sum = (arr: Session[], f: (s: Session) => number) => arr.reduce((a, s) => a + f(s), 0);
     const avg = (arr: Session[]) => (arr.length ? Math.round((sum(arr, (s) => s.analysis.overall) / arr.length) * 10) / 10 : 0);
@@ -119,7 +129,7 @@ export function useStats() {
 
     const week: { label: string; day: number; words: number; isToday: boolean }[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
+      const d = new Date(at);
       d.setHours(12, 0, 0, 0);
       d.setDate(d.getDate() - i);
       const k = dayKey(d.getTime());
@@ -134,7 +144,7 @@ export function useStats() {
     // Consecutive days with at least one session, counting back from today (or yesterday).
     const days = new Set(sessions.map((s) => dayKey(s.createdAt)));
     let streak = 0;
-    const cursor = new Date();
+    const cursor = new Date(at);
     if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
     while (days.has(dayKey(cursor.getTime()))) {
       streak++;

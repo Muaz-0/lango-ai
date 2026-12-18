@@ -166,7 +166,7 @@ export default function SessionScreen() {
 
         {a.grammar.length ? (
           <>
-            <SectionTitle>{t('Grammar fixes')}</SectionTitle>
+            <SectionTitle right={a.grammar.some((g) => g.quote && g.fix) ? <Pressable onPress={() => { tap(); router.push({ pathname: '/drill', params: { session: s.id } }); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('Practice them')}</T></Pressable> : undefined}>{t('Grammar fixes')}</SectionTitle>
             {a.grammar.map((g, i) => (
               <Card key={i} style={{ marginBottom: 10 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -254,12 +254,12 @@ export default function SessionScreen() {
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.violet1 }} />
-            <T w="semibold" size={14} color={colors.violet1}>{t(s.source === 'voice' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
+            <T w="semibold" size={14} color={colors.violet1}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
           </View>
           <Transcript s={s} />
         </Card>
 
-        <Button label={t('Practice again')} icon="mic" onPress={() => router.replace('/practice')} style={{ marginTop: 24 }} />
+        <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
       </ScrollView>

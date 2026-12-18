@@ -16,7 +16,7 @@ import { usePracticeLanguage } from '@/lib/usePractice';
 import { targetName } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
-import { VoiceSettingRow } from '@/components/Voice';
+import { SlowVoiceRow, VoiceSettingRow } from '@/components/Voice';
 import { PRIVACY_URL } from '@/lib/consent';
 
 
@@ -120,6 +120,7 @@ export default function Profile() {
           </View>
         </View>
         <VoiceSettingRow />
+        <SlowVoiceRow />
 
         <SectionTitle>{t('More')}</SectionTitle>
         <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} sub={t('Practice together and keep each other going')} onPress={invite} />

@@ -9,6 +9,7 @@ import { useFonts, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, P
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Cairo_800ExtraBold } from '@expo-google-fonts/cairo';
 import { StoreProvider, useStore } from '@/lib/store';
 import { hasArabic } from '@/lib/i18n';
+import { setVoiceRate } from '@/lib/voice';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
@@ -31,6 +32,8 @@ function LangRoot({ children }: { children: React.ReactNode }) {
   const { lang, profile, sessions } = useStore();
   // Arabic practice, or an Arabic name, needs the Arabic font even when the app is in English.
   const needsArabic = lang === 'ar' || profile?.target === 'ar' || hasArabic(profile?.name || '') || sessions.some((s) => s.target === 'ar');
+  const slow = profile?.slowVoice === true;
+  useEffect(() => { setVoiceRate(slow ? 0.8 : 1); }, [slow]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.lang = lang;

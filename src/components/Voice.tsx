@@ -18,6 +18,14 @@ export function useVoiceSetting() {
   return { on, set };
 }
 
+/** Slower reading for learners. Off unless turned on. */
+export function useSlowVoice() {
+  const { profile, saveProfile } = useStore();
+  const on = profile?.slowVoice === true;
+  const set = (v: boolean) => { if (profile) saveProfile({ ...profile, slowVoice: v }); };
+  return { on, set };
+}
+
 /** Round speaker button that reads a sentence aloud. */
 export function ListenButton({ id, text, label: rawLabel, compact, target = 'en' }: { id: string; text: string; label?: string; compact?: boolean; target?: Target }) {
   const { playingKey, loadingKey } = useSpeaker();
@@ -67,6 +75,25 @@ export function VoiceSettingRow() {
       {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
       <View style={{ direction: 'ltr' }}>
         <Switch value={on} onValueChange={(v) => { tap(); set(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={tr('Voice coach')} />
+      </View>
+    </View>
+  );
+}
+
+/** Settings row: read everything a little slower. */
+export function SlowVoiceRow() {
+  const { on, set } = useSlowVoice();
+  return (
+    <View style={styles.row}>
+      <View style={[styles.badge, { backgroundColor: on ? colors.goodSoft : colors.cardMuted }]}>
+        <Ionicons name="speedometer-outline" size={20} color={on ? colors.good : colors.inkFaint} />
+      </View>
+      <View style={[{ flex: 1 }, startSpace(14)]}>
+        <T w="semibold" size={15}>{tr('Slower voice')}</T>
+        <T size={13} color={colors.inkSoft}>{tr(on ? 'Sentences are read a little slower' : 'Sentences are read at normal speed')}</T>
+      </View>
+      <View style={{ direction: 'ltr' }}>
+        <Switch value={on} onValueChange={(v) => { tap(); set(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={tr('Slower voice')} />
       </View>
     </View>
   );

@@ -52,13 +52,13 @@ export default function Sessions() {
               <View style={[{ flex: 1 }, startSpace(14)]}>
                 <T w="medium" size={15} numberOfLines={2} content>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                  <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
+                  <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {s.target && s.target !== 'en' ? `${t(s.target === 'ar' ? varietyLabel(s.variety) : targetName(s.target))} · ` : ''}{ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
                   <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
                   <Mini n={m.grammar} label={t('grammar')} color={colors.grammar} bg={colors.grammarSoft} />
-                  {s.source === 'voice' ? <Mini n={m.pronunciation} label={t('pron.')} color={colors.pron} bg={colors.pronSoft} /> : null}
+                  {s.source === 'voice' || s.source === 'talk' ? <Mini n={m.pronunciation} label={t('pron.')} color={colors.pron} bg={colors.pronSoft} /> : null}
                 </View>
               </View>
             </Pressable>

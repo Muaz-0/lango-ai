@@ -64,6 +64,10 @@ export default function Mistakes() {
           </View>
         </LinearGradient>
 
+        {kind === 'grammar' && sessions.some((s) => s.analysis.grammar.some((g) => g.quote && g.fix)) ? (
+          <Button label={t('Practice your fixes')} icon="repeat" onPress={() => router.push('/drill')} style={{ marginTop: 16 }} />
+        ) : null}
+
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 20 }}>
           <Chip label={t('Today')} active={scope === 'today'} onPress={() => setScope('today')} color={meta.color} />
           <Chip label={t('All time')} active={scope === 'all'} onPress={() => setScope('all')} color={meta.color} />

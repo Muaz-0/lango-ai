@@ -380,7 +380,7 @@ const VOCAB: { re: RegExp; better: string; explanation: string; contexts?: Conte
   { re: /\brepeat again\b/i, better: 'repeat', explanation: "'Repeat' already means do again." },
 ];
 
-export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample', target: Target = 'en'): Analysis {
+export function offlineAnalysis(text: string, context: ContextKey, source: 'voice' | 'text' | 'sample' | 'talk', target: Target = 'en'): Analysis {
   if (target !== 'en') return offlineAnalysisForeign(text, target);
   const words = Math.max(1, countWords(text));
   const { fillers, total: fillerTotal, repeats } = countFillers(text);

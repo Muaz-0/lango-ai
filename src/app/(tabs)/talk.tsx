@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
-import { ListenButton, useVoiceSetting } from '@/components/Voice';
+import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
+import { useRouter } from 'expo-router';
 import {
-  FriendlyError, agentChat, agentLevel, agentTranslate, agentWrap, hasApi, transcribe,
-  type ChatLine, type CoachTurn, type Level, type Wrap,
+  FriendlyError, agentChat, agentHint, agentLevel, agentTranslate, agentWrap, hasApi, transcribe,
+  type ChatLine, type CoachTurn, type Idea, type Level, type Wrap,
 } from '@/lib/api';
-import { countWords } from '@/lib/analysis';
+import { clean, countWords, hesitationCount, offlineAnalysis } from '@/lib/analysis';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
-import { dirIcon } from '@/lib/i18n';
-import type { Target } from '@/lib/target';
+import { dirIcon, tr } from '@/lib/i18n';
+import type { Target, Variety } from '@/lib/target';
+import type { Session } from '@/lib/types';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
 const COACHES = [
@@ -62,7 +64,8 @@ const newId = () => `m${Date.now().toString(36)}${seq++}`;
 
 export default function TalkScreen() {
   const { t, lang } = useT();
-  const { profile, saveProfile } = useStore();
+  const { profile, saveProfile, addSession } = useStore();
+  const router = useRouter();
   const { target, variety, setPractice } = usePracticeLanguage();
   const voice = useVoiceSetting();
   const voiceReady = useVoiceReady(target);
@@ -89,8 +92,18 @@ export default function TalkScreen() {
   const review = profile?.reviewSpeech !== false;
   const setReview = (on: boolean) => { if (profile) saveProfile({ ...profile, reviewSpeech: on }); };
   const [draft, setDraft] = useState('');
+  // A conversation left with Back, so it can be picked up again.
+  const [paused, setPaused] = useState<{ mode: Mode; target: Target } | null>(null);
+  // Answer ideas for when the learner is stuck.
+  const [ideas, setIdeas] = useState<{ loading: boolean; list: Idea[]; failed?: boolean } | null>(null);
+  const hintSeq = useRef(0);
+  // The finished conversation, saved in the learner's history.
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const talkSecs = useRef(0);
   const scroller = useRef<ScrollViewInstance>(null);
   const live = useRef(true);
+  const modeNow = useRef<Mode>('intro');
+  useEffect(() => { modeNow.current = mode; }, [mode]);
   useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
 
   const base = { target, lang, variety, coach: coach.name, name: profile?.name || '' };
@@ -116,6 +129,10 @@ export default function TalkScreen() {
     setWrap(null);
     setResult(null);
     setCheck(null);
+    setPaused(null);
+    setIdeas(null);
+    setSavedId(null);
+    talkSecs.current = 0;
     if (check || !savedLevel) {
       const q = FIRST_QUESTION[target](coach.name);
       setTurns([]);
@@ -136,6 +153,8 @@ export default function TalkScreen() {
     const said = text.trim();
     if (!said) return;
     setError('');
+    hintSeq.current++;
+    setIdeas(null);
     const mine: Msg = { id: newId(), role: 'me', text: said };
     setMessages((m) => [...m, mine]);
     setBusy('thinking');
@@ -154,7 +173,9 @@ export default function TalkScreen() {
           setResult(r);
           setLevel(r.level);
           if (profile) saveProfile({ ...profile, levels: { ...(profile.levels || {}), [target]: r.level } });
-          setMode('result');
+          // They went back while the coach was thinking: keep the result for when they return.
+          if (modeNow.current === 'intro') setPaused({ mode: 'result', target });
+          else setMode('result');
           tap('success');
         } else {
           setQuestion(r.question);
@@ -168,10 +189,11 @@ export default function TalkScreen() {
         addCoach(turn.reply);
       }
     } catch (e) {
-      setError(e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.'));
-      // Let them say it again: take the unanswered line back out.
+      setError(`${e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')} ${t('Your words are kept below. Tap Send to try again.')}`);
+      // Take the unanswered line back out, and keep the words so they can send them again with one tap.
       setMessages((m) => m.filter((x) => x.id !== mine.id));
-      if (mode === 'level') setTurns((tt) => tt.slice(0, QUESTIONS));
+      if (mode === 'level') setTurns(turns);
+      setCheck(said);
     } finally {
       if (live.current) setBusy(null);
     }
@@ -191,11 +213,17 @@ export default function TalkScreen() {
     if (!said) return setMode('intro');
     setBusy('thinking');
     setError('');
+    setIdeas(null);
     try {
       const w = await agentWrap(base, level, messages.map((m) => ({ role: m.role, text: m.text })));
       if (!live.current) return;
       setWrap(w);
-      setMode('wrap');
+      // The conversation counts like any practice: words, streak, and the mistakes to review.
+      const session = talkSession(messages, w, level, target, variety, talkSecs.current);
+      addSession(session);
+      setSavedId(session.id);
+      if (modeNow.current === 'intro') setPaused({ mode: 'wrap', target });
+      else setMode('wrap');
       tap('success');
     } catch (e) {
       setError(e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.'));
@@ -205,7 +233,8 @@ export default function TalkScreen() {
   }
 
   /** The mic heard something: let them check it first, or send it straight on. */
-  function spoke(text: string) {
+  function spoke(text: string, seconds = 0) {
+    talkSecs.current += seconds;
     if (!review) return heard(text);
     setBusy(null);
     setCheck(text);
@@ -218,6 +247,34 @@ export default function TalkScreen() {
     if (always) setReview(false);
     setCheck(null);
     heard(text);
+  }
+
+  async function askIdeas() {
+    if (busy === 'thinking' || ideas?.loading) return;
+    tap();
+    const seq = ++hintSeq.current;
+    setIdeas({ loading: true, list: [] });
+    try {
+      const list = await agentHint(base, mode === 'level' ? savedLevel || 'A2' : level, messages.map((m) => ({ role: m.role, text: m.text })));
+      if (live.current && seq === hintSeq.current) setIdeas({ loading: false, list });
+    } catch {
+      if (live.current && seq === hintSeq.current) setIdeas({ loading: false, list: [], failed: true });
+    }
+  }
+
+  function goBack() {
+    stopSpeaking();
+    hintSeq.current++;
+    setIdeas(null);
+    setPaused(mode === 'level' || mode === 'chat' || mode === 'result' ? { mode, target } : null);
+    setMode('intro');
+  }
+
+  function resume() {
+    if (!paused) return;
+    tap();
+    setMode(paused.mode);
+    setPaused(null);
   }
 
   function sendTyped() {
@@ -241,6 +298,16 @@ export default function TalkScreen() {
           <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>
             {t('Have a real conversation out loud. Your coach checks your level, talks with you, and fixes grammar and pronunciation as you go.')}
           </T>
+
+          {hasApi && paused && paused.target === target ? (
+            <View style={styles.resume}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Avatar coach={coach} size={36} />
+                <T w="semibold" size={14} style={{ flex: 1 }}>{t(paused.mode === 'wrap' ? 'Your conversation summary is ready.' : 'Your conversation with {name} is still here.', { name: coach.name })}</T>
+              </View>
+              <Button label={t(paused.mode === 'wrap' ? 'See the summary' : 'Continue the conversation')} icon="chatbubbles" onPress={resume} style={{ marginTop: 12 }} />
+            </View>
+          ) : null}
 
           <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Pick your coach')}</T>
           <View style={styles.coaches}>
@@ -278,6 +345,9 @@ export default function TalkScreen() {
             </View>
           </View>
 
+          {voiceReady ? <View style={{ marginTop: 10 }}><SlowVoiceRow /></View> : null}
+
+
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
           ) : savedLevel ? (
@@ -286,7 +356,7 @@ export default function TalkScreen() {
                 <LevelBadge level={savedLevel} />
                 <T size={14} style={{ flex: 1 }}>{t('Your last level check: {level}. Your coach will talk at this level.', { level: savedLevel })}</T>
               </Card>
-              <Button label={t('Start talking')} icon="chatbubbles" onPress={() => begin(false)} style={{ marginTop: 16 }} />
+              <Button label={t(paused && paused.target === target ? 'Start a new conversation' : 'Start talking')} icon="chatbubbles" variant={paused && paused.target === target ? 'secondary' : 'primary'} onPress={() => begin(false)} style={{ marginTop: 16 }} />
               <Button label={t('Check my level again')} icon="podium" variant="secondary" onPress={() => begin(true)} style={{ marginTop: 10 }} />
             </>
           ) : (
@@ -304,7 +374,7 @@ export default function TalkScreen() {
   return (
     <Screen>
       <View style={styles.topBar}>
-        <Pressable onPress={() => { stopSpeaking(); setMode('intro'); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.iconBtn}>
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.iconBtn}>
           <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
         </Pressable>
         <Avatar coach={coach} size={36} />
@@ -325,7 +395,7 @@ export default function TalkScreen() {
 
       <TranslateBar target={target} value={translateTo} onChange={setTranslateTo} />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           ref={scroller}
           contentContainerStyle={styles.chat}
@@ -340,6 +410,41 @@ export default function TalkScreen() {
             <View style={[styles.bubble, styles.coachBubble, { flexDirection: 'row', gap: 8, alignItems: 'center' }]}>
               <ActivityIndicator size="small" color={colors.inkSoft} />
               <T size={14} color={colors.inkSoft}>{t('{name} is thinking...', { name: coach.name })}</T>
+            </View>
+          ) : null}
+
+          {ideas && inTalk ? (
+            <View style={styles.ideas}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="bulb" size={18} color={colors.gold} />
+                <T w="semibold" size={14} style={{ flex: 1 }}>{t('Ideas for your answer')}</T>
+                <Pressable onPress={() => { tap(); hintSeq.current++; setIdeas(null); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Close')}>
+                  <Ionicons name="close" size={20} color={colors.inkSoft} />
+                </Pressable>
+              </View>
+              {ideas.loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+                  <ActivityIndicator size="small" color={colors.inkSoft} />
+                  <T size={13} color={colors.inkSoft}>{t('Finding ideas...')}</T>
+                </View>
+              ) : ideas.failed ? (
+                <Pressable onPress={askIdeas} accessibilityRole="button" style={{ marginTop: 10 }}>
+                  <T size={13} color={colors.brand}>{t('Could not get ideas. Tap to try again.')}</T>
+                </Pressable>
+              ) : (
+                <>
+                  {ideas.list.map((x, i) => (
+                    <View key={i} style={styles.idea}>
+                      <View style={{ flex: 1 }}>
+                        <T w="medium" size={15} content>{x.text}</T>
+                        {x.meaning ? <T size={13} color={colors.inkSoft} content>{x.meaning}</T> : null}
+                      </View>
+                      {voiceReady ? <ListenButton id={`idea-${i}-${x.text}`} text={x.text} target={target} compact /> : null}
+                    </View>
+                  ))}
+                  <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{t('Say one of these out loud, change it, or answer your own way.')}</T>
+                </>
+              )}
             </View>
           ) : null}
 
@@ -376,7 +481,19 @@ export default function TalkScreen() {
                   ))}
                 </>
               ) : null}
-              <Button label={t('New conversation')} icon="refresh" onPress={() => { setMode('intro'); setMessages([]); }} style={{ marginTop: 16 }} />
+              {savedId ? (
+                <>
+                  <View style={styles.saved}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.good} />
+                    <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{t('Saved to your sessions. Your words and fixes now count in your progress.')}</T>
+                  </View>
+                  <Button label={t('See the full report')} icon="stats-chart" onPress={() => router.push(`/session/${savedId}`)} style={{ marginTop: 12 }} />
+                  {messages.some((m) => m.role === 'me' && m.turn?.correction) ? (
+                    <Button label={t('Practice your fixes')} icon="repeat" variant="secondary" onPress={() => router.push({ pathname: '/drill', params: { session: savedId } })} style={{ marginTop: 10 }} />
+                  ) : null}
+                </>
+              ) : null}
+              <Button label={t('New conversation')} icon="refresh" variant={savedId ? 'secondary' : 'primary'} onPress={() => { setMode('intro'); setMessages([]); setPaused(null); }} style={{ marginTop: 10 }} />
             </Card>
           ) : null}
 
@@ -446,6 +563,7 @@ export default function TalkScreen() {
               onText={spoke}
               onError={setError}
               onType={() => setTyping(true)}
+              onIdeas={askIdeas}
             />
           )
         ) : null}
@@ -465,6 +583,54 @@ const OPENERS: Record<Target, string> = {
 const LEVEL_NAMES: Record<Level, string> = {
   A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Near native',
 };
+
+/** A finished live conversation as a practice session, so it shows in history and progress. */
+function talkSession(msgs: Msg[], w: Wrap, level: Level, target: Target, variety: Variety | undefined, seconds: number): Session {
+  const mine = msgs.filter((m): m is Extract<Msg, { role: 'me' }> => m.role === 'me');
+  const transcript = clean(mine.map((m) => m.text).join(' '));
+  // On-device counts (fillers, and fair scores if the coach sent none).
+  const local = offlineAnalysis(transcript, 'casual', 'talk', target);
+  const grammar = mine.flatMap((m) => {
+    const c = m.turn?.correction;
+    return c ? [{ quote: c.said, issue: c.issue || tr('Grammar'), fix: c.better, explanation: c.why, time: null }] : [];
+  });
+  const pronunciation = mine.flatMap((m) => {
+    const p = m.turn?.pronunciation;
+    return p ? [{ word: p.word, tip: p.tip, time: null }] : [];
+  });
+  const vocabulary = mine.flatMap((m) => {
+    const p = m.turn?.phrase;
+    return p ? [{ quote: m.text.length > 90 ? `${m.text.slice(0, 88)}...` : m.text, better: p.better, explanation: p.why, time: null }] : [];
+  });
+  const scores = w.scores || local.scores;
+  const weighted = scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2;
+  const overall = Math.round((w.overall != null ? w.overall : weighted) * 10) / 10;
+  return {
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: Date.now(),
+    context: 'casual',
+    source: 'talk',
+    durationSec: seconds ? Math.round(seconds) : null,
+    transcript,
+    segments: [],
+    wordCount: Math.max(0, countWords(transcript) - hesitationCount(transcript, target)),
+    analysis: {
+      ...local,
+      overall,
+      level,
+      scores,
+      summary: w.summary || local.summary,
+      grammar,
+      vocabulary,
+      pronunciation,
+      strengths: w.wins.length ? w.wins : local.strengths,
+      nextStep: w.next.join(' ') || local.nextStep,
+      improved: '',
+      engine: 'ai',
+    },
+    ...(target !== 'en' ? { target, variety: target === 'ar' ? variety || 'msa' : undefined } : null),
+  };
+}
 
 /* ---------------- Pieces ---------------- */
 
@@ -529,6 +695,7 @@ function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: st
   const { playingKey } = useSpeaker();
   const ready = useVoiceReady(target);
   const key = `again-${id}`;
+  const slowKey = `slow-${id}`;
   // A language picked on this message wins over the one chosen for the whole chat.
   const [pick, setPick] = useState<TranslateTo | null>(null);
   const [menu, setMenu] = useState(false);
@@ -543,6 +710,12 @@ function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: st
           {ready ? (
             <Pressable onPress={() => { tap(); speak(key, text, target, coach.key); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(playingKey === key ? 'Stop' : 'Listen')}>
               <Ionicons name={playingKey === key ? 'stop-circle' : 'volume-medium'} size={20} color={colors.inkSoft} />
+            </Pressable>
+          ) : null}
+          {ready ? (
+            <Pressable onPress={() => { tap(); speak(slowKey, text, target, coach.key, true); }} hitSlop={8} style={styles.toolBtn} accessibilityRole="button" accessibilityLabel={t(playingKey === slowKey ? 'Stop' : 'Listen slowly')}>
+              <Ionicons name={playingKey === slowKey ? 'stop-circle' : 'speedometer-outline'} size={17} color={playingKey === slowKey ? colors.brand : colors.inkSoft} />
+              <T w="semibold" size={12} color={playingKey === slowKey ? colors.brand : colors.inkSoft}>{t('Slow')}</T>
             </Pressable>
           ) : null}
           <Pressable onPress={() => { tap(); setMenu((v) => !v); }} hitSlop={8} style={styles.toolBtn} accessibilityRole="button" accessibilityLabel={t('Translate this message')}>
@@ -638,8 +811,8 @@ function Fix({ color, bg, icon, title, text, why, said, listen, target }: { colo
 }
 
 /** Big mic button: tap to talk, tap again to send. */
-function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
-  target: Target; disabled: boolean; onBusy: (b: Busy) => void; onText: (s: string) => void; onError: (s: string) => void; onType: () => void;
+function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: {
+  target: Target; disabled: boolean; onBusy: (b: Busy) => void; onText: (s: string, seconds: number) => void; onError: (s: string) => void; onType: () => void; onIdeas: () => void;
 }) {
   const { t } = useT();
   const recorder = useAudioRecorder(PRESET as any);
@@ -649,17 +822,36 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
   const busy = useRef(false);
   const seconds = Math.floor((rs.durationMillis || 0) / 1000);
   const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // Loudest moment of this take, to notice a mic that hears nothing.
+  const peak = useRef(0);
+  if (recording && level > peak.current) peak.current = level;
+  const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
+  const recordingNow = useRef(false);
+  useEffect(() => { recordingNow.current = recording; }, [recording]);
 
   useEffect(() => {
     if (recording && seconds >= MAX_SEC) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
+  // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active' && recordingNow.current) {
+        stop(true);
+        onError(tr('Recording stopped because you left the app. Tap the mic to try again.'));
+      }
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function start() {
     if (busy.current || disabled) return;
     busy.current = true;
     onError('');
     stopSpeaking();
+    peak.current = 0;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -701,7 +893,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
         onBusy(null);
         return onError(t('We could not hear enough speech. Try again a little closer to the mic.'));
       }
-      onText(res.text);
+      onText(res.text, duration);
     } catch (e) {
       onBusy(null);
       onError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
@@ -713,8 +905,9 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
 
   return (
     <View style={styles.micBar}>
-      <Pressable onPress={onType} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('Type instead')} disabled={recording}>
+      <Pressable onPress={onType} hitSlop={8} style={styles.sideBtn} accessibilityRole="button" accessibilityLabel={t('Type instead')} disabled={recording}>
         <Ionicons name="keypad" size={22} color={recording ? colors.line : colors.inkSoft} />
+        <T size={11} color={recording ? colors.line : colors.inkSoft} style={styles.sideLabel} numberOfLines={2}>{t('Type')}</T>
       </Pressable>
       <View style={{ alignItems: 'center', flex: 1 }}>
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -731,17 +924,21 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
             </LinearGradient>
           </Pressable>
         </View>
-        <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>
-          {recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
+        <T size={12} color={cannotHear ? colors.grammar : colors.inkSoft} style={{ marginTop: 6, textAlign: 'center' }}>
+          {cannotHear ? t('We cannot hear you yet. Check your microphone, or move a little closer.') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
         </T>
       </View>
-      <View style={styles.iconBtn}>
-        {recording ? (
-          <Pressable onPress={() => stop(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Cancel')}>
-            <Ionicons name="close" size={22} color={colors.inkSoft} />
-          </Pressable>
-        ) : null}
-      </View>
+      {recording ? (
+        <Pressable onPress={() => stop(true)} hitSlop={8} style={styles.sideBtn} accessibilityRole="button" accessibilityLabel={t('Cancel')}>
+          <Ionicons name="close" size={22} color={colors.inkSoft} />
+          <T size={11} color={colors.inkSoft} style={styles.sideLabel} numberOfLines={2}>{t('Cancel')}</T>
+        </Pressable>
+      ) : (
+        <Pressable onPress={onIdeas} disabled={disabled || hearing} hitSlop={8} style={[styles.sideBtn, (disabled || hearing) && { opacity: 0.45 }]} accessibilityRole="button" accessibilityLabel={t('Help me answer')}>
+          <Ionicons name="bulb-outline" size={22} color={colors.gold} />
+          <T size={11} color={colors.inkSoft} style={styles.sideLabel} numberOfLines={2}>{t('Help me')}</T>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -761,7 +958,7 @@ const styles = StyleSheet.create({
   translateLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30 },
   langPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   langPillOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  bubbleTools: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
+  bubbleTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, marginTop: 6 },
   toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   translation: { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
@@ -774,6 +971,12 @@ const styles = StyleSheet.create({
   micBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
   micHalo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft },
   mic: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  sideBtn: { width: 64, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  sideLabel: { textAlign: 'center', lineHeight: 14 },
+  resume: { marginTop: 20, padding: 14, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft },
+  ideas: { marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.line },
+  idea: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.card },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   setting: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   review: { gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
   reviewInput: { minHeight: 64, maxHeight: 150, borderWidth: 1.5, borderColor: colors.brandSoft, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg, textAlignVertical: 'top' },

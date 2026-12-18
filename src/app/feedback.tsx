@@ -76,7 +76,7 @@ export default function Feedback() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header title={t('Send feedback')} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <T size={14} color={colors.inkSoft}>{t('Tell us what to improve, what went wrong, or what you enjoy. It goes straight to the Lango team.')}</T>
 

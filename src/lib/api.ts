@@ -122,11 +122,16 @@ export type LevelResult =
   | ({ done: true; level: Level; summary: string; strengths: string[]; focus: string[]; opener: string } & LevelFixes);
 export type CoachTurn = {
   reply: string;
-  correction: { said: string; better: string; why: string } | null;
+  correction: { said: string; better: string; why: string; issue?: string } | null;
   pronunciation: { word: string; tip: string } | null;
   phrase: { better: string; why: string } | null;
 };
-export type Wrap = { summary: string; wins: string[]; next: string[]; practice: string[] };
+export type Wrap = {
+  summary: string; wins: string[]; next: string[]; practice: string[];
+  scores?: { grammar: number; vocabulary: number; fluency: number; clarity: number } | null;
+  overall?: number | null;
+};
+export type Idea = { text: string; meaning: string };
 
 export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
   return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 45000);
@@ -136,6 +141,11 @@ export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 45000);
+}
+
+/** Two things the learner could say next, when they are stuck. */
+export function agentHint(base: AgentBase, level: Level, history: ChatLine[]) {
+  return post<{ ideas: Idea[] }>('/api/agent', { mode: 'hint', ...base, level, history }, 30000).then((r) => r.ideas || []);
 }
 
 const translations = new Map<string, Promise<string>>();

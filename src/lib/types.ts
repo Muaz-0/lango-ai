@@ -30,7 +30,8 @@ export type Session = {
   id: string;
   createdAt: number;
   context: ContextKey;
-  source: 'voice' | 'text' | 'sample';
+  /** talk: a conversation with the live coach. */
+  source: 'voice' | 'text' | 'sample' | 'talk';
   durationSec: number | null;
   transcript: string;
   segments: Segment[];
@@ -55,6 +56,8 @@ export type Profile = {
   translateTo?: 'en' | 'ar' | 'fr' | 'es' | 'de' | 'off';
   /** Live coach: show what was heard so it can be fixed before sending. On unless set to false. */
   reviewSpeech?: boolean;
+  /** Read coach messages and corrections a little slower. */
+  slowVoice?: boolean;
   /** Live coach the learner picked in the Talk tab, and the level it found for each language. */
   coach?: string;
   levels?: Partial<Record<Target, 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'>>;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { langInText } from '@/lib/i18n';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui';
@@ -31,7 +31,7 @@ export default function Write() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header title={t('Type or paste')} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
           <T size={14} color={colors.inkSoft}>{t('Paste a message, an email, or write what you want to say. Lango will check it like a coach.')}</T>
           <View style={{ marginTop: 16 }}>

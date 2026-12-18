@@ -22,6 +22,27 @@ const PRIMERS = {
   de: 'Äh, also, gestern ich bin in den Laden gegangen mit meine Freund, ähm, und ich habe zwei Apfel gekauft, weißt du.',
 };
 
+const tokens = (t) => String(t || '').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+
+/**
+ * Whisper sometimes copies its prompt into the transcript, mostly on short or quiet clips, so the
+ * learner would be "corrected" for words they never said. Six or more primer words in a row is
+ * an echo: nobody says that by chance.
+ */
+export function echoesPrimer(text, language = 'en') {
+  const said = tokens(text);
+  const primer = tokens(PRIMERS[language] || PRIMERS.en);
+  let best = 0;
+  for (let i = 0; i < said.length; i++) {
+    for (let j = 0; j < primer.length; j++) {
+      let k = 0;
+      while (i + k < said.length && j + k < primer.length && said[i + k] === primer[j + k]) k++;
+      if (k > best) best = k;
+    }
+  }
+  return best >= 6;
+}
+
 // Whisper names the language it heard; these are the ones Lango coaches.
 const LANG_CODES = { english: 'en', arabic: 'ar', french: 'fr', spanish: 'es', german: 'de' };
 // The large model hears accents and quiet laptop mics better. Each model has its own free daily
@@ -38,22 +59,34 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
   const lang = PRIMERS[language] ? language : 'en';
   if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
   const type = String(mimeType).split(';')[0].trim();
-  let data;
-  let last;
-  for (const model of STT_MODELS) {
+  const call = (model, primed) => {
     const form = new FormData();
     form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
     form.append('model', model);
     form.append('response_format', 'verbose_json');
     form.append('temperature', '0');
-    form.append('prompt', PRIMERS[lang]);
+    if (primed) form.append('prompt', PRIMERS[lang]);
     if (force) form.append('language', lang);
-    const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
+    return fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}` },
       body: form,
     }, 50000);
-    if (r.ok) { data = await r.json(); break; }
+  };
+  let data;
+  let last;
+  for (const model of STT_MODELS) {
+    const r = await call(model, true);
+    if (r.ok) {
+      data = await r.json();
+      // The primer leaked into the words: hear it again without one.
+      if (echoesPrimer(data.text, lang)) {
+        console.error('transcript echoed the primer, retrying without it');
+        const again = await call(model, false).catch(() => null);
+        if (again?.ok) data = await again.json();
+      }
+      break;
+    }
     console.error('transcribe failed', model, r.status, (await r.text()).slice(0, 300));
     last = new SpeechError('Transcription service is busy.', `groq_${r.status}`);
   }

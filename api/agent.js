@@ -3,6 +3,7 @@
 //   chat:  one turn of conversation; the coach answers and gently fixes what was said
 //   wrap:  a short summary at the end of a conversation
 //   translate: one message into another language, so the learner can follow along
+//   hint:  two things the learner could say next, when they are stuck
 import { cors, readBody, send } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
@@ -13,7 +14,7 @@ const QUESTIONS = 3;
 
 const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, n);
 // Long dashes read as machine writing in the app; keep replies plain.
-const plain = (v, n = 600) => cut(v, n).replace(/\s*[\u2013\u2014\u2015]\s*/g, ', ').replace(/[\u2010\u2011]/g, '-');
+const plain = (v, n = 600) => cut(v, n).replace(/\s*[\u2013\u2014\u2015]\s*/g, ', ').replace(/[\u2010\u2011]/g, '-').replace(/\s*[\u2192\u21D2\u27F6]\s*/g, ' to ');
 
 function language(target, variety) {
   if (target !== 'ar') return LANG_NAMES[target];
@@ -42,7 +43,7 @@ Learners almost always make some. If there is at least one, you must fill "corre
 Their words were transcribed from speech by a machine, so:
 - Ignore punctuation, capital letters and spelling. Never correct those.
 - A word that does not fit the context is often a word they said unclearly (for example "I went to the bitch" for "beach"). Treat it as a pronunciation slip in "pronunciation", not a grammar mistake.
-"correction": null or {"said": "the words with the mistake, copied exactly from what they said", "better": "the same words corrected, in ${p.L}", "why": "one short, kind reason in ${p.E}"}
+"correction": null or {"said": "the words with the mistake, copied exactly from what they said", "better": "the same words corrected, in ${p.L}", "issue": "the kind of mistake in 1 to 3 words in ${p.E}, like Past tense or Article", "why": "one short, kind reason in ${p.E}"}
 "pronunciation": null or {"word": "the word they meant, in ${p.L}", "tip": "how to say it clearly, one short sentence in ${p.E}"}`;
 
 // Like a good tutor: say the right form back in passing, then keep talking.
@@ -91,7 +92,8 @@ function wrapPrompt(p, level, history) {
 Judge only the Learner's lines. Never praise or correct something only ${p.coach} said.
 Never mention spelling or punctuation. A wrong word that sounds like the right one ("bitch" for "beach") is a pronunciation point.
 Reply with JSON only, all text in ${p.E} except "practice":
-{"summary": "2 short, encouraging sentences about how they did", "wins": ["up to 2 things they did well"], "next": ["up to 2 concrete things to practice next"], "practice": ["up to 3 useful ${p.L} phrases from this talk, written correctly"]}` },
+{"summary": "2 short, encouraging sentences about how they did", "wins": ["up to 2 things they did well"], "next": ["up to 2 concrete things to practice next"], "practice": ["up to 3 useful ${p.L} phrases from this talk, written correctly"], "scores": {"grammar": 0-10, "vocabulary": 0-10, "fluency": 0-10, "clarity": 0-10}, "overall": 0-10}
+Score fairly for their level: a learner who makes small mistakes but keeps talking scores around 6 to 7.` },
     { role: 'user', content: lines || '(empty)' },
   ];
 }
@@ -109,7 +111,7 @@ function fixesFor(json, said) {
     const joined = ` ${heard.join(' ')} `;
     // Exact words in order, or nearly all of them (the model sometimes fixes a comma or a contraction while quoting).
     const found = quote.length && (joined.includes(` ${quote.join(' ')} `) || quote.filter((w) => heard.includes(w)).length / quote.length >= 0.7);
-    if (found && quote.join(' ') !== better.join(' ')) correction = { said: plain(c.said, 200), better: plain(c.better, 200), why: plain(c.why, 200) };
+    if (found && quote.join(' ') !== better.join(' ')) correction = { said: plain(c.said, 200), better: plain(c.better, 200), why: plain(c.why, 200), issue: plain(c.issue, 40) };
   }
   const pr = json?.pronunciation;
   const ph = json?.phrase;
@@ -179,10 +181,36 @@ export default async function handler(req, res) {
       return send(res, 200, { text: out, to });
     }
 
+    if (body.mode === 'hint') {
+      // The learner is stuck: two things they could say back, at their level.
+      const asked = [...history].reverse().find((m) => m.role === 'coach')?.text || cut(body.question, 400);
+      if (!asked) return send(res, 400, { error: 'Nothing to answer yet.' });
+      const before = history.slice(-6).map((m) => `${m.role === 'me' ? 'Learner' : p.coach}: ${m.text}`).join('\n');
+      const { json } = await chatJSON([
+        { role: 'system', content: `You help a ${p.L} learner (around CEFR ${level}) who does not know what to say next in a spoken conversation with ${p.coach}.
+Give 2 different answers they could say out loud to ${p.coach}'s last message, in ${p.L}, at their level: the first short and simple, the second a little richer. Each under 22 words, first person, natural speech, correct grammar. No long dashes.${p.target === 'ar' ? ' Write Arabic in Arabic script.' : ''}
+"meaning": the same answer in ${p.E}${p.E === p.L ? ' (leave it empty, it is the same language)' : ''}.
+Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
+        { role: 'user', content: `${before ? `Conversation so far:\n${before}\n\n` : ''}${p.coach} just asked: ${asked}` },
+      ], { maxTokens: 400, temperature: 0.7 });
+      const ideas = (Array.isArray(json.ideas) ? json.ideas : [])
+        .map((x) => ({ text: plain(x?.text, 200), meaning: p.lang === p.target ? '' : plain(x?.meaning, 240) }))
+        .filter((x) => x.text).slice(0, 2);
+      if (!ideas.length) throw new Error('no ideas');
+      return send(res, 200, { ideas });
+    }
+
     if (body.mode === 'wrap') {
       if (history.filter((m) => m.role === 'me').length < 1) return send(res, 400, { error: 'Talk a little first.' });
       const { json } = await chatJSON(wrapPrompt(p, level, history), { maxTokens: 500, temperature: 0.3 });
-      return send(res, 200, { summary: plain(json.summary, 400), wins: list(json.wins, 2), next: list(json.next, 2), practice: list(json.practice, 3, 200) });
+      const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10, Math.round(Number(v) * 10) / 10)) : null);
+      const sc = json.scores || {};
+      const scores = { grammar: num(sc.grammar), vocabulary: num(sc.vocabulary), fluency: num(sc.fluency), clarity: num(sc.clarity) };
+      return send(res, 200, {
+        summary: plain(json.summary, 400), wins: list(json.wins, 2), next: list(json.next, 2), practice: list(json.practice, 3, 200),
+        scores: Object.values(scores).every((v) => v != null) ? scores : null,
+        overall: num(json.overall),
+      });
     }
 
     return send(res, 400, { error: 'Unknown step.' });

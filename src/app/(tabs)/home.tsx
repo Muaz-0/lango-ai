@@ -20,6 +20,7 @@ export default function Home() {
   const st = useStats();
   const { t } = useT();
   const maxWeek = Math.max(1, ...st.week.map((d) => d.words));
+  const fixes = sessions.reduce((n, s) => n + s.analysis.grammar.filter((g) => g.quote && g.fix).length, 0);
 
   const rows = [
     { kind: 'fillers', label: t('Filler Words'), icon: 'chatbox-ellipses', color: colors.filler, bg: colors.fillerSoft, value: st.today.mistakes.fillers },
@@ -87,6 +88,16 @@ export default function Home() {
           <T size={15} color={colors.inkSoft}>{t('Total mistakes today')}</T>
           <T w="bold" size={20} color={colors.grammar}>{st.today.totalMistakes}</T>
         </View>
+        {fixes > 0 ? (
+          <Pressable onPress={() => { tap(); router.push('/drill'); }} style={({ pressed }) => [styles.drill, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Practice your fixes')}>
+            <View style={styles.drillIcon}><Ionicons name="repeat" size={22} color={colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={16}>{t('Practice your fixes')}</T>
+              <T size={13} color={colors.inkSoft}>{t('Say your corrected sentences out loud until they stick.')}</T>
+            </View>
+            <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.inkFaint} />
+          </Pressable>
+        ) : null}
 
         <Card muted style={{ marginTop: 6 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -150,6 +161,8 @@ function Tile({ icon, color, bg, value, label, sub }: { icon: keyof typeof Ionic
 }
 
 const styles = StyleSheet.create({
+  drill: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.goodSoft, ...shadow },
+  drillIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center' },
   sampleCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft },
   sampleIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.card, paddingHorizontal: 12, height: 38, borderRadius: 19, ...shadow },

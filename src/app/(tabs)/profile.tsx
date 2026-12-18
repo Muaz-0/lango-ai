@@ -6,7 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { getHealth, Health, hasApi } from '@/lib/api';
-import { confirm, shareText, shareUrl, tourUrl } from '@/lib/share';
+import { confirm, shareText, shareUrl } from '@/lib/share';
+import { TourPopup } from '@/components/TourPopup';
 import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -22,6 +23,7 @@ import { PRIVACY_URL } from '@/lib/consent';
 export default function Profile() {
   const router = useRouter();
   const { profile, saveProfile, resetAll } = useStore();
+  const [tour, setTour] = useState(false);
   const st = useStats();
   const { t } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
@@ -122,7 +124,7 @@ export default function Profile() {
         <SectionTitle>{t('More')}</SectionTitle>
         <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} sub={t('Practice together and keep each other going')} onPress={invite} />
         <Row icon="play-circle" color={colors.violet1} bg={colors.vocabSoft} title={t('Show the welcome tour')} sub={t('See what Lango can do')} onPress={() => router.push('/welcome')} />
-        <Row icon="videocam" color={colors.brand} bg={colors.brandSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => Linking.openURL(tourUrl())} />
+        <Row icon="videocam" color={colors.brand} bg={colors.brandSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
         <View style={styles.row}>
           <IconBadge icon="pulse" color={coachOnline ? colors.good : colors.inkFaint} bg={coachOnline ? colors.goodSoft : colors.cardMuted} />
           <View style={[{ flex: 1 }, startSpace(14)]}>
@@ -157,6 +159,7 @@ export default function Profile() {
           <T size={12} color={colors.inkFaint}>{t('Speak smarter. Learn faster. Version {v}', { v: Constants.expoConfig?.version || '1.0.0' })}</T>
         </View>
       </ScrollView>
+      <TourPopup visible={tour} onClose={() => setTour(false)} />
     </Screen>
   );
 }

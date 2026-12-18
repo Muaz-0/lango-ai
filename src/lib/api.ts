@@ -136,3 +136,16 @@ export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 45000);
 }
+
+const translations = new Map<string, Promise<string>>();
+/** One coach message in another language. Remembered, so each one is only asked for once. */
+export function agentTranslate(text: string, to: string): Promise<string> {
+  const key = `${to}:${text}`;
+  let job = translations.get(key);
+  if (!job) {
+    job = post<{ text: string }>('/api/agent', { mode: 'translate', text, to }, 30000).then((r) => r.text);
+    job.catch(() => translations.delete(key));
+    translations.set(key, job);
+  }
+  return job;
+}

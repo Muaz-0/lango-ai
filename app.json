@@ -106,7 +106,8 @@
         }
       ],
       "expo-asset",
-      "./plugins/app-controls-direction.js"
+      "./plugins/app-controls-direction.js",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": false

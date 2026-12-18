@@ -144,7 +144,7 @@ function Tile({ icon, color, bg, value, label, sub }: { icon: keyof typeof Ionic
       </View>
       <T w="bold" size={26} style={{ marginTop: 12, lineHeight: 32 }} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
       <T w="medium" size={14} color={colors.inkSoft}>{label}</T>
-      <T size={12} color={colors.inkFaint} numberOfLines={1}>{sub}</T>
+      <T size={12} color={colors.inkFaint}>{sub}</T>
     </View>
   );
 }

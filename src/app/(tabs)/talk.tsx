@@ -7,7 +7,7 @@ import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/u
 import { TargetPicker } from '@/components/TargetPicker';
 import { ListenButton, useVoiceSetting } from '@/components/Voice';
 import {
-  FriendlyError, agentChat, agentLevel, agentWrap, hasApi, transcribe,
+  FriendlyError, agentChat, agentLevel, agentTranslate, agentWrap, hasApi, transcribe,
   type ChatLine, type CoachTurn, type Level, type Wrap,
 } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
@@ -28,6 +28,16 @@ const COACHES = [
   { key: 'omar', name: 'Omar', about: 'Direct and focused', colors: ['#2EC07A', '#159A5B'] },
 ] as const;
 type CoachKey = (typeof COACHES)[number]['key'];
+
+/** Languages a coach message can be translated into, each in its own name. */
+const TRANSLATE: { key: Target; label: string }[] = [
+  { key: 'en', label: 'English' },
+  { key: 'ar', label: 'العربية' },
+  { key: 'fr', label: 'Français' },
+  { key: 'es', label: 'Español' },
+  { key: 'de', label: 'Deutsch' },
+];
+type TranslateTo = Target | 'off';
 
 const FIRST_QUESTION: Record<Target, (coach: string) => string> = {
   en: (c) => `Hi, I'm ${c}! Let's see how you speak. Tell me a little about yourself: where are you from, and what do you do?`,
@@ -60,6 +70,9 @@ export default function TalkScreen() {
   const coachKey: CoachKey = (COACHES.some((c) => c.key === profile?.coach) ? profile?.coach : 'maya') as CoachKey;
   const coach = COACHES.find((c) => c.key === coachKey)!;
   const savedLevel = profile?.levels?.[target];
+  // Translating into the language being practiced would show the same words twice.
+  const translateTo: TranslateTo = profile?.translateTo && profile.translateTo !== target ? profile.translateTo : 'off';
+  const setTranslateTo = (to: TranslateTo) => { if (profile) saveProfile({ ...profile, translateTo: to }); };
 
   const [mode, setMode] = useState<Mode>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -273,6 +286,8 @@ export default function TalkScreen() {
         ) : null}
       </View>
 
+      <TranslateBar target={target} value={translateTo} onChange={setTranslateTo} />
+
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           ref={scroller}
@@ -281,7 +296,7 @@ export default function TalkScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {messages.map((m) => (m.role === 'coach'
-            ? <CoachBubble key={m.id} id={m.id} text={m.text} target={target} coach={coach} />
+            ? <CoachBubble key={m.id} id={m.id} text={m.text} target={target} coach={coach} autoTo={translateTo} />
             : <MyBubble key={m.id} msg={m} target={target} />))}
 
           {busy === 'thinking' ? (
@@ -417,22 +432,100 @@ function Points({ title, items, color, icon }: { title: string; items: string[];
   );
 }
 
-function CoachBubble({ id, text, target, coach }: { id: string; text: string; target: Target; coach: (typeof COACHES)[number] }) {
+/** Under the chat header: translate every coach message into a chosen language, or not. */
+function TranslateBar({ target, value, onChange }: { target: Target; value: TranslateTo; onChange: (to: TranslateTo) => void }) {
+  const { t } = useT();
+  const options: { key: TranslateTo; label: string }[] = [{ key: 'off', label: t('Off') }, ...TRANSLATE.filter((o) => o.key !== target)];
+  return (
+    <View style={styles.translateBar}>
+      <View style={styles.translateLabel}>
+        <Ionicons name="language" size={16} color={colors.inkSoft} />
+        <T w="semibold" size={12} color={colors.inkSoft}>{t('Translate')}</T>
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable key={o.key} onPress={() => { tap(); onChange(o.key); }} style={[styles.langPill, on && styles.langPillOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.key === 'off' ? t('Translation off') : o.label}>
+              <T w="semibold" size={12} color={on ? colors.white : colors.inkSoft} style={{ lineHeight: 18 }}>{o.label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: string; target: Target; coach: (typeof COACHES)[number]; autoTo: TranslateTo }) {
   const { t } = useT();
   const { playingKey } = useSpeaker();
   const ready = useVoiceReady(target);
   const key = `again-${id}`;
+  // A language picked on this message wins over the one chosen for the whole chat.
+  const [pick, setPick] = useState<TranslateTo | null>(null);
+  const [menu, setMenu] = useState(false);
+  const to = pick ?? autoTo;
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 10, maxWidth: '88%' }}>
       <Avatar coach={coach} size={28} />
       <View style={[styles.bubble, styles.coachBubble, { flexShrink: 1 }]}>
         <T size={15} content>{text}</T>
-        {ready ? (
-          <Pressable onPress={() => { tap(); speak(key, text, target, coach.key); }} hitSlop={8} style={{ marginTop: 6, alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel={t(playingKey === key ? 'Stop' : 'Listen')}>
-            <Ionicons name={playingKey === key ? 'stop-circle' : 'volume-medium'} size={20} color={colors.inkSoft} />
+        {to !== 'off' ? <Translation text={text} to={to} /> : null}
+        <View style={styles.bubbleTools}>
+          {ready ? (
+            <Pressable onPress={() => { tap(); speak(key, text, target, coach.key); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(playingKey === key ? 'Stop' : 'Listen')}>
+              <Ionicons name={playingKey === key ? 'stop-circle' : 'volume-medium'} size={20} color={colors.inkSoft} />
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => { tap(); setMenu((v) => !v); }} hitSlop={8} style={styles.toolBtn} accessibilityRole="button" accessibilityLabel={t('Translate this message')}>
+            <Ionicons name="language" size={18} color={menu ? colors.brand : colors.inkSoft} />
+            <T w="semibold" size={12} color={menu ? colors.brand : colors.inkSoft}>{t('Translate')}</T>
           </Pressable>
+        </View>
+        {menu ? (
+          <View style={styles.pickRow}>
+            {TRANSLATE.filter((o) => o.key !== target).map((o) => {
+              const on = to === o.key;
+              return (
+                <Pressable key={o.key} onPress={() => { tap(); setPick(on ? 'off' : o.key); setMenu(false); }} style={[styles.langPill, on && styles.langPillOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}>
+                  <T w="semibold" size={12} color={on ? colors.white : colors.inkSoft} style={{ lineHeight: 18 }}>{o.label}</T>
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** The translation of one coach message, under a thin line. */
+function Translation({ text, to }: { text: string; to: Target }) {
+  const { t } = useT();
+  const [state, setState] = useState<{ to: Target; text: string; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    agentTranslate(text, to)
+      .then((out) => { if (live) setState({ to, text: out }); })
+      .catch(() => { if (live) setState({ to, text: '', failed: true }); });
+    return () => { live = false; };
+  }, [text, to, attempt]);
+  const current = state?.to === to ? state : null;
+  return (
+    <View style={styles.translation}>
+      {!current ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <ActivityIndicator size="small" color={colors.inkFaint} />
+          <T size={13} color={colors.inkFaint}>{t('Translating...')}</T>
+        </View>
+      ) : current.failed ? (
+        <Pressable onPress={() => { setState(null); setAttempt((n) => n + 1); }} accessibilityRole="button">
+          <T size={13} color={colors.brand}>{t('Could not translate. Tap to try again.')}</T>
+        </Pressable>
+      ) : (
+        <T size={14} color={colors.inkSoft} content>{current.text}</T>
+      )}
     </View>
   );
 }
@@ -596,6 +689,14 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   endBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.brandSoft },
   chat: { padding: 16, paddingBottom: 24 },
+  translateBar: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.card },
+  translateLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30 },
+  langPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  langPillOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  bubbleTools: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 },
+  toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  translation: { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
   bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   coachBubble: { backgroundColor: colors.card, borderBottomLeftRadius: 6, alignSelf: 'flex-start', ...shadow },
   myBubble: { backgroundColor: colors.brand, borderBottomRightRadius: 6, alignSelf: 'flex-end' },

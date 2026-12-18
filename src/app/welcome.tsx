@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,7 @@ import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
-import { tourUrl } from '@/lib/share';
+import { TourPopup, firstTourDue } from '@/components/TourPopup';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
@@ -26,6 +26,15 @@ export default function Welcome() {
   const { saveProfile, profile } = useStore();
   const { t } = useT();
   const [name, setName] = useState(profile?.name || '');
+  const [tour, setTour] = useState(false);
+  // The first time Lango opens on this device, show the one minute tour.
+  useEffect(() => {
+    if (profile) return;
+    let live = true;
+    firstTourDue().then((due) => { if (due && live) setTour(true); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
   const [target, setTarget] = useState<Target>(asTarget(profile?.target));
   const [variety, setVariety] = useState<Variety>(isVariety(profile?.variety) ? profile.variety : 'msa');
@@ -51,7 +60,7 @@ export default function Welcome() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Logo size={64} />
-            <View>
+            <View style={{ flex: 1 }}>
               <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
               <T size={14} color="rgba(255,255,255,0.92)">{t('Speak smarter. Learn faster.')}</T>
             </View>
@@ -62,7 +71,7 @@ export default function Welcome() {
           <T size={15} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
             {t('Smarter than practice. Personal like a coach.')}
           </T>
-          <Pressable onPress={() => Linking.openURL(tourUrl())} style={({ pressed }) => [styles.tour, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel={t('Watch the 1 minute tour')}>
+          <Pressable onPress={() => setTour(true)} style={({ pressed }) => [styles.tour, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Watch the 1 minute tour')}>
             <Ionicons name="play" size={16} color={colors.brand} />
             <T w="semibold" size={14} color={colors.brand}>{t('Watch the 1 minute tour')}</T>
           </Pressable>
@@ -115,6 +124,7 @@ export default function Welcome() {
           </Pressable>
         </View>
       </ScrollView>
+      <TourPopup visible={tour} onClose={() => setTour(false)} />
     </KeyboardAvoidingView>
   );
 }

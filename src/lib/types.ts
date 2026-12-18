@@ -51,6 +51,8 @@ export type Profile = {
   aiConsent?: number;
   /** When we asked for a star rating after the first session, so we only ask once. */
   ratingAsked?: number;
+  /** Live coach: show every coach message translated into this language. */
+  translateTo?: 'en' | 'ar' | 'fr' | 'es' | 'de' | 'off';
   /** Live coach the learner picked in the Talk tab, and the level it found for each language. */
   coach?: string;
   levels?: Partial<Record<Target, 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'>>;

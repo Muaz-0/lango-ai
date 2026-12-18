@@ -2,6 +2,7 @@
 //   level: a three question placement chat that ends with a CEFR level (A1 to C2)
 //   chat:  one turn of conversation; the coach answers and gently fixes what was said
 //   wrap:  a short summary at the end of a conversation
+//   translate: one message into another language, so the learner can follow along
 import { cors, readBody, send } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
@@ -143,6 +144,19 @@ export default async function handler(req, res) {
         pronunciation: pr && pr.word && pr.tip ? { word: plain(pr.word, 60), tip: plain(pr.tip, 200) } : null,
         phrase: ph && ph.better && !correction ? { better: plain(ph.better, 250), why: plain(ph.why, 200) } : null,
       });
+    }
+
+    if (body.mode === 'translate') {
+      const to = TARGETS.includes(body.to) ? body.to : 'en';
+      const text = cut(body.text, 800);
+      if (!text) return send(res, 400, { error: 'Nothing to translate.' });
+      const { json } = await chatJSON([
+        { role: 'system', content: `You translate short chat messages for a language learner. Translate the message into ${LANG_NAMES[to]}. Keep the meaning, tone and any names. Use simple, natural wording, and address the learner informally (tu in French, tú in Spanish, du in German). If it is already in ${LANG_NAMES[to]}, return it unchanged. Do not use long dashes. Reply as JSON: {"text": "..."}` },
+        { role: 'user', content: text },
+      ], { maxTokens: 400, temperature: 0.1 });
+      const out = plain(json.text, 900);
+      if (!out) throw new Error('no translation');
+      return send(res, 200, { text: out, to });
     }
 
     if (body.mode === 'wrap') {

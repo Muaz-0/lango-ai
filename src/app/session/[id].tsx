@@ -298,9 +298,9 @@ function ReportLink({ s }: { s: Session }) {
 
 function Count({ label, value, color, bg }: { label: string; value: number; color: string; bg: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
       <T w="bold" size={24} color={color} style={{ lineHeight: 30 }}>{value}</T>
-      <T w="medium" size={12} color={colors.inkSoft} numberOfLines={1}>{label}</T>
+      <T w="medium" size={12} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
     </View>
   );
 }

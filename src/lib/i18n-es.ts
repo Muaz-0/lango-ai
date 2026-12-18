@@ -284,6 +284,7 @@ export const ES: Record<string, string> = {
   "We cannot hear you yet. Check your microphone, or move a little closer.": "Todavía no podemos oírte. Revisa tu micrófono o acércate un poco.",
   "Close": "Cerrar",
   "Send": "Enviar",
+  "How is Lango working for you?": "¿Qué te parece Lango hasta ahora?",
   "How was your first session?": "¿Cómo fue tu primera sesión?",
   "Help us improve Lango. Your rating goes only to our small team.": "Ayúdanos a mejorar Lango. Tu valoración solo la ve nuestro pequeño equipo.",
   "1 star": "1 estrella",

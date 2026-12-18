@@ -439,6 +439,7 @@ export const AR: Record<string, string> = {
   'We cannot hear you yet. Check your microphone, or move a little closer.': 'لا نسمعك بعد. تحقّق من الميكروفون أو اقترب قليلاً.',
   'Close': 'إغلاق',
   'Send': 'إرسال',
+  'How is Lango working for you?': 'كيف تجد Lango حتى الآن؟',
   'How was your first session?': 'كيف كانت جلستك الأولى؟',
   'Help us improve Lango. Your rating goes only to our small team.': 'ساعدنا في تحسين Lango. تقييمك يصل إلى فريقنا الصغير فقط.',
   '1 star': 'نجمة واحدة',

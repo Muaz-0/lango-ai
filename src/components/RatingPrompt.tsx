@@ -1,17 +1,47 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Button, T, inputText, tap } from '@/components/ui';
 import { FriendlyError, sendFeedback } from '@/lib/api';
-import { useStore } from '@/lib/store';
+import { ownSessions, useStore } from '@/lib/store';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
 const STARS = [1, 2, 3, 4, 5];
 
+/** Ask only once the learner has really used Lango: this many finished sessions or conversations. */
+export const RATING_AFTER = 5;
+
 /**
- * Asks once, after the first finished session, how Lango felt. The rating goes to our team
+ * Shows the rating prompt once, a few seconds after `trigger` turns on (a fresh result), but only
+ * when the learner has finished at least RATING_AFTER sessions of their own. Samples do not count.
+ */
+export function useRatingPrompt(trigger: unknown) {
+  const { profile, sessions, patchProfile } = useStore();
+  const [visible, setVisible] = useState(false);
+  // Only on the screen the learner is looking at, never over a page they moved on to.
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
+  const due = focused && Boolean(trigger) && Boolean(profile) && !profile?.ratingAsked && ownSessions(sessions).length >= RATING_AFTER;
+  useEffect(() => {
+    if (!due) return;
+    const timer = setTimeout(() => {
+      setVisible(true);
+      patchProfile({ ratingAsked: Date.now() });
+    }, 4000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [due, trigger]);
+  return { visible, close: () => setVisible(false) };
+}
+
+/**
+ * Asks once, after a few finished sessions, how Lango feels. The rating goes to our team
  * through the feedback endpoint, not to an app store.
  */
 export function RatingPrompt({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -36,7 +66,7 @@ export function RatingPrompt({ visible, onClose }: { visible: boolean; onClose: 
         name: profile?.name || '',
         platform: Platform.OS,
         version: Constants.expoConfig?.version || '',
-        sessions: sessions.length,
+        sessions: ownSessions(sessions).length,
         lang,
       });
       tap('success');
@@ -66,7 +96,7 @@ export function RatingPrompt({ visible, onClose }: { visible: boolean; onClose: 
             </View>
           ) : (
             <>
-              <T w="bold" size={19} style={{ textAlign: 'center', marginTop: 6, paddingHorizontal: 24 }}>{t('How was your first session?')}</T>
+              <T w="bold" size={19} style={{ textAlign: 'center', marginTop: 6, paddingHorizontal: 24 }}>{t('How is Lango working for you?')}</T>
               <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6 }}>
                 {t('Help us improve Lango. Your rating goes only to our small team.')}
               </T>

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
+import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -99,6 +100,7 @@ export default function TalkScreen() {
   const hintSeq = useRef(0);
   // The finished conversation, saved in the learner's history.
   const [savedId, setSavedId] = useState<string | null>(null);
+  const rating = useRatingPrompt(mode === 'wrap' ? savedId : null);
   const talkSecs = useRef(0);
   const scroller = useRef<ScrollViewInstance>(null);
   const live = useRef(true);
@@ -570,6 +572,7 @@ export default function TalkScreen() {
           )
         ) : null}
       </KeyboardAvoidingView>
+      <RatingPrompt visible={rating.visible} onClose={rating.close} />
     </Screen>
   );
 }

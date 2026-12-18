@@ -12,7 +12,7 @@ import { fillerSpans, mistakeTotal } from '@/lib/analysis';
 import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
-import { RatingPrompt } from '@/components/RatingPrompt';
+import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { Loading } from '@/components/Loading';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
@@ -23,21 +23,11 @@ const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, l
 export default function SessionScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const router = useRouter();
-  const { sessions, profile, patchProfile, ready } = useStore();
+  const { sessions, ready } = useStore();
   const { t } = useT();
   const s = sessions.find((x) => x.id === id);
-  const [askRating, setAskRating] = useState(false);
-
-  // After the first finished session, ask once for a star rating. Wait a moment so the score lands first.
-  useEffect(() => {
-    if (!fresh || !s || !profile || profile.ratingAsked) return;
-    const timer = setTimeout(() => {
-      setAskRating(true);
-      patchProfile({ ratingAsked: Date.now() });
-    }, 4000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fresh, s?.id, profile?.ratingAsked]);
+  // Once the learner has finished a few sessions, ask once for a star rating, after the score lands.
+  const rating = useRatingPrompt(fresh && s ? s.id : null);
 
   const voice = useVoiceSetting();
   const target = asTarget(s?.target);
@@ -265,7 +255,7 @@ export default function SessionScreen() {
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
       </ScrollView>
-      <RatingPrompt visible={askRating} onClose={() => setAskRating(false)} />
+      <RatingPrompt visible={rating.visible} onClose={rating.close} />
     </Screen>
   );
 }

@@ -116,9 +116,10 @@ export async function speakRemote(text: string, language: Target = 'en', coach?:
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type ChatLine = { role: 'me' | 'coach'; text: string };
 type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string };
+type LevelFixes = { correction?: CoachTurn['correction']; pronunciation?: CoachTurn['pronunciation'] };
 export type LevelResult =
-  | { done: false; question: string }
-  | { done: true; level: Level; summary: string; strengths: string[]; focus: string[]; opener: string };
+  | ({ done: false; question: string } & LevelFixes)
+  | ({ done: true; level: Level; summary: string; strengths: string[]; focus: string[]; opener: string } & LevelFixes);
 export type CoachTurn = {
   reply: string;
   correction: { said: string; better: string; why: string } | null;

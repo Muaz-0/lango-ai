@@ -36,18 +36,31 @@ function people(body) {
   };
 }
 
+// What the coach looks for in each thing the learner says. Used by the level check and the chat.
+const CHECK = (p) => `Before you answer, read the learner's last words one by one and look for real mistakes: verb tense and form, subject and verb agreement, gender and number agreement, articles, prepositions, plurals, word order, and a wrong word.
+Learners almost always make some. If there is at least one, you must fill "correction" with the most important one. Do not let it pass because the meaning was clear.
+Their words were transcribed from speech by a machine, so:
+- Ignore punctuation, capital letters and spelling. Never correct those.
+- A word that does not fit the context is often a word they said unclearly (for example "I went to the bitch" for "beach"). Treat it as a pronunciation slip in "pronunciation", not a grammar mistake.
+"correction": null or {"said": "the words with the mistake, copied exactly from what they said", "better": "the same words corrected, in ${p.L}", "why": "one short, kind reason in ${p.E}"}
+"pronunciation": null or {"word": "the word they meant, in ${p.L}", "tip": "how to say it clearly, one short sentence in ${p.E}"}`;
+
+// Like a good tutor: say the right form back in passing, then keep talking.
+const RECAST = (p) => `If you made a correction, begin your reply by saying their idea back the right way in a natural, friendly way (for example "Oh, you went to the market yesterday? Nice!"). Do not lecture or explain grammar in the reply; the explanation goes in "correction".`;
+
 function levelPrompt(p, turns) {
   const done = turns.length >= QUESTIONS;
   const transcript = turns.map((t, i) => `Q${i + 1}: ${t.q}\nA${i + 1}: ${t.a || '(no answer)'}`).join('\n\n');
-  const system = `You are ${p.coach}, a warm ${p.L} speaking coach inside the Lango app. You are running a short spoken placement check.
-The learner's answers were transcribed from speech, so ignore punctuation and capital letters.
+  const system = `You are ${p.coach}, a warm ${p.L} speaking coach inside the Lango app. You are running a short spoken placement check, and you also coach the learner on their last answer.
+${CHECK(p)}
 ${done
-    ? `Now place the learner on the CEFR scale from their answers: range of words, grammar control, sentence length and how well they answered.
+    ? `Now place the learner on the CEFR scale from all their answers: range of words, grammar control, sentence length and how well they answered.
 Reply with JSON only:
-{"done": true, "level": "A1|A2|B1|B2|C1|C2", "summary": "2 short sentences in ${p.E} about how they speak now, addressed to them as you", "strengths": ["1 or 2 short points in ${p.E}"], "focus": ["2 short things to work on, in ${p.E}"], "opener": "a friendly first line in ${p.L} to start a free conversation that suits this level, ending with an easy question"}`
-    : `Ask the next placement question in ${p.L}. Make it a little harder if the last answer was strong, easier if it was weak or empty.
-Questions are about everyday life, plans, opinions or past events. One question, at most 20 words, no lists.
-Reply with JSON only: {"done": false, "question": "..."}`}`;
+{"done": true, "correction": ..., "pronunciation": ..., "level": "A1|A2|B1|B2|C1|C2", "summary": "2 short sentences in ${p.E} about how they speak now, addressed to them as you", "strengths": ["1 or 2 short points in ${p.E}"], "focus": ["2 short things to work on, in ${p.E}"], "opener": "a friendly first line in ${p.L} to start a free conversation that suits this level, ending with an easy question"}`
+    : `Then ask the next placement question in ${p.L}. Make it a little harder if the last answer was strong, easier if it was weak or empty.
+Questions are about everyday life, plans, opinions or past events.
+"question": a short reaction to their last answer (one sentence), then one new question. At most 35 words in all, no lists. ${RECAST(p)}
+Reply with JSON only: {"done": false, "correction": ..., "pronunciation": ..., "question": "..."}`}${p.target === 'ar' ? `\nWrite Arabic in Arabic script.` : ''}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: transcript || '(no answers yet)' },
@@ -60,18 +73,11 @@ function chatPrompt(p, level, history) {
     .map((m) => `${m.role === 'me' ? 'Learner' : p.coach}: ${m.text}`).join('\n');
   const system = `You are ${p.coach}, a warm, curious ${p.L} conversation partner and speaking coach in the Lango app.
 The learner is around CEFR ${level}. Talk with them like a friend would, in ${p.L} at their level: short sentences for A1 and A2, natural speech for B2 and up.
-Their words were transcribed from speech by a machine, so:
-- Ignore punctuation, capital letters and spelling. Never correct those.
-- A word that does not fit the context is often a word they said unclearly (for example "I went to the bitch" for "beach"). Treat it as a pronunciation slip, not a grammar mistake.
-Reply with JSON only:
-{
- "reply": "your answer in ${p.L}: react to what they said and keep the talk going with one question. 1 to 3 sentences, under 45 words. Never repeat a question you already asked.",
- "correction": null or {"said": "their exact words with the mistake, copied from what they said", "better": "the corrected words in ${p.L}", "why": "one short reason in ${p.E}"},
- "pronunciation": null or {"word": "the word they meant, in ${p.L}", "tip": "how to say it clearly, one short sentence in ${p.E}"},
- "phrase": null or {"better": "a more natural way to say one of their sentences in ${p.L}", "why": "one short reason in ${p.E}"}
-}
-Only give a correction for a real grammar or word choice mistake, the most important one (word order and verb forms come first). Casual everyday speech is fine.
-Use "phrase" only when what they said is correct but sounds unnatural. Leave fields null when there is nothing useful to add.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}`;
+${CHECK(p)}
+"phrase": null or {"better": "a more natural way to say one of their sentences in ${p.L}", "why": "one short reason in ${p.E}"}. Use it only when there is no correction and what they said is correct but sounds unnatural.
+"reply": your answer in ${p.L}: react to what they said and keep the talk going with one question. 1 to 3 sentences, under 45 words. Never repeat a question you already asked. ${RECAST(p)}
+Reply with JSON only: {"correction": ..., "pronunciation": ..., "phrase": ..., "reply": "..."}
+Casual everyday speech (contractions, short answers, fillers) is fine and is not a mistake.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: `${before ? `Conversation so far:\n${before}\n\n` : ''}Learner just said: ${said}` },
@@ -88,6 +94,30 @@ Reply with JSON only, all text in ${p.E} except "practice":
 {"summary": "2 short, encouraging sentences about how they did", "wins": ["up to 2 things they did well"], "next": ["up to 2 concrete things to practice next"], "practice": ["up to 3 useful ${p.L} phrases from this talk, written correctly"]}` },
     { role: 'user', content: lines || '(empty)' },
   ];
+}
+
+const words = (v) => String(v || '').toLowerCase().normalize('NFC').replace(/[\u2019`]/g, "'").replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+
+/** The coaching for one learner line. A correction must point at words they really said and really change them. */
+function fixesFor(json, said) {
+  const heard = words(said);
+  const c = json?.correction;
+  let correction = null;
+  if (c && c.said && c.better) {
+    const quote = words(c.said);
+    const better = words(c.better);
+    const joined = ` ${heard.join(' ')} `;
+    // Exact words in order, or nearly all of them (the model sometimes fixes a comma or a contraction while quoting).
+    const found = quote.length && (joined.includes(` ${quote.join(' ')} `) || quote.filter((w) => heard.includes(w)).length / quote.length >= 0.7);
+    if (found && quote.join(' ') !== better.join(' ')) correction = { said: plain(c.said, 200), better: plain(c.better, 200), why: plain(c.why, 200) };
+  }
+  const pr = json?.pronunciation;
+  const ph = json?.phrase;
+  return {
+    correction,
+    pronunciation: pr && pr.word && pr.tip ? { word: plain(pr.word, 60), tip: plain(pr.tip, 200) } : null,
+    phrase: ph && ph.better && !correction && words(ph.better).join(' ') !== heard.join(' ') ? { better: plain(ph.better, 250), why: plain(ph.why, 200) } : null,
+  };
 }
 
 const list = (v, n, len = 160) => (Array.isArray(v) ? v : []).map((x) => plain(x, len)).filter(Boolean).slice(0, n);
@@ -109,10 +139,13 @@ export default async function handler(req, res) {
     if (body.mode === 'level') {
       const turns = (Array.isArray(body.turns) ? body.turns : []).slice(0, QUESTIONS)
         .map((t) => ({ q: cut(t?.q, 300), a: cut(t?.a, 800) }));
-      const { json } = await chatJSON(levelPrompt(p, turns), { maxTokens: 500, temperature: 0.4 });
+      const { json } = await chatJSON(levelPrompt(p, turns), { maxTokens: 650, temperature: 0.3 });
+      const { correction, pronunciation } = fixesFor(json, turns[turns.length - 1]?.a);
       if (turns.length >= QUESTIONS) {
         return send(res, 200, {
           done: true,
+          correction,
+          pronunciation,
           level: LEVELS.includes(json.level) ? json.level : 'B1',
           summary: plain(json.summary, 400),
           strengths: list(json.strengths, 2),
@@ -120,30 +153,17 @@ export default async function handler(req, res) {
           opener: plain(json.opener, 300),
         });
       }
-      const question = plain(json.question, 300);
+      const question = plain(json.question, 400);
       if (!question) throw new Error('no question');
-      return send(res, 200, { done: false, question });
+      return send(res, 200, { done: false, question, correction, pronunciation });
     }
 
     if (body.mode === 'chat') {
       if (!history.length || history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
-      const { json } = await chatJSON(chatPrompt(p, level, history), { maxTokens: 450, temperature: 0.6 });
+      const { json } = await chatJSON(chatPrompt(p, level, history), { maxTokens: 550, temperature: 0.4 });
       const reply = plain(json.reply, 500);
       if (!reply) throw new Error('no reply');
-      const said = history[history.length - 1].text.toLowerCase();
-      const c = json.correction;
-      // Only keep a correction that quotes what was really said and actually changes it.
-      const correction = c && c.said && c.better && said.includes(cut(c.said, 200).toLowerCase().replace(/[.,!?]+$/, '')) && cut(c.said, 200) !== cut(c.better, 200)
-        ? { said: plain(c.said, 200), better: plain(c.better, 200), why: plain(c.why, 200) }
-        : null;
-      const pr = json.pronunciation;
-      const ph = json.phrase;
-      return send(res, 200, {
-        reply,
-        correction,
-        pronunciation: pr && pr.word && pr.tip ? { word: plain(pr.word, 60), tip: plain(pr.tip, 200) } : null,
-        phrase: ph && ph.better && !correction ? { better: plain(ph.better, 250), why: plain(ph.why, 200) } : null,
-      });
+      return send(res, 200, { reply, ...fixesFor(json, history[history.length - 1].text) });
     }
 
     if (body.mode === 'translate') {

@@ -140,6 +140,11 @@ export default function TalkScreen() {
         setTurns(next);
         const r = await agentLevel(base, next);
         if (!live.current) return;
+        // The level check coaches too: show what to fix under their answer.
+        if (r.correction || r.pronunciation) {
+          const turn: CoachTurn = { reply: '', correction: r.correction ?? null, pronunciation: r.pronunciation ?? null, phrase: null };
+          setMessages((m) => m.map((x) => (x.id === mine.id ? { ...mine, turn } : x)));
+        }
         if (r.done) {
           setResult(r);
           setLevel(r.level);

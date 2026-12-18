@@ -108,7 +108,8 @@ async function coachVoice(media) {
   const r = await fetchWithTimeout(media.url, {}, 20000);
   if (!r.ok) throw new Error(`download ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
-  const stt = await transcribeAudio(buf, media.mime_type || 'audio/m4a', media.filename);
+  // The text coach is for English, so transcribe as English whatever the voice note sounds like.
+  const stt = await transcribeAudio(buf, media.mime_type || 'audio/m4a', media.filename, 'en', { force: true });
   const words = stt.text.split(/\s+/).filter(Boolean).length;
   if (words < 4) return 'I could not hear much in that one. Send a voice note of 15 to 60 seconds and talk like you normally would.';
   const a = await analyzeSpeech({ transcript: stt.text, context: 'casual', segments: stt.segments, source: 'voice' });

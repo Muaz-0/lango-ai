@@ -2,7 +2,7 @@
 // setting on the server, never in the app or this public repo.
 import { cors, env, readBody, send } from './_lib/util.js';
 
-const KINDS = { idea: 'Idea', problem: 'Problem', praise: 'Praise' };
+const KINDS = { idea: 'Idea', problem: 'Problem', praise: 'Praise', rating: 'Rating' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const recent = new Map(); // ip -> timestamps, best effort per instance
 
@@ -23,7 +23,9 @@ export default async function handler(req, res) {
 
   const b = (await readBody(req).catch(() => ({}))) || {};
   const message = cut(b.message, 2000);
-  if (message.length < 3) return send(res, 400, { error: 'Please write a few words first.' });
+  // A star rating (1 to 5) may come without a note; everything else needs a few words.
+  const rating = Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : 0;
+  if (b.kind === 'rating' ? !rating : message.length < 3) return send(res, 400, { error: 'Please write a few words first.' });
   const email = cut(b.email, 120);
   const replyTo = EMAIL_RE.test(email) ? email : '';
   const kind = KINDS[b.kind] || 'Feedback';
@@ -33,8 +35,9 @@ export default async function handler(req, res) {
 
   const text = [
     `${kind} from ${name || 'a Lango user'}`,
+    ...(rating ? ['', `Rating: ${'*'.repeat(rating)} (${rating} of 5)`] : []),
     '',
-    message,
+    message || '(no note)',
     '',
     '---',
     `Reply to: ${replyTo || 'not given'}`,
@@ -46,7 +49,7 @@ export default async function handler(req, res) {
   const key = env('RESEND_API_KEY');
   if (!to || !key) {
     // Not set up yet: keep it in the server log so nothing is lost.
-    console.log('feedback (email not configured)', JSON.stringify({ kind, name, replyTo: Boolean(replyTo), message }));
+    console.log('feedback (email not configured)', JSON.stringify({ kind, rating, name, replyTo: Boolean(replyTo), message }));
     return send(res, 200, { ok: true, emailed: false });
   }
 
@@ -57,14 +60,14 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         from: (process.env.FEEDBACK_FROM || '').trim() || 'Lango AI Feedback <onboarding@resend.dev>',
         to: [to],
-        subject: `Lango feedback: ${kind}${name ? ` from ${name}` : ''}`,
+        subject: `Lango feedback: ${rating ? `${rating}/5 rating` : kind}${name ? ` from ${name}` : ''}`,
         text,
         ...(replyTo ? { reply_to: replyTo } : {}),
       }),
     });
     if (!r.ok) {
       console.error('feedback email failed', r.status, (await r.text()).slice(0, 300));
-      console.log('feedback (kept in log)', JSON.stringify({ kind, name, message }));
+      console.log('feedback (kept in log)', JSON.stringify({ kind, rating, name, message }));
       return send(res, 502, { error: 'Could not send it right now. Please try again in a minute.' });
     }
     return send(res, 200, { ok: true, emailed: true });

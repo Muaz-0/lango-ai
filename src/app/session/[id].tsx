@@ -12,6 +12,7 @@ import { fillerSpans, mistakeTotal } from '@/lib/analysis';
 import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
+import { RatingPrompt } from '@/components/RatingPrompt';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
@@ -21,9 +22,21 @@ const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, l
 export default function SessionScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const router = useRouter();
-  const { sessions } = useStore();
+  const { sessions, profile, saveProfile } = useStore();
   const { t } = useT();
   const s = sessions.find((x) => x.id === id);
+  const [askRating, setAskRating] = useState(false);
+
+  // After the first finished session, ask once for a star rating. Wait a moment so the score lands first.
+  useEffect(() => {
+    if (!fresh || !s || !profile || profile.ratingAsked) return;
+    const timer = setTimeout(() => {
+      setAskRating(true);
+      saveProfile({ ...profile, ratingAsked: Date.now() });
+    }, 4000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh, s?.id, profile?.ratingAsked]);
 
   const voice = useVoiceSetting();
   const target = asTarget(s?.target);
@@ -250,6 +263,7 @@ export default function SessionScreen() {
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
       </ScrollView>
+      <RatingPrompt visible={askRating} onClose={() => setAskRating(false)} />
     </Screen>
   );
 }

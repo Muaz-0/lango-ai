@@ -49,6 +49,11 @@ export type Profile = {
   voice?: boolean;
   /** When the person agreed to send their voice and text to the AI service. */
   aiConsent?: number;
+  /** When we asked for a star rating after the first session, so we only ask once. */
+  ratingAsked?: number;
+  /** Live coach the learner picked in the Talk tab, and the level it found for each language. */
+  coach?: string;
+  levels?: Partial<Record<Target, 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'>>;
   /** Language they practice speaking, and for Arabic, which kind. */
   target?: Target;
   variety?: Variety;

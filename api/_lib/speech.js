@@ -12,46 +12,66 @@ export class SpeechError extends Error {
   }
 }
 
-// Whisper drops hesitations unless the prompt shows them. Each language gets its own primer.
+// Whisper copies the style of its prompt. These show hesitations and learner mistakes, so it keeps
+// "um" and "I buyed" as said instead of quietly fixing them, which would leave nothing to coach.
 const PRIMERS = {
-  en: 'Umm, let me think, like, uh, you know, I mean... So, um, yeah. Hmm, mhm.',
-  ar: 'اممم، يعني، آآ... طيب، يعني، خليني أفكر... ممم، إيه.',
-  fr: 'Euh, bon, alors... ben, tu vois, genre, euh... Hmm, du coup, voilà.',
-  es: 'Eh, bueno, este... o sea, pues, ¿sabes?, ehh... Mmm, tipo, vale.',
-  de: 'Äh, also, ähm... halt, sozusagen, ne? Na ja, weißt du, quasi, hm.',
+  en: 'Umm, so yesterday I go to the shop and, uh, I buyed two apple. You know, me and him was there. Hmm, mhm.',
+  ar: 'اممم، يعني، أنا ذهبت إلى السوق أمس واشتريت كثير فواكه، آآ... طيب، الجو كانت جميلة.',
+  fr: "Euh, bon, hier je suis allé au magasin et j'ai acheté des pomme, ben, tu vois, j'ai allé avec mon ami, genre, euh.",
+  es: 'Eh, bueno, ayer yo voy a la tienda y compré dos manzana, o sea, soy 25 años, ¿sabes?, ehh.',
+  de: 'Äh, also, gestern ich bin in den Laden gegangen mit meine Freund, ähm, und ich habe zwei Apfel gekauft, weißt du.',
 };
 
-/** Sends audio to Whisper on Groq and returns { text, duration, segments }. */
-export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, language = 'en') {
+// Whisper names the language it heard; these are the ones Lango coaches.
+const LANG_CODES = { english: 'en', arabic: 'ar', french: 'fr', spanish: 'es', german: 'de' };
+// The large model hears accents and quiet laptop mics better. Each model has its own free daily
+// allowance on Groq, so turbo takes over when the large one is busy or used up.
+const STT_MODELS = [...new Set([process.env.GROQ_STT_MODEL || 'whisper-large-v3', 'whisper-large-v3-turbo'])];
+
+/**
+ * Sends audio to Whisper on Groq and returns { text, duration, segments, detected }.
+ * Whisper is not told the language, only primed with it, so it names the language actually spoken
+ * ("detected"). Told to expect French, it would instead translate English speech into French.
+ * force: transcribe in `language` even if another one is spoken (the learner chose to keep it).
+ */
+export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, language = 'en', { force = false } = {}) {
   const lang = PRIMERS[language] ? language : 'en';
   if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
   const type = String(mimeType).split(';')[0].trim();
-  const form = new FormData();
-  form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
-  form.append('model', process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo');
-  form.append('response_format', 'verbose_json');
-  form.append('language', lang);
-  form.append('temperature', '0');
-  // Whisper tends to delete fillers. Priming it keeps "um" and "uh" in the text so we can coach on them.
-  form.append('prompt', PRIMERS[lang]);
-
-  const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}` },
-    body: form,
-  }, 50000);
-  if (!r.ok) {
-    console.error('transcribe failed', r.status, (await r.text()).slice(0, 300));
-    throw new SpeechError('Transcription service is busy.', `groq_${r.status}`);
+  let data;
+  let last;
+  for (const model of STT_MODELS) {
+    const form = new FormData();
+    form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
+    form.append('model', model);
+    form.append('response_format', 'verbose_json');
+    form.append('temperature', '0');
+    form.append('prompt', PRIMERS[lang]);
+    if (force) form.append('language', lang);
+    const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}` },
+      body: form,
+    }, 50000);
+    if (r.ok) { data = await r.json(); break; }
+    console.error('transcribe failed', model, r.status, (await r.text()).slice(0, 300));
+    last = new SpeechError('Transcription service is busy.', `groq_${r.status}`);
   }
-  const data = await r.json();
-  const segments = (data.segments || []).map((s) => ({
-    start: Math.round((s.start || 0) * 10) / 10,
-    end: Math.round((s.end || 0) * 10) / 10,
-    text: clean(s.text),
-    confidence: typeof s.avg_logprob === 'number' ? Math.round(Math.exp(s.avg_logprob) * 100) / 100 : null,
-  })).filter((s) => s.text);
-  return { text: clean(data.text), duration: data.duration || null, segments };
+  if (!data) throw last;
+  // Drop stretches that are almost surely silence or noise ("Thanks for watching" and the like).
+  const raw = (data.segments || []).filter((s) => clean(s.text));
+  const segments = raw
+    .filter((s) => !(Number(s.no_speech_prob) > 0.6 && Number(s.avg_logprob) < -1))
+    .map((s) => ({
+      start: Math.round((s.start || 0) * 10) / 10,
+      end: Math.round((s.end || 0) * 10) / 10,
+      text: clean(s.text),
+      confidence: typeof s.avg_logprob === 'number' ? Math.round(Math.exp(s.avg_logprob) * 100) / 100 : null,
+    }));
+  const text = segments.length < raw.length ? segments.map((s) => s.text).join(' ') : clean(data.text);
+  const heard = String(data.language || '').toLowerCase();
+  const detected = force ? lang : heard ? LANG_CODES[heard] || 'other' : null;
+  return { text, duration: data.duration || null, segments, detected };
 }
 
 const num = (v, d = null) => {

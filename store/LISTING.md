@@ -94,7 +94,7 @@ Images are in `store/images`.
 
 > No login is needed. To see a complete result without speaking, tap "Just looking? See a sample analysis" on the first screen.
 > To test voice: open the Record tab, tap the mic, agree to the AI data prompt, and speak for about 10 seconds. The result opens automatically and the improved answer is read aloud (switch "Voice on/off" on the result screen).
-> The app sends the recording or typed text to our AI services (Groq and Nebius) only after the user agrees. Nothing is stored on our servers. History stays on the device and can be erased in Profile.
+> The app sends the recording or typed text to our AI services (Groq, Nebius and Shelled AI) only after the user agrees. Nothing is stored on our servers. History stays on the device and can be erased in Profile.
 > The optional "Coach me over iMessage" card opens Messages with our coaching number; the app itself does not read messages.
 > The app language (English, Arabic, French, Spanish or German) can be changed in Profile > App language or on the first screen. In Arabic the layout is right to left.
 > The language being practiced (English, Arabic, French, Spanish or German) is chosen on the first screen, on Practice, or in Profile > Language to practice.

@@ -10,6 +10,15 @@ const NEBIUS_MODELS = ['openai/gpt-oss-120b', 'Qwen/Qwen3.8-27B', 'deepseek-ai/D
 function candidates() {
   const list = [];
   const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+  // Shelled AI's model API, when its key is set: an OpenAI-style chat endpoint at SHELLED_BASE_URL
+  // (for example https://.../v1) with the model named in SHELLED_MODEL. It goes first, and the
+  // others stay as backups.
+  if (env('SHELLED_API_KEY') && env('SHELLED_BASE_URL')) {
+    const base = env('SHELLED_BASE_URL').replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+    for (const model of uniq((env('SHELLED_MODEL') || 'default').split(','))) {
+      list.push({ name: 'shelled', url: `${base}/chat/completions`, key: env('SHELLED_API_KEY'), model: model.trim() });
+    }
+  }
   if (env('NEBIUS_API_KEY')) {
     for (const model of uniq([process.env.NEBIUS_MODEL, ...NEBIUS_MODELS])) {
       list.push({ name: 'nebius', url: 'https://api.tokenfactory.nebius.com/v1/chat/completions', key: env('NEBIUS_API_KEY'), model });
@@ -69,7 +78,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
           method: 'POST',
           headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }, 30000);
+        }, p.name === 'shelled' ? 20000 : 30000);
         if (!r.ok) {
           const t = await r.text();
           const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);
@@ -85,6 +94,8 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
         throw new Error(`${p.name} ${p.model} returned no JSON`);
       } catch (e) {
         lastErr = e;
+        // A new provider that times out or answers in the wrong shape is not asked again this request.
+        if (p.name === 'shelled') skip.add(p.name);
         if (!e.code) e.code = e.name === 'AbortError' ? 'timeout' : 'network';
         console.error('llm attempt failed:', e?.message);
       }

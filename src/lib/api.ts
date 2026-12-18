@@ -73,9 +73,13 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
   return { audio, mimeType };
 }
 
-export async function transcribe(uri: string, language: Target = 'en'): Promise<{ text: string; segments: Segment[]; duration: number | null }> {
+/** What Whisper heard. `detected` is the language actually spoken (a Target, 'other', or null when unknown). */
+export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null };
+
+/** force: transcribe in `language` even when another language is heard. */
+export async function transcribe(uri: string, language: Target = 'en', force = false): Promise<Transcript> {
   const payload = await readAudio(uri);
-  return post('/api/transcribe', { ...payload, language }, 60000);
+  return post('/api/transcribe', { ...payload, language, force }, 60000);
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string) {
@@ -84,7 +88,7 @@ export async function analyzeRemote(transcript: string, context: ContextKey, seg
 }
 
 /** Sends a feedback message to the Lango team. */
-export async function sendFeedback(body: { kind: string; message: string; email: string; name: string; platform: string; version: string; sessions: number; lang?: string }) {
+export async function sendFeedback(body: { kind: string; rating?: number; message: string; email: string; name: string; platform: string; version: string; sessions: number; lang?: string }) {
   return post<{ ok: boolean }>('/api/feedback', body, 20000);
 }
 
@@ -93,17 +97,42 @@ export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', fe
   return post<{ ok: boolean }>('/api/report', { reason, feedback, platform: Platform.OS }, 15000);
 }
 
-/** Spoken version of a sentence (WAV, base64) in the same voice the iMessage coach uses. */
-/** Asks the server whether Arabic can be read aloud right now. */
-export async function arabicVoiceCheck(): Promise<boolean> {
+/** Asks the server whether it can read this language aloud right now. */
+export async function voiceCheck(language: Target): Promise<boolean> {
   try {
-    const r = await post<{ ok?: boolean }>('/api/speak', { check: 'ar' }, 20000);
+    const r = await post<{ ok?: boolean }>('/api/speak', { check: language }, 20000);
     return !!r?.ok;
   } catch {
     return false;
   }
 }
 
-export async function speakRemote(text: string): Promise<{ audio: string; mimeType: string }> {
-  return post('/api/speak', { text }, 30000);
+/** Spoken version of a sentence (base64 audio), read by the Shelled AI voice. */
+export async function speakRemote(text: string, language: Target = 'en', coach?: string): Promise<{ audio: string; mimeType: string }> {
+  return post('/api/speak', { text, language, coach }, 30000);
+}
+
+/* Live coach (the Talk tab). */
+export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+export type ChatLine = { role: 'me' | 'coach'; text: string };
+type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string };
+export type LevelResult =
+  | { done: false; question: string }
+  | { done: true; level: Level; summary: string; strengths: string[]; focus: string[]; opener: string };
+export type CoachTurn = {
+  reply: string;
+  correction: { said: string; better: string; why: string } | null;
+  pronunciation: { word: string; tip: string } | null;
+  phrase: { better: string; why: string } | null;
+};
+export type Wrap = { summary: string; wins: string[]; next: string[]; practice: string[] };
+
+export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
+  return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 45000);
+}
+export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
+  return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 45000);
+}
+export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
+  return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 45000);
 }

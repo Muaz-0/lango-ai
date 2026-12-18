@@ -1,0 +1,611 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
+import { TargetPicker } from '@/components/TargetPicker';
+import { ListenButton, useVoiceSetting } from '@/components/Voice';
+import {
+  FriendlyError, agentChat, agentLevel, agentWrap, hasApi, transcribe,
+  type ChatLine, type CoachTurn, type Level, type Wrap,
+} from '@/lib/api';
+import { countWords } from '@/lib/analysis';
+import { ensureAiConsent } from '@/lib/consent';
+import { useStore } from '@/lib/store';
+import { usePracticeLanguage } from '@/lib/usePractice';
+import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
+import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { useT } from '@/lib/useT';
+import { dirIcon } from '@/lib/i18n';
+import type { Target } from '@/lib/target';
+
+/** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
+const COACHES = [
+  { key: 'maya', name: 'Maya', about: 'Calm and clear', colors: ['#F4477A', '#EC2D5E'] },
+  { key: 'leo', name: 'Leo', about: 'Easygoing and funny', colors: ['#3D8BFD', '#1E5FD8'] },
+  { key: 'sara', name: 'Sara', about: 'Patient and kind', colors: ['#B36BF0', '#8A3FD1'] },
+  { key: 'omar', name: 'Omar', about: 'Direct and focused', colors: ['#2EC07A', '#159A5B'] },
+] as const;
+type CoachKey = (typeof COACHES)[number]['key'];
+
+const FIRST_QUESTION: Record<Target, (coach: string) => string> = {
+  en: (c) => `Hi, I'm ${c}! Let's see how you speak. Tell me a little about yourself: where are you from, and what do you do?`,
+  ar: (c) => `أهلاً، أنا ${c}! لنتعرّف على مستواك. حدّثني قليلاً عن نفسك: من أين أنت، وماذا تعمل؟`,
+  fr: (c) => `Salut, moi c'est ${c} ! Voyons comment tu parles. Parle-moi un peu de toi : tu viens d'où, et qu'est-ce que tu fais ?`,
+  es: (c) => `¡Hola, soy ${c}! Vamos a ver cómo hablas. Cuéntame un poco sobre ti: ¿de dónde eres y a qué te dedicas?`,
+  de: (c) => `Hallo, ich bin ${c}! Mal sehen, wie du sprichst. Erzähl mir ein bisschen von dir: Woher kommst du und was machst du?`,
+};
+
+const QUESTIONS = 3;
+const MAX_SEC = 90;
+const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
+
+type Msg =
+  | { id: string; role: 'coach'; text: string }
+  | { id: string; role: 'me'; text: string; turn?: CoachTurn };
+type Mode = 'intro' | 'level' | 'result' | 'chat' | 'wrap';
+type Busy = null | 'listening' | 'hearing' | 'thinking';
+
+let seq = 0;
+const newId = () => `m${Date.now().toString(36)}${seq++}`;
+
+export default function TalkScreen() {
+  const { t, lang } = useT();
+  const { profile, saveProfile } = useStore();
+  const { target, variety, setPractice } = usePracticeLanguage();
+  const voice = useVoiceSetting();
+  const voiceReady = useVoiceReady(target);
+
+  const coachKey: CoachKey = (COACHES.some((c) => c.key === profile?.coach) ? profile?.coach : 'maya') as CoachKey;
+  const coach = COACHES.find((c) => c.key === coachKey)!;
+  const savedLevel = profile?.levels?.[target];
+
+  const [mode, setMode] = useState<Mode>('intro');
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [turns, setTurns] = useState<{ q: string; a: string }[]>([]);
+  const [question, setQuestion] = useState('');
+  const [level, setLevel] = useState<Level>('B1');
+  const [result, setResult] = useState<{ level: Level; summary: string; strengths: string[]; focus: string[]; opener: string } | null>(null);
+  const [wrap, setWrap] = useState<Wrap | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState('');
+  const scroller = useRef<ScrollViewInstance>(null);
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
+
+  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '' };
+
+  function say(text: string) {
+    if (voice.on && voiceReady) speak(`talk-${newId()}`, text, target, coach.key);
+  }
+
+  function addCoach(text: string) {
+    setMessages((m) => [...m, { id: newId(), role: 'coach', text }]);
+    say(text);
+  }
+
+  function pickCoach(key: CoachKey) {
+    tap();
+    if (profile) saveProfile({ ...profile, coach: key });
+  }
+
+  async function begin(check: boolean) {
+    if (!(await ensureAiConsent(profile, saveProfile))) return;
+    tap();
+    setError('');
+    setWrap(null);
+    setResult(null);
+    if (check || !savedLevel) {
+      const q = FIRST_QUESTION[target](coach.name);
+      setTurns([]);
+      setQuestion(q);
+      setMessages([{ id: newId(), role: 'coach', text: q }]);
+      setMode('level');
+      say(q);
+    } else {
+      setLevel(savedLevel);
+      setMessages([{ id: newId(), role: 'coach', text: OPENERS[target] }]);
+      setMode('chat');
+      say(OPENERS[target]);
+    }
+  }
+
+  /** Something the learner said (by voice or typed). */
+  async function heard(text: string) {
+    const said = text.trim();
+    if (!said) return;
+    setError('');
+    const mine: Msg = { id: newId(), role: 'me', text: said };
+    setMessages((m) => [...m, mine]);
+    setBusy('thinking');
+    try {
+      if (mode === 'level') {
+        const next = [...turns, { q: question, a: said }];
+        setTurns(next);
+        const r = await agentLevel(base, next);
+        if (!live.current) return;
+        if (r.done) {
+          setResult(r);
+          setLevel(r.level);
+          if (profile) saveProfile({ ...profile, levels: { ...(profile.levels || {}), [target]: r.level } });
+          setMode('result');
+          tap('success');
+        } else {
+          setQuestion(r.question);
+          addCoach(r.question);
+        }
+      } else {
+        const history: ChatLine[] = [...messages, mine].map((m) => ({ role: m.role, text: m.text }));
+        const turn = await agentChat(base, level, history);
+        if (!live.current) return;
+        setMessages((m) => m.map((x) => (x.id === mine.id ? { ...mine, turn } : x)));
+        addCoach(turn.reply);
+      }
+    } catch (e) {
+      setError(e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.'));
+      // Let them say it again: take the unanswered line back out.
+      setMessages((m) => m.filter((x) => x.id !== mine.id));
+      if (mode === 'level') setTurns((tt) => tt.slice(0, QUESTIONS));
+    } finally {
+      if (live.current) setBusy(null);
+    }
+  }
+
+  function startChat() {
+    if (!result) return;
+    tap();
+    setMessages([{ id: newId(), role: 'coach', text: result.opener }]);
+    setMode('chat');
+    say(result.opener);
+  }
+
+  async function finish() {
+    const said = messages.filter((m) => m.role === 'me').length;
+    stopSpeaking();
+    if (!said) return setMode('intro');
+    setBusy('thinking');
+    setError('');
+    try {
+      const w = await agentWrap(base, level, messages.map((m) => ({ role: m.role, text: m.text })));
+      if (!live.current) return;
+      setWrap(w);
+      setMode('wrap');
+      tap('success');
+    } catch (e) {
+      setError(e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.'));
+    } finally {
+      if (live.current) setBusy(null);
+    }
+  }
+
+  function sendTyped() {
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft('');
+    heard(text);
+  }
+
+  const inTalk = mode === 'level' || mode === 'chat';
+
+  /* ---------------- Start screen ---------------- */
+  if (mode === 'intro') {
+    return (
+      <Screen>
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T w="bold" size={26}>{t('Live coach')}</T>
+            <View style={styles.beta}><T w="semibold" size={11} color={colors.brand}>{t('FREE BETA')}</T></View>
+          </View>
+          <T size={14} color={colors.inkSoft} style={{ marginTop: 4 }}>
+            {t('Have a real conversation out loud. Your coach checks your level, talks with you, and fixes grammar and pronunciation as you go.')}
+          </T>
+
+          <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Pick your coach')}</T>
+          <View style={styles.coaches}>
+            {COACHES.map((c) => {
+              const on = c.key === coachKey;
+              return (
+                <Pressable
+                  key={c.key}
+                  onPress={() => pickCoach(c.key)}
+                  style={[styles.coachCard, on && { borderColor: c.colors[1], backgroundColor: colors.card }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${c.name}, ${t(c.about)}`}
+                >
+                  <Avatar coach={c} size={52} />
+                  <T w="semibold" size={15} style={{ marginTop: 8 }}>{c.name}</T>
+                  <T size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{t(c.about)}</T>
+                  {on ? <View style={[styles.tick, { backgroundColor: c.colors[1] }]}><Ionicons name="checkmark" size={13} color={colors.white} /></View> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Language to practice')}</T>
+          <TargetPicker target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
+
+          {!hasApi ? (
+            <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
+          ) : savedLevel ? (
+            <>
+              <Card style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <LevelBadge level={savedLevel} />
+                <T size={14} style={{ flex: 1 }}>{t('Your last level check: {level}. Your coach will talk at this level.', { level: savedLevel })}</T>
+              </Card>
+              <Button label={t('Start talking')} icon="chatbubbles" onPress={() => begin(false)} style={{ marginTop: 16 }} />
+              <Button label={t('Check my level again')} icon="podium" variant="secondary" onPress={() => begin(true)} style={{ marginTop: 10 }} />
+            </>
+          ) : (
+            <>
+              <Button label={t('Check my level and start')} icon="podium" onPress={() => begin(true)} style={{ marginTop: 22 }} />
+              <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 8 }}>{t('Three short questions, about one minute.')}</T>
+            </>
+          )}
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  /* ---------------- Conversation ---------------- */
+  return (
+    <Screen>
+      <View style={styles.topBar}>
+        <Pressable onPress={() => { stopSpeaking(); setMode('intro'); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.iconBtn}>
+          <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
+        </Pressable>
+        <Avatar coach={coach} size={36} />
+        <View style={{ flex: 1 }}>
+          <T w="semibold" size={15}>{coach.name}</T>
+          <T size={12} color={colors.inkSoft}>
+            {mode === 'level' ? t('Level check: question {n} of {total}', { n: Math.min(turns.length + 1, QUESTIONS), total: QUESTIONS })
+              : mode === 'chat' ? t('Talking at level {level}', { level })
+              : mode === 'result' ? t('Level check done') : t('Conversation summary')}
+          </T>
+        </View>
+        {mode === 'chat' && messages.some((m) => m.role === 'me') ? (
+          <Pressable onPress={finish} disabled={!!busy} style={styles.endBtn} accessibilityRole="button">
+            <T w="semibold" size={13} color={colors.brand}>{t('Finish')}</T>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          ref={scroller}
+          contentContainerStyle={styles.chat}
+          onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
+          keyboardShouldPersistTaps="handled"
+        >
+          {messages.map((m) => (m.role === 'coach'
+            ? <CoachBubble key={m.id} id={m.id} text={m.text} target={target} coach={coach} />
+            : <MyBubble key={m.id} msg={m} target={target} />))}
+
+          {busy === 'thinking' ? (
+            <View style={[styles.bubble, styles.coachBubble, { flexDirection: 'row', gap: 8, alignItems: 'center' }]}>
+              <ActivityIndicator size="small" color={colors.inkSoft} />
+              <T size={14} color={colors.inkSoft}>{t('{name} is thinking...', { name: coach.name })}</T>
+            </View>
+          ) : null}
+
+          {mode === 'result' && result ? (
+            <Card style={{ marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <LevelBadge level={result.level} big />
+                <View style={{ flex: 1 }}>
+                  <T w="bold" size={17}>{t('Your level: {level}', { level: result.level })}</T>
+                  <T size={12} color={colors.inkSoft}>{t(LEVEL_NAMES[result.level])}</T>
+                </View>
+              </View>
+              {result.summary ? <T size={14} style={{ marginTop: 12 }} content>{result.summary}</T> : null}
+              <Points title={t('What you do well')} items={result.strengths} color={colors.good} icon="checkmark-circle" />
+              <Points title={t('What to work on')} items={result.focus} color={colors.filler} icon="arrow-up-circle" />
+              <Button label={t('Start the conversation')} icon="chatbubbles" onPress={startChat} style={{ marginTop: 16 }} />
+            </Card>
+          ) : null}
+
+          {mode === 'wrap' && wrap ? (
+            <Card style={{ marginTop: 8 }}>
+              <T w="bold" size={17}>{t('Nice talking with you!')}</T>
+              {wrap.summary ? <T size={14} style={{ marginTop: 8 }} content>{wrap.summary}</T> : null}
+              <Points title={t('What went well')} items={wrap.wins} color={colors.good} icon="checkmark-circle" />
+              <Points title={t('Practice next')} items={wrap.next} color={colors.filler} icon="arrow-up-circle" />
+              {wrap.practice.length ? (
+                <>
+                  <T w="semibold" size={13} color={colors.inkSoft} style={{ marginTop: 14 }}>{t('Useful phrases')}</T>
+                  {wrap.practice.map((p, i) => (
+                    <View key={i} style={styles.phraseRow}>
+                      <T size={14} style={{ flex: 1 }} content>{p}</T>
+                      {voiceReady ? <ListenButton id={`wrap-${i}-${p}`} text={p} target={target} compact /> : null}
+                    </View>
+                  ))}
+                </>
+              ) : null}
+              <Button label={t('New conversation')} icon="refresh" onPress={() => { setMode('intro'); setMessages([]); }} style={{ marginTop: 16 }} />
+            </Card>
+          ) : null}
+
+          {error ? (
+            <View style={styles.error}>
+              <Ionicons name="information-circle" size={18} color={colors.grammar} />
+              <T size={13} style={{ flex: 1 }}>{error}</T>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        {inTalk ? (
+          typing ? (
+            <View style={styles.typeBar}>
+              <Pressable onPress={() => setTyping(false)} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('Speak instead')}>
+                <Ionicons name="mic" size={22} color={colors.brand} />
+              </Pressable>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={t('Type your answer')}
+                placeholderTextColor={colors.inkFaint}
+                onSubmitEditing={sendTyped}
+                returnKeyType="send"
+                style={[styles.typeInput, inputText(draft, '', true)]}
+              />
+              <Pressable onPress={sendTyped} disabled={!draft.trim() || !!busy} style={[styles.sendBtn, (!draft.trim() || !!busy) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                <Ionicons name="send" size={18} color={colors.white} />
+              </Pressable>
+            </View>
+          ) : (
+            <MicBar
+              target={target}
+              disabled={busy === 'thinking' || busy === 'hearing'}
+              onBusy={setBusy}
+              onText={heard}
+              onError={setError}
+              onType={() => setTyping(true)}
+            />
+          )
+        ) : null}
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const OPENERS: Record<Target, string> = {
+  en: "Hi again! What's new with you? Tell me about your day.",
+  ar: 'أهلاً من جديد! ما الجديد عندك؟ حدّثني عن يومك.',
+  fr: "Re-bonjour ! Quoi de neuf ? Raconte-moi ta journée.",
+  es: '¡Hola de nuevo! ¿Qué hay de nuevo? Cuéntame cómo va tu día.',
+  de: 'Hallo nochmal! Was gibt es Neues? Erzähl mir von deinem Tag.',
+};
+
+const LEVEL_NAMES: Record<Level, string> = {
+  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Near native',
+};
+
+/* ---------------- Pieces ---------------- */
+
+function Avatar({ coach, size }: { coach: (typeof COACHES)[number]; size: number }) {
+  return (
+    <LinearGradient colors={coach.colors as unknown as [string, string]} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
+      <T w="bold" size={size * 0.42} color={colors.white}>{coach.name[0]}</T>
+    </LinearGradient>
+  );
+}
+
+function LevelBadge({ level, big }: { level: Level; big?: boolean }) {
+  const s = big ? 56 : 44;
+  return (
+    <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <T w="bold" size={big ? 20 : 16} color={colors.brand}>{level}</T>
+    </View>
+  );
+}
+
+function Points({ title, items, color, icon }: { title: string; items: string[]; color: string; icon: keyof typeof Ionicons.glyphMap }) {
+  if (!items.length) return null;
+  return (
+    <View style={{ marginTop: 14 }}>
+      <T w="semibold" size={13} color={colors.inkSoft}>{title}</T>
+      {items.map((x, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 8, marginTop: 6, alignItems: 'flex-start' }}>
+          <Ionicons name={icon} size={17} color={color} style={{ marginTop: 2 }} />
+          <T size={14} style={{ flex: 1 }} content>{x}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function CoachBubble({ id, text, target, coach }: { id: string; text: string; target: Target; coach: (typeof COACHES)[number] }) {
+  const { t } = useT();
+  const { playingKey } = useSpeaker();
+  const ready = useVoiceReady(target);
+  const key = `again-${id}`;
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 10, maxWidth: '88%' }}>
+      <Avatar coach={coach} size={28} />
+      <View style={[styles.bubble, styles.coachBubble, { flexShrink: 1 }]}>
+        <T size={15} content>{text}</T>
+        {ready ? (
+          <Pressable onPress={() => { tap(); speak(key, text, target, coach.key); }} hitSlop={8} style={{ marginTop: 6, alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel={t(playingKey === key ? 'Stop' : 'Listen')}>
+            <Ionicons name={playingKey === key ? 'stop-circle' : 'volume-medium'} size={20} color={colors.inkSoft} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function MyBubble({ msg, target }: { msg: Extract<Msg, { role: 'me' }>; target: Target }) {
+  const { t } = useT();
+  const ready = useVoiceReady(target);
+  const turn = msg.turn;
+  return (
+    <View style={{ alignSelf: 'flex-end', maxWidth: '88%', marginTop: 10 }}>
+      <View style={[styles.bubble, styles.myBubble]}>
+        <T size={15} color={colors.white} content>{msg.text}</T>
+      </View>
+      {turn?.correction ? (
+        <Fix color={colors.grammar} bg={colors.grammarSoft} icon="create" title={t('Better')} text={turn.correction.better} why={turn.correction.why} said={turn.correction.said} listen={ready ? `fix-${msg.id}` : ''} target={target} />
+      ) : null}
+      {turn?.phrase ? (
+        <Fix color={colors.vocab} bg={colors.vocabSoft} icon="sparkles" title={t('More natural')} text={turn.phrase.better} why={turn.phrase.why} listen={ready ? `phrase-${msg.id}` : ''} target={target} />
+      ) : null}
+      {turn?.pronunciation ? (
+        <Fix color={colors.pron} bg={colors.pronSoft} icon="mic-circle" title={t('Say it clearly')} text={turn.pronunciation.word} why={turn.pronunciation.tip} listen={ready ? `pron-${msg.id}` : ''} target={target} />
+      ) : null}
+    </View>
+  );
+}
+
+function Fix({ color, bg, icon, title, text, why, said, listen, target }: { color: string; bg: string; icon: keyof typeof Ionicons.glyphMap; title: string; text: string; why?: string; said?: string; listen: string; target: Target }) {
+  return (
+    <View style={[styles.fix, { backgroundColor: bg, borderColor: color }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name={icon} size={15} color={color} />
+        <T w="semibold" size={12} color={color}>{title}</T>
+      </View>
+      {said ? <T size={13} color={colors.inkSoft} style={{ marginTop: 4, textDecorationLine: 'line-through' }} content>{said}</T> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+        <T w="semibold" size={14} style={{ flex: 1 }} content>{text}</T>
+        {listen ? <ListenButton id={listen} text={text} target={target} compact /> : null}
+      </View>
+      {why ? <T size={12} color={colors.inkSoft} style={{ marginTop: 2 }} content>{why}</T> : null}
+    </View>
+  );
+}
+
+/** Big mic button: tap to talk, tap again to send. */
+function MicBar({ target, disabled, onBusy, onText, onError, onType }: {
+  target: Target; disabled: boolean; onBusy: (b: Busy) => void; onText: (s: string) => void; onError: (s: string) => void; onType: () => void;
+}) {
+  const { t } = useT();
+  const recorder = useAudioRecorder(PRESET as any);
+  const rs = useAudioRecorderState(recorder, 120);
+  const [recording, setRecording] = useState(false);
+  const [hearing, setHearing] = useState(false);
+  const busy = useRef(false);
+  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
+  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+
+  useEffect(() => {
+    if (recording && seconds >= MAX_SEC) stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds, recording]);
+
+  async function start() {
+    if (busy.current || disabled) return;
+    busy.current = true;
+    onError('');
+    stopSpeaking();
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        onError(t('Lango needs the microphone to hear you. You can also type instead.'));
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+      onBusy('listening');
+      tap('medium');
+    } catch {
+      onError(t('Could not start the microphone. You can type instead.'));
+      onBusy(null);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function stop(cancel = false) {
+    if (busy.current) return;
+    busy.current = true;
+    const duration = (rs.durationMillis || 0) / 1000;
+    try {
+      await recorder.stop();
+      setRecording(false);
+      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      const uri = recorder.uri;
+      if (cancel || !uri) return onBusy(null);
+      if (duration < 1) {
+        onBusy(null);
+        return onError(t('That was very short. Hold on a moment longer next time.'));
+      }
+      setHearing(true);
+      onBusy('hearing');
+      const res = await transcribe(uri, target, true);
+      if (countWords(res.text) < 1) {
+        onBusy(null);
+        return onError(t('We could not hear enough speech. Try again a little closer to the mic.'));
+      }
+      onText(res.text);
+    } catch (e) {
+      onBusy(null);
+      onError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+    } finally {
+      setHearing(false);
+      busy.current = false;
+    }
+  }
+
+  return (
+    <View style={styles.micBar}>
+      <Pressable onPress={onType} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('Type instead')} disabled={recording}>
+        <Ionicons name="keypad" size={22} color={recording ? colors.line : colors.inkSoft} />
+      </Pressable>
+      <View style={{ alignItems: 'center', flex: 1 }}>
+        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <View style={[styles.micHalo, { transform: [{ scale: recording ? 1 + level * 0.35 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Pressable
+            onPress={() => (recording ? stop() : start())}
+            disabled={(disabled || hearing) && !recording}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: (disabled || hearing) && !recording ? 0.45 : 1 })}
+            accessibilityRole="button"
+            accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
+          >
+            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              {hearing ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={30} color={colors.white} />}
+            </LinearGradient>
+          </Pressable>
+        </View>
+        <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>
+          {recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
+        </T>
+      </View>
+      <View style={styles.iconBtn}>
+        {recording ? (
+          <Pressable onPress={() => stop(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Cancel')}>
+            <Ionicons name="close" size={22} color={colors.inkSoft} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { padding: 20, paddingBottom: 40 },
+  label: { marginTop: 22, marginBottom: 10 },
+  beta: { backgroundColor: colors.brandSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  coaches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  coachCard: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', alignItems: 'center', padding: 14, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.cardMuted },
+  tick: { position: 'absolute', top: 8, end: 8, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.card },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  endBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.brandSoft },
+  chat: { padding: 16, paddingBottom: 24 },
+  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  coachBubble: { backgroundColor: colors.card, borderBottomLeftRadius: 6, alignSelf: 'flex-start', ...shadow },
+  myBubble: { backgroundColor: colors.brand, borderBottomRightRadius: 6, alignSelf: 'flex-end' },
+  fix: { marginTop: 6, borderRadius: radius.md, borderWidth: 1, borderStartWidth: 3, padding: 10 },
+  phraseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.bg },
+  error: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 12, backgroundColor: colors.grammarSoft, borderRadius: radius.md, padding: 12 },
+  micBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
+  micHalo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft },
+  mic: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  typeBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
+  typeInput: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+});

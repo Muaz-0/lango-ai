@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
-import { arabicVoiceCheck, speakRemote } from './api';
+import { hasApi, speakRemote, voiceCheck } from './api';
 import type { Target } from './target';
 
 const cache = new Map<string, string>();
@@ -19,27 +19,28 @@ function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
-async function audioUri(text: string) {
-  const hit = cache.get(text);
+async function audioUri(text: string, target: Target, coach?: string) {
+  const id = `${target}:${coach || ''}:${text}`;
+  const hit = cache.get(id);
   if (hit) return hit;
-  const { audio, mimeType } = await speakRemote(text);
+  const { audio, mimeType } = await speakRemote(text, target, coach);
   let uri: string;
   if (Platform.OS === 'web') {
     const bytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0));
     uri = URL.createObjectURL(new Blob([bytes], { type: mimeType || 'audio/wav' }));
   } else {
-    const file = new File(Paths.cache, `lango-voice-${hash(text)}.wav`);
+    const file = new File(Paths.cache, `lango-voice-${hash(id)}.${/mpeg|mp3/.test(mimeType) ? 'mp3' : 'wav'}`);
     if (!file.exists) file.create();
     await file.write(audio, { encoding: 'base64' });
     uri = file.uri;
   }
-  cache.set(text, uri);
+  cache.set(id, uri);
   return uri;
 }
 
 /* ------------------------------------------------------------------ */
-/* French, Spanish and German are read by the phone's own speech engine (or   */
-/* the browser's): the AI voice service has no voice for them.         */
+/* If the Shelled voice is out of reach, French, Spanish and German   */
+/* fall back to the phone's own speech engine (or the browser's).     */
 /* ------------------------------------------------------------------ */
 
 type SpeechModule = typeof import('expo-speech');
@@ -117,19 +118,19 @@ export function stopSpeaking() {
   notify();
 }
 
-/** Plays the sentence aloud. Tapping the same one again stops it. */
-export async function speak(key: string, text: string, target: Target = 'en') {
+/** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. */
+export async function speak(key: string, text: string, target: Target = 'en', coach?: string) {
   if (playingKey === key || loadingKey === key) {
     loadingKey = null;
     stopSpeaking();
     return;
   }
   stopSpeaking();
-  if (DEVICE_LANG[target]) return speakOnDevice(key, text, target);
+  if (!hasApi && DEVICE_LANG[target]) return speakOnDevice(key, text, target);
   loadingKey = key;
   notify();
   try {
-    const uri = await audioUri(text);
+    const uri = await audioUri(text, target, coach);
     if (loadingKey !== key) return;
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     const p = createAudioPlayer({ uri });
@@ -140,7 +141,13 @@ export async function speak(key: string, text: string, target: Target = 'en') {
     });
     p.play();
   } catch {
+    const stillWanted = loadingKey === key;
     stopSpeaking();
+    // The server voice failed: the device can still read French, Spanish and German.
+    if (stillWanted && DEVICE_LANG[target]) {
+      loadingKey = null;
+      return speakOnDevice(key, text, target);
+    }
   } finally {
     if (loadingKey === key) loadingKey = null;
     notify();
@@ -159,18 +166,22 @@ export function useSpeaker() {
 }
 
 /*
- * Can this language be read aloud here? English always can. Arabic needs the server's
- * Arabic voice, French needs a French voice on the device. Buttons only show when it works.
+ * Can this language be read aloud here? English always can. Other languages need the
+ * server's Shelled voice, or for French, Spanish and German a voice on the device.
+ * Buttons only show when it works.
  */
-let arVoice: Promise<boolean> | null = null;
-let arVoiceAt = 0;
-function arabicVoice() {
-  // A "no" is asked again after a few minutes, so the voice appears once it is switched on.
-  if (!arVoice || Date.now() - arVoiceAt > 5 * 60 * 1000) {
-    arVoiceAt = Date.now();
-    arVoice = arabicVoiceCheck().then((v) => { if (v) arVoiceAt = Infinity; return v; });
-  }
-  return arVoice;
+const serverVoices = new Map<Target, { at: number; ok: Promise<boolean> }>();
+function serverVoice(target: Target) {
+  if (!hasApi) return Promise.resolve(false);
+  const hit = serverVoices.get(target);
+  // A "no" is asked again after a few minutes, so the voice appears once it is back.
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.ok;
+  const ok = voiceCheck(target).then((v) => {
+    if (v) serverVoices.set(target, { at: Infinity, ok: Promise.resolve(true) });
+    return v;
+  });
+  serverVoices.set(target, { at: Date.now(), ok });
+  return ok;
 }
 
 export function useVoiceReady(target: Target) {
@@ -179,7 +190,8 @@ export function useVoiceReady(target: Target) {
   useEffect(() => {
     if (target === 'en') return;
     let live = true;
-    const check = target === 'ar' ? arabicVoice() : deviceVoice(target).then((v) => v !== null);
+    const device = target === 'ar' ? Promise.resolve(false) : deviceVoice(target).then((v) => v !== null);
+    const check = Promise.all([serverVoice(target), device]).then(([a, b]) => a || b);
     check.then((ok) => { if (live) setFound({ target, ok }); });
     return () => { live = false; };
   }, [target]);

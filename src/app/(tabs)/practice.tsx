@@ -6,12 +6,12 @@ import { useRouter } from 'expo-router';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
-import { FriendlyError, getHealth, hasApi, transcribe } from '@/lib/api';
+import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { varietyLabel } from '@/lib/target';
+import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
@@ -19,7 +19,7 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
 import { useT } from '@/lib/useT';
-import { dirIcon, ltr, tr } from '@/lib/i18n';
+import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
 
 const MAX_SEC = 180;
 const MIN_SEC = 3;
@@ -33,6 +33,8 @@ const PRESET = {
 };
 
 type Problem = { message: string; uri?: string; duration?: number; permission?: boolean };
+// Whisper heard a different language from the one being practiced.
+type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: string; duration: number };
 
 export default function Practice() {
   const router = useRouter();
@@ -41,6 +43,7 @@ export default function Practice() {
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [mismatch, setMismatch] = useState<Mismatch | null>(null);
   const [showSamples, setShowSamples] = useState(() => sessions.length === 0);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
@@ -54,6 +57,10 @@ export default function Practice() {
   const rs = useAudioRecorderState(recorder, 120);
   const seconds = Math.floor((rs.durationMillis || 0) / 1000);
   const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // Loudest moment of this take, to notice a mic that hears nothing (wrong input, muted laptop mic).
+  const peak = useRef(0);
+  if (recording && level > peak.current) peak.current = level;
+  const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
 
   useEffect(() => {
     if (!hasApi) return;
@@ -87,6 +94,8 @@ export default function Practice() {
     if (busy.current) return;
     busy.current = true;
     setProblem(null);
+    setMismatch(null);
+    peak.current = 0;
     try {
       if (!(await ensureAiConsent(profile, saveProfile))) return;
       stopSpeaking();
@@ -125,23 +134,45 @@ export default function Practice() {
     process(uri, duration);
   }
 
-  async function process(uri: string, duration: number) {
+  async function process(uri: string, duration: number, as: Target = target, force = false) {
     setProblem(null);
+    setMismatch(null);
     setStep('upload');
     const timer = setTimeout(() => setStep('transcribe'), 900);
     try {
-      const res = await transcribe(uri, target);
+      const res = await transcribe(uri, as, force);
       clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
         return setProblem({ message: 'We could not hear enough speech. Try again a little closer to the mic.' });
       }
-      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target, variety });
+      // Whisper told to expect one language quietly translates another, so ask before coaching.
+      if (!force && res.detected && res.detected !== as) {
+        setStep(null);
+        return setMismatch({ heard: res.detected, as, res, uri, duration });
+      }
+      await coach(res, duration, as);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
       setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
     }
+  }
+
+  async function coach(res: Transcript, duration: number, as: Target) {
+    setMismatch(null);
+    try {
+      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
+    } catch {
+      setStep(null);
+      setProblem({ message: 'Something went wrong. Please try again.' });
+    }
+  }
+
+  /** Practice the language that was actually spoken. Whisper already wrote it down in that language. */
+  function switchTo(heard: Target, m: Mismatch) {
+    setPractice(heard, variety);
+    coach(m.res, m.duration, heard);
   }
 
   return (
@@ -188,7 +219,7 @@ export default function Practice() {
             {recording ? fmtTime(seconds) : '0:00'}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {t(recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
+            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
             <Pressable onPress={() => stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">
@@ -196,6 +227,25 @@ export default function Practice() {
             </Pressable>
           ) : null}
         </View>
+
+        {mismatch ? (
+          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Ionicons name="language" size={22} color={colors.grammar} />
+              <T size={14} style={{ flex: 1 }}>
+                {isTarget(mismatch.heard)
+                  ? t('That sounded like {heard}, but you are practicing {language}.', { heard: langInText(targetName(mismatch.heard)), language: langInText(targetName(mismatch.as)) })
+                  : t('That did not sound like {language}. Check the language to practice above, then try again.', { language: langInText(targetName(mismatch.as)) })}
+              </T>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              {isTarget(mismatch.heard) ? (
+                <Chip label={t('Practice {language}', { language: langInText(targetName(mismatch.heard)) })} icon="swap-horizontal" active onPress={() => switchTo(mismatch.heard as Target, mismatch)} />
+              ) : null}
+              <Chip label={t('Keep {language}', { language: langInText(targetName(mismatch.as)) })} icon="checkmark" onPress={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)} />
+            </View>
+          </Card>
+        ) : null}
 
         {problem ? (
           <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>

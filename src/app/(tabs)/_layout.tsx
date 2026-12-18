@@ -32,6 +32,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="home" options={{ title: t('Dashboard'), tabBarIcon: icon('stats-chart') }} />
       <Tabs.Screen name="practice" options={{ title: t('Record'), tabBarIcon: icon('mic') }} />
       <Tabs.Screen name="sessions" options={{ title: t('Sessions'), tabBarIcon: icon('time') }} />
+      <Tabs.Screen name="talk" options={{ title: t('Talk'), tabBarIcon: icon('chatbubbles') }} />
       <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle') }} />
     </Tabs>
   );

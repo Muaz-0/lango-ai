@@ -6,11 +6,11 @@ export const PRIVACY_URL = 'https://lango-ai-alpha.vercel.app/privacy';
 
 const TITLE = 'Before Lango coaches you';
 const MESSAGE =
-  'To create your feedback, Lango sends your recording or text over a secure connection to Groq and Nebius, the AI services that power the coach. ' +
+  'To create your feedback, Lango sends your recording or text over a secure connection to Groq, Nebius and Shelled AI, the AI services that power the coach. ' +
   'Lango does not keep it on its servers, and your history stays on this device. You can read the full privacy policy in Profile.';
 
 // When the list of AI services changes, people who agreed before are asked again. Nebius was added on this date.
-const NOTICE_CHANGED = Date.UTC(2026, 11, 17);
+const NOTICE_CHANGED = Date.UTC(2026, 11, 18);
 
 /** Asks once for permission to send the person's voice or text to the AI services. Resolves true when allowed. */
 export async function ensureAiConsent(profile: Profile | null, saveProfile: (p: Profile) => Promise<void>): Promise<boolean> {

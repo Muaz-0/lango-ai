@@ -9,20 +9,20 @@ import type { Target } from '@/lib/target';
 
 /** Is the voice coach on? It is on unless the learner turned it off. */
 export function useVoiceSetting() {
-  const { profile, saveProfile } = useStore();
+  const { profile, patchProfile } = useStore();
   const on = profile?.voice !== false;
   const set = (v: boolean) => {
     if (!v) stopSpeaking();
-    if (profile) saveProfile({ ...profile, voice: v });
+    patchProfile({ voice: v });
   };
   return { on, set };
 }
 
 /** Slower reading for learners. Off unless turned on. */
 export function useSlowVoice() {
-  const { profile, saveProfile } = useStore();
+  const { profile, patchProfile } = useStore();
   const on = profile?.slowVoice === true;
-  const set = (v: boolean) => { if (profile) saveProfile({ ...profile, slowVoice: v }); };
+  const set = (v: boolean) => patchProfile({ slowVoice: v });
   return { on, set };
 }
 

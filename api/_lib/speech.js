@@ -59,6 +59,9 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
   const lang = PRIMERS[language] ? language : 'en';
   if (!env('GROQ_API_KEY')) throw new SpeechError('Transcription is not configured', 'no_key');
   const type = String(mimeType).split(';')[0].trim();
+  const started = Date.now();
+  // Vercel ends the request at 60 seconds, so later tries get only the time that is left.
+  const left = () => 55000 - (Date.now() - started);
   const call = (model, primed) => {
     const form = new FormData();
     form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
@@ -71,16 +74,21 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
       method: 'POST',
       headers: { Authorization: `Bearer ${env('GROQ_API_KEY')}` },
       body: form,
-    }, 50000);
+    }, Math.max(1000, Math.min(50000, left())));
   };
   let data;
   let last;
   for (const model of STT_MODELS) {
-    const r = await call(model, true);
+    if (left() < 5000) break;
+    const r = await call(model, true).catch((e) => {
+      last = new SpeechError('Transcription service is busy.', e?.name === 'AbortError' ? 'groq_timeout' : 'groq_network');
+      return null;
+    });
+    if (!r) continue;
     if (r.ok) {
       data = await r.json();
       // The primer leaked into the words: hear it again without one.
-      if (echoesPrimer(data.text, lang)) {
+      if (echoesPrimer(data.text, lang) && left() > 8000) {
         console.error('transcript echoed the primer, retrying without it');
         const again = await call(model, false).catch(() => null);
         if (again?.ok) data = await again.json();
@@ -90,7 +98,7 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
     console.error('transcribe failed', model, r.status, (await r.text()).slice(0, 300));
     last = new SpeechError('Transcription service is busy.', `groq_${r.status}`);
   }
-  if (!data) throw last;
+  if (!data) throw last || new SpeechError('Transcription service is busy.', 'groq_timeout');
   // Drop stretches that are almost surely silence or noise ("Thanks for watching" and the like).
   const raw = (data.segments || []).filter((s) => clean(s.text));
   const segments = raw

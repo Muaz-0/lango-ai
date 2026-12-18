@@ -13,6 +13,7 @@ import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
 import { RatingPrompt } from '@/components/RatingPrompt';
+import { Loading } from '@/components/Loading';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
@@ -22,7 +23,7 @@ const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, l
 export default function SessionScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const router = useRouter();
-  const { sessions, profile, saveProfile } = useStore();
+  const { sessions, profile, patchProfile, ready } = useStore();
   const { t } = useT();
   const s = sessions.find((x) => x.id === id);
   const [askRating, setAskRating] = useState(false);
@@ -32,7 +33,7 @@ export default function SessionScreen() {
     if (!fresh || !s || !profile || profile.ratingAsked) return;
     const timer = setTimeout(() => {
       setAskRating(true);
-      saveProfile({ ...profile, ratingAsked: Date.now() });
+      patchProfile({ ratingAsked: Date.now() });
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,6 +67,7 @@ export default function SessionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (!s && !ready) return <Loading />;
   if (!s) {
     return (
       <Screen>

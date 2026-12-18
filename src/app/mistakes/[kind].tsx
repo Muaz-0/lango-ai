@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Chip, Header, Screen, T, fmtTime } from '@/components/ui';
-import { dayKey, useStore } from '@/lib/store';
+import { dayKey, ownSessions, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
@@ -23,7 +23,8 @@ export default function Mistakes() {
   const kind: Kind = (raw && raw in META ? raw : 'grammar') as Kind;
   const meta = META[kind];
   const router = useRouter();
-  const { sessions } = useStore();
+  const { sessions: all } = useStore();
+  const sessions = useMemo(() => ownSessions(all), [all]);
   const { t } = useT();
   const [today] = useState(() => dayKey(Date.now()));
   const hasToday = sessions.some((s) => dayKey(s.createdAt) === today);

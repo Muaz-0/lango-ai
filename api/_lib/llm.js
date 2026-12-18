@@ -60,7 +60,9 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
   for (let round = 0; round < 3; round++) {
     let wait = Infinity;
     for (const p of list) {
-      if (Date.now() - started > 45000) break;
+      // The server stops every request at 60 seconds: never start a call that cannot finish before then.
+      const left = 52000 - (Date.now() - started);
+      if (left < 4000) break;
       if (skip.has(p.name)) continue;
       const reasoning = /gpt-oss|qwen3/i.test(p.model);
       const body = {
@@ -78,7 +80,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
           method: 'POST',
           headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }, p.name === 'shelled' ? 20000 : 30000);
+        }, Math.min(p.name === 'shelled' ? 20000 : 30000, left));
         if (!r.ok) {
           const t = await r.text();
           const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);

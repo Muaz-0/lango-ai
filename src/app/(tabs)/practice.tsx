@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -38,13 +38,13 @@ type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: str
 
 export default function Practice() {
   const router = useRouter();
-  const { profile, sessions, saveProfile } = useStore();
+  const { profile, sessions, patchProfile } = useStore();
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
-  const [showSamples, setShowSamples] = useState(() => sessions.length === 0);
+  const [showSamples, setShowSamples] = useState(() => !sessions.some((s) => s.source !== 'sample'));
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
   const { t, lang } = useT();
@@ -80,6 +80,12 @@ export default function Practice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Switching to another tab cancels the take, so the mic never keeps listening out of sight.
+  useFocusEffect(useCallback(() => () => {
+    if (recordingRef.current) stop(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
+
   useEffect(() => {
     if (recording && seconds >= MAX_SEC) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +103,7 @@ export default function Practice() {
     setMismatch(null);
     peak.current = 0;
     try {
-      if (!(await ensureAiConsent(profile, saveProfile))) return;
+      if (!(await ensureAiConsent(profile, patchProfile))) return;
       stopSpeaking();
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {

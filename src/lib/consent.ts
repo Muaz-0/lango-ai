@@ -13,10 +13,10 @@ const MESSAGE =
 const NOTICE_CHANGED = Date.UTC(2026, 11, 18);
 
 /** Asks once for permission to send the person's voice or text to the AI services. Resolves true when allowed. */
-export async function ensureAiConsent(profile: Profile | null, saveProfile: (p: Profile) => Promise<void>): Promise<boolean> {
+export async function ensureAiConsent(profile: Profile | null, patchProfile: (patch: Partial<Profile>) => void): Promise<boolean> {
   if (profile?.aiConsent && profile.aiConsent >= NOTICE_CHANGED) return true;
   const ok = await ask();
-  if (ok && profile) await saveProfile({ ...profile, aiConsent: Date.now() });
+  if (ok && profile) patchProfile({ aiConsent: Date.now() });
   return ok;
 }
 

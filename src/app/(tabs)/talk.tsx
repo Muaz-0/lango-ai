@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
 import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   FriendlyError, agentChat, agentHint, agentLevel, agentTranslate, agentWrap, hasApi, transcribe,
   type ChatLine, type CoachTurn, type Idea, type Level, type Wrap,
@@ -64,7 +64,7 @@ const newId = () => `m${Date.now().toString(36)}${seq++}`;
 
 export default function TalkScreen() {
   const { t, lang } = useT();
-  const { profile, saveProfile, addSession } = useStore();
+  const { profile, patchProfile, addSession } = useStore();
   const router = useRouter();
   const { target, variety, setPractice } = usePracticeLanguage();
   const voice = useVoiceSetting();
@@ -75,7 +75,7 @@ export default function TalkScreen() {
   const savedLevel = profile?.levels?.[target];
   // Translating into the language being practiced would show the same words twice.
   const translateTo: TranslateTo = profile?.translateTo && profile.translateTo !== target ? profile.translateTo : 'off';
-  const setTranslateTo = (to: TranslateTo) => { if (profile) saveProfile({ ...profile, translateTo: to }); };
+  const setTranslateTo = (to: TranslateTo) => patchProfile({ translateTo: to });
 
   const [mode, setMode] = useState<Mode>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -90,7 +90,7 @@ export default function TalkScreen() {
   // What the mic heard, waiting for the learner to check it (null when there is nothing to check).
   const [check, setCheck] = useState<string | null>(null);
   const review = profile?.reviewSpeech !== false;
-  const setReview = (on: boolean) => { if (profile) saveProfile({ ...profile, reviewSpeech: on }); };
+  const setReview = (on: boolean) => patchProfile({ reviewSpeech: on });
   const [draft, setDraft] = useState('');
   // A conversation left with Back, so it can be picked up again.
   const [paused, setPaused] = useState<{ mode: Mode; target: Target } | null>(null);
@@ -105,6 +105,8 @@ export default function TalkScreen() {
   const modeNow = useRef<Mode>('intro');
   useEffect(() => { modeNow.current = mode; }, [mode]);
   useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
+  // Leaving the tab stops the coach mid-sentence instead of talking over the next screen.
+  useFocusEffect(useCallback(() => () => stopSpeaking(), []));
 
   const base = { target, lang, variety, coach: coach.name, name: profile?.name || '' };
 
@@ -119,11 +121,11 @@ export default function TalkScreen() {
 
   function pickCoach(key: CoachKey) {
     tap();
-    if (profile) saveProfile({ ...profile, coach: key });
+    patchProfile({ coach: key });
   }
 
   async function begin(check: boolean) {
-    if (!(await ensureAiConsent(profile, saveProfile))) return;
+    if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
     setError('');
     setWrap(null);
@@ -172,7 +174,7 @@ export default function TalkScreen() {
         if (r.done) {
           setResult(r);
           setLevel(r.level);
-          if (profile) saveProfile({ ...profile, levels: { ...(profile.levels || {}), [target]: r.level } });
+          patchProfile((p) => ({ levels: { ...(p.levels || {}), [target]: r.level } }));
           // They went back while the coach was thinking: keep the result for when they return.
           if (modeNow.current === 'intro') setPaused({ mode: 'result', target });
           else setMode('result');
@@ -845,6 +847,11 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Switching to another tab ends the take too, so the mic never keeps listening out of sight.
+  useFocusEffect(useCallback(() => () => {
+    if (recordingNow.current) stop(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
 
   async function start() {
     if (busy.current || disabled) return;

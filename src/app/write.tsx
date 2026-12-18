@@ -18,7 +18,7 @@ import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 export default function Write() {
   const params = useLocalSearchParams<{ context?: string }>();
-  const { profile, saveProfile } = useStore();
+  const { profile, patchProfile } = useStore();
   const initial = (CONTEXTS.some((c) => c.key === params.context) ? params.context : profile?.goal || 'casual') as ContextKey;
   const [context, setContext] = useState<ContextKey>(initial);
   const [text, setText] = useState('');
@@ -61,7 +61,7 @@ export default function Write() {
             icon="sparkles"
             disabled={words < 5}
             onPress={async () => {
-              if (await ensureAiConsent(profile, saveProfile)) run({ transcript: text, context, source: 'text', target, variety });
+              if (await ensureAiConsent(profile, patchProfile)) run({ transcript: text, context, source: 'text', target, variety });
             }}
             style={{ marginTop: 16 }}
           />

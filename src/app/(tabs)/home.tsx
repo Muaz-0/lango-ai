@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, IconBadge, Screen, SectionTitle, T, fmtDate, tap } from '@/components/ui';
-import { useStats, useStore } from '@/lib/store';
+import { ownSessions, useStats, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { dayLetter, dirIcon, startSpace } from '@/lib/i18n';
@@ -16,7 +16,8 @@ function greeting() {
 
 export default function Home() {
   const router = useRouter();
-  const { profile, sessions } = useStore();
+  const { profile, sessions: all } = useStore();
+  const sessions = ownSessions(all);
   const st = useStats();
   const { t } = useT();
   const maxWeek = Math.max(1, ...st.week.map((d) => d.words));

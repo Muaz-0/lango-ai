@@ -22,7 +22,7 @@ import { PRIVACY_URL } from '@/lib/consent';
 
 export default function Profile() {
   const router = useRouter();
-  const { profile, saveProfile, resetAll } = useStore();
+  const { profile, patchProfile, resetAll } = useStore();
   const [tour, setTour] = useState(false);
   const st = useStats();
   const { t } = useT();
@@ -38,7 +38,7 @@ export default function Profile() {
 
   const saveName = () => {
     const n = name.trim().slice(0, 30);
-    if (n && n !== profile.name) saveProfile({ ...profile, name: n });
+    if (n && n !== profile.name) patchProfile({ name: n });
     else setName(profile.name);
   };
 
@@ -76,7 +76,7 @@ export default function Profile() {
         <SectionTitle>{t('Practice goal')}</SectionTitle>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {CONTEXTS.map((c) => (
-            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={profile.goal === c.key} onPress={() => saveProfile({ ...profile, goal: c.key })} />
+            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={profile.goal === c.key} onPress={() => patchProfile({ goal: c.key })} />
           ))}
         </View>
 

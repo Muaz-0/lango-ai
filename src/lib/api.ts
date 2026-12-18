@@ -79,7 +79,7 @@ export type Transcript = { text: string; segments: Segment[]; duration: number |
 /** force: transcribe in `language` even when another language is heard. */
 export async function transcribe(uri: string, language: Target = 'en', force = false): Promise<Transcript> {
   const payload = await readAudio(uri);
-  return post('/api/transcribe', { ...payload, language, force }, 60000);
+  return post('/api/transcribe', { ...payload, language, force }, 62000);
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string) {
@@ -134,13 +134,13 @@ export type Wrap = {
 export type Idea = { text: string; meaning: string };
 
 export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
-  return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 45000);
+  return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 58000);
 }
 export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
-  return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 45000);
+  return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000);
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
-  return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 45000);
+  return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000);
 }
 
 /** Two things the learner could say next, when they are stuck. */

@@ -8,7 +8,8 @@ import { Button, Card, Header, Screen, T, fmtTime, tap } from '@/components/ui';
 import { ListenButton } from '@/components/Voice';
 import { FriendlyError, transcribe } from '@/lib/api';
 import { ensureAiConsent } from '@/lib/consent';
-import { useStore } from '@/lib/store';
+import { ownSessions, useStore } from '@/lib/store';
+import { Loading } from '@/components/Loading';
 import { stopSpeaking, useVoiceReady } from '@/lib/voice';
 import { asTarget, targetName, type Target } from '@/lib/target';
 import { colors, radius, shadow } from '@/lib/theme';
@@ -45,14 +46,20 @@ function match(fix: string, heard: string) {
 const PASS = 0.8;
 
 export default function Drill() {
+  // Opened straight from a link: wait for the saved sessions before picking what to practice.
+  const { ready } = useStore();
+  return ready ? <DrillBody /> : <Loading />;
+}
+
+function DrillBody() {
   const { session } = useLocalSearchParams<{ session?: string }>();
   const router = useRouter();
-  const { sessions, profile, saveProfile } = useStore();
+  const { sessions, profile, patchProfile } = useStore();
   const { t } = useT();
 
   // The learner's own grammar fixes, newest first, each one once.
   const [items] = useState<Item[]>(() => {
-    const pool = session ? sessions.filter((s) => s.id === session) : sessions;
+    const pool = session ? sessions.filter((s) => s.id === session) : ownSessions(sessions);
     const seen = new Set<string>();
     const out: Item[] = [];
     for (const s of pool) {
@@ -141,7 +148,7 @@ export default function Drill() {
               target={item.target}
               onHeard={(heard) => { setError(''); setResult({ heard, score: match(item.fix, heard) }); tap(match(item.fix, heard) >= PASS ? 'success' : 'light'); }}
               onError={setError}
-              ensureConsent={() => ensureAiConsent(profile, saveProfile)}
+              ensureConsent={() => ensureAiConsent(profile, patchProfile)}
             />
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>

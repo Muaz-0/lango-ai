@@ -15,6 +15,8 @@ type Store = Omit<Data, 'lang'> & {
   lang: Lang;
   setLang: (l: Lang) => void;
   saveProfile: (p: Profile) => Promise<void>;
+  /** Changes some profile fields on top of the latest saved profile, so two changes close together never undo each other. */
+  patchProfile: (patch: Partial<Profile> | ((p: Profile) => Partial<Profile>)) => void;
   addSession: (s: Session) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
   resetAll: () => Promise<void>;
@@ -72,6 +74,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       lang,
       setLang: (l) => update((d) => ({ ...d, lang: l })),
       saveProfile: async (p) => update((d) => ({ ...d, profile: p })),
+      patchProfile: (patch) => update((d) => (d.profile ? { ...d, profile: { ...d.profile, ...(typeof patch === 'function' ? patch(d.profile) : patch) } } : d)),
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
       removeSession: async (id) => update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })),
       resetAll: async () => {
@@ -96,13 +99,17 @@ export function useStore() {
   return v;
 }
 
+/** The learner's own practice. Samples are only there to show how coaching works, so they never count. */
+export const ownSessions = (sessions: Session[]) => sessions.filter((s) => s.source !== 'sample');
+
 export const dayKey = (t: number) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
 export function useStats() {
-  const { sessions } = useStore();
+  const { sessions: all } = useStore();
+  const sessions = useMemo(() => ownSessions(all), [all]);
   // "Today" moves on at midnight and when the app comes back, so the numbers never stay on yesterday.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

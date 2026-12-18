@@ -9,6 +9,11 @@ export function shareUrl(): string {
   return API_BASE;
 }
 
+/** The one minute video tour (public/tour.html). */
+export function tourUrl(): string {
+  return `${shareUrl()}/tour.html`;
+}
+
 /** Cross platform yes/no confirm (Alert does not show on web). */
 /** Yes or no question. Pass English text; it is shown in the app language. */
 export async function confirm(title: string, message: string, ok = 'Delete'): Promise<boolean> {

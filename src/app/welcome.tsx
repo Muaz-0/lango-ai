@@ -11,6 +11,7 @@ import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
+import { tourUrl } from '@/lib/share';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
@@ -61,6 +62,10 @@ export default function Welcome() {
           <T size={15} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
             {t('Smarter than practice. Personal like a coach.')}
           </T>
+          <Pressable onPress={() => Linking.openURL(tourUrl())} style={({ pressed }) => [styles.tour, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel={t('Watch the 1 minute tour')}>
+            <Ionicons name="play" size={16} color={colors.brand} />
+            <T w="semibold" size={14} color={colors.brand}>{t('Watch the 1 minute tour')}</T>
+          </Pressable>
         </LinearGradient>
 
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
@@ -119,6 +124,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -24, padding: 24 },
   point: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 14 },
   pointIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  tour: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.white },
   sample: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.brandSoft, backgroundColor: colors.card },
   input: { height: 54, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.medium, color: colors.ink },
 });

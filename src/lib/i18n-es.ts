@@ -337,6 +337,8 @@ export const ES: Record<string, string> = {
   "Upper intermediate": "Intermedio superior",
   "Advanced": "Avanzado",
   "Near native": "Casi nativo",
+  "Watch the 1 minute tour": "Mira el tour de 1 minuto",
+  "A short video of everything Lango does": "Un vídeo corto de todo lo que hace Lango",
   "Use 'have', not 'of'": "Usa 'have', no 'of'",
   "It sounds like 'of' but the verb is 'have'.": "Suena como 'of' pero el verbo es 'have'.",
   "Use 'doesn't' with he, she, it": "Usa 'doesn't' con he, she, it",

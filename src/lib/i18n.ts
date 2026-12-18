@@ -492,6 +492,8 @@ export const AR: Record<string, string> = {
   'Upper intermediate': 'فوق المتوسط',
   'Advanced': 'متقدم',
   'Near native': 'قريب من الناطق الأصلي',
+  'Watch the 1 minute tour': 'شاهد جولة الدقيقة الواحدة',
+  'A short video of everything Lango does': 'فيديو قصير عن كل ما يقدّمه Lango',
 
   // On-device check (used when the AI is offline)
   "Use 'have', not 'of'": "استخدم 'have' وليس 'of'",

@@ -337,6 +337,8 @@ export const DE: Record<string, string> = {
   "Upper intermediate": "Obere Mittelstufe",
   "Advanced": "Fortgeschritten",
   "Near native": "Nahezu muttersprachlich",
+  "Watch the 1 minute tour": "Die 1-Minuten-Tour ansehen",
+  "A short video of everything Lango does": "Ein kurzes Video, das alles von Lango zeigt",
   "Use 'have', not 'of'": "Benutze 'have' statt 'of'",
   "It sounds like 'of' but the verb is 'have'.": "Es klingt wie 'of', aber das Verb ist 'have'.",
   "Use 'doesn't' with he, she, it": "Benutze 'doesn't' bei he, she, it",

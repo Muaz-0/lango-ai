@@ -13,7 +13,11 @@
       "destination": "/privacy.html"
     },
     {
-      "source": "/((?!api/|privacy).*)",
+      "source": "/tour",
+      "destination": "/tour.html"
+    },
+    {
+      "source": "/((?!api/|privacy|tour).*)",
       "destination": "/index.html"
     }
   ]

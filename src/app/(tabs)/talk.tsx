@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -84,6 +84,10 @@ export default function TalkScreen() {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState('');
   const [typing, setTyping] = useState(false);
+  // What the mic heard, waiting for the learner to check it (null when there is nothing to check).
+  const [check, setCheck] = useState<string | null>(null);
+  const review = profile?.reviewSpeech !== false;
+  const setReview = (on: boolean) => { if (profile) saveProfile({ ...profile, reviewSpeech: on }); };
   const [draft, setDraft] = useState('');
   const scroller = useRef<ScrollViewInstance>(null);
   const live = useRef(true);
@@ -111,6 +115,7 @@ export default function TalkScreen() {
     setError('');
     setWrap(null);
     setResult(null);
+    setCheck(null);
     if (check || !savedLevel) {
       const q = FIRST_QUESTION[target](coach.name);
       setTurns([]);
@@ -199,6 +204,22 @@ export default function TalkScreen() {
     }
   }
 
+  /** The mic heard something: let them check it first, or send it straight on. */
+  function spoke(text: string) {
+    if (!review) return heard(text);
+    setBusy(null);
+    setCheck(text);
+  }
+
+  function sendChecked(always = false) {
+    const text = (check || '').trim();
+    if (!text || busy) return;
+    tap();
+    if (always) setReview(false);
+    setCheck(null);
+    heard(text);
+  }
+
   function sendTyped() {
     const text = draft.trim();
     if (!text || busy) return;
@@ -245,6 +266,17 @@ export default function TalkScreen() {
 
           <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Language to practice')}</T>
           <TargetPicker target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
+
+          <View style={styles.setting}>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={15}>{t('Check what I said before sending')}</T>
+              <T size={13} color={colors.inkSoft}>{t(review ? 'You can fix any word the app heard wrong, then send it.' : 'What you say goes to your coach right away.')}</T>
+            </View>
+            {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
+            <View style={{ direction: 'ltr' }}>
+              <Switch value={review} onValueChange={(v) => { tap(); setReview(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={t('Check what I said before sending')} />
+            </View>
+          </View>
 
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
@@ -357,7 +389,38 @@ export default function TalkScreen() {
         </ScrollView>
 
         {inTalk ? (
-          typing ? (
+          check !== null ? (
+            <View style={styles.review}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="ear" size={18} color={colors.brand} />
+                <T w="semibold" size={15} style={{ flex: 1 }}>{t('Is this what you said?')}</T>
+                <Pressable onPress={() => { tap(); setCheck(null); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Discard')}>
+                  <Ionicons name="close" size={22} color={colors.inkSoft} />
+                </Pressable>
+              </View>
+              <T size={12} color={colors.inkSoft}>{t('Tap the text to fix a word we heard wrong, or send it as it is.')}</T>
+              <TextInput
+                value={check}
+                onChangeText={setCheck}
+                multiline
+                style={[styles.reviewInput, inputText(check, '', true)]}
+                accessibilityLabel={t('What we heard')}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable onPress={() => { tap(); setCheck(null); }} style={({ pressed }) => [styles.againBtn, { opacity: pressed ? 0.8 : 1 }]} accessibilityRole="button">
+                  <Ionicons name="mic" size={18} color={colors.brand} />
+                  <T w="semibold" size={14} color={colors.brand}>{t('Record again')}</T>
+                </Pressable>
+                <Pressable onPress={() => sendChecked()} disabled={!check.trim() || !!busy} style={({ pressed }) => [styles.sendWide, { opacity: !check.trim() || busy ? 0.45 : pressed ? 0.85 : 1 }]} accessibilityRole="button">
+                  <Ionicons name="send" size={16} color={colors.white} />
+                  <T w="semibold" size={14} color={colors.white}>{t('Send')}</T>
+                </Pressable>
+              </View>
+              <Pressable onPress={() => sendChecked(true)} disabled={!check.trim() || !!busy} hitSlop={6} style={{ alignSelf: 'center' }} accessibilityRole="button">
+                <T size={12} color={colors.inkSoft} style={{ textDecorationLine: 'underline' }}>{t('Send, and always send right away from now on')}</T>
+              </Pressable>
+            </View>
+          ) : typing ? (
             <View style={styles.typeBar}>
               <Pressable onPress={() => setTyping(false)} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('Speak instead')}>
                 <Ionicons name="mic" size={22} color={colors.brand} />
@@ -380,7 +443,7 @@ export default function TalkScreen() {
               target={target}
               disabled={busy === 'thinking' || busy === 'hearing'}
               onBusy={setBusy}
-              onText={heard}
+              onText={spoke}
               onError={setError}
               onType={() => setTyping(true)}
             />
@@ -711,6 +774,11 @@ const styles = StyleSheet.create({
   micBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
   micHalo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft },
   mic: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  setting: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  review: { gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
+  reviewInput: { minHeight: 64, maxHeight: 150, borderWidth: 1.5, borderColor: colors.brandSoft, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg, textAlignVertical: 'top' },
+  againBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.brandSoft },
+  sendWide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: radius.md, backgroundColor: colors.brand },
   typeBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
   typeInput: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },

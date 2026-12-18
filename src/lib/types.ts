@@ -53,6 +53,8 @@ export type Profile = {
   ratingAsked?: number;
   /** Live coach: show every coach message translated into this language. */
   translateTo?: 'en' | 'ar' | 'fr' | 'es' | 'de' | 'off';
+  /** Live coach: show what was heard so it can be fixed before sending. On unless set to false. */
+  reviewSpeech?: boolean;
   /** Live coach the learner picked in the Talk tab, and the level it found for each language. */
   coach?: string;
   levels?: Partial<Record<Target, 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'>>;

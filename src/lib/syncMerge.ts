@@ -1,0 +1,77 @@
+// Joining the practice history of two devices without losing anything. Pure, so it is unit tested.
+import type { Mastery, MasteryItem, Profile, Session } from './types';
+
+export type SyncData = { profile: Profile | null; sessions: Session[]; mastery: Mastery[] };
+
+/** Recordings live only on the device that made them, so they never travel with the data. */
+export function forUpload(d: SyncData): SyncData {
+  return {
+    profile: d.profile ? { ...d.profile, reminder: null } : null,
+    sessions: d.sessions.map(({ audio: _a, ...s }) => s as Session),
+    mastery: d.mastery.map((m) => ({
+      ...m,
+      originalAudio: null,
+      final: m.final ? { ...m.final, audio: null } : m.final,
+      items: m.items.map((it) => ({ ...it, audio: null, lastTry: null })),
+    })),
+  };
+}
+
+const newer = <T extends { updatedAt?: number }>(a: T | null | undefined, b: T | null | undefined) =>
+  !a ? b : !b ? a : (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+
+/** Keeps the best of two records of the same correction: verified wins, local audio is kept. */
+function mergeItem(local: MasteryItem | undefined, remote: MasteryItem): MasteryItem {
+  if (!local) return remote;
+  const verified = local.verified || remote.verified;
+  return {
+    ...local,
+    attempts: Math.max(local.attempts, remote.attempts),
+    hints: Math.max(local.hints, remote.hints),
+    verified,
+    verifiedAt: verified ? Math.min(local.verifiedAt || Infinity, remote.verifiedAt || Infinity) : undefined,
+    // Audio exists only here; the other device's record has none.
+    audio: local.audio ?? null,
+    audioVerified: local.audio ? local.audioVerified : false,
+  };
+}
+
+function mergeMastery(local: Mastery | undefined, remote: Mastery): Mastery {
+  if (!local) return remote;
+  const base = (remote.updatedAt || 0) > (local.updatedAt || 0) ? remote : local;
+  const mastered = local.status === 'mastered' || remote.status === 'mastered';
+  return {
+    ...base,
+    originalAudio: local.originalAudio ?? null,
+    items: base.items.map((it, i) => mergeItem(local.items[i], remote.items[i] ?? it)),
+    status: mastered ? 'mastered' : 'practicing',
+    rounds: Math.max(local.rounds || 0, remote.rounds || 0) || undefined,
+    completedAt: mastered ? Math.max(local.completedAt || 0, remote.completedAt || 0) || undefined : undefined,
+    // The local final take keeps its audio; a final made on the other device is kept as text.
+    final: local.final?.audio ? local.final : (remote.final || local.final || null),
+  };
+}
+
+/**
+ * Everything from both sides: sessions by id (this device's copy wins, it may hold the recording),
+ * correction journeys by session, and the most recently changed profile, keeping this device's
+ * own settings such as reminders.
+ */
+export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
+  if (!remote) return local;
+  const byId = new Map<string, Session>();
+  for (const s of remote.sessions || []) byId.set(s.id, s);
+  for (const s of local.sessions) byId.set(s.id, s);
+  const sessions = [...byId.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
+
+  const bySession = new Map<string, Mastery>();
+  for (const m of local.mastery) bySession.set(m.sessionId, m);
+  for (const m of remote.mastery || []) bySession.set(m.sessionId, mergeMastery(bySession.get(m.sessionId), m));
+  const mastery = [...bySession.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  const winner = newer(local.profile, remote.profile);
+  const profile = winner
+    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined }
+    : null;
+  return { profile, sessions, mastery };
+}

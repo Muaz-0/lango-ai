@@ -7,6 +7,7 @@ import { Card, IconBadge, Screen, SectionTitle, T, fmtDate, tap } from '@/compon
 import { ownSessions, useStats, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
+import { NextPractice } from '@/components/NextPractice';
 import { dayLetter, dirIcon, startSpace } from '@/lib/i18n';
 
 function greeting() {
@@ -16,11 +17,12 @@ function greeting() {
 
 export default function Home() {
   const router = useRouter();
-  const { profile, sessions: all } = useStore();
+  const { profile, sessions: all, mastery } = useStore();
   const sessions = ownSessions(all);
   const st = useStats();
   const { t } = useT();
   const maxWeek = Math.max(1, ...st.week.map((d) => d.words));
+  const mastered = mastery.filter((m) => m.status === 'mastered').length;
   const fixes = sessions.reduce((n, s) => n + s.analysis.grammar.filter((g) => g.quote && g.fix).length, 0);
 
   const rows = [
@@ -100,7 +102,21 @@ export default function Home() {
           </Pressable>
         ) : null}
 
-        <Card muted style={{ marginTop: 6 }}>
+        {sessions.length > 0 ? <NextPractice /> : null}
+        {mastered > 0 || sessions.length > 0 ? (
+          <View style={styles.links}>
+            <Pressable onPress={() => { tap(); router.push('/library'); }} style={({ pressed }) => [styles.link, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+              <Ionicons name="trophy" size={18} color={colors.gold} />
+              <T w="semibold" size={14} style={{ flexShrink: 1 }}>{t('Practice library')}{mastered ? ` (${mastered})` : ''}</T>
+            </Pressable>
+            <Pressable onPress={() => { tap(); router.push('/weekly'); }} style={({ pressed }) => [styles.link, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+              <Ionicons name="stats-chart" size={18} color={colors.violet1} />
+              <T w="semibold" size={14} style={{ flexShrink: 1 }}>{t('Weekly report')}</T>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <Card muted style={{ marginTop: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T w="bold" size={17}>{t('This Week')}</T>
             <T size={12} color={colors.inkFaint}>{t('words per day')}</T>
@@ -162,6 +178,8 @@ function Tile({ icon, color, bg, value, label, sub }: { icon: keyof typeof Ionic
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  link: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 10, ...shadow },
   drill: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.goodSoft, ...shadow },
   drillIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center' },
   sampleCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft },

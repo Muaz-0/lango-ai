@@ -1,3 +1,4 @@
+import { SyncAgent } from '@/lib/account';
 import { useEffect, useState } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import * as Font from 'expo-font';
@@ -81,6 +82,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
+        <SyncAgent />
         <WebShell>{app}</WebShell>
       </StoreProvider>
     </SafeAreaProvider>

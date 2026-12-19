@@ -1,15 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Profile, Session } from './types';
+import type { Mastery, Profile, Session } from './types';
+import { dropAllRecordings, dropRecording } from './audioStore';
 import { mistakeTotal } from './analysis';
 import { deviceLang, setCurrentLang, type Lang, isLang } from './i18n';
 
 const KEY = 'lango:v1';
 
-type Data = { profile: Profile | null; sessions: Session[]; lang?: Lang | null };
+type Data = { profile: Profile | null; sessions: Session[]; lang?: Lang | null; mastery?: Mastery[] };
 
-type Store = Omit<Data, 'lang'> & {
+type Store = Omit<Data, 'lang' | 'mastery'> & {
+  /** Correction journeys, one per session, newest first. Mastered ones make up the practice library. */
+  mastery: Mastery[];
+  /** Creates or changes the journey of a session, always on top of the latest saved state. */
+  saveMastery: (sessionId: string, fn: (m: Mastery | undefined) => Mastery | null) => void;
+  /** Replaces everything (used when signing in merges data from another device). */
+  replaceData: (d: { profile: Profile | null; sessions: Session[]; mastery: Mastery[] }) => void;
   ready: boolean;
   /** The interface language: the saved choice, otherwise the device language. */
   lang: Lang;
@@ -41,7 +48,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        setData({ profile: parsed.profile ?? null, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [], lang: isLang(parsed.lang) ? parsed.lang : null });
+        setData({
+          profile: parsed.profile ?? null,
+          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+          lang: isLang(parsed.lang) ? parsed.lang : null,
+          mastery: Array.isArray(parsed.mastery) ? parsed.mastery : [],
+        });
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -70,18 +82,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       profile: data.profile,
       sessions: data.sessions,
+      mastery: data.mastery || [],
       ready,
       lang,
       setLang: (l) => update((d) => ({ ...d, lang: l })),
-      saveProfile: async (p) => update((d) => ({ ...d, profile: p })),
-      patchProfile: (patch) => update((d) => (d.profile ? { ...d, profile: { ...d.profile, ...(typeof patch === 'function' ? patch(d.profile) : patch) } } : d)),
+      saveProfile: async (p) => update((d) => ({ ...d, profile: { ...p, updatedAt: Date.now() } })),
+      patchProfile: (patch) => update((d) => (d.profile ? { ...d, profile: { ...d.profile, ...(typeof patch === 'function' ? patch(d.profile) : patch), updatedAt: Date.now() } } : d)),
+      saveMastery: (sessionId, fn) => update((d) => {
+        const list = d.mastery || [];
+        const old = list.find((m) => m.sessionId === sessionId);
+        const next = fn(old);
+        if (!next) return { ...d, mastery: list.filter((m) => m.sessionId !== sessionId) };
+        return { ...d, mastery: [{ ...next, updatedAt: Date.now() }, ...list.filter((m) => m.sessionId !== sessionId)] };
+      }),
+      replaceData: (n) => update((d) => ({ ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery })),
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
-      removeSession: async (id) => update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })),
+      removeSession: async (id) => update((d) => {
+        const gone = d.sessions.find((s) => s.id === id);
+        // The practice library keeps its own copy of the paragraph and needs the original recording.
+        const inLibrary = (d.mastery || []).some((m) => m.sessionId === id && m.status === 'mastered');
+        if (gone?.audio && !inLibrary) dropRecording(gone.audio);
+        const mastery = inLibrary ? d.mastery : (d.mastery || []).filter((m) => {
+          if (m.sessionId !== id) return true;
+          m.items.forEach((it) => dropRecording(it.audio));
+          return false;
+        });
+        return { ...d, sessions: d.sessions.filter((s) => s.id !== id), mastery };
+      }),
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}
+        await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {
-          const next = { profile: null, sessions: [], lang: d.lang ?? null };
+          const next = { profile: null, sessions: [], mastery: [], lang: d.lang ?? null };
           if (next.lang) AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
           return next;
         });

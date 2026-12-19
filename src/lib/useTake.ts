@@ -2,7 +2,8 @@
 // learner records a correction or reads a paragraph back.
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { useRecorderMeter } from './recorderMeter';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { tr } from './i18n';
@@ -13,16 +14,17 @@ export type Take = { uri: string; duration: number };
 
 export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
   const [recording, setRecording] = useState(false);
+  // Only the halo follows the loudness (an Animated value); the card redraws once a second while recording.
+  const meter = useRecorderMeter(recorder, recording);
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);
   const live = useRef(false);
   const resolver = useRef<((t: Take | null) => void) | null>(null);
   useEffect(() => { live.current = recording; }, [recording]);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  const seconds = meter.status.seconds;
+  const level = meter.level;
 
   async function start(): Promise<boolean> {
     if (busy.current || live.current) return false;
@@ -40,6 +42,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
+      meter.reset();
       recorder.record();
       setRecording(true);
       return true;
@@ -55,7 +58,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   async function stop(cancel = false): Promise<Take | null> {
     if (busy.current || !live.current) return null;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await recorder.stop();
     } catch {}

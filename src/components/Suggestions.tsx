@@ -2,7 +2,7 @@
 // (or use the arrows) to see how the same idea sounds more natural, shorter, more professional...
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, T, tap } from './ui';
 import { ListenButton } from './Voice';
 import { colors, radius } from '@/lib/theme';

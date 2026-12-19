@@ -3,7 +3,7 @@
 // 3. compare the original and final recordings. A mastered paragraph is saved to the library.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { Loading } from '@/components/Loading';

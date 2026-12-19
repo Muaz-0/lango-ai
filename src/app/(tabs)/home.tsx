@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { targetName } from '@/lib/target';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Card, IconBadge, Screen, SectionTitle, T, fmtDate, tap } from '@/components/ui';
 import { ownSessions, useStats, useStore } from '@/lib/store';

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { langInText, tr } from '@/lib/i18n';
 import { targetName, type Target } from '@/lib/target';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
 

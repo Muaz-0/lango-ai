@@ -2,7 +2,7 @@
 // counted from what each recording shows (see progress.ts). Nothing here asks the AI again.
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, SectionTitle, T } from './ui';
 import { compareWithPrevious, type MetricKey } from '@/lib/progress';
 import { useStore } from '@/lib/store';

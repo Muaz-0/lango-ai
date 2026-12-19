@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { getHealth, Health, hasApi } from '@/lib/api';

@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from './ui';
 import { colors, radius, shadow } from '@/lib/theme';
 import { speak, stopSpeaking, useSpeaker } from '@/lib/voice';

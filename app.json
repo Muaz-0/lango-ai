@@ -123,7 +123,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "reactCompiler": true
     },
     "extra": {
       "eas": {

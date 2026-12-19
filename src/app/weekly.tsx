@@ -1,7 +1,7 @@
 // Weekly report: the last seven days next to the week before, built only from saved practice.
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, SectionTitle, T, fmtDay } from '@/components/ui';
 import { Loading } from '@/components/Loading';

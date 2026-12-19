@@ -1,9 +1,9 @@
 // Learning Loop second attempt: record up to 3 minutes aimed at one better word or one filler, then go
 // back to the results, where the comparison shows. Nothing is saved if the person leaves or something fails.
 import { useCallback } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Chip, Header, Screen, T, fmtTime } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -13,6 +13,7 @@ import { RETRY_MAX_SEC, useRetry } from '@/lib/useRetry';
 import { colors, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { ltr } from '@/lib/i18n';
+import { grow } from '@/lib/recorderMeter';
 
 export default function RetryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,7 +57,7 @@ export default function RetryScreen() {
         </Card>
 
         <View style={styles.micArea}>
-          <View style={[styles.halo, { transform: [{ scale: r.recording ? 1 + r.level * 0.32 : 1 }], opacity: r.recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.halo, { transform: [{ scale: r.recording ? grow(r.level, 0.32) : 1 }], opacity: r.recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (r.recording ? r.stop() : r.start())}
             accessibilityRole="button"

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { endTake, startTake } from '@/lib/recording';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
@@ -61,23 +62,16 @@ export default function Practice() {
   const peak = useRef(0);
   if (recording && level > peak.current) peak.current = level;
   const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
+  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
+  // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
+  const takeMs = useRef(0);
+  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
+  const paused = recording && takeMs.current > 0 && !rs.isRecording;
 
   useEffect(() => {
     if (!hasApi) return;
     // Only switch the mic off when the server says voice is down, not when the check itself fails.
     getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
-  }, []);
-
-  // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingRef.current) {
-        stop(true);
-        setProblem({ message: 'Recording stopped because you left the app. Tap the mic to try again.' });
-      }
-    });
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Switching to another tab cancels the take, so the mic never keeps listening out of sight.
@@ -102,6 +96,7 @@ export default function Practice() {
     setProblem(null);
     setMismatch(null);
     peak.current = 0;
+    takeMs.current = 0;
     try {
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       stopSpeaking();
@@ -110,9 +105,7 @@ export default function Practice() {
         setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
         return;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+      await startTake(recorder, MAX_SEC);
       setRecording(true);
       tap('medium');
     } catch {
@@ -125,12 +118,11 @@ export default function Practice() {
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
     try {
-      await recorder.stop();
+      await endTake(recorder);
     } catch {}
     setRecording(false);
-    setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     busy.current = false;
     if (cancel) return;
     tap('medium');
@@ -222,10 +214,10 @@ export default function Practice() {
             </LinearGradient>
           </Pressable>
           <T w="bold" size={30} style={{ marginTop: 22, fontVariant: ['tabular-nums'] }}>
-            {recording ? fmtTime(seconds) : '0:00'}
+            {recording ? fmtTime(paused ? Math.floor(takeMs.current / 1000) : seconds) : '0:00'}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
+            {t(paused ? 'Recording paused. Tap stop to keep what you said.' : cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
             <Pressable onPress={() => stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">

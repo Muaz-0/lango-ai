@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { isMicLive } from './recording';
 import { File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
 import { hasApi, speakRemote, voiceCheck } from './api';
@@ -127,6 +128,8 @@ export function stopSpeaking() {
 
 /** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. `slow` reads it slower once. */
 export async function speak(key: string, text: string, target: Target = 'en', coach?: string, slow = false) {
+  // Never talk over an open take: playback would also switch the phone out of recording mode.
+  if (isMicLive()) return;
   const r = slow ? Math.min(rate, 0.7) : rate;
   if (playingKey === key || loadingKey === key) {
     loadingKey = null;
@@ -140,6 +143,12 @@ export async function speak(key: string, text: string, target: Target = 'en', co
   try {
     const uri = await audioUri(text, target, coach);
     if (loadingKey !== key) return;
+    // The mic opened while this reply was loading: drop it, so the take keeps recording.
+    if (isMicLive()) {
+      loadingKey = null;
+      notify();
+      return;
+    }
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     const p = createAudioPlayer({ uri });
     if (r !== 1) {

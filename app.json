@@ -59,9 +59,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -92,7 +90,7 @@
         {
           "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
           "enableBackgroundPlayback": false,
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": true
         }
       ],
       "expo-font",

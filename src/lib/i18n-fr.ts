@@ -131,6 +131,7 @@ export const FR: Record<string, string> = {
   "Talk for at least {n} seconds so there is something to coach.": "Parle pendant au moins {n} secondes pour qu’il y ait quelque chose à corriger.",
   "We could not hear enough speech. Try again a little closer to the mic.": "Nous n’avons pas entendu assez de parole. Réessaie un peu plus près du micro.",
   "Recording stopped because you left the app. Tap the mic to try again.": "L’enregistrement s’est arrêté parce que tu as quitté l’application. Appuie sur le micro pour réessayer.",
+  "Recording paused. Tap stop to keep what you said.": "Enregistrement en pause. Appuie sur stop pour garder ce que tu as dit.",
   "The AI coach is not connected in this build.": "Le coach IA n’est pas connecté dans cette version.",
   "That took too long. Check your connection and try again.": "Ça a pris trop longtemps. Vérifie ta connexion et réessaie.",
   "No connection to the coach. Check your internet and try again.": "Pas de connexion au coach. Vérifie ton internet et réessaie.",

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { endTake, startTake } from '@/lib/recording';
 import { Button, Card, Header, Screen, T, fmtTime, tap } from '@/components/ui';
 import { ListenButton } from '@/components/Voice';
 import { FriendlyError, transcribe } from '@/lib/api';
@@ -184,29 +185,26 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
   const [checking, setChecking] = useState(false);
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);
-  const recordingNow = useRef(false);
-  useEffect(() => { recordingNow.current = recording; }, [recording]);
   const seconds = Math.floor((rs.durationMillis || 0) / 1000);
   const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
+  // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
+  const takeMs = useRef(0);
+  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
+  const paused = recording && takeMs.current > 0 && !rs.isRecording;
 
   useEffect(() => {
     if (recording && seconds >= MAX_SEC) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingNow.current) stop(true);
-    });
-    return () => { sub.remove(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   async function start() {
     if (busy.current) return;
     busy.current = true;
     onError('');
     stopSpeaking();
+    takeMs.current = 0;
     try {
       if (!(await ensureConsent())) return;
       const perm = await requestRecordingPermissionsAsync();
@@ -215,9 +213,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
         onError(t('Lango needs microphone access to hear you practice.'));
         return;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+      await startTake(recorder, MAX_SEC);
       setRecording(true);
       tap('medium');
     } catch {
@@ -230,11 +226,10 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
     try {
-      await recorder.stop();
+      await endTake(recorder);
       setRecording(false);
-      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       const uri = recorder.uri;
       if (cancel || !uri) return;
       if (duration < 1) return onError(t('That was very short. Hold on a moment longer next time.'));
@@ -267,7 +262,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
         </Pressable>
       </View>
       <T size={13} color={colors.inkSoft} style={{ marginTop: 10, textAlign: 'center' }}>
-        {checking ? t('Checking...') : recording ? `${fmtTime(seconds)}  ${t('Tap to check')}` : t('Tap the mic and say the right version')}
+        {checking ? t('Checking...') : paused ? t('Recording paused. Tap stop to keep what you said.') : recording ? `${fmtTime(seconds)}  ${t('Tap to check')}` : t('Tap the mic and say the right version')}
       </T>
       {denied && Platform.OS !== 'web' ? (
         <Pressable onPress={() => Linking.openSettings()} style={{ marginTop: 8, padding: 6 }} accessibilityRole="button">

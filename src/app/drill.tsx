@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { endTake, startTake } from '@/lib/recording';
 import { Button, Card, Header, Screen, T, fmtTime, tap } from '@/components/ui';
 import { ListenButton } from '@/components/Voice';
@@ -180,18 +181,15 @@ function Speak({ id, text, target }: { id: string; text: string; target: Target 
 function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target; onHeard: (text: string) => void; onError: (s: string) => void; ensureConsent: () => Promise<boolean> }) {
   const { t } = useT();
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
   const [recording, setRecording] = useState(false);
   const [checking, setChecking] = useState(false);
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
-  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
-  // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
-  const takeMs = useRef(0);
-  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
-  const paused = recording && takeMs.current > 0 && !rs.isRecording;
+  // Only the halo follows the loudness; the button redraws once a second while recording.
+  // The meter keeps the take's longest length, because the recorder reports 0 once the phone has ended it.
+  const meter = useRecorderMeter(recorder, recording);
+  const seconds = meter.status.seconds;
+  const paused = recording && meter.status.taken && !meter.status.isRecording;
 
   useEffect(() => {
     if (recording && seconds >= MAX_SEC) stop();
@@ -204,7 +202,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
     busy.current = true;
     onError('');
     stopSpeaking();
-    takeMs.current = 0;
+    meter.reset();
     try {
       if (!(await ensureConsent())) return;
       const perm = await requestRecordingPermissionsAsync();
@@ -226,7 +224,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await endTake(recorder);
       setRecording(false);
@@ -248,7 +246,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
   return (
     <View style={{ alignItems: 'center', marginTop: 26 }}>
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.35 : 1 }], opacity: recording ? 1 : 0 }]} />
+        <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(meter.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
         <Pressable
           onPress={() => (recording ? stop() : start())}
           disabled={checking}

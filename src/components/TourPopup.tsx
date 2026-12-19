@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { requireOptionalNativeModule, useEvent } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, tap } from '@/components/ui';
@@ -8,6 +8,7 @@ import { FrameModal, useScreenSize } from '@/components/Frame';
 import { shareUrl, tourUrl } from '@/lib/share';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
+import { flushSync } from '@/lib/flushSync';
 
 const SEEN_KEY = 'lango:tourSeen';
 
@@ -90,11 +91,14 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
 function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: number; h: number }) {
   const { t } = useT();
   const { useVideoPlayer, VideoView } = video()!;
-  const player = useVideoPlayer(uri, (p) => { p.loop = false; });
+  // The player starts empty: the video (several MB) is only fetched once Play is tapped, so opening the
+  // popup on first launch never competes with the app itself for a phone's data and processor.
+  const player = useVideoPlayer(null, (p) => { p.loop = false; });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const [started, setStarted] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const sub = player.addListener('playToEnd', () => setEnded(true));
     return () => sub.remove();
@@ -103,6 +107,20 @@ function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: num
   const toggle = () => {
     tap();
     if (isPlaying) return player.pause();
+    if (!loaded) {
+      // Point the player at the video, put the video view on the page, then start it, all inside the
+      // tap: browsers only allow a video with sound to start from the tap itself.
+      if (Platform.OS === 'web') {
+        player.replace({ uri });
+        flushSync(() => { setLoaded(true); setStarted(true); });
+        player.play();
+      } else {
+        setLoaded(true);
+        setStarted(true);
+        player.replaceAsync({ uri }).then(() => player.play()).catch(() => {});
+      }
+      return;
+    }
     setStarted(true);
     if (ended) { setEnded(false); player.replay(); return player.play(); }
     player.play();
@@ -111,7 +129,7 @@ function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: num
   return (
     <View>
       <Pressable onPress={toggle} style={[styles.video, { width: w, height: h }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
-        <VideoView player={player} style={{ width: w, height: h }} contentFit="contain" nativeControls={false} pointerEvents="none" />
+        {loaded ? <VideoView player={player} style={{ width: w, height: h }} contentFit="contain" nativeControls={false} pointerEvents="none" /> : null}
         {!started ? <Image source={{ uri: poster }} style={[StyleSheet.absoluteFill, { width: w, height: h }]} resizeMode="contain" /> : null}
         {!isPlaying ? (
           <View style={styles.bigPlay} pointerEvents="none">

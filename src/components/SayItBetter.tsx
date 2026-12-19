@@ -2,7 +2,7 @@
 // one card at a time. Swipe sideways (or use the arrows and dots) to move; the page itself does not scroll.
 import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from './ui';
 import { ListenButton } from './Voice';
 import { colors, radius, shadow } from '@/lib/theme';

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAudioStream, type AudioStreamBuffer } from 'expo-audio';
 import { Chunker, RATE, levelOf, resample16, wavBase64 } from './wav';
+import { useLevelValue } from './recorderMeter';
 import { micOff, micOn } from './recording';
 
 export type Piece = { audio: string; mime: string; t0: number; t1: number };
@@ -11,7 +12,8 @@ export type Take = { uri: string; mime: string; duration: number; blob?: Blob };
 
 export function useLiveCapture(onPiece: (p: Piece) => void) {
   const [live, setLive] = useState(false);
-  const [level, setLevel] = useState(0);
+  // Loudness goes to the halo only; the screen redraws once per whole second of reading.
+  const level = useLevelValue();
   const [seconds, setSeconds] = useState(0);
   const onPieceRef = useRef(onPiece);
   useEffect(() => {
@@ -30,10 +32,11 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
     const now = Date.now();
     if (now - lastUi.current > 120) {
       lastUi.current = now;
-      setLevel(levelOf(pcm));
-      setSeconds(c.seconds);
+      level.setValue(levelOf(pcm));
+      const whole = Math.floor(c.seconds);
+      setSeconds((prev) => (prev === whole ? prev : whole));
     }
-  }, []);
+  }, [level]);
   const { stream } = useAudioStream({ sampleRate: RATE, channels: 1, encoding: 'int16', onBuffer });
 
   const start = useCallback(async () => {
@@ -50,7 +53,7 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
     const c = chunker.current;
     if (!stream || !c) return null;
     setLive(false);
-    setLevel(0);
+    level.setValue(0);
     let uri = '';
     let duration = c.seconds;
     try {
@@ -63,7 +66,7 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
     c.finish();
     await micOff();
     return uri ? { uri, mime: 'audio/wav', duration } : null;
-  }, [stream]);
+  }, [stream, level]);
 
   useEffect(
     () => () => {

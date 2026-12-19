@@ -1,6 +1,6 @@
 // Paragraph Mastery on the results screen: where the learner is, and the way in.
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Card, SectionTitle, T, fmtDate } from './ui';
 import { colors, radius } from '@/lib/theme';

@@ -2,11 +2,12 @@
 // voice, then read the whole paragraph again while Lango listens and confirms each correction it hears.
 // Everything is saved inside the original session; no new session is added to the history.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { Button, Card, Header, Screen, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { ClipButton, FullPlayer, HintBox, LiveDot, Marked, Pop, type Tone } from '@/components/MasteryParts';
 import { useStore } from '@/lib/store';
@@ -174,8 +175,10 @@ function Stepper({ view, m, onGo }: { view: View_; m: Mastery; onGo: (v: View_) 
 function useOneTake(maxSec: number) {
   const { profile, patchProfile } = useStore();
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 150);
   const [on, setOn] = useState(false);
+  // Only the halo follows the loudness; the screen redraws once a second while recording.
+  const meter = useRecorderMeter(recorder, on, 150);
+  const { durationMs } = meter;
   const [problem, setProblem] = useState<{ message: string; permission?: boolean } | null>(null);
   const busy = useRef(false);
   const onRef = useRef(false);
@@ -209,23 +212,21 @@ function useOneTake(maxSec: number) {
   const stop = useCallback(async (): Promise<{ uri: string; duration: number } | null> => {
     if (!onRef.current) return null;
     onRef.current = false;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = durationMs() / 1000;
     try {
       await endTake(recorder);
     } catch {}
     setOn(false);
     tap('medium');
     return recorder.uri ? { uri: recorder.uri, duration } : null;
-  }, [recorder, rs.durationMillis]);
+  }, [recorder, durationMs]);
 
   // Leaving the screen turns the mic off and keeps nothing.
   useEffect(() => () => {
     if (onRef.current) endTake(recorder).catch(() => {});
   }, [recorder]);
 
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
-  return { on, seconds, level, start, stop, problem, setProblem };
+  return { on, seconds: meter.status.seconds, level: meter.level, start, stop, problem, setProblem };
 }
 
 /* ------------------------------------------------------------------ */
@@ -360,7 +361,7 @@ const VERDICT_TEXT: Record<Verdict, string> = {
 
 function FixCard(props: {
   s: Session; it: MasteryItem; n: number; total: number; open: boolean; onOpen: () => void; recording: boolean; otherRecording: boolean; checking: boolean;
-  seconds: number; level: number; attempt: Attempt | null; onRecord: () => void; onNext: () => void;
+  seconds: number; level: Animated.Value; attempt: Attempt | null; onRecord: () => void; onNext: () => void;
 }) {
   const { s, it, n, total, open, recording, checking, attempt } = props;
   const { t } = useT();
@@ -441,7 +442,7 @@ function FixCard(props: {
           accessibilityLabel={t(recording ? 'Stop recording' : done ? 'Practice again' : 'Record the corrected sentence')}
           style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: props.otherRecording ? 0.4 : 1 }]}
         >
-          <View style={[styles.halo, { transform: [{ scale: recording ? 1 + props.level * 0.35 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(props.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
           <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.micSmall}>
             <Ionicons name={checking ? 'hourglass' : recording ? 'stop' : 'mic'} size={26} color={colors.white} />
           </LinearGradient>
@@ -758,7 +759,7 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
           accessibilityLabel={t(phase === 'live' ? 'Stop recording' : 'Start reading')}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
-          <View style={[styles.haloBig, { transform: [{ scale: recording ? 1 + level * 0.3 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.haloBig, { transform: [{ scale: recording ? grow(level, 0.3) : 1 }], opacity: recording ? 1 : 0 }]} />
           <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.micBig}>
             <Ionicons name={phase === 'final' ? 'hourglass' : recording ? 'stop' : 'mic'} size={34} color={colors.white} />
           </LinearGradient>

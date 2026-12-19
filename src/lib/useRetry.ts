@@ -3,7 +3,8 @@
 // a new session to the history.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { useRecorderMeter } from './recorderMeter';
 import { endTake, startTake } from './recording';
 import { FriendlyError, transcribe } from './api';
 import { countWords } from './analysis';
@@ -42,9 +43,11 @@ export function useRetry(session: Session | undefined, focus: RetryFocus | null,
   useEffect(() => { recordingRef.current = recording; }, [recording]);
 
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // Only the halo follows the loudness; the screen redraws once a second while recording.
+  const meter = useRecorderMeter(recorder, recording);
+  const seconds = meter.status.seconds;
+  const level = meter.level;
+  const { durationMs } = meter;
 
   const target = asTarget(session?.target);
 
@@ -120,7 +123,7 @@ export function useRetry(session: Session | undefined, focus: RetryFocus | null,
     async (cancel = false) => {
       if (busy.current) return;
       busy.current = true;
-      const duration = (rs.durationMillis || 0) / 1000;
+      const duration = durationMs() / 1000;
       try {
         await endTake(recorder);
       } catch {}
@@ -133,7 +136,7 @@ export function useRetry(session: Session | undefined, focus: RetryFocus | null,
       if (duration < RETRY_MIN_SEC) return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: RETRY_MIN_SEC }) });
       process(uri, duration);
     },
-    [rs.durationMillis, recorder, process],
+    [durationMs, recorder, process],
   );
 
   const stopRef = useRef(stop);

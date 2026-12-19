@@ -1,7 +1,7 @@
 // Learning Loop card on the results screen: the one fix to practice, and after a second attempt,
 // what each transcript shows. Text in the practiced language uses `content` so Arabic reads right to left.
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Card, SectionTitle, T, tap } from './ui';
 import { ListenButton } from './Voice';

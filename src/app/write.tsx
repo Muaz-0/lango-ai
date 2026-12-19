@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { langInText } from '@/lib/i18n';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui';
 import { useT } from '@/lib/useT';

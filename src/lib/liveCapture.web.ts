@@ -3,6 +3,7 @@
 // Chunker, which cuts the overlapping pieces that are transcribed while the learner reads.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chunker, levelOf, toPcm16, wavBase64 } from './wav';
+import { useLevelValue } from './recorderMeter';
 import { micOff, micOn } from './recording';
 
 export type Piece = { audio: string; mime: string; t0: number; t1: number };
@@ -13,7 +14,8 @@ export const liveSupported = () =>
 
 export function useLiveCapture(onPiece: (p: Piece) => void) {
   const [live, setLive] = useState(false);
-  const [level, setLevel] = useState(0);
+  // Loudness goes to the halo only; the screen redraws once per whole second of reading.
+  const level = useLevelValue();
   const [seconds, setSeconds] = useState(0);
   const onPieceRef = useRef(onPiece);
   useEffect(() => {
@@ -35,8 +37,9 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
       const now = Date.now();
       if (now - lastUi > 120) {
         lastUi = now;
-        setLevel(levelOf(pcm));
-        setSeconds(chunker.seconds);
+        level.setValue(levelOf(pcm));
+        const whole = Math.floor(chunker.seconds);
+        setSeconds((prev) => (prev === whole ? prev : whole));
       }
     };
     source.connect(node);
@@ -55,14 +58,14 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
     rig.current = { stream, ctx, node, rec, parts, chunker, done };
     setSeconds(0);
     setLive(true);
-  }, []);
+  }, [level]);
 
   const stop = useCallback(async (): Promise<Take | null> => {
     const r = rig.current;
     if (!r) return null;
     rig.current = null;
     setLive(false);
-    setLevel(0);
+    level.setValue(0);
     r.node.onaudioprocess = null;
     r.chunker.finish();
     if (r.rec.state !== 'inactive') r.rec.stop();
@@ -73,7 +76,7 @@ export function useLiveCapture(onPiece: (p: Piece) => void) {
     await micOff();
     const blob = new Blob(r.parts, { type: r.rec.mimeType || 'audio/webm' });
     return { uri: URL.createObjectURL(blob), mime: blob.type, duration: r.chunker.seconds, blob };
-  }, []);
+  }, [level]);
 
   // Leaving the screen mid-reading turns the mic off.
   useEffect(

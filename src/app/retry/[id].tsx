@@ -1,9 +1,10 @@
 // Learning Loop second attempt: record up to 3 minutes aimed at one fix, then go back to the results,
 // where the comparison shows. Nothing is saved if the person leaves or something fails.
 import { useCallback } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { grow } from '@/lib/recorderMeter';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Chip, Header, Screen, T, fmtTime } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -56,7 +57,7 @@ export default function RetryScreen() {
         </Card>
 
         <View style={styles.micArea}>
-          <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"

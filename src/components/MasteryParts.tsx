@@ -1,7 +1,7 @@
 // Building blocks of Paragraph Mastery: marked text, players for the learner's own recordings, and hints.
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, fmtTime, tap } from './ui';
 import { colors, radius } from '@/lib/theme';
 import { ltr, tr } from '@/lib/i18n';

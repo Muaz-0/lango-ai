@@ -42,8 +42,22 @@ async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
 
 export type Health = { ok: boolean; transcription: boolean; analysis: { provider: string; model: string } | null; textCoach: boolean };
 
-export async function getHealth(): Promise<Health | null> {
-  if (!hasApi) return null;
+// Several screens ask whether the server is up. One answer is shared for a minute, so opening
+// Record and Profile does not start a new server function each time. A failed check is never kept.
+let health: { at: number; p: Promise<Health | null> } | null = null;
+const HEALTH_FOR_MS = 60_000;
+
+export function getHealth(): Promise<Health | null> {
+  if (!hasApi) return Promise.resolve(null);
+  if (health && Date.now() - health.at < HEALTH_FOR_MS) return health.p;
+  const p = checkHealth();
+  const entry = { at: Date.now(), p };
+  health = entry;
+  p.then((h) => { if (!h && health === entry) health = null; });
+  return p;
+}
+
+async function checkHealth(): Promise<Health | null> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);

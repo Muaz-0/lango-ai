@@ -1,6 +1,6 @@
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { langInText, startSpace } from '@/lib/i18n';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Screen, T, fmtDate, fmtTime } from '@/components/ui';
 import { MasteredBadge } from '@/components/MasteryCard';

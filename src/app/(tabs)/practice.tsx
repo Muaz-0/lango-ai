@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { endTake, startTake } from '@/lib/recording';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -73,18 +74,16 @@ export default function Practice() {
   useEffect(() => { recordingRef.current = recording; }, [recording]);
 
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
-  // Loudest moment of this take, to notice a mic that hears nothing (wrong input, muted laptop mic).
-  const peak = useRef(0);
-  if (recording && level > peak.current) peak.current = level;
-  const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
-  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
+  // The recorder is read a few times a second, but only the halo follows the loudness: the screen itself
+  // redraws once a second, so the page stays smooth on slower phones while the mic is on.
+  const meter = useRecorderMeter(recorder, recording);
+  const rs = meter.status;
+  const seconds = rs.seconds;
+  // A mic that hears nothing (wrong input, muted laptop mic) after a few seconds.
+  const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
+  // The take keeps going with the screen locked or in another app. Its longest length is kept by the meter,
   // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
-  const takeMs = useRef(0);
-  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
-  const paused = recording && takeMs.current > 0 && !rs.isRecording;
+  const paused = recording && rs.taken && !rs.isRecording;
 
   useEffect(() => {
     if (!hasApi) return;
@@ -113,8 +112,7 @@ export default function Practice() {
     busy.current = true;
     setProblem(null);
     setMismatch(null);
-    peak.current = 0;
-    takeMs.current = 0;
+    meter.reset();
     try {
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       stopSpeaking();
@@ -136,7 +134,7 @@ export default function Practice() {
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await endTake(recorder);
     } catch {}
@@ -223,7 +221,7 @@ export default function Practice() {
         )}
 
         <View style={styles.micArea}>
-          <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"
@@ -236,7 +234,7 @@ export default function Practice() {
             </LinearGradient>
           </Pressable>
           <T w="bold" size={30} style={{ marginTop: 22, fontVariant: ['tabular-nums'] }}>
-            {recording ? fmtTime(paused ? Math.floor(takeMs.current / 1000) : seconds) : '0:00'}
+            {recording ? fmtTime(paused ? rs.longestSec : seconds) : '0:00'}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
             {t(paused ? 'Recording paused. Tap stop to keep what you said.' : cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}

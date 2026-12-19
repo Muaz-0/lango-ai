@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { endTake, startTake } from '@/lib/recording';
 import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
@@ -822,21 +823,17 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
 }) {
   const { t } = useT();
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
   const [recording, setRecording] = useState(false);
   const [hearing, setHearing] = useState(false);
   const busy = useRef(false);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
-  // Loudest moment of this take, to notice a mic that hears nothing.
-  const peak = useRef(0);
-  if (recording && level > peak.current) peak.current = level;
-  const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
-  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
-  // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
-  const takeMs = useRef(0);
-  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
-  const paused = recording && takeMs.current > 0 && !rs.isRecording;
+  // Only the halo follows the loudness; the mic bar redraws once a second while recording.
+  // The meter also keeps the loudest moment (to notice a mic that hears nothing) and the take's longest
+  // length, because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
+  const meter = useRecorderMeter(recorder, recording);
+  const rs = meter.status;
+  const seconds = rs.seconds;
+  const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
+  const paused = recording && rs.taken && !rs.isRecording;
   const recordingNow = useRef(false);
   useEffect(() => { recordingNow.current = recording; }, [recording]);
 
@@ -856,8 +853,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
     busy.current = true;
     onError('');
     stopSpeaking();
-    peak.current = 0;
-    takeMs.current = 0;
+    meter.reset();
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -879,7 +875,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await endTake(recorder);
       setRecording(false);
@@ -914,7 +910,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
       </Pressable>
       <View style={{ alignItems: 'center', flex: 1 }}>
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <View style={[styles.micHalo, { transform: [{ scale: recording ? 1 + level * 0.35 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.micHalo, { transform: [{ scale: recording ? grow(meter.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
             disabled={(disabled || hearing) && !recording}

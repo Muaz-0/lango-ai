@@ -1,7 +1,7 @@
 // Lets people tell the Lango team what they think. Sent to our server, which emails it to the team.
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Button, Chip, Header, Screen, T, inputText, tap } from '@/components/ui';

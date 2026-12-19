@@ -1,10 +1,15 @@
 import type { ContextKey } from './theme';
 import type { Target, Variety } from './target';
+import type { Word } from './words';
+
+export type { Word };
+/** Where something was said in the recording, in seconds. */
+export type Span = { start: number; end: number };
 
 export type Segment = { start: number; end: number; text: string; confidence?: number | null };
 
 export type FillerCount = { word: string; count: number };
-export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null };
+export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null; span?: Span | null };
 export type VocabItem = { quote: string; better: string; explanation: string; time: number | null };
 export type PronItem = { word: string; tip: string; time: number | null };
 
@@ -24,7 +29,12 @@ export type Analysis = {
   romanized?: string;
   meaning?: string;
   engine: 'ai' | 'offline';
+  /** Other ways to say the learner's own sentences, correct ones included. */
+  rephrase?: Rephrase[];
 };
+
+export type RephraseStyle = 'natural' | 'professional' | 'shorter' | 'vocabulary' | 'fluent' | 'everyday';
+export type Rephrase = { quote: string; options: { style: RephraseStyle; text: string }[] };
 
 export type Session = {
   id: string;
@@ -40,7 +50,57 @@ export type Session = {
   /** Language practiced. Older sessions have none and are English. */
   target?: Target;
   variety?: Variety;
+  /** The learner's own recording, kept on this device (see audioStore). */
+  audio?: string | null;
+  /** Every spoken word with its time, so a mistake can be played back exactly. */
+  words?: Word[];
 };
+
+/** One correction the learner practices with their own voice. */
+export type MasteryItem = {
+  quote: string;
+  fix: string;
+  issue: string;
+  explanation: string;
+  /** Where the mistake is in the original recording. */
+  span: Span | null;
+  attempts: number;
+  /** Attempts that failed since the last success, for offering hints. */
+  misses: number;
+  /** Hints shown (1: clue, 2: answer). Hints never count as a success. */
+  hints: number;
+  verified: boolean;
+  verifiedAt?: number;
+  /** The learner's own recording of the fix: the latest successful one, or the last try. */
+  audio?: string | null;
+  audioVerified?: boolean;
+  /** The latest attempt, passed or not, so the learner can hear what they just said. */
+  lastTry?: string | null;
+  lastHeard?: string;
+  lastPassed?: boolean;
+};
+
+/** A session the learner works through: each fix, then the whole paragraph read back. */
+export type Mastery = {
+  id: string;
+  sessionId: string;
+  target: Target;
+  createdAt: number;
+  updatedAt: number;
+  original: string;
+  /** The original paragraph with every fix in place. */
+  corrected: string;
+  originalAudio: string | null;
+  items: MasteryItem[];
+  status: 'practicing' | 'mastered';
+  /** The best full read back: all fixes said right. Kept until a new one also passes. */
+  final?: { audio: string | null; transcript: string; at: number; live: boolean } | null;
+  completedAt?: number;
+  /** Times the whole paragraph was mastered. */
+  rounds?: number;
+};
+
+export type Reminder = { hour: number; minute: number; days: number[]; ids: string[]; createdAt: number };
 
 export type Profile = {
   name: string;
@@ -64,4 +124,7 @@ export type Profile = {
   /** Language they practice speaking, and for Arabic, which kind. */
   target?: Target;
   variety?: Variety;
+  /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
+  reminder?: Reminder | null;
+  updatedAt?: number;
 };

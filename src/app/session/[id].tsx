@@ -13,6 +13,11 @@ import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
+import { CorrectionCard } from '@/components/CorrectionCard';
+import { Suggestions } from '@/components/Suggestions';
+import { NextPractice } from '@/components/NextPractice';
+import { canMaster, fixesOf } from '@/lib/mastery';
+import { stopClip } from '@/lib/clips';
 import { Loading } from '@/components/Loading';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
@@ -28,6 +33,11 @@ export default function SessionScreen() {
   const s = sessions.find((x) => x.id === id);
   // Once the learner has finished a few sessions, ask once for a star rating, after the score lands.
   const rating = useRatingPrompt(fresh && s ? s.id : null);
+  const [heroW, setHeroW] = useState(0);
+  // Below this width the ring and the text no longer fit side by side.
+  const stacked = heroW > 0 && heroW < 330;
+  const ring = heroW > 0 && heroW < 380 ? 112 : 132;
+  useEffect(() => () => stopClip(), []);
 
   const voice = useVoiceSetting();
   const target = asTarget(s?.target);
@@ -96,21 +106,24 @@ export default function SessionScreen() {
         right={<Pressable onPress={share} hitSlop={10} accessibilityLabel={t('Share result')}><Ionicons name="share-outline" size={23} color={colors.ink} /></Pressable>}
       />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={['#F0386A', '#B8327A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <ScoreRing score={a.overall} />
-          <View style={[{ flex: 1 }, startSpace(18)]}>
+        <View onLayout={(e) => setHeroW(Math.round(e.nativeEvent.layout.width))}>
+        {/* Narrow screens stack the ring above the text, so the title never squeezes into one letter per line. */}
+        <LinearGradient colors={['#F0386A', '#B8327A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, stacked && styles.heroStacked]}>
+          <View style={{ flexShrink: 0 }}><ScoreRing score={a.overall} size={ring} /></View>
+          <View style={stacked ? styles.heroTextStacked : [styles.heroText, startSpace(16)]}>
             {a.level ? (
-              <View style={styles.level}><T w="bold" size={13} color={colors.white}>{t('Level {level}', { level: a.level })}</T></View>
+              <View style={[styles.level, stacked && { alignSelf: 'center' }]}><T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('Level {level}', { level: a.level })}</T></View>
             ) : null}
-            <T w="bold" size={20} color={colors.white} style={{ marginTop: 8, lineHeight: 26 }}>
+            <T w="bold" size={20} color={colors.white} style={{ marginTop: 8, lineHeight: 26, textAlign: stacked ? 'center' : undefined }}>
               {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
             </T>
-            <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>
+            <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4, textAlign: stacked ? 'center' : undefined }}>
               {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
             </T>
-            <T size={12} color="rgba(255,255,255,0.75)">{fmtDate(s.createdAt)}</T>
+            <T size={12} color="rgba(255,255,255,0.75)" style={{ textAlign: stacked ? 'center' : undefined }}>{fmtDate(s.createdAt)}</T>
           </View>
         </LinearGradient>
+        </View>
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? (
@@ -159,17 +172,33 @@ export default function SessionScreen() {
         {a.grammar.length ? (
           <>
             <SectionTitle right={a.grammar.some((g) => g.quote && g.fix) ? <Pressable onPress={() => { tap(); router.push({ pathname: '/drill', params: { session: s.id } }); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('Practice them')}</T></Pressable> : undefined}>{t('Grammar fixes')}</SectionTitle>
-            {a.grammar.map((g, i) => (
-              <Card key={i} style={{ marginBottom: 10 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                  <T w="semibold" size={15} color={colors.grammar} style={{ flex: 1 }}>{g.issue}</T>
-                  {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
-                </View>
-                {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} content>{g.quote}</T> : null}
-                <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the fix')} compact /> : null}</View>
-                {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
-              </Card>
-            ))}
+            {a.grammar.map((g, i) => {
+              const at = fixesOf(s).indexOf(g);
+              // Fixes the learner can practice get their own voice: the mistake, a recording, before and after.
+              if (at >= 0) {
+                return <CorrectionCard key={i} session={s} index={at} mode="report" coachVoice={canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the coach say it')} compact /> : null} />;
+              }
+              return (
+                <Card key={i} style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <T w="semibold" size={15} color={colors.grammar} style={{ flex: 1 }}>{g.issue}</T>
+                    {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
+                  </View>
+                  {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} content>{g.quote}</T> : null}
+                  <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the fix')} compact /> : null}</View>
+                  {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
+                </Card>
+              );
+            })}
+            {canMaster(s) ? <MasterCta session={s} /> : null}
+          </>
+        ) : null}
+
+        {a.rephrase?.length ? (
+          <>
+            <SectionTitle>{t('More ways to say it')}</SectionTitle>
+            <T size={13} color={colors.inkSoft} style={{ marginTop: -4, marginBottom: 10 }}>{t('Your own sentences, said other ways. Swipe to compare.')}</T>
+            <Suggestions list={a.rephrase} target={target} canSpeak={canSpeak} idBase={`re-${id}`} />
           </>
         ) : null}
 
@@ -241,6 +270,7 @@ export default function SessionScreen() {
             <T w="medium" size={15} style={{ marginTop: 4 }}>{a.nextStep}</T>
           </Card>
         ) : null}
+        {s.source !== 'sample' ? <NextPractice /> : null}
 
         <SectionTitle>{t('Transcript')}</SectionTitle>
         <Card>
@@ -332,10 +362,42 @@ function Transcript({ s }: { s: Session }) {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 20, flexDirection: 'row', alignItems: 'center' },
-  level: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  heroStacked: { flexDirection: 'column', paddingVertical: 22 },
+  heroText: { flex: 1, minWidth: 0, flexShrink: 1 },
+  heroTextStacked: { alignSelf: 'stretch', alignItems: 'center', marginTop: 14 },
+  level: { alignSelf: 'flex-start', flexShrink: 0, backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, overflow: 'visible' },
   note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.cardMuted, padding: 10, borderRadius: 12, marginTop: 12 },
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
   fillerChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fillerSoft, borderRadius: 12, height: 38 },
   fillerCount: { backgroundColor: '#FFE3BF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+});
+
+/** Invites the learner into the full correction journey for this session. */
+function MasterCta({ session }: { session: import('@/lib/types').Session }) {
+  const router = useRouter();
+  const { mastery } = useStore();
+  const m = mastery.find((x) => x.sessionId === session.id);
+  const n = fixesOf(session).length;
+  const done = m?.items.filter((i) => i.verified).length ?? 0;
+  const mastered = m?.status === 'mastered';
+  return (
+    <Pressable onPress={() => { tap(); router.push({ pathname: '/master/[id]', params: { id: session.id } }); }} style={({ pressed }) => [masterStyles.cta, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button">
+      <LinearGradient colors={mastered ? [colors.good, '#179A4E'] : ['#F4477A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={masterStyles.grad}>
+        <Ionicons name={mastered ? 'trophy' : 'ribbon-outline'} size={26} color={colors.white} />
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={16} color={colors.white}>{tr(mastered ? 'Paragraph mastered' : 'Master this session')}</T>
+          <T size={13} color="rgba(255,255,255,0.9)">
+            {mastered ? tr('Compare your recordings or repeat the challenge.') : m ? tr('{n} of {total} fixes done. Keep going.', { n: done, total: n }) : tr('Fix each mistake with your voice, then read the whole paragraph back.')}
+          </T>
+        </View>
+        <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.white} />
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+const masterStyles = StyleSheet.create({
+  cta: { marginTop: 4, marginBottom: 6, borderRadius: 18, overflow: 'hidden' },
+  grad: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
 });

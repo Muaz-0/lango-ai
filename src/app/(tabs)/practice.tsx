@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -18,10 +18,13 @@ import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
+import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
 import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
 
 const MAX_SEC = 180;
+// Browsers keep the mic in the background; phones need an app build with the recording service.
+const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
 const MIN_SEC = 3;
 
 const PRESET = {
@@ -39,7 +42,14 @@ type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: str
 export default function Practice() {
   const router = useRouter();
   const { profile, sessions, patchProfile } = useStore();
+  const params = useLocalSearchParams<{ context?: string }>();
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
+  // A "next practice" tip can pick the setting (for example a professional answer once scores rise).
+  const [seenParam, setSeenParam] = useState<string | undefined>(undefined);
+  if (params.context !== seenParam) {
+    setSeenParam(params.context);
+    if (params.context && CONTEXTS.some((c) => c.key === params.context)) setContext(params.context as ContextKey);
+  }
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -68,12 +78,36 @@ export default function Practice() {
     getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
   }, []);
 
-  // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
+  // Leaving the app while recording. App builds with background recording (and browsers) keep
+  // listening; older app builds lose the mic, so the take ends there and what was said is kept.
+  const [awayNote, setAwayNote] = useState('');
+  const away = useRef(false);
+  // A take that ended while Lango was in the background is coached once the learner is back.
+  const pending = useRef<{ uri: string; duration: number } | null>(null);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingRef.current) {
-        stop(true);
-        setProblem({ message: 'Recording stopped because you left the app. Tap the mic to try again.' });
+      if (st === 'active' && pending.current) {
+        const p = pending.current;
+        pending.current = null;
+        process(p.uri, p.duration);
+        return;
+      }
+      if (!recordingRef.current) return;
+      if (st !== 'active') {
+        if (BACKGROUND_OK) away.current = true;
+        else {
+          setAwayNote(tr('Recording stopped when you left the app. We kept what you said up to then.'));
+          stop();
+        }
+        return;
+      }
+      if (!away.current) return;
+      away.current = false;
+      // Back in the app: still recording, or did a call or the system stop the mic?
+      if (recorder.isRecording) setAwayNote(tr('Lango kept recording while you were away.'));
+      else {
+        setAwayNote(tr('Recording was interrupted while you were away. We kept what you said up to then.'));
+        stop();
       }
     });
     return () => sub.remove();
@@ -110,9 +144,12 @@ export default function Practice() {
         setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
         return;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      // Builds with the background recording service keep the mic on when the screen locks.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, ...(BACKGROUND_OK && Platform.OS !== 'web' ? { allowsBackgroundRecording: true } : null) });
       await recorder.prepareToRecordAsync();
       recorder.record();
+      setAwayNote('');
+      away.current = false;
       setRecording(true);
       tap('medium');
     } catch {
@@ -137,6 +174,11 @@ export default function Practice() {
     const uri = recorder.uri;
     if (!uri) return setProblem({ message: 'The recording did not save. Please try again.' });
     if (duration < MIN_SEC) return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
+    // Phones pause network access in the background, so wait until Lango is open again.
+    if (Platform.OS !== 'web' && AppState.currentState !== 'active') {
+      pending.current = { uri, duration };
+      return;
+    }
     process(uri, duration);
   }
 
@@ -157,7 +199,7 @@ export default function Practice() {
         setStep(null);
         return setMismatch({ heard: res.detected, as, res, uri, duration });
       }
-      await coach(res, duration, as);
+      await coach(res, duration, as, uri);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
@@ -165,10 +207,10 @@ export default function Practice() {
     }
   }
 
-  async function coach(res: Transcript, duration: number, as: Target) {
+  async function coach(res: Transcript, duration: number, as: Target, uri?: string) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
+      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
     } catch {
       setStep(null);
       setProblem({ message: 'Something went wrong. Please try again.' });
@@ -178,7 +220,7 @@ export default function Practice() {
   /** Practice the language that was actually spoken. Whisper already wrote it down in that language. */
   function switchTo(heard: Target, m: Mismatch) {
     setPractice(heard, variety);
-    coach(m.res, m.duration, heard);
+    coach(m.res, m.duration, heard, m.uri);
   }
 
   return (
@@ -228,10 +270,19 @@ export default function Practice() {
             {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
-            <Pressable onPress={() => stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">
-              <T w="semibold" size={14} color={colors.inkFaint}>{t('Cancel')}</T>
-            </Pressable>
+            <>
+              <View style={styles.recStatus} accessibilityLiveRegion="polite">
+                <View style={styles.recDot} />
+                <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
+                  {BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
+                </T>
+              </View>
+              <Pressable onPress={() => stop(true)} style={{ marginTop: 10, padding: 8 }} accessibilityRole="button">
+                <T w="semibold" size={14} color={colors.inkFaint}>{t('Cancel')}</T>
+              </Pressable>
+            </>
           ) : null}
+          {awayNote ? <T size={13} color={colors.inkSoft} style={{ marginTop: 10, textAlign: 'center' }}>{awayNote}</T> : null}
         </View>
 
         {mismatch ? (
@@ -319,6 +370,8 @@ function Option({ icon, title, body, onPress }: { icon: keyof typeof Ionicons.gl
 }
 
 const styles = StyleSheet.create({
+  recStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, backgroundColor: colors.grammarSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   micArea: { alignItems: 'center', paddingVertical: 34 },
   halo: { position: 'absolute', top: 14, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(236,45,94,0.14)' },

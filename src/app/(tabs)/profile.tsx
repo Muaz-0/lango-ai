@@ -8,6 +8,8 @@ import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/com
 import { getHealth, Health, hasApi } from '@/lib/api';
 import { confirm, shareText, shareUrl } from '@/lib/share';
 import { TourPopup } from '@/components/TourPopup';
+import { ReminderCard } from '@/components/ReminderCard';
+import { signOut, useAccount } from '@/lib/account';
 import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -21,6 +23,7 @@ import { PRIVACY_URL } from '@/lib/consent';
 
 
 export default function Profile() {
+  const { account } = useAccount();
   const router = useRouter();
   const { profile, patchProfile, resetAll } = useStore();
   const [tour, setTour] = useState(false);
@@ -122,6 +125,12 @@ export default function Profile() {
         <VoiceSettingRow />
         <SlowVoiceRow />
 
+        <SectionTitle>{t('Your progress')}</SectionTitle>
+        <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
+        <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} sub={t('Your last 7 days next to the week before')} onPress={() => router.push('/weekly')} />
+        <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />
+        <ReminderCard />
+
         <SectionTitle>{t('More')}</SectionTitle>
         <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} sub={t('Practice together and keep each other going')} onPress={invite} />
         <Row icon="play-circle" color={colors.violet1} bg={colors.vocabSoft} title={t('Show the welcome tour')} sub={t('See what Lango can do')} onPress={() => router.push('/welcome')} />
@@ -142,9 +151,11 @@ export default function Profile() {
           color={colors.grammar}
           bg={colors.grammarSoft}
           title={t('Erase my data')}
-          sub={t('Delete your profile and all sessions on this device')}
+          sub={t('Delete your profile, sessions and recordings on this device')}
           onPress={async () => {
-            if (await confirm('Erase everything?', 'This deletes your profile and every session on this device. It cannot be undone.', 'Erase')) {
+            if (await confirm('Erase everything?', 'This deletes your profile, every session and every recording on this device. It cannot be undone.', 'Erase')) {
+              // Sign out first, so the empty device is never synced over the account's copy.
+              await signOut();
               await resetAll();
               router.replace('/welcome');
             }

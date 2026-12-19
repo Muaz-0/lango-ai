@@ -25,6 +25,20 @@ Language of your feedback: the learner reads the app in Arabic.
 - When you mention an English word or phrase inside Arabic text, keep it in English inside single quotes, for example: استخدم 'went' بدلاً من 'go'.
 - Use Western digits (0-9). Never use the long dash character in either language.`;
 
+
+/**
+ * Other ways to say the learner's own sentences. Correct sentences get alternatives too: the goal
+ * is sounding natural and confident, not only fixing grammar.
+ */
+const rephraseKey = (lang) => `
+  "rephrase": [ { "quote": "one sentence exactly as the learner said it (${lang})", "options": [ { "style": "natural" | "professional" | "shorter" | "vocabulary" | "fluent" | "everyday", "text": "the same meaning said another way (${lang})" } ] } ],`;
+const rephraseRules = (everyday) => `
+Rules for "rephrase":
+- Pick up to 4 of the learner's own sentences that matter most, including sentences that are already correct. Use their exact words in "quote".
+- Give 3 or 4 options per sentence, each with a different style and genuinely different wording. Keep the meaning, the facts and the context.
+- Styles: natural (how a native speaker would say it), professional (only when it suits the context), shorter (clearer and more concise), vocabulary (a stronger, more precise word choice), fluent (smoother linking), everyday (${everyday}).
+- A correct sentence is not a mistake: never describe it as wrong, just offer the alternatives. Fix any mistake inside every option.`;
+
 export function analysisPrompt({ transcript, context, segments, source, lang = 'en' }) {
   const ctx = CONTEXTS[context] || CONTEXTS.casual;
   const lowConf = (segments || [])
@@ -68,9 +82,10 @@ Return JSON with exactly these keys:
   "pronunciation": [ { "word": "a word that appears in the unsure segments above${E}", "tip": "how to say it clearly${A}", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well${A}" ],
   "nextStep": "one concrete drill for tomorrow${A}",
+${rephraseKey(`English`, 'everyday American English')}
   "improved": "their main message rewritten as a natural, fluent version for this context${E}"
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules('everyday spoken American English, relaxed and friendly')}${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
 
   return [
     { role: 'system', content: system },
@@ -162,11 +177,12 @@ Return JSON with exactly these keys:
   "pronunciation": [ { "word": "an Arabic word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ع, ح, ق, خ or a long vowel (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
+${rephraseKey(`Arabic script, ${v.name}`)}
   "improved": "their main message rewritten as natural, fluent ${v.name} for this context (Arabic script)",
   "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules(`everyday spoken ${v.name}, relaxed and friendly`)}`;
 
   return [
     { role: 'system', content: system },
@@ -250,10 +266,11 @@ Return JSON with exactly these keys:
   "pronunciation": [ { "word": "a ${T.name} word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ${T.pron} (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
+${rephraseKey(T.name)}
   "improved": "their main message rewritten as natural, fluent ${T.name} for this context"${sameLang ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules(`everyday spoken ${T.name}, relaxed and friendly`)}`;
 
   return [
     { role: 'system', content: system },

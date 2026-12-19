@@ -1,0 +1,123 @@
+// Keeps the learner's own recordings so they can hear their mistakes and corrections later.
+// Phones: files in the app's document folder (recordings in the cache folder can be wiped by the
+// system). Web: blobs in IndexedDB (a blob: URL dies with the page). Recordings stay on this device.
+import { Platform } from 'react-native';
+import { Directory, File, Paths } from 'expo-file-system';
+
+/** A saved recording: "file:<uri>" on phones, "idb:<key>" on the web. */
+export type AudioRef = string;
+
+const DB = 'lango-audio';
+const STORE = 'clips';
+
+function db(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
+  const d = await db();
+  return new Promise<T>((resolve, reject) => {
+    const tx = d.transaction(STORE, mode);
+    const req = fn(tx.objectStore(STORE));
+    req.onsuccess = () => resolve(req.result as T);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function folder() {
+  const dir = new Directory(Paths.document, 'recordings');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+/**
+ * Copies a fresh recording (a temporary file or blob: URL) into lasting storage.
+ * Returns null if it could not be kept; the caller carries on without playback.
+ */
+export async function keepRecording(uri: string | null | undefined, name: string): Promise<AudioRef | null> {
+  if (!uri) return null;
+  try {
+    if (Platform.OS === 'web') {
+      const blob = await (await fetch(uri)).blob();
+      if (!blob.size) return null;
+      await idb('readwrite', (s) => s.put(blob, name));
+      return `idb:${name}`;
+    }
+    const src = new File(uri);
+    const ext = (src.extension || '.m4a').replace(/^\./, '') || 'm4a';
+    const dest = new File(folder(), `${name}.${ext}`);
+    if (dest.exists) dest.delete();
+    await src.copy(dest);
+    return `file:${dest.uri}`;
+  } catch (e) {
+    console.warn('could not keep recording', e);
+    return null;
+  }
+}
+
+const urls = new Map<string, string>();
+
+/** A URI the audio player can open, or null when the recording is gone. */
+export async function audioUri(ref: AudioRef | null | undefined): Promise<string | null> {
+  if (!ref) return null;
+  try {
+    if (ref.startsWith('idb:')) {
+      const cached = urls.get(ref);
+      if (cached) return cached;
+      const blob = await idb<Blob | undefined>('readonly', (s) => s.get(ref.slice(4)));
+      if (!blob) return null;
+      const url = URL.createObjectURL(blob);
+      urls.set(ref, url);
+      return url;
+    }
+    if (ref.startsWith('file:')) {
+      const f = new File(ref.slice(5));
+      return f.exists ? f.uri : null;
+    }
+  } catch {}
+  return null;
+}
+
+/** The raw audio, for decoding on the web (exact clip playback). */
+export async function audioBlob(ref: AudioRef): Promise<Blob | null> {
+  if (!ref.startsWith('idb:')) return null;
+  try {
+    return (await idb<Blob | undefined>('readonly', (s) => s.get(ref.slice(4)))) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function dropRecording(ref: AudioRef | null | undefined) {
+  if (!ref) return;
+  try {
+    if (ref.startsWith('idb:')) {
+      const u = urls.get(ref);
+      if (u) URL.revokeObjectURL(u);
+      urls.delete(ref);
+      await idb('readwrite', (s) => s.delete(ref.slice(4)));
+    } else if (ref.startsWith('file:')) {
+      const f = new File(ref.slice(5));
+      if (f.exists) f.delete();
+    }
+  } catch {}
+}
+
+/** Erases every kept recording (used by "Delete all my data"). */
+export async function dropAllRecordings() {
+  try {
+    if (Platform.OS === 'web') {
+      await idb('readwrite', (s) => s.clear());
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    } else {
+      const dir = new Directory(Paths.document, 'recordings');
+      if (dir.exists) dir.delete();
+    }
+  } catch {}
+}

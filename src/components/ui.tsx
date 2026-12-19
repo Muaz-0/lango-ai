@@ -188,6 +188,14 @@ export const fmtTime = (s: number | null | undefined) => {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 };
 
+/** A day without the time, for ranges such as the weekly report. */
+export const fmtDay = (t: number) => {
+  const d = new Date(t);
+  if (isRTL()) return arDate(d);
+  const latin = latinDate(d);
+  return latin ? latin.date : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
 export const fmtDate = (t: number) => {
   const d = new Date(t);
   const today = new Date();

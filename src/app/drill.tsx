@@ -52,7 +52,7 @@ export default function Drill() {
 }
 
 function DrillBody() {
-  const { session } = useLocalSearchParams<{ session?: string }>();
+  const { session, issue } = useLocalSearchParams<{ session?: string; issue?: string }>();
   const router = useRouter();
   const { sessions, profile, patchProfile } = useStore();
   const { t } = useT();
@@ -62,8 +62,11 @@ function DrillBody() {
     const pool = session ? sessions.filter((s) => s.id === session) : ownSessions(sessions);
     const seen = new Set<string>();
     const out: Item[] = [];
+    // From a "next practice" tip: only the mistakes of one kind that keeps coming back.
+    const kind = issue ? issue.trim().toLowerCase().replace(/[.!]+$/, '') : '';
     for (const s of pool) {
       for (const g of s.analysis.grammar) {
+        if (kind && g.issue.trim().toLowerCase().replace(/[.!]+$/, '') !== kind) continue;
         const key = words(g.fix).join(' ');
         if (!key || seen.has(key) || !g.quote) continue;
         seen.add(key);

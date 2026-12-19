@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule, useEvent } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T, tap } from '@/components/ui';
 import { shareUrl, tourUrl } from '@/lib/share';
 import { colors, radius, shadow } from '@/lib/theme';
@@ -40,21 +41,31 @@ function video(): VideoModule | null {
 export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   // Phones get the tall version of the video, wider screens the wide one.
   const tall = width < 700;
   const ratio = tall ? 9 / 16 : 16 / 9;
   let w = tall ? Math.min(width - 32, 440) : Math.min(width - 64, 960);
   let h = w / ratio;
-  const room = height - 240;
+  // Leave clear space above and below, so the dialog never runs into the page or the notch.
+  const room = Math.min(height - insets.top - insets.bottom - 250, height * 0.62);
   if (h > room) { h = room; w = h * ratio; }
   const base = shareUrl();
   const file = tall ? 'lango-demo-vertical' : 'lango-demo';
   const VideoArea = video() ? PlayerArea : FallbackArea;
+  const [shown] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!visible) return shown.setValue(0);
+    Animated.timing(shown, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [visible, shown]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.backdrop}>
-        <View style={[styles.card, { width: w + 24 }]} accessibilityViewIsModal>
+    // Only the backdrop fades. The card is solid from its first frame, so the page behind never
+    // shows through it while it opens.
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.frame, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: shown }]} />
+        <Animated.View style={[styles.card, { width: w + 24, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]} accessibilityViewIsModal>
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
               <T w="bold" size={18}>{t('Lango AI in one minute')}</T>
@@ -68,7 +79,7 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
           <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
             <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
           </Pressable>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -132,7 +143,8 @@ function FallbackArea({ poster, w, h }: { uri: string; poster: string; w: number
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20,22,40,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  frame: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  backdrop: { backgroundColor: 'rgba(20,22,40,0.78)' },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 12, ...shadow },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 10 },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },

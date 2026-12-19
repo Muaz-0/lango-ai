@@ -59,9 +59,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -92,7 +90,7 @@
         {
           "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
           "enableBackgroundPlayback": false,
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": true
         }
       ],
       "expo-font",
@@ -107,7 +105,22 @@
       ],
       "expo-asset",
       "./plugins/app-controls-direction.js",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
+          "speechRecognitionPermission": "Lango AI follows your words live while you read a paragraph, so it can show each fix turning green as you say it.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.as"]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#EC2D5E"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

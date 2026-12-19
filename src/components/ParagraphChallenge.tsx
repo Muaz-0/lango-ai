@@ -1,0 +1,276 @@
+// The full paragraph read back. While the learner speaks, the paragraph follows their voice:
+// the word they are on is highlighted, and each red mistake turns green the moment the fix is said.
+// Where live recognition is not available, the take is checked when it ends, and the screen says so.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { Card, T, fmtTime, tap } from './ui';
+import { FriendlyError, transcribe } from '@/lib/api';
+import { keepRecording } from '@/lib/audioStore';
+import { ensureAiConsent } from '@/lib/consent';
+import { liveSupport, startLive, type LiveTake } from '@/lib/liveSpeech';
+import { useStore } from '@/lib/store';
+import { colors, radius, shadow } from '@/lib/theme';
+import { useTake } from '@/lib/useTake';
+import { buildPlan, initialLive, trackLive, type LiveState, type Plan } from '@/lib/words';
+import { mostlyArabic, tr } from '@/lib/i18n';
+import { stopSpeaking } from '@/lib/voice';
+import { stopClip } from '@/lib/clips';
+import type { Mastery, Session } from '@/lib/types';
+
+/** Share of the paragraph that must be read for the take to count as the whole paragraph. */
+const READ_ENOUGH = 0.85;
+const MAX_SEC = 300;
+const now = () => Date.now();
+
+export type ChallengeResult = { allGreen: boolean; green: boolean[]; transcript: string; audio: string | null; live: boolean; readShare: number };
+
+export function ParagraphChallenge({ session, mastery, onDone }: { session: Session; mastery: Mastery; onDone: (r: ChallengeResult) => void }) {
+  const { profile, patchProfile } = useStore();
+  const plan = useMemo<Plan>(() => buildPlan(mastery.original, mastery.items.map((i) => ({ quote: i.quote, fix: i.fix }))), [mastery.original, mastery.items]);
+  const support = useMemo(() => liveSupport(), []);
+  const [state, setState] = useState<LiveState>(() => initialLive(plan));
+  const [phase, setPhase] = useState<'idle' | 'live' | 'checking'>('idle');
+  const [error, setError] = useState('');
+  const [needsPermission, setNeedsPermission] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const liveTake = useRef<LiveTake | null>(null);
+  const stateRef = useRef(state);
+  const textRef = useRef('');
+  const startedAt = useRef(0);
+  const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile));
+  const arabic = mostlyArabic(mastery.original);
+  const target = mastery.target;
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Where each word sits, so the paragraph scrolls along with the reader.
+  // Where each word sits, measured on layout, so the view can follow the reader.
+  const [rows] = useState(() => new Map<number, number>());
+  useEffect(() => {
+    const y = rows.get(state.cursor);
+    if (y != null && (phase === 'live' || take.recording)) scroller.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.cursor]);
+
+  useEffect(() => { stateRef.current = state; }, [state]);
+  useEffect(() => {
+    if (phase !== 'live') return;
+    const t = setInterval(() => setElapsed(Math.floor((now() - startedAt.current) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [phase]);
+  // Leaving the screen ends the take without saving it.
+  useEffect(() => () => { liveTake.current?.cancel(); }, []);
+
+  const unresolved = plan.items.filter((it, i) => it.from >= 0 && !state.green[i]).length;
+  const tracked = plan.items.filter((it) => it.from >= 0).length;
+  const progress = plan.words.length ? state.cursor / plan.words.length : 0;
+
+  async function startLiveTake() {
+    if (!(await ensureAiConsent(profile, patchProfile))) return;
+    stopSpeaking();
+    stopClip();
+    setError('');
+    setNeedsPermission(false);
+    const fresh = initialLive(plan);
+    setState(fresh);
+    stateRef.current = fresh;
+    textRef.current = '';
+    const hints = [...new Set(plan.words.map((w) => w.text.replace(/[.,!?;:]+$/, '')))];
+    const t = await startLive(target, session.variety, hints, {
+      onText: (text, final) => {
+        textRef.current = text;
+        const next = trackLive(plan, text, stateRef.current, final);
+        // A fix that just turned green gets a small celebration.
+        if (next.green.some((g, i) => g && !stateRef.current.green[i])) tap('success');
+        stateRef.current = next;
+        setState(next);
+      },
+      onError: (message, permission) => {
+        setError(tr(message));
+        if (permission) setNeedsPermission(true);
+      },
+      onEnd: async (uri) => {
+        liveTake.current = null;
+        if (!uri && !textRef.current) { setPhase('idle'); return; }
+        setPhase('checking');
+        // The last words may still be partial: count what was heard as final.
+        const last = trackLive(plan, textRef.current, stateRef.current, true);
+        setState(last);
+        const audio = await keepRecording(uri, `paragraph-${session.id}-${now().toString(36)}`);
+        setPhase('idle');
+        finish(last, textRef.current, audio, true);
+      },
+    });
+    if (!t) return;
+    liveTake.current = t;
+    startedAt.current = now();
+    setElapsed(0);
+    setPhase('live');
+    tap('medium');
+  }
+
+  function stopLiveTake() {
+    liveTake.current?.stop();
+    setPhase('checking');
+  }
+
+  // Without live recognition: record the whole paragraph, then check it with the transcription service.
+  async function toggleRecordedTake() {
+    if (take.recording) {
+      const t = await take.stop();
+      if (!t) return;
+      setPhase('checking');
+      try {
+        const res = await transcribe(t.uri, target, true);
+        const st = trackLive(plan, res.text, initialLive(plan), true);
+        setState(st);
+        const audio = await keepRecording(t.uri, `paragraph-${session.id}-${now().toString(36)}`);
+        finish(st, res.text, audio, false);
+      } catch (e) {
+        setError(e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
+      } finally {
+        setPhase('idle');
+      }
+      return;
+    }
+    setError('');
+    setState(initialLive(plan));
+    if (await take.start()) tap('medium');
+  }
+
+  function finish(st: LiveState, transcript: string, audio: string | null, live: boolean) {
+    const readShare = plan.words.length ? st.cursor / plan.words.length : 0;
+    const allGreen = plan.items.every((it, i) => it.from < 0 || st.green[i]);
+    onDone({ allGreen: allGreen && readShare >= READ_ENOUGH, green: st.green, transcript, audio, live, readShare });
+  }
+
+  const recordingNow = phase === 'live' || take.recording;
+
+  return (
+    <View>
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <View style={styles.status}>
+          <View style={{ flex: 1 }}>
+            <T w="semibold" size={13}>{tr('{n} of {total} fixes green', { n: tracked - unresolved, total: tracked })}</T>
+            <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+          </View>
+          {recordingNow ? (
+            <View style={styles.liveTag}>
+              <View style={styles.liveDot} />
+              <T w="bold" size={12} color={colors.grammar}>{phase === 'live' ? tr('LIVE') : tr('REC')} {fmtTime(phase === 'live' ? elapsed : take.seconds)}</T>
+            </View>
+          ) : (
+            <Pressable onPress={() => setPeek((p) => !p)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: peek }}>
+              <T w="semibold" size={12} color={colors.brand}>{peek ? tr('Hide fixes') : tr('Show fixes')}</T>
+            </Pressable>
+          )}
+        </View>
+        <ScrollView ref={scroller} style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 16 }} nestedScrollEnabled>
+          {/* The paragraph flows in its own script's direction, whatever the app language is. */}
+          <View style={[styles.flow, { direction: arabic ? 'rtl' : 'ltr' }]}>
+            {renderWords(plan, state, peek, recordingNow, (i, y) => rows.set(i, y))}
+          </View>
+        </ScrollView>
+      </Card>
+
+      {!support.live ? (
+        <View style={styles.note}>
+          <Ionicons name="information-circle-outline" size={18} color={colors.inkSoft} />
+          <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>
+            {support.why === 'update'
+              ? tr('Live tracking needs the latest version of the app. You can still read the paragraph: we check it when you finish.')
+              : support.why === 'browser'
+                ? tr('This browser cannot follow your words live. Try Chrome, Edge or Safari, or read it now and we check it when you finish.')
+                : tr('Speech recognition is not available on this device. Read the paragraph and we check it when you finish.')}
+          </T>
+        </View>
+      ) : null}
+
+      <View style={{ alignItems: 'center', marginTop: 18 }}>
+        <Pressable
+          onPress={() => (support.live ? (phase === 'live' ? stopLiveTake() : startLiveTake()) : toggleRecordedTake())}
+          disabled={phase === 'checking'}
+          accessibilityRole="button"
+          accessibilityLabel={recordingNow ? tr('Stop reading') : tr('Start reading')}
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: phase === 'checking' ? 0.6 : 1 })}
+        >
+          <LinearGradient colors={recordingNow ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            {phase === 'checking' ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recordingNow ? 'stop' : 'mic'} size={34} color={colors.white} />}
+          </LinearGradient>
+        </Pressable>
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 10, textAlign: 'center' }}>
+          {phase === 'checking' ? tr('Checking...') : recordingNow ? tr('Read to the end, then tap to finish') : tr('Tap the mic and read the whole paragraph, with every fix')}
+        </T>
+        {needsPermission && Platform.OS !== 'web' ? (
+          <Pressable onPress={() => Linking.openSettings()} style={{ marginTop: 6 }} accessibilityRole="button">
+            <T w="semibold" size={13} color={colors.brand}>{tr('Open settings')}</T>
+          </Pressable>
+        ) : null}
+        {error || take.error ? <T size={13} color={colors.grammar} style={{ marginTop: 8, textAlign: 'center' }}>{error || take.error}</T> : null}
+      </View>
+    </View>
+  );
+}
+
+function renderWords(plan: Plan, st: LiveState, peek: boolean, active: boolean, at: (i: number, y: number) => void) {
+  const out: React.ReactNode[] = [];
+  for (let i = 0; i < plan.words.length; i++) {
+    const w = plan.words[i];
+    if (w.item !== null) {
+      const it = plan.items[w.item];
+      const idx = w.item;
+      const from = it.from;
+      out.push(<FixWord onY={(y) => at(from, y)} key={`f${i}`} quote={it.quote} fix={it.fix} green={st.green[idx]} pending={st.pending[idx]} peek={peek} current={active && st.cursor >= it.from && st.cursor < it.to} />);
+      i = it.to - 1;
+      continue;
+    }
+    const current = active && i === st.cursor;
+    out.push(
+      <View key={i} style={[styles.word, current && styles.current]} onLayout={(e) => at(i, e.nativeEvent.layout.y)}>
+        <T size={17} color={st.heard[i] ? colors.ink : i < st.cursor ? colors.inkSoft : colors.inkFaint} content style={{ lineHeight: 28 }}>{w.text}</T>
+      </View>,
+    );
+  }
+  return out;
+}
+
+/** A mistake in the paragraph: red until the fix is said, then green with a little pop. */
+function FixWord({ quote, fix, green, pending, peek, current, onY }: { quote: string; fix: string; green: boolean; pending: boolean; peek: boolean; current: boolean; onY: (y: number) => void }) {
+  const [pop] = useState(() => new Animated.Value(green ? 1 : 0));
+  const was = useRef(green);
+  useEffect(() => {
+    if (green && !was.current) {
+      pop.setValue(0);
+      Animated.timing(pop, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(2.2)), useNativeDriver: Platform.OS !== 'web' }).start();
+    }
+    if (!green) pop.setValue(0);
+    was.current = green;
+  }, [green, pop]);
+  const scale = pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.18, 1] });
+  return (
+    <Animated.View onLayout={(e) => onY(e.nativeEvent.layout.y)} style={[styles.word, styles.fixWord, green ? styles.fixGreen : pending ? styles.fixPending : styles.fixRed, current && !green && styles.current, { transform: [{ scale: green ? scale : 1 }] }]}>
+      {green ? <Ionicons name="checkmark-circle" size={15} color={colors.good} /> : null}
+      <T w="semibold" size={17} color={green ? colors.good : colors.grammar} content style={{ lineHeight: 28, flexShrink: 1 }}>{green ? fix : quote}</T>
+      {!green && peek ? <T size={12} color={colors.good} content>{` ${fix}`}</T> : null}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden', marginTop: 6 },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
+  liveTag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.grammarSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
+  flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: 5 },
+  word: { borderRadius: 6, paddingHorizontal: 2 },
+  current: { backgroundColor: colors.goldSoft, borderBottomWidth: 2, borderBottomColor: colors.gold },
+  // A long phrase wraps inside its chip instead of running past the card.
+  fixWord: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3, paddingHorizontal: 6, borderWidth: 1, maxWidth: '100%' },
+  fixRed: { backgroundColor: colors.grammarSoft, borderColor: '#F7C1C2' },
+  fixPending: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
+  fixGreen: { backgroundColor: colors.goodSoft, borderColor: '#A8E3C0' },
+  note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12, backgroundColor: colors.cardMuted, borderRadius: radius.md, padding: 12 },
+  mic: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', ...shadow },
+});

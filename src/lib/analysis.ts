@@ -497,6 +497,9 @@ export function mergeAnalysis(ai: any, text: string, target: Target = 'en'): Ana
     strengths: list(ai?.strengths).map(clean).filter(Boolean),
     nextStep: clean(ai?.nextStep),
     improved: clean(ai?.improved),
+    rephrase: list(ai?.rephrase)
+      .map((r: any) => ({ quote: clean(r?.quote), options: list(r?.options).map((o: any) => ({ style: o?.style, text: clean(o?.text) })).filter((o: any) => o.text) }))
+      .filter((r: any) => r.quote && r.options.length >= 2),
     ...(target === 'ar' ? { romanized: clean(ai?.romanized) } : null),
     ...(target !== 'en' ? { meaning: clean(ai?.meaning) } : null),
     engine: 'ai',

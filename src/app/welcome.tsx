@@ -31,8 +31,10 @@ export default function Welcome() {
   useEffect(() => {
     if (profile) return;
     let live = true;
-    firstTourDue().then((due) => { if (due && live) setTour(true); });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Open once the page has painted, so the tour never fades in over a half drawn screen.
+    firstTourDue().then((due) => { if (due && live) timer = setTimeout(() => live && setTour(true), 700); });
+    return () => { live = false; if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
@@ -119,6 +121,9 @@ export default function Welcome() {
           <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 12 }}>
             {t('No account needed. Your history stays on this device.')}
           </T>
+          <Pressable onPress={() => router.push({ pathname: '/account', params: { from: 'welcome' } })} accessibilityRole="button" hitSlop={8}>
+            <T w="semibold" size={13} color={colors.brand} style={{ textAlign: 'center', marginTop: 10 }}>{t('Already have an account? Sign in')}</T>
+          </Pressable>
           <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link" hitSlop={8}>
             <T w="semibold" size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 6, textDecorationLine: 'underline' }}>{t('Privacy policy')}</T>
           </Pressable>

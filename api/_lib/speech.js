@@ -67,6 +67,9 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
     form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
     form.append('model', model);
     form.append('response_format', 'verbose_json');
+    // Word times let the app play back the exact moment a mistake was said.
+    form.append('timestamp_granularities[]', 'word');
+    form.append('timestamp_granularities[]', 'segment');
     form.append('temperature', '0');
     if (primed) form.append('prompt', PRIMERS[lang]);
     if (force) form.append('language', lang);
@@ -110,9 +113,15 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
       confidence: typeof s.avg_logprob === 'number' ? Math.round(Math.exp(s.avg_logprob) * 100) / 100 : null,
     }));
   const text = segments.length < raw.length ? segments.map((s) => s.text).join(' ') : clean(data.text);
+  // Only words inside the stretches we kept, so the times match the text the learner sees.
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const inKept = (w) => !segments.length || segments.some((s) => w.start >= s.start - 0.3 && w.end <= s.end + 0.3);
+  const words = (Array.isArray(data.words) ? data.words : [])
+    .filter((w) => w && typeof w.word === 'string' && w.word.trim() && inKept(w))
+    .map((w) => ({ w: w.word.trim(), s: r2(w.start), e: r2(w.end) }));
   const heard = String(data.language || '').toLowerCase();
   const detected = force ? lang : heard ? LANG_CODES[heard] || 'other' : null;
-  return { text, duration: data.duration || null, segments, detected };
+  return { text, duration: data.duration || null, segments, words, detected };
 }
 
 const num = (v, d = null) => {
@@ -147,7 +156,30 @@ function normalize(j) {
     strengths: arr(j.strengths, 3).map(clean).filter(Boolean),
     nextStep: cap(clean(j.nextStep)),
     improved: clean(j.improved),
+    rephrase: rephraseList(j.rephrase),
   };
+}
+
+const STYLES = new Set(['natural', 'professional', 'shorter', 'vocabulary', 'fluent', 'everyday']);
+const flatText = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Other ways to say the learner's sentences: distinct options only, never the sentence itself. */
+function rephraseList(list) {
+  return arr(list, 4)
+    .map((r) => {
+      const quote = clean(r?.quote);
+      const seen = new Set([flatText(quote)]);
+      const options = arr(r?.options, 4)
+        .map((o) => ({ style: STYLES.has(o?.style) ? o.style : 'natural', text: clean(o?.text) }))
+        .filter((o) => {
+          const k = flatText(o.text);
+          if (!k || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+      return { quote, options };
+    })
+    .filter((r) => r.quote && r.options.length >= 2);
 }
 
 /**
@@ -181,7 +213,8 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
       : analysisPrompt({ transcript, context, segments, source, lang: explain });
   // Grammar in a language the learner is still building needs more careful thinking; it costs a few seconds.
   const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : foreign ? process.env.FR_EFFORT || 'medium' : null;
-  const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2400 } : undefined);
+  // Room for the alternative sentences on top of the corrections.
+  const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 3200 } : { maxTokens: 2800 });
   const result = normalize(json);
   // Extra help for learners: what the better version means, and for Arabic how it sounds in Latin letters.
   if (target === 'ar') result.romanized = clean(json.romanized);
@@ -210,6 +243,11 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
     const q = flat(v.quote);
     if (!q || !said.includes(` ${q} `) || q === flat(v.better) || /^[([]/.test(v.better)) return false;
     return !grammarQuotes.some((g) => q.includes(g));
+  });
+  // Alternatives must start from a sentence the learner really said.
+  result.rephrase = result.rephrase.filter((r) => {
+    const w = flat(r.quote).split(' ').filter(Boolean);
+    return w.length >= 2 && w.filter((x) => saidWords.has(x)).length / w.length >= 0.7;
   });
   result.pronunciation = source === 'text' ? [] : result.pronunciation.filter((p) => {
     const w = norm(p.word).trim();

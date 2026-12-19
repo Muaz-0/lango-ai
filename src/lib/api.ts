@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import type { Target } from './target';
 import { File } from 'expo-file-system';
-import type { Segment } from './types';
+import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
 import { getLang, tr } from './i18n';
 
@@ -12,8 +12,11 @@ export const hasApi = Platform.OS === 'web' || Boolean(ENV_URL);
 
 /** An error that is safe to show. Its message is shown in the app language. */
 export class FriendlyError extends Error {
-  constructor(message: string) {
+  /** The server's error code, when it sent one (for example "signed_out"). */
+  code?: string;
+  constructor(message: string, code?: string) {
     super(tr(message));
+    this.code = code;
   }
 }
 
@@ -29,7 +32,7 @@ async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
       signal: ctrl.signal,
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new FriendlyError(data?.error || 'Something went wrong. Please try again.');
+    if (!r.ok) throw new FriendlyError(data?.error || 'Something went wrong. Please try again.', typeof data?.code === 'string' ? data.code : undefined);
     return data as T;
   } catch (e: any) {
     if (e instanceof FriendlyError) throw e;
@@ -39,6 +42,9 @@ async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
     clearTimeout(timer);
   }
 }
+
+/** Any app endpoint, with the same friendly errors. */
+export const apiPost = <T = unknown>(path: string, body: unknown, ms: number) => post<T>(path, body, ms);
 
 export type Health = { ok: boolean; transcription: boolean; analysis: { provider: string; model: string } | null; textCoach: boolean };
 
@@ -74,7 +80,7 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
 }
 
 /** What Whisper heard. `detected` is the language actually spoken (a Target, 'other', or null when unknown). */
-export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null };
+export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null; words?: Word[] };
 
 /** force: transcribe in `language` even when another language is heard. */
 export async function transcribe(uri: string, language: Target = 'en', force = false): Promise<Transcript> {
@@ -159,4 +165,26 @@ export function agentTranslate(text: string, to: string): Promise<string> {
     translations.set(key, job);
   }
   return job;
+}
+
+/* Practice planning agent (runs on Shelled AI, see api/plan.js). */
+export type PlanStep = { step: 'plan' | 'write' | 'check' | 'revise'; engine: string; model: string; ms: number };
+export type PracticePlan = {
+  focus: string;
+  why: string;
+  pattern: string;
+  task: string;
+  meaning: string;
+  examples: string[];
+  checked: boolean;
+  revised: boolean;
+  steps: PlanStep[];
+  engine: string;
+  target: Target;
+  at: number;
+};
+
+/** Asks the planning agent for today's practice, from a summary of the learner's own results. */
+export async function planPractice(body: { target: Target; level?: string } & Record<string, unknown>): Promise<PracticePlan> {
+  return post('/api/plan', { ...body, lang: getLang() }, 70000);
 }

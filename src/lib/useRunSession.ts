@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { buildSession } from './pipeline';
 import { useStore } from './store';
-import type { Segment, Session } from './types';
+import type { Segment, Session, Word } from './types';
 import type { ContextKey } from './theme';
 import type { Target, Variety } from './target';
 import type { Step } from '@/components/Analyzing';
@@ -13,7 +13,7 @@ export function useRunSession() {
   const [step, setStep] = useState<Step | null>(null);
 
   const run = useCallback(
-    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null; target?: Target; variety?: Variety }, opts?: { replace?: boolean }) => {
+    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null; target?: Target; variety?: Variety; audioUri?: string | null; words?: Word[] }, opts?: { replace?: boolean }) => {
       setStep('analyze');
       try {
         const session = await buildSession(input);

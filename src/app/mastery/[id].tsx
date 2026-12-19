@@ -2,7 +2,7 @@
 // voice, then read the whole paragraph again while Lango listens and confirms each correction it hears.
 // Everything is saved inside the original session; no new session is added to the history.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -84,8 +84,10 @@ export default function MasteryScreen() {
     [s, updateSession],
   );
 
-  const firstView: View_ = asked === 'compare' || asked === 'result' || asked === 'read' ? asked : m?.masteredAt ? 'result' : m && allPracticed(m) ? 'read' : 'fixes';
+  const firstView: View_ = asked === 'compare' || asked === 'result' || asked === 'read' || asked === 'fixes' ? asked : m?.masteredAt ? 'result' : m && allPracticed(m) ? 'read' : 'fixes';
+  // The starting step is picked once; after that only the learner moves between steps.
   const [view, setView] = useState<View_ | null>(null);
+  if (m && view === null) setView(firstView);
   const shown: View_ = view ?? firstView;
   const go = (v: View_) => {
     stopClip();
@@ -157,7 +159,7 @@ function Stepper({ view, m, onGo }: { view: View_; m: Mastery; onGo: (v: View_) 
             <View style={[styles.stepNum, { backgroundColor: st.ok ? colors.good : on ? colors.white : colors.line }]}>
               {st.ok ? <Ionicons name="checkmark" size={12} color={colors.white} /> : !st.open ? <Ionicons name="lock-closed" size={10} color={colors.inkSoft} /> : <T w="bold" size={11} color={on ? colors.ink : colors.inkSoft}>{ltr(String(i + 1))}</T>}
             </View>
-            <T w="semibold" size={12} color={on ? colors.white : colors.inkSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{st.label}</T>
+            <T w="semibold" size={11} color={on ? colors.white : colors.inkSoft} numberOfLines={2} style={{ flexShrink: 1, lineHeight: 14 }}>{st.label}</T>
           </Pressable>
         );
       })}
@@ -628,6 +630,22 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
     return st === 'done' ? 'done' : st === 'unsure' ? 'unsure' : st === 'old' ? 'old' : 'pending';
   };
   const pieces = useMemo(() => markMistakes(s.transcript, m.items), [s.transcript, m.items]);
+  // Once a correction is confirmed the paragraph shows the corrected words; a removed word is struck through.
+  const fixed = useMemo(() => {
+    const out: Record<string, { text: string; strike?: boolean }> = {};
+    for (const it of m.items) {
+      const c = changeOf(it.quote, it.fix);
+      if (!c) continue;
+      const words = markFix(it).filter((p) => p.changed).map((p) => p.text.trim()).join(' ');
+      out[it.id] = c.coreAfter.length && words ? { text: words } : { text: '', strike: true };
+    }
+    return out;
+  }, [m.items]);
+  const swap = (p: { item?: string; text: string }) => {
+    if (phase === 'idle' || state[p.item || ''] !== 'done') return null;
+    const f = fixed[p.item || ''];
+    return f ? (f.strike ? { text: p.text.trim(), strike: true } : f) : null;
+  };
   // The sentence the reader is on, as worked out from the words heard.
   const sentences = useMemo(() => {
     const out: { start: number; end: number }[] = [];
@@ -638,6 +656,15 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
   }, [s.transcript]);
   const pieceStarts = useMemo(() => pieces.reduce<number[]>((acc, p, i) => [...acc, i ? acc[i - 1] + pieces[i - 1].text.length : 0], []), [pieces]);
   const cur = phase !== 'idle' && snap && snap.current >= 0 ? sentences[snap.current] : null;
+  // Long paragraphs: keep the sentence Lango last heard on screen. It moves only when words are heard.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const card = useRef({ y: 0, h: 0 });
+  const curStart = cur?.start ?? -1;
+  useEffect(() => {
+    if (curStart < 0 || !card.current.h) return;
+    const y = card.current.y + card.current.h * (curStart / Math.max(1, s.transcript.length)) - 140;
+    scroller.current?.scrollTo({ y: Math.max(0, y), animated: true });
+  }, [curStart, s.transcript.length]);
   const lit = (p: (typeof pieces)[number]) => {
     if (!cur) return false;
     const st = pieceStarts[pieces.indexOf(p)];
@@ -663,13 +690,14 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={[styles.page, { paddingBottom: 190 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroller} contentContainerStyle={[styles.page, { paddingBottom: 190 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.wrap}>
           <T w="bold" size={22}>{t("Now it's your turn.")}</T>
           <T size={14} color={colors.inkSoft} style={{ marginBottom: 12 }}>
             {t('Read the entire paragraph again. Remember what you practiced and correct every highlighted mistake.')}
           </T>
 
+          <View onLayout={(e) => { card.current = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
           <Card style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <LiveDot on={recording} />
@@ -678,8 +706,9 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
               </T>
               <T w="bold" size={13} color={colors.good}>{t('{n} of {total}', { n: doneN, total: m.items.length })}</T>
             </View>
-            <Marked pieces={pieces} toneOf={toneOf} size={17} highlight={lit} />
+            <Marked pieces={pieces} toneOf={toneOf} size={17} highlight={lit} swap={swap} />
           </Card>
+          </View>
 
           {/* Phrases, with a pop as each one is confirmed. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -899,7 +928,7 @@ const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 48 },
   wrap: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   stepper: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 8, maxWidth: 760, width: '100%', alignSelf: 'center' },
-  step: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 999, backgroundColor: colors.card, minHeight: 40 },
+  step: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: colors.card, minHeight: 40 },
   stepNum: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, marginBottom: 4 },
   progressTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' },

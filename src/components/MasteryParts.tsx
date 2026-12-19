@@ -30,7 +30,11 @@ const fade = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, c
  * Text with marked words. `toneOf` gives the colour of each marked piece. A symbol after each marked
  * piece says the same as the colour, for people who do not see it.
  */
-export function Marked({ pieces, toneOf, size = 16, style, highlight }: { pieces: Piece[]; toneOf: (p: Piece) => Tone | null; size?: number; style?: StyleProp<TextStyle>; highlight?: (p: Piece) => boolean }) {
+export function Marked({ pieces, toneOf, size = 16, style, highlight, swap }: {
+  pieces: Piece[]; toneOf: (p: Piece) => Tone | null; size?: number; style?: StyleProp<TextStyle>; highlight?: (p: Piece) => boolean;
+  /** Text to show instead of a marked piece (the corrected words once confirmed); `strike` for a removed word. */
+  swap?: (p: Piece) => { text: string; strike?: boolean } | null;
+}) {
   return (
     <T content size={size} style={[{ lineHeight: Math.round(size * 1.75) }, style]}>
       {pieces.map((p, i) => {
@@ -39,9 +43,11 @@ export function Marked({ pieces, toneOf, size = 16, style, highlight }: { pieces
         if (!tone) return <T key={i} content size={size} style={lit ? styles.current : null}>{p.text}</T>;
         const c = TONE[tone];
         const sym = tone === 'done' || tone === 'fix' ? ' ✓' : tone === 'unsure' ? ' ?' : '';
+        const sw = p.changed ? swap?.(p) : null;
+        const shown = sw ? p.text.replace(p.text.trim(), sw.text) : p.text;
         return (
-          <T key={i} content w={p.changed ? 'semibold' : 'regular'} size={size} color={p.changed ? c.fg : colors.ink} style={[p.changed ? { backgroundColor: c.bg, textDecorationLine: c.line } : null, lit ? styles.current : null, fade]}>
-            {p.text}
+          <T key={i} content w={p.changed ? 'semibold' : 'regular'} size={size} color={p.changed ? c.fg : colors.ink} style={[p.changed ? { backgroundColor: c.bg, textDecorationLine: sw?.strike ? 'line-through' : c.line } : null, lit ? styles.current : null, fade]}>
+            {shown}
             {p.changed && sym ? <T size={size - 3} w="bold" color={c.fg}>{sym}</T> : null}
           </T>
         );

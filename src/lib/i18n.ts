@@ -265,6 +265,7 @@ export const AR: Record<string, string> = {
   'Talk for at least {n} seconds so there is something to coach.': 'تحدّث لمدة {n} ثوانٍ على الأقل حتى يكون هناك ما نقيّمه.',
   'We could not hear enough speech. Try again a little closer to the mic.': 'لم نسمع كلاماً كافياً. حاول مجدداً واقترب قليلاً من الميكروفون.',
   'Recording stopped because you left the app. Tap the mic to try again.': 'توقّف التسجيل لأنك غادرت التطبيق. اضغط على الميكروفون لتحاول مجدداً.',
+  'Recording paused. Tap stop to keep what you said.': 'توقّف التسجيل مؤقتاً. اضغط على زر الإيقاف لتحتفظ بما قلته.',
 
   // Server and connection messages
   'The AI coach is not connected in this build.': 'المدرّب الذكي غير متصل في هذه النسخة.',

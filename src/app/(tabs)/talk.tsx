@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { endTake, startTake } from '@/lib/recording';
 import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
@@ -831,6 +832,11 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   const peak = useRef(0);
   if (recording && level > peak.current) peak.current = level;
   const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
+  // The take keeps going with the screen locked or in another app. Its longest length is kept here,
+  // because the recorder reports 0 once the phone has ended it (time limit, a call, the notification's Stop).
+  const takeMs = useRef(0);
+  if (recording && (rs.durationMillis || 0) > takeMs.current) takeMs.current = rs.durationMillis || 0;
+  const paused = recording && takeMs.current > 0 && !rs.isRecording;
   const recordingNow = useRef(false);
   useEffect(() => { recordingNow.current = recording; }, [recording]);
 
@@ -839,17 +845,6 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
-  // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingNow.current) {
-        stop(true);
-        onError(tr('Recording stopped because you left the app. Tap the mic to try again.'));
-      }
-    });
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // Switching to another tab ends the take too, so the mic never keeps listening out of sight.
   useFocusEffect(useCallback(() => () => {
     if (recordingNow.current) stop(true);
@@ -862,15 +857,14 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
     onError('');
     stopSpeaking();
     peak.current = 0;
+    takeMs.current = 0;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         onError(t('Lango needs the microphone to hear you. You can also type instead.'));
         return;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+      await startTake(recorder, MAX_SEC);
       setRecording(true);
       onBusy('listening');
       tap('medium');
@@ -885,11 +879,10 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = Math.max(rs.durationMillis || 0, takeMs.current) / 1000;
     try {
-      await recorder.stop();
+      await endTake(recorder);
       setRecording(false);
-      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       const uri = recorder.uri;
       if (cancel || !uri) return onBusy(null);
       if (duration < 1) {
@@ -935,7 +928,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
           </Pressable>
         </View>
         <T size={12} color={cannotHear ? colors.grammar : colors.inkSoft} style={{ marginTop: 6, textAlign: 'center' }}>
-          {cannotHear ? t('We cannot hear you yet. Check your microphone, or move a little closer.') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
+          {paused ? t('Recording paused. Tap stop to keep what you said.') : cannotHear ? t('We cannot hear you yet. Check your microphone, or move a little closer.') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
         </T>
       </View>
       {recording ? (

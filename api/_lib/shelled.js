@@ -1,7 +1,8 @@
-// Shelled AI. Two parts:
+// Shelled AI. Three parts:
 // 1. Voice: Shelled's Voice Studio (a remote MCP server) reads text aloud in every language Lango
 //    teaches. It needs no key. We speak MCP over plain HTTP: initialize once, then call tools.
-// 2. Models: when SHELLED_API_KEY is set, llm.js sends coaching to Shelled first (see there).
+// 2. Text: Shelled LLM (another remote MCP server) runs the practice planning agent (see plan.js).
+// 3. Models: when SHELLED_API_KEY is set, llm.js sends coaching to Shelled first (see there).
 import { env, fetchWithTimeout } from './util.js';
 
 const VOICE_URL = process.env.SHELLED_VOICE_URL || 'https://app.shelled.ai/api/voice-studio/mcp';
@@ -16,52 +17,88 @@ export const COACH_VOICES = {
   omar: 'UgBBYS2sOqTuMpoF3BR0', // Mark
 };
 
-let session = null; // MCP session id, kept while this server instance lives
-let nextId = 1;
+// One MCP connection per Shelled server, kept while this server instance lives.
+function mcp(url, auth) {
+  let session = null; // MCP session id
+  let nextId = 1;
 
-async function rpc(method, params, { notify = false, ms = 20000 } = {}) {
-  const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-  if (session) headers['mcp-session-id'] = session;
-  if (env('SHELLED_API_KEY')) headers.authorization = `Bearer ${env('SHELLED_API_KEY')}`;
-  const r = await fetchWithTimeout(VOICE_URL, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ jsonrpc: '2.0', method, params, ...(notify ? {} : { id: nextId++ }) }),
-  }, ms);
-  session = r.headers.get('mcp-session-id') || session;
-  const text = await r.text();
-  if (!r.ok) throw Object.assign(new Error(`shelled ${r.status}`), { status: r.status, body: text.slice(0, 200) });
-  if (notify || !text) return null;
-  // Replies come either as JSON or as server-sent events ("data: {...}" lines).
-  const line = text.trim().startsWith('{') ? text : (text.match(/^data: (.*)$/m) || [])[1];
-  const msg = line ? JSON.parse(line) : null;
-  if (msg?.error) throw new Error(`shelled rpc: ${msg.error.message || 'error'}`);
-  return msg?.result;
-}
-
-async function connect() {
-  session = null;
-  await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'lango-ai', version: '1.0.0' } });
-  await rpc('notifications/initialized', {}, { notify: true });
-}
-
-async function callTool(name, args, ms) {
-  if (!session) await connect();
-  try {
-    return await rpc('tools/call', { name, arguments: args }, { ms });
-  } catch (e) {
-    // An expired session gets a fresh one, once.
-    if (e.status === 400 || e.status === 404) {
-      await connect();
-      return rpc('tools/call', { name, arguments: args }, { ms });
-    }
-    throw e;
+  async function rpc(method, params, { notify = false, ms = 20000 } = {}) {
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+    if (session) headers['mcp-session-id'] = session;
+    const key = auth();
+    if (key) headers.authorization = `Bearer ${key}`;
+    const r = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', method, params, ...(notify ? {} : { id: nextId++ }) }),
+    }, ms);
+    session = r.headers.get('mcp-session-id') || session;
+    const text = await r.text();
+    if (!r.ok) throw Object.assign(new Error(`shelled ${r.status}`), { status: r.status, body: text.slice(0, 200) });
+    if (notify || !text) return null;
+    // Replies come either as JSON or as server-sent events ("data: {...}" lines).
+    const line = text.trim().startsWith('{') ? text : (text.match(/^data: (.*)$/m) || [])[1];
+    const msg = line ? JSON.parse(line) : null;
+    if (msg?.error) throw new Error(`shelled rpc: ${msg.error.message || 'error'}`);
+    return msg?.result;
   }
+
+  async function connect() {
+    session = null;
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'lango-ai', version: '1.0.0' } });
+    await rpc('notifications/initialized', {}, { notify: true });
+  }
+
+  return async function callTool(name, args, ms) {
+    if (!session) await connect();
+    try {
+      return await rpc('tools/call', { name, arguments: args }, { ms });
+    } catch (e) {
+      // An expired session gets a fresh one, once.
+      if (e.status === 400 || e.status === 404) {
+        await connect();
+        return rpc('tools/call', { name, arguments: args }, { ms });
+      }
+      throw e;
+    }
+  };
+}
+
+const voiceTool = mcp(VOICE_URL, () => env('SHELLED_API_KEY'));
+// Shelled LLM: text workers on Shelled credits. With SHELLED_LLM_KEY (a key from
+// app.shelled.ai/llm/connect) it uses that account; without one it uses Shelled's guest access,
+// which runs GLM Flash with up to 4,000 characters in and 512 tokens out per call.
+const LLM_URL = process.env.SHELLED_LLM_URL || 'https://app.shelled.ai/llm/mcp';
+const llmTool = mcp(LLM_URL, () => env('SHELLED_LLM_KEY'));
+
+/** One answer from a Shelled LLM worker. Returns { text, model, ms }. */
+export async function shelledText(prompt, { maxTokens = 500, ms = 25000 } = {}) {
+  try {
+    return await textOnce(prompt, maxTokens, ms);
+  } catch (e) {
+    // "Worker unavailable. Retry only this task." is worth one more try; a used-up trial is not.
+    if (!/unavailable/i.test(e.message)) throw e;
+    return textOnce(prompt, maxTokens, ms);
+  }
+}
+
+async function textOnce(prompt, maxTokens, ms) {
+  const started = Date.now();
+  const result = await llmTool('shelled_llm', { prompt: String(prompt).slice(0, 3900), max_tokens: maxTokens }, ms);
+  if (result?.isError) throw new Error(`shelled llm: ${(result.content?.[0]?.text || 'error').slice(0, 200)}`);
+  const raw = (result?.content || []).find((c) => c.type === 'text')?.text || '';
+  let data = null;
+  try { data = JSON.parse(raw); } catch {}
+  const first = data?.results?.[0];
+  if (first?.error) throw new Error(`shelled llm: ${String(first.error).slice(0, 200)}`);
+  const text = first ? first.content : raw;
+  if (!text) throw new Error('shelled llm: empty answer');
+  return { text, model: first?.model || data?.worker || 'shelled', ms: Date.now() - started };
 }
 
 /** Reads text aloud with the Shelled voice. Returns { audio: Buffer, mimeType }. */
 export async function shelledSpeech(text, language = 'en', coach) {
-  const result = await callTool('render_speech', {
+  const result = await voiceTool('render_speech', {
     lines: [{ voice_id: COACH_VOICES[coach] || VOICE_ID, text }],
     model: 'eleven_flash_v2_5',
     language_code: LANGS.has(language) ? language : 'en',

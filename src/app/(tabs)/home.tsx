@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { targetName } from '@/lib/target';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,6 +9,9 @@ import { ownSessions, useStats, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { dayLetter, dirIcon, startSpace } from '@/lib/i18n';
+import { planNext } from '@/lib/coachPlan';
+import { usePracticeLanguage } from '@/lib/usePractice';
+import { NextChallengeCard, fmtWhen } from '@/components/NextChallenge';
 
 function greeting() {
   const h = new Date().getHours();
@@ -22,6 +26,11 @@ export default function Home() {
   const { t } = useT();
   const maxWeek = Math.max(1, ...st.week.map((d) => d.words));
   const fixes = sessions.reduce((n, s) => n + s.analysis.grammar.filter((g) => g.quote && g.fix).length, 0);
+  // The next challenge from their newest spoken session in the language they practice.
+  const { target } = usePracticeLanguage();
+  const plan = planNext(sessions, target);
+  const [now] = useState(() => Date.now());
+  const reminder = profile?.reminder && profile.reminder.at > now ? profile.reminder : null;
 
   const rows = [
     { kind: 'fillers', label: t('Filler Words'), icon: 'chatbox-ellipses', color: colors.filler, bg: colors.fillerSoft, value: st.today.mistakes.fillers },
@@ -58,6 +67,19 @@ export default function Home() {
             <View style={styles.wave}><Ionicons name="mic" size={38} color={colors.white} /></View>
           </LinearGradient>
         </Pressable>
+
+        {plan ? (
+          <>
+            <SectionTitle>{t('Your Next Challenge')}</SectionTitle>
+            <NextChallengeCard plan={plan} compact />
+            {reminder ? (
+              <View style={styles.reminder}>
+                <Ionicons name="notifications-outline" size={16} color={colors.inkSoft} />
+                <T size={13} color={colors.inkSoft}>{t('Reminder set for {when}', { when: fmtWhen(new Date(reminder.at)) })}</T>
+              </View>
+            ) : null}
+          </>
+        ) : null}
 
         {sessions.length === 0 ? (
           <Pressable onPress={() => { tap(); router.push('/demo'); }} style={({ pressed }) => [styles.sampleCard, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('See a sample analysis')}>
@@ -162,6 +184,7 @@ function Tile({ icon, color, bg, value, label, sub }: { icon: keyof typeof Ionic
 }
 
 const styles = StyleSheet.create({
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6, marginBottom: 12, paddingHorizontal: 4 },
   drill: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.goodSoft, ...shadow },
   drillIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center' },
   sampleCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft },

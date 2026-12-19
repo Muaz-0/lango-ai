@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
@@ -11,7 +11,9 @@ import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
+import { asTarget, isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
+import { planNext, tagOf } from '@/lib/coachPlan';
+import { ChallengeBanner } from '@/components/NextChallenge';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
@@ -39,7 +41,9 @@ type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: str
 export default function Practice() {
   const router = useRouter();
   const { profile, sessions, patchProfile } = useStore();
-  const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
+  const [chosen, setChosen] = useState<ContextKey>(profile?.goal || 'casual');
+  // The plan picked for this challenge, until the conversation type is changed by hand.
+  const [chosenFor, setChosenFor] = useState<string | null>(null);
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -50,6 +54,20 @@ export default function Practice() {
   const { t, lang } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
   const busy = useRef(false);
+
+  // Next Challenge: opened with ?challenge=<session id> (or "next" for the newest), it practices that plan.
+  const { challenge } = useLocalSearchParams<{ challenge?: string }>();
+  const [doneFrom, setDoneFrom] = useState<string | null>(null);
+  const fromSession = challenge && challenge !== 'next' ? sessions.find((x) => x.id === challenge) : undefined;
+  useEffect(() => {
+    // The challenge belongs to the language of the session it came from.
+    if (fromSession && asTarget(fromSession.target) !== target) setPractice(asTarget(fromSession.target), fromSession.variety || variety);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challenge]);
+  const planned = useMemo(() => (challenge ? planNext(sessions, target, fromSession?.id) : null), [challenge, sessions, target, fromSession?.id]);
+  const plan = planned && planned.from !== doneFrom ? planned : null;
+  const context: ContextKey = plan && chosenFor !== plan.from ? plan.context : chosen;
+
   const recordingRef = useRef(false);
   useEffect(() => { recordingRef.current = recording; }, [recording]);
 
@@ -168,7 +186,9 @@ export default function Practice() {
   async function coach(res: Transcript, duration: number, as: Target) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
+      const tag = plan && plan.target === as ? tagOf(plan) : undefined;
+      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, challenge: tag });
+      if (tag) setDoneFrom(tag.from);
     } catch {
       setStep(null);
       setProblem({ message: 'Something went wrong. Please try again.' });
@@ -193,10 +213,11 @@ export default function Practice() {
         <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Conversation type')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {CONTEXTS.map((c) => (
-            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
+            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => { setChosen(c.key); setChosenFor(plan?.from ?? null); setPromptIdx(0); }} />
           ))}
         </View>
 
+        {plan ? <ChallengeBanner plan={plan} onClose={() => setDoneFrom(plan.from)} /> : (
         <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <T w="semibold" size={12} color={colors.brand}>{t('NEED AN IDEA?')}</T>
@@ -207,6 +228,7 @@ export default function Practice() {
             <Ionicons name="shuffle" size={20} color={colors.brand} />
           </Pressable>
         </Card>
+        )}
 
         <View style={styles.micArea}>
           <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />

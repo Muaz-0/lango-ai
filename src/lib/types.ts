@@ -40,7 +40,28 @@ export type Session = {
   /** Language practiced. Older sessions have none and are English. */
   target?: Target;
   variety?: Variety;
+  /** Set when this session was a Next Challenge, so the next one can build on how it went. */
+  challenge?: ChallengeTag;
 };
+
+/** What a learner works on. `levelup` is a harder general challenge for when nothing stands out. */
+export type Skill = 'fillers' | 'vocabulary' | 'grammar' | 'sentences' | 'fluency' | 'levelup';
+/** targeted: practice the weak spot; apply: same skill, new situation; stretch: a harder situation. */
+export type Stage = 'targeted' | 'apply' | 'stretch';
+
+export type ChallengeTag = {
+  skill: Skill;
+  stage: Stage;
+  /** Two different exercises exist for targeted practice, so a second try is never the same prompt. */
+  variant: 'a' | 'b';
+  /** The session the challenge was planned from: the "before" it is judged against. */
+  from: string;
+  /** The speaking topic given, so the next challenge picks a new one. */
+  prompt: string;
+};
+
+/** A practice reminder on this phone. Only saved once the phone confirms it is scheduled. */
+export type Reminder = { id: string; at: number; skill: Skill };
 
 export type Profile = {
   name: string;
@@ -64,4 +85,8 @@ export type Profile = {
   /** Language they practice speaking, and for Arabic, which kind. */
   target?: Target;
   variety?: Variety;
+  /** The next practice reminder they agreed to. */
+  reminder?: Reminder;
+  /** The session whose reminder offer they skipped, so it is not offered again for it. */
+  reminderSkipped?: string;
 };

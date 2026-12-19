@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule, useEvent } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, tap } from '@/components/ui';
+import { FrameModal, useScreenSize } from '@/components/Frame';
 import { shareUrl, tourUrl } from '@/lib/share';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
@@ -39,22 +40,34 @@ function video(): VideoModule | null {
 /** The one minute tour in a popup: play or pause, and a close button in the corner. */
 export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
-  const { width, height } = useWindowDimensions();
-  // Phones get the tall version of the video, wider screens the wide one.
+  // The app's own screen: inside the desktop phone frame this is the phone's screen, not the browser window.
+  const { width, height } = useScreenSize();
+  // Phones (and the phone frame) get the tall version of the video, wider screens the wide one.
   const tall = width < 700;
   const ratio = tall ? 9 / 16 : 16 / 9;
-  let w = tall ? Math.min(width - 32, 440) : Math.min(width - 64, 960);
+  // The card keeps a steady width so its title never squeezes; only the video shrinks to fit the height.
+  const cardW = tall ? Math.min(width - 32, 440) : Math.min(width - 64, 984);
+  // Height of the title, controls and button, measured from the real layout (text may wrap).
+  const [chrome, setChrome] = useState(tall ? 200 : 170);
+  let w = cardW - 24;
   let h = w / ratio;
-  const room = height - 240;
-  if (h > room) { h = room; w = h * ratio; }
+  const room = height - 32 - 24 - chrome; // backdrop padding, card padding, everything except the video
+  if (h > room) { h = Math.max(room, 120); w = h * ratio; }
   const base = shareUrl();
   const file = tall ? 'lango-demo-vertical' : 'lango-demo';
   const VideoArea = video() ? PlayerArea : FallbackArea;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <FrameModal visible={visible} onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.card, { width: w + 24 }]} accessibilityViewIsModal>
+        <View
+          style={[styles.card, { width: cardW, maxHeight: height - 32 }]}
+          accessibilityViewIsModal
+          onLayout={(e) => {
+            const c = Math.round(e.nativeEvent.layout.height - 24 - h);
+            if (Math.abs(c - chrome) > 2) setChrome(c);
+          }}
+        >
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
               <T w="bold" size={18}>{t('Lango AI in one minute')}</T>
@@ -70,7 +83,7 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </FrameModal>
   );
 }
 
@@ -133,10 +146,10 @@ function FallbackArea({ poster, w, h }: { uri: string; poster: string; w: number
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(20,22,40,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 12, ...shadow },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 12, alignItems: 'stretch', overflow: 'hidden', ...shadow },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 10 },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  video: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#F6F6F9', alignItems: 'center', justifyContent: 'center' },
+  video: { alignSelf: 'center', borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#F6F6F9', alignItems: 'center', justifyContent: 'center' },
   bigPlay: { position: 'absolute', width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(236,45,94,0.92)', alignItems: 'center', justifyContent: 'center', ...shadow },
   controls: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 10 },
   ctrlBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.bg },

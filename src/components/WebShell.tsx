@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo, T } from './ui';
 import { LangSwitch } from './LangSwitch';
+import { AppFrame } from './Frame';
 import { colors } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
@@ -121,7 +122,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
       <View style={[styles.phone, { width: screenW + 24, height: screenH + 24 }]}>
         <View style={[styles.screen, { width: screenW, height: screenH }]}>
           <StatusBarMock />
-          <View style={{ flex: 1 }}>{children}</View>
+          <AppFrame width={screenW} height={screenH - 46}>{children}</AppFrame>
         </View>
       </View>
     </LinearGradient>

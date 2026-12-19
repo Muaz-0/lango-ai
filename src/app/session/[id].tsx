@@ -96,21 +96,13 @@ export default function SessionScreen() {
         right={<Pressable onPress={share} hitSlop={10} accessibilityLabel={t('Share result')}><Ionicons name="share-outline" size={23} color={colors.ink} /></Pressable>}
       />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={['#F0386A', '#B8327A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <ScoreRing score={a.overall} />
-          <View style={[{ flex: 1 }, startSpace(18)]}>
-            {a.level ? (
-              <View style={styles.level}><T w="bold" size={13} color={colors.white}>{t('Level {level}', { level: a.level })}</T></View>
-            ) : null}
-            <T w="bold" size={20} color={colors.white} style={{ marginTop: 8, lineHeight: 26 }}>
-              {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
-            </T>
-            <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>
-              {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
-            </T>
-            <T size={12} color="rgba(255,255,255,0.75)">{fmtDate(s.createdAt)}</T>
-          </View>
-        </LinearGradient>
+        <ResultHero
+          score={a.overall}
+          level={a.level ? t('Level {level}', { level: a.level }) : ''}
+          title={t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
+          meta={`${target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}${ctx ? t(ctx.label) : ''} · ${t('{n} words', { n: s.wordCount })}${s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}`}
+          date={fmtDate(s.createdAt)}
+        />
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? (
@@ -330,9 +322,53 @@ function Transcript({ s }: { s: Session }) {
   );
 }
 
+// Below these inner widths (card width minus padding) the text next to the ring gets too narrow to read, so the
+// ring shrinks a little and then moves above the text. Measured from the card itself, because inside the desktop
+// phone frame the window is far wider than the card.
+const HERO_RING = 132;
+const HERO_RING_SMALL = 112;
+const HERO_GAP = 18;
+const HERO_TEXT_MIN = 150;
+
+/** The score card at the top of a result: ring, level badge, verdict and details. */
+function ResultHero({ score, level, title, meta, date }: { score: number; level: string; title: string; meta: string; date: string }) {
+  const [inner, setInner] = useState(0);
+  const ring = inner >= HERO_RING + HERO_GAP + HERO_TEXT_MIN ? HERO_RING : HERO_RING_SMALL;
+  const stacked = inner > 0 && inner < HERO_RING_SMALL + HERO_GAP + HERO_TEXT_MIN;
+  const center = stacked ? ({ textAlign: 'center' } as const) : null;
+  return (
+    <LinearGradient
+      colors={['#F0386A', '#B8327A', colors.violet2]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.hero, stacked && styles.heroStacked]}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width - 40);
+        if (w !== inner) setInner(w);
+      }}
+    >
+      <View style={{ opacity: inner ? 1 : 0, flexShrink: 0 }}>
+        <ScoreRing score={score} size={stacked ? HERO_RING : ring} />
+      </View>
+      <View style={[styles.heroText, { opacity: inner ? 1 : 0 }, stacked ? styles.heroTextStacked : startSpace(HERO_GAP)]}>
+        {level ? <View style={[styles.level, stacked && { alignSelf: 'center' }]}><T w="bold" size={13} color={colors.white} numberOfLines={1}>{level}</T></View> : null}
+        <T w="bold" size={20} color={colors.white} style={[styles.heroTitle, center]}>{title}</T>
+        <T size={13} color="rgba(255,255,255,0.88)" style={[styles.heroMeta, center]}>{meta}</T>
+        <T size={12} color="rgba(255,255,255,0.75)" style={center}>{date}</T>
+      </View>
+    </LinearGradient>
+  );
+}
+
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 20, flexDirection: 'row', alignItems: 'center' },
-  level: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  heroStacked: { flexDirection: 'column' },
+  // minWidth 0 lets the column shrink inside the row, and normal word breaking keeps words whole.
+  heroText: { flex: 1, minWidth: 0 },
+  heroTextStacked: { flex: 0, alignSelf: 'stretch', alignItems: 'center', marginTop: 14 },
+  heroTitle: { marginTop: 8, lineHeight: 26, wordBreak: 'normal', overflowWrap: 'normal' } as object,
+  heroMeta: { marginTop: 4, wordBreak: 'normal', overflowWrap: 'break-word' } as object,
+  level: { alignSelf: 'flex-start', flexShrink: 0, maxWidth: '100%', backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.cardMuted, padding: 10, borderRadius: 12, marginTop: 12 },
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },

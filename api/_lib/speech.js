@@ -165,7 +165,7 @@ function alternativesOf(v, improved) {
   const seen = new Set([String(improved).toLowerCase()]);
   const kinds = new Set();
   const out = [];
-  for (const a of arr(v, 4)) {
+  for (const a of arr(v, 6)) {
     const kind = KINDS.includes(a?.kind) ? a.kind : null;
     const text = clean(a?.text);
     if (!kind || !text || kinds.has(kind) || seen.has(text.toLowerCase())) continue;

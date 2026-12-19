@@ -252,7 +252,8 @@ Return JSON with exactly these keys:
   "pronunciation": [ { "word": "a ${T.name} word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ${T.pron} (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
-  "improved": "their main message rewritten as natural, fluent ${T.name} for this context"${sameLang ? '' : `,
+  "improved": "their main message rewritten as natural, fluent ${T.name} for this context",
+  "alternatives": [ { "kind": "stronger" | "shorter" | "local" | "formal", "text": "another way to say the same message in ${T.name}", "why": "what makes this version different, under 12 words (${L})" } ] (2 or 3 items, each clearly different from "improved" and from each other. stronger: richer, more precise words. shorter: the same message in fewer words. local: everyday expressions native speakers really use. formal: for work or official situations)${sameLang ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
 Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.`;

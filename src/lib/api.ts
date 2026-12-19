@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import type { Target } from './target';
 import { File } from 'expo-file-system';
-import type { Segment } from './types';
+import type { Segment, TimedWord } from './types';
 import type { ContextKey } from './theme';
 import { getLang, tr } from './i18n';
 
@@ -74,12 +74,17 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
 }
 
 /** What Whisper heard. `detected` is the language actually spoken (a Target, 'other', or null when unknown). */
-export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null };
+export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null; words?: TimedWord[] };
 
 /** force: transcribe in `language` even when another language is heard. */
 export async function transcribe(uri: string, language: Target = 'en', force = false): Promise<Transcript> {
   const payload = await readAudio(uri);
   return post('/api/transcribe', { ...payload, language, force }, 62000);
+}
+
+/** Transcribes audio that is already base64 (a live piece of a reading), with a shorter wait. */
+export async function transcribeData(audio: string, mimeType: string, language: Target = 'en', timeout = 20000): Promise<Transcript> {
+  return post('/api/transcribe', { audio, mimeType, language, force: true }, timeout);
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string) {

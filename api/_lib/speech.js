@@ -67,6 +67,9 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
     form.append('file', new Blob([buf], { type }), filename || `speech.${EXT[type] || 'm4a'}`);
     form.append('model', model);
     form.append('response_format', 'verbose_json');
+    // Word times let the app play back exactly where a mistake was said. Segments stay as before.
+    form.append('timestamp_granularities[]', 'segment');
+    form.append('timestamp_granularities[]', 'word');
     form.append('temperature', '0');
     if (primed) form.append('prompt', PRIMERS[lang]);
     if (force) form.append('language', lang);
@@ -112,7 +115,12 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
   const text = segments.length < raw.length ? segments.map((s) => s.text).join(' ') : clean(data.text);
   const heard = String(data.language || '').toLowerCase();
   const detected = force ? lang : heard ? LANG_CODES[heard] || 'other' : null;
-  return { text, duration: data.duration || null, segments, detected };
+  // Only words inside the segments that were kept, so a dropped noise stretch never gets a time.
+  const kept = (w) => segments.some((s) => w.start >= s.start - 0.2 && w.end <= s.end + 0.2);
+  const words = (Array.isArray(data.words) ? data.words : [])
+    .map((w) => ({ word: String(w.word || '').trim(), start: Math.round(num(w.start, 0) * 100) / 100, end: Math.round(num(w.end, 0) * 100) / 100 }))
+    .filter((w) => w.word && w.end >= w.start && kept(w));
+  return { text, duration: data.duration || null, segments, detected, ...(words.length ? { words } : null) };
 }
 
 const num = (v, d = null) => {

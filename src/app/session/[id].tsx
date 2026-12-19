@@ -21,6 +21,7 @@ import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
 import { LearningLoopCard } from '@/components/LearningLoop';
+import { MasteryCard, canMaster } from '@/components/MasteryCard';
 
 const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
 
@@ -122,7 +123,9 @@ export default function SessionScreen() {
           <Count label={t('Pronunciation')} value={m.pronunciation} color={colors.pron} bg={colors.pronSoft} />
         </View>
 
-        <LearningLoopCard s={s} canSpeak={canSpeak} target={target} />
+        {/* Grammar mistakes go to Paragraph Mastery; word choice and filler words keep the Learning Loop. */}
+        <MasteryCard s={s} />
+        {!canMaster(s) || s.retry ? <LearningLoopCard s={s} canSpeak={canSpeak} target={target} /> : null}
 
         <SectionTitle>{t('Score breakdown')}</SectionTitle>
         <Card>

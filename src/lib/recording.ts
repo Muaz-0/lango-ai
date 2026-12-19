@@ -40,3 +40,18 @@ export async function endTake(recorder: AudioRecorder) {
     if (Platform.OS !== 'web') await setAudioModeAsync(IDLE_MODE).catch(() => {});
   }
 }
+
+/** For recordings that do not use an expo-audio recorder (the live reading): the same audio mode and mic flag. */
+export async function micOn() {
+  try {
+    await setAudioModeAsync(RECORDING_MODE);
+  } catch {
+    await setAudioModeAsync({ ...RECORDING_MODE, shouldPlayInBackground: false, allowsBackgroundRecording: false });
+  }
+  micLive = true;
+}
+
+export async function micOff() {
+  micLive = false;
+  if (Platform.OS !== 'web') await setAudioModeAsync(IDLE_MODE).catch(() => {});
+}

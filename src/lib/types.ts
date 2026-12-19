@@ -2,6 +2,8 @@ import type { ContextKey } from './theme';
 import type { Target, Variety } from './target';
 
 export type Segment = { start: number; end: number; text: string; confidence?: number | null };
+/** One word with the time it was said, when the speech-to-text gives word times. */
+export type TimedWord = { word: string; start: number; end: number };
 
 export type FillerCount = { word: string; count: number };
 export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null };
@@ -44,6 +46,57 @@ export type Session = {
   challenge?: ChallengeTag;
   /** Learning Loop: a second recording that targets one fix. Kept inside this session, never a new one. */
   retry?: Retry;
+  /** The recording itself, kept on this device only. Sessions from before recordings were kept have none. */
+  audio?: SavedAudio;
+  /** Paragraph Mastery: practice of every correction, then the whole paragraph again. */
+  mastery?: Mastery;
+};
+
+/** A recording kept on this device. `ref` is a file on phones and an IndexedDB key on the web. */
+export type SavedAudio = { ref: string; mime: string; duration: number | null };
+
+/** One correction from the session's analysis, saved when Paragraph Mastery starts so later changes do not move it. */
+export type MasteryItem = {
+  id: string;
+  /** The words as the learner said them, and the coach's correction. */
+  quote: string;
+  fix: string;
+  issue: string;
+  explanation: string;
+  /** The sentence of the transcript that holds the mistake, exactly as transcribed. */
+  sentence: string;
+  /** Where the sentence is in the original recording. `precise` is false when only a speech-to-text segment time is known. Null when it could not be found. */
+  clip: { start: number; end: number; precise: boolean } | null;
+  /** The last practice attempt that used the correction. */
+  practice?: { audio: SavedAudio | null; text: string; at: number };
+  /** Practice attempts so far, and unsuccessful ones since the last success (for hints). */
+  tries: number;
+  misses: number;
+  /** Times the whole-paragraph reading did not confirm this correction. */
+  paragraphMisses?: number;
+};
+
+export type MasteryAttempt = {
+  at: number;
+  /** What the speech-to-text heard in the whole reading. `stitched` when it was joined from the live pieces. */
+  text: string;
+  segments: Segment[];
+  stitched?: boolean;
+  duration: number | null;
+  audio: SavedAudio | null;
+  /** Corrections confirmed from the recording, and ones heard but not clearly enough to count. */
+  verified: string[];
+  unsure: string[];
+};
+
+export type Mastery = {
+  v: 1;
+  startedAt: number;
+  updatedAt: number;
+  items: MasteryItem[];
+  attempts: MasteryAttempt[];
+  /** Set the first time every correction is confirmed in one reading. */
+  masteredAt?: number;
 };
 
 /** The one correction a second attempt practices. Saved with the attempt so later wording changes do not move it. */

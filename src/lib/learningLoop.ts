@@ -28,7 +28,7 @@ export function normWords(text: string): string[] {
 }
 
 /** True when the words of `phrase` appear one after another in `words`. */
-function hasRun(words: string[], phrase: string[]): boolean {
+export function hasRun(words: string[], phrase: string[]): boolean {
   if (!phrase.length || phrase.length > words.length) return false;
   outer: for (let i = 0; i + phrase.length <= words.length; i++) {
     for (let j = 0; j < phrase.length; j++) if (words[i + j] !== phrase[j]) continue outer;
@@ -38,7 +38,7 @@ function hasRun(words: string[], phrase: string[]): boolean {
 }
 
 /** `words` with every run of `phrase` blanked out, so a fix hidden inside the old phrase is not counted as used. */
-function withoutRuns(words: string[], phrase: string[]): string[] {
+export function withoutRuns(words: string[], phrase: string[]): string[] {
   if (!phrase.length) return words;
   const out = words.slice();
   for (let i = 0; i + phrase.length <= out.length; i++) {

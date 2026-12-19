@@ -167,7 +167,7 @@ export default function Practice() {
         setStep(null);
         return setMismatch({ heard: res.detected, as, res, uri, duration });
       }
-      await coach(res, duration, as);
+      await coach(res, duration, as, uri);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
@@ -175,11 +175,11 @@ export default function Practice() {
     }
   }
 
-  async function coach(res: Transcript, duration: number, as: Target) {
+  async function coach(res: Transcript, duration: number, as: Target, uri: string) {
     setMismatch(null);
     try {
       const tag = plan && plan.target === as ? tagOf(plan) : undefined;
-      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, challenge: tag });
+      await run({ transcript: res.text, segments: res.segments, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, challenge: tag, audioUri: uri, words: res.words });
       if (tag) setDoneFrom(tag.from);
     } catch {
       setStep(null);
@@ -190,7 +190,7 @@ export default function Practice() {
   /** Practice the language that was actually spoken. Whisper already wrote it down in that language. */
   function switchTo(heard: Target, m: Mismatch) {
     setPractice(heard, variety);
-    coach(m.res, m.duration, heard);
+    coach(m.res, m.duration, heard, m.uri);
   }
 
   return (

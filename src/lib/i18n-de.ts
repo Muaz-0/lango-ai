@@ -700,4 +700,5 @@ export const DE: Record<string, string> = {
   "Pauses over 2 seconds": "Pausen über 2 Sekunden",
   "Restarted words": "Wiederholte Wörter",
   "Hedging phrases (I think, maybe)": "Abschwächende Ausdrücke (I think, maybe)",
+  "This takes about 20 seconds.": "Das dauert etwa 20 Sekunden.",
 };

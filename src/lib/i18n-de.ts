@@ -701,4 +701,15 @@ export const DE: Record<string, string> = {
   "Restarted words": "Wiederholte Wörter",
   "Hedging phrases (I think, maybe)": "Abschwächende Ausdrücke (I think, maybe)",
   "This takes about 20 seconds.": "Das dauert etwa 20 Sekunden.",
+  // Today's plan.
+  "Made in {n} steps: chose a focus, wrote a task, and checked it.": "In {n} Schritten erstellt: Schwerpunkt gewählt, Aufgabe geschrieben und geprüft.",
+  "Made in {n} steps: chose a focus, wrote a task, checked it, and fixed what the check found.": "In {n} Schritten erstellt: Schwerpunkt gewählt, Aufgabe geschrieben, geprüft und korrigiert, was die Prüfung gefunden hat.",
+  "Make today's plan": "Plan für heute erstellen",
+  "New plan": "Neuer Plan",
+  "Practice this": "Das üben",
+  "Runs on Shelled AI.": "Läuft mit Shelled AI.",
+  "Say it like this": "Sag es so",
+  "Shelled AI was busy, so the usual coach models made this one.": "Shelled AI war ausgelastet, daher haben die üblichen Coach-Modelle diesen erstellt.",
+  "TODAY'S PLAN": "PLAN FÜR HEUTE",
+  "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "Dein Coach-Agent liest deine letzten Ergebnisse, wählt einen Schwerpunkt, schreibt eine Aufgabe dafür und prüft sie.",
 };

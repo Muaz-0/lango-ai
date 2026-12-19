@@ -860,5 +860,4 @@ export const AR: Record<string, string> = {
   "Pauses over 2 seconds": "وقفات أطول من ثانيتين",
   "Restarted words": "كلمات مُعادة",
   "Hedging phrases (I think, maybe)": "عبارات التردّد (I think، maybe)",
-  "This takes about 20 seconds.": "يستغرق هذا نحو 20 ثانية.",
 };

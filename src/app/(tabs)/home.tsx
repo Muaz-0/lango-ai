@@ -8,6 +8,7 @@ import { ownSessions, useStats, useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { NextPractice } from '@/components/NextPractice';
+import { CoachPlan } from '@/components/CoachPlan';
 import { dayLetter, dirIcon, startSpace } from '@/lib/i18n';
 
 function greeting() {
@@ -103,6 +104,7 @@ export default function Home() {
         ) : null}
 
         {sessions.length > 0 ? <NextPractice /> : null}
+        {sessions.length > 0 ? <CoachPlan /> : null}
         {mastered > 0 || sessions.length > 0 ? (
           <View style={styles.links}>
             <Pressable onPress={() => { tap(); router.push('/library'); }} style={({ pressed }) => [styles.link, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">

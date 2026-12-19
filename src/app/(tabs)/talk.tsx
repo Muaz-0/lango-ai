@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -66,6 +66,7 @@ const newId = () => `m${Date.now().toString(36)}${seq++}`;
 export default function TalkScreen() {
   const { t, lang } = useT();
   const { profile, patchProfile, addSession } = useStore();
+  const compactPicker = useWindowDimensions().height < 900;
   const router = useRouter();
   const { target, variety, setPractice } = usePracticeLanguage();
   const voice = useVoiceSetting();
@@ -336,7 +337,7 @@ export default function TalkScreen() {
           </View>
 
           <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Language to practice')}</T>
-          <TargetPicker target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
+          <TargetPicker compact={compactPicker} target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
 
           <View style={styles.setting}>
             <View style={{ flex: 1 }}>

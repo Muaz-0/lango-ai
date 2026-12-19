@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -42,7 +42,9 @@ type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: str
 export default function Practice() {
   const router = useRouter();
   const { profile, sessions, patchProfile } = useStore();
-  const params = useLocalSearchParams<{ context?: string }>();
+  const params = useLocalSearchParams<{ context?: string; idea?: string; ideaMeaning?: string; ideaTarget?: string }>();
+  // On phone-sized screens the mic has to fit above the tab bar without scrolling.
+  const short = useWindowDimensions().height < 900;
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
   // A "next practice" tip can pick the setting (for example a professional answer once scores rise).
   const [seenParam, setSeenParam] = useState<string | undefined>(undefined);
@@ -51,6 +53,12 @@ export default function Practice() {
     if (params.context && CONTEXTS.some((c) => c.key === params.context)) setContext(params.context as ContextKey);
   }
   const [promptIdx, setPromptIdx] = useState(0);
+  // A new task from today's plan shows first again.
+  const [seenIdea, setSeenIdea] = useState<string | undefined>(undefined);
+  if (params.idea !== seenIdea) {
+    setSeenIdea(params.idea);
+    setPromptIdx(0);
+  }
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
@@ -127,7 +135,10 @@ export default function Practice() {
 
   // Arabic ideas come with their meaning for people who read the app in English.
   const prompts = ideasFor(target, context).map((p) => ({ text: p.text, meaning: lang === 'en' ? p.en : '' }));
-  const idea = prompts[promptIdx % prompts.length];
+  // A task from today's plan (CoachPlan) comes first, until the learner asks for another idea.
+  const planned = typeof params.idea === 'string' && params.idea && params.ideaTarget === target ? { text: params.idea, meaning: typeof params.ideaMeaning === 'string' ? params.ideaMeaning : '' } : null;
+  const usePlanned = planned && promptIdx === 0;
+  const idea = usePlanned ? planned : prompts[(planned ? promptIdx - 1 : promptIdx) % prompts.length];
   const sampleList = samplesFor(target);
 
   async function start() {
@@ -230,7 +241,7 @@ export default function Practice() {
         <T size={14} color={colors.inkSoft}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
 
         <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Language to practice')}</T>
-        <TargetPicker target={target} variety={variety} onChange={(tg, v) => { if (!recording) { setPractice(tg, v); setPromptIdx(0); setProblem(null); } }} />
+        <TargetPicker compact={short} target={target} variety={variety} onChange={(tg, v) => { if (!recording) { setPractice(tg, v); setPromptIdx(0); setProblem(null); } }} />
 
         <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Conversation type')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -241,7 +252,7 @@ export default function Practice() {
 
         <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <T w="semibold" size={12} color={colors.brand}>{t('NEED AN IDEA?')}</T>
+            <T w="semibold" size={12} color={colors.brand}>{t(usePlanned ? "TODAY'S PLAN" : 'NEED AN IDEA?')}</T>
             <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
             {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
           </View>
@@ -250,8 +261,8 @@ export default function Practice() {
           </Pressable>
         </Card>
 
-        <View style={styles.micArea}>
-          <View style={[styles.halo, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
+        <View style={[styles.micArea, short && { paddingVertical: 18 }]}>
+          <View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"
@@ -259,7 +270,7 @@ export default function Practice() {
             disabled={voiceReady === false}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
               <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />
             </LinearGradient>
           </Pressable>
@@ -374,7 +385,9 @@ const styles = StyleSheet.create({
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   micArea: { alignItems: 'center', paddingVertical: 34 },
+  haloShort: { top: 2, width: 168, height: 168, borderRadius: 84 },
   halo: { position: 'absolute', top: 14, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(236,45,94,0.14)' },
+  micShort: { width: 136, height: 136, borderRadius: 68 },
   mic: { width: 164, height: 164, borderRadius: 82, alignItems: 'center', justifyContent: 'center', ...shadow },
   option: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadow },
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },

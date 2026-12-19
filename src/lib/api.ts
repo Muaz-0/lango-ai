@@ -166,3 +166,25 @@ export function agentTranslate(text: string, to: string): Promise<string> {
   }
   return job;
 }
+
+/* Practice planning agent (runs on Shelled AI, see api/plan.js). */
+export type PlanStep = { step: 'plan' | 'write' | 'check' | 'revise'; engine: string; model: string; ms: number };
+export type PracticePlan = {
+  focus: string;
+  why: string;
+  pattern: string;
+  task: string;
+  meaning: string;
+  examples: string[];
+  checked: boolean;
+  revised: boolean;
+  steps: PlanStep[];
+  engine: string;
+  target: Target;
+  at: number;
+};
+
+/** Asks the planning agent for today's practice, from a summary of the learner's own results. */
+export async function planPractice(body: { target: Target; level?: string } & Record<string, unknown>): Promise<PracticePlan> {
+  return post('/api/plan', { ...body, lang: getLang() }, 70000);
+}

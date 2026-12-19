@@ -5,7 +5,8 @@ import { useT } from '@/lib/useT';
 import { TARGETS, VARIETIES, type Target, type Variety } from '@/lib/target';
 
 /** Which language to practice and, for Arabic, which kind. */
-export function TargetPicker({ target, variety, onChange, light = false }: { target: Target; variety: Variety; onChange: (t: Target, v: Variety) => void; light?: boolean }) {
+/** compact: one line of small chips, for screens where the space is needed for something else. */
+export function TargetPicker({ target, variety, onChange, light = false, compact = false }: { target: Target; variety: Variety; onChange: (t: Target, v: Variety) => void; light?: boolean; compact?: boolean }) {
   const { t } = useT();
   return (
     <View>
@@ -19,10 +20,10 @@ export function TargetPicker({ target, variety, onChange, light = false }: { tar
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={t(o.label)}
-              style={[styles.tile, on ? styles.tileOn : null, light && !on ? { backgroundColor: colors.card } : null]}
+              style={[compact ? styles.chip : styles.tile, on ? styles.tileOn : null, light && !on ? { backgroundColor: colors.card } : null]}
             >
-              <T w="bold" size={15} color={on ? colors.brand : colors.ink} numberOfLines={1}>{t(o.label)}</T>
-              <T size={11} color={colors.inkSoft} style={{ lineHeight: 15 }}>{t(o.sub)}</T>
+              <T w="bold" size={compact ? 14 : 15} color={on ? colors.brand : colors.ink} numberOfLines={1}>{t(o.label)}</T>
+              {compact ? null : <T size={11} color={colors.inkSoft} style={{ lineHeight: 15 }}>{t(o.sub)}</T>}
             </Pressable>
           );
         })}
@@ -46,5 +47,6 @@ export function TargetPicker({ target, variety, onChange, light = false }: { tar
 const styles = StyleSheet.create({
   // Two per row; an odd last tile keeps the same width instead of stretching.
   tile: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 11, paddingHorizontal: 11 },
+  chip: { borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 8, paddingHorizontal: 12 },
   tileOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
 });

@@ -16,8 +16,15 @@ export const isMicLive = () => micLive;
 
 /** Turns the mic on for one take. The phone also stops it on its own at `maxSec`, even while Lango is in the background. */
 export async function startTake(recorder: AudioRecorder, maxSec: number) {
-  await setAudioModeAsync(RECORDING_MODE);
-  await recorder.prepareToRecordAsync();
+  try {
+    await setAudioModeAsync(RECORDING_MODE);
+    await recorder.prepareToRecordAsync();
+  } catch {
+    // An app build made before background recording was turned on has no Android recording service.
+    // Record the way it always did (in the app only) rather than not at all.
+    await setAudioModeAsync({ ...RECORDING_MODE, shouldPlayInBackground: false, allowsBackgroundRecording: false });
+    await recorder.prepareToRecordAsync();
+  }
   // One second past the on-screen limit, so in the app the usual timer still ends the take first.
   if (Platform.OS === 'web') recorder.record();
   else recorder.record({ forDuration: maxSec + 1 });

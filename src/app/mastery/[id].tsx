@@ -11,7 +11,7 @@ import { Button, Card, Header, Screen, T, fmtDate, fmtTime, tap } from '@/compon
 import { ClipButton, FullPlayer, HintBox, LiveDot, Marked, Pop, type Tone } from '@/components/MasteryParts';
 import { useStore } from '@/lib/store';
 import { useT } from '@/lib/useT';
-import { colors, radius, shadow } from '@/lib/theme';
+import { colors, radius, shadow, gradients } from '@/lib/theme';
 import { ltr, tr } from '@/lib/i18n';
 import { asTarget, type Target } from '@/lib/target';
 import { FriendlyError, transcribe, transcribeData, type Transcript } from '@/lib/api';
@@ -442,7 +442,7 @@ function FixCard(props: {
           style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: props.otherRecording ? 0.4 : 1 }]}
         >
           <View style={[styles.halo, { transform: [{ scale: recording ? 1 + props.level * 0.35 : 1 }], opacity: recording ? 1 : 0 }]} />
-          <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.micSmall}>
+          <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.micSmall}>
             <Ionicons name={checking ? 'hourglass' : recording ? 'stop' : 'mic'} size={26} color={colors.white} />
           </LinearGradient>
         </Pressable>
@@ -457,7 +457,7 @@ function FixCard(props: {
       {attempt && !recording && !checking ? (
         <View style={[styles.verdict, { backgroundColor: attempt.verdict === 'correct' ? colors.goodSoft : attempt.verdict === 'unclear' ? colors.goldSoft : colors.grammarSoft }]} accessibilityLiveRegion="polite">
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-            <Ionicons name={attempt.verdict === 'correct' ? 'checkmark-circle' : attempt.verdict === 'unclear' ? 'help-circle' : 'refresh-circle'} size={20} color={attempt.verdict === 'correct' ? colors.good : attempt.verdict === 'unclear' ? '#A86A00' : colors.grammar} />
+            <Ionicons name={attempt.verdict === 'correct' ? 'checkmark-circle' : attempt.verdict === 'unclear' ? 'help-circle' : 'refresh-circle'} size={20} color={attempt.verdict === 'correct' ? colors.good : attempt.verdict === 'unclear' ? colors.goldInk : colors.grammar} />
             <T w="semibold" size={14} style={{ flex: 1 }}>{t(VERDICT_TEXT[attempt.verdict])}</T>
           </View>
           <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Lango heard:')}</T>
@@ -716,7 +716,7 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
               const st = phase === 'idle' ? 'pending' : state[it.id] || 'pending';
               const chip = (
                 <View style={[styles.phrase, st === 'done' ? { backgroundColor: colors.goodSoft, borderColor: colors.good } : st === 'unsure' ? { backgroundColor: colors.goldSoft, borderColor: colors.gold } : null]}>
-                  <Ionicons name={st === 'done' ? 'checkmark-circle' : st === 'unsure' ? 'help-circle' : st === 'old' ? 'close-circle' : 'ellipse-outline'} size={15} color={st === 'done' ? colors.good : st === 'unsure' ? '#A86A00' : colors.grammar} />
+                  <Ionicons name={st === 'done' ? 'checkmark-circle' : st === 'unsure' ? 'help-circle' : st === 'old' ? 'close-circle' : 'ellipse-outline'} size={15} color={st === 'done' ? colors.good : st === 'unsure' ? colors.goldInk : colors.grammar} />
                   <T content size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{st === 'done' ? it.fix : it.quote}</T>
                 </View>
               );
@@ -731,7 +731,7 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
                 : t('Live checking is not available in this version of the app. Lango will check every phrase when you finish.')}
             </T>
           ) : null}
-          {slow && phase !== 'idle' ? <T size={12} color={'#A86A00'} style={{ marginTop: 6 }}>{t('Your connection is slow, so some live checks were missed. Lango will check the full recording when you finish.')}</T> : null}
+          {slow && phase !== 'idle' ? <T size={12} color={colors.goldInk} style={{ marginTop: 6 }}>{t('Your connection is slow, so some live checks were missed. Lango will check the full recording when you finish.')}</T> : null}
           {checkingN > 0 && phase === 'live' ? <T size={12} color={colors.inkFaint} style={{ marginTop: 4 }}>{t('Checking...')}</T> : null}
 
           {problem ? <Problem message={problem.message} permission={problem.permission} /> : null}
@@ -759,7 +759,7 @@ function ReadView({ s, m, target, save, onDone, onBackToFixes }: { s: Session; m
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
           <View style={[styles.haloBig, { transform: [{ scale: recording ? 1 + level * 0.3 : 1 }], opacity: recording ? 1 : 0 }]} />
-          <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.micBig}>
+          <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.micBig}>
             <Ionicons name={phase === 'final' ? 'hourglass' : recording ? 'stop' : 'mic'} size={34} color={colors.white} />
           </LinearGradient>
         </Pressable>
@@ -810,7 +810,7 @@ function ResultView({ s, m, onAgain, onCompare, onFixes }: { s: Session; m: Mast
             <T size={14} color={colors.inkSoft}>{t('Almost there. These phrases still need the correction:')}</T>
             {left.map((it) => (
               <View key={it.id} style={styles.leftRow}>
-                <Ionicons name={last.unsure.includes(it.id) ? 'help-circle' : 'close-circle'} size={18} color={last.unsure.includes(it.id) ? '#A86A00' : colors.grammar} />
+                <Ionicons name={last.unsure.includes(it.id) ? 'help-circle' : 'close-circle'} size={18} color={last.unsure.includes(it.id) ? colors.goldInk : colors.grammar} />
                 <View style={{ flex: 1 }}>
                   <T content size={14}>{it.quote} → <T content w="semibold" size={14} color={colors.good}>{it.fix}</T></T>
                   {last.unsure.includes(it.id) ? <T size={12} color={colors.inkSoft}>{t('Lango heard something close but could not be sure.')}</T> : null}

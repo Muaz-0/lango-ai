@@ -10,7 +10,7 @@ import { Analyzing } from '@/components/Analyzing';
 import { FocusSummary, retryFocusFor } from '@/components/LearningLoop';
 import { useStore } from '@/lib/store';
 import { RETRY_MAX_SEC, useRetry } from '@/lib/useRetry';
-import { colors, shadow } from '@/lib/theme';
+import { colors, shadow, gradients } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { ltr } from '@/lib/i18n';
 
@@ -63,7 +63,7 @@ export default function RetryScreen() {
             accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.mic}>
               <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 44 : 54} color={colors.white} />
             </LinearGradient>
           </Pressable>

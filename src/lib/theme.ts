@@ -26,6 +26,18 @@ export const colors = {
   goodSoft: '#E6F7EE',
   gold: '#F5B400',
   goldSoft: '#FFF8E1',
+  // Darker text on the soft green and gold backgrounds, readable at small sizes.
+  goodInk: '#138A47',
+  goldInk: '#9A6B00',
+  // Hints are violet, so they never look like a mistake (red) or a success (green).
+  violetSoft: '#F3EEFA',
+  violetLine: '#DCCDEE',
+};
+
+/** The mic button: brand pink when ready, dark while recording. Same on every screen that records. */
+export const gradients = {
+  mic: ['#F4477A', '#EC2D5E'] as const,
+  recording: ['#1C2033', '#3A3F5C'] as const,
 };
 
 export const fonts = {

@@ -13,7 +13,7 @@ import { ownSessions, useStore } from '@/lib/store';
 import { Loading } from '@/components/Loading';
 import { stopSpeaking, useVoiceReady } from '@/lib/voice';
 import { asTarget, targetName, type Target } from '@/lib/target';
-import { colors, radius, shadow } from '@/lib/theme';
+import { colors, radius, shadow, gradients } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { langInText } from '@/lib/i18n';
 
@@ -256,7 +256,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
           accessibilityRole="button"
           accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
         >
-          <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+          <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.mic}>
             {checking ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={36} color={colors.white} />}
           </LinearGradient>
         </Pressable>

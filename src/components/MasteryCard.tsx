@@ -60,8 +60,8 @@ export function MasteryCard({ s }: { s: Session }) {
 export function MasteredBadge() {
   return (
     <View style={styles.badge} accessibilityLabel={tr('Paragraph Mastered')}>
-      <Ionicons name="trophy" size={11} color="#9A6B00" />
-      <T w="semibold" size={11} color="#9A6B00">{tr('Mastered')}</T>
+      <Ionicons name="trophy" size={11} color={colors.goldInk} />
+      <T w="semibold" size={11} color={colors.goldInk}>{tr('Mastered')}</T>
     </View>
   );
 }

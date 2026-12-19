@@ -18,7 +18,7 @@ import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
-import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { colors, fonts, radius, shadow, gradients } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
 import type { Target, Variety } from '@/lib/target';
@@ -922,7 +922,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
             accessibilityRole="button"
             accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.mic}>
               {hearing ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={30} color={colors.white} />}
             </LinearGradient>
           </Pressable>

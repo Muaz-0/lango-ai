@@ -17,7 +17,7 @@ import { planNext, tagOf } from '@/lib/coachPlan';
 import { ChallengeBanner } from '@/components/NextChallenge';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
-import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
+import { colors, CONTEXTS, ContextKey, radius, shadow, gradients } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
@@ -231,7 +231,7 @@ export default function Practice() {
             disabled={voiceReady === false}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            <LinearGradient colors={recording ? gradients.recording : gradients.mic} style={styles.mic}>
               <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />
             </LinearGradient>
           </Pressable>

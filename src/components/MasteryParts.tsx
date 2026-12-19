@@ -20,9 +20,9 @@ const TONE: Record<Tone, { fg: string; bg: string; line?: TextStyle['textDecorat
   mistake: { fg: colors.grammar, bg: colors.grammarSoft },
   pending: { fg: colors.grammar, bg: colors.grammarSoft },
   old: { fg: colors.grammar, bg: colors.grammarSoft, line: 'underline' },
-  unsure: { fg: '#A86A00', bg: colors.goldSoft },
-  fix: { fg: '#138A47', bg: colors.goodSoft },
-  done: { fg: '#138A47', bg: colors.goodSoft },
+  unsure: { fg: colors.goldInk, bg: colors.goldSoft },
+  fix: { fg: colors.goodInk, bg: colors.goodSoft },
+  done: { fg: colors.goodInk, bg: colors.goodSoft },
 };
 const fade = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, color', transitionDuration: '450ms' } as object) : null;
 
@@ -279,8 +279,8 @@ const styles = StyleSheet.create({
   playBig: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   track: { height: 22, justifyContent: 'center', borderRadius: 11, backgroundColor: colors.cardMuted, overflow: 'hidden' },
   trackFill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.85 },
-  hintAsk: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#F1ECF8', minHeight: 40 },
-  hint: { backgroundColor: '#F6F2FB', borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: '#E4D9F2' },
-  hintChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: '#CDB9E6', backgroundColor: colors.card, minHeight: 40, justifyContent: 'center' },
+  hintAsk: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.violetSoft, minHeight: 40 },
+  hint: { backgroundColor: colors.violetSoft, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.violetLine },
+  hintChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: colors.violetLine, backgroundColor: colors.card, minHeight: 40, justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
 });

@@ -61,7 +61,12 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
   if (!remote) return local;
   const byId = new Map<string, Session>();
   for (const s of remote.sessions || []) byId.set(s.id, s);
-  for (const s of local.sessions) byId.set(s.id, s);
+  for (const s of local.sessions) {
+    // This device's copy wins, but a Learning Loop second attempt made on the other device is kept when it is newer.
+    const other = byId.get(s.id);
+    const retry = (other?.retry?.createdAt || 0) > (s.retry?.createdAt || 0) ? other!.retry : s.retry;
+    byId.set(s.id, retry ? { ...s, retry } : s);
+  }
   const sessions = [...byId.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
 
   const bySession = new Map<string, Mastery>();

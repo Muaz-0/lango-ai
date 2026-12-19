@@ -16,6 +16,8 @@ import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { CorrectionCard } from '@/components/CorrectionCard';
 import { Suggestions } from '@/components/Suggestions';
 import { NextPractice } from '@/components/NextPractice';
+import { LearningLoopCard } from '@/components/LearningLoop';
+import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
 import { Loading } from '@/components/Loading';
@@ -236,7 +238,8 @@ export default function SessionScreen() {
 
         {a.vocabulary.length ? (
           <>
-            <SectionTitle>{t('Better word choices')}</SectionTitle>
+            <SectionTitle right={<View style={styles.optional}><T w="semibold" size={12} color={colors.vocab}>{t('Optional')}</T></View>}>{t('Better word choices')}</SectionTitle>
+            <T size={13} color={colors.inkSoft} style={{ marginTop: -6, marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
             {a.vocabulary.map((v, i) => (
               <Card key={i} style={{ marginBottom: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -249,6 +252,9 @@ export default function SessionScreen() {
             ))}
           </>
         ) : null}
+
+        {/* Learning Loop: a second try at one better word or the most used filler. Grammar has "Master this session" above. */}
+        <LearningLoopCard s={s} canSpeak={canSpeak} target={target} />
 
         {a.strengths.length ? (
           <>
@@ -263,6 +269,8 @@ export default function SessionScreen() {
             </Card>
           </>
         ) : null}
+
+        <ProgressSince s={s} />
 
         {a.nextStep ? (
           <Card style={{ marginTop: 16, backgroundColor: colors.brandSoft }}>
@@ -370,6 +378,7 @@ const styles = StyleSheet.create({
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
   fillerChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fillerSoft, borderRadius: 12, height: 38 },
+  optional: { backgroundColor: colors.vocabSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   fillerCount: { backgroundColor: '#FFE3BF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
 });
 

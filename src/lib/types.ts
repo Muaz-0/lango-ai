@@ -54,6 +54,27 @@ export type Session = {
   audio?: string | null;
   /** Every spoken word with its time, so a mistake can be played back exactly. */
   words?: Word[];
+  /** Learning Loop: a second recording aimed at one better word or one filler. Kept inside this session, never a new one. */
+  retry?: Retry;
+};
+
+/**
+ * What a Learning Loop second attempt works on. Grammar fixes have their own journey (Master this
+ * session), so the loop covers the other two habits the coach points out: word choice and fillers.
+ */
+export type RetryFocus =
+  | { kind: 'vocabulary'; before: string; after: string; explanation: string }
+  | { kind: 'filler'; word: string };
+
+/** The second attempt: its transcript and analysis. The recording itself is not kept. */
+export type Retry = {
+  focus: RetryFocus;
+  createdAt: number;
+  durationSec: number | null;
+  transcript: string;
+  segments: Segment[];
+  wordCount: number;
+  analysis: Analysis;
 };
 
 /** One correction the learner practices with their own voice. */

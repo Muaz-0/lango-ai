@@ -48,7 +48,7 @@ function extractJson(text) {
   return null;
 }
 
-export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low' } = {}) {
+export async function chatJSON(messages, { maxTokens = 2100, temperature = 0.2, effort = 'low' } = {}) {
   const list = candidates();
   if (!list.length) throw new Error('No AI provider configured');
 

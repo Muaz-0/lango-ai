@@ -68,9 +68,10 @@ Return JSON with exactly these keys:
   "pronunciation": [ { "word": "a word that appears in the unsure segments above${E}", "tip": "how to say it clearly${A}", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well${A}" ],
   "nextStep": "one concrete drill for tomorrow${A}",
-  "improved": "their main message rewritten as a natural, fluent version for this context${E}"
+  "improved": "their main message rewritten as a natural, fluent version for this context${E}",
+  "alternatives": [ { "kind": "stronger" | "shorter" | "local" | "formal", "text": "another way to say the same message${E}", "why": "what makes this version different, under 12 words${A}" } ] (2 or 3 items, each clearly different from "improved" and from each other. stronger: richer, more precise words. shorter: the same message in fewer words. local: everyday expressions native speakers really use. formal: for work or official situations)
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${other ? `\nReminder: summary, issue, explanation, tip, strengths, nextStep and why are in ${LANG_NAMES[lang]}. quote, fix, better, word, improved and text stay in English.` : ''}`;
 
   return [
     { role: 'system', content: system },
@@ -163,6 +164,7 @@ Return JSON with exactly these keys:
   "strengths": [ "up to 3 specific things they did well (${L})" ],
   "nextStep": "one concrete speaking drill for tomorrow (${L})",
   "improved": "their main message rewritten as natural, fluent ${v.name} for this context (Arabic script)",
+  "alternatives": [ { "kind": "stronger" | "shorter" | "local" | "formal", "text": "another way to say the same message in ${v.name} (Arabic script)", "why": "what makes this version different, under 12 words (${L})" } ] (2 or 3 items, each clearly different from "improved" and from each other. stronger: richer, more precise words. shorter: the same message in fewer words. local: everyday expressions native speakers really use. formal: for work or official situations),
   "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }

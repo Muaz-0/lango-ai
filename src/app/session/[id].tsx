@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
+import { dirIcon, isRTL, langInText, sidePadding, startSpace, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +22,7 @@ import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
 import { LearningLoopCard } from '@/components/LearningLoop';
 import { MasteryCard, canMaster } from '@/components/MasteryCard';
+import { SayItBetter } from '@/components/SayItBetter';
 
 const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
 
@@ -138,22 +139,7 @@ export default function SessionScreen() {
         {a.improved ? (
           <>
             <SectionTitle right={voiceReady ? <VoiceToggle /> : undefined}>{t('Say it better')}</SectionTitle>
-            <Card style={startBorder(4, colors.good)}>
-              <T size={15} style={{ lineHeight: 24 }} content>{a.improved}</T>
-              {a.romanized ? (
-                <>
-                  <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 12 }}>{t('HOW TO SAY IT')}</T>
-                  <T size={14} color={colors.inkSoft} content>{a.romanized}</T>
-                </>
-              ) : null}
-              {a.meaning ? (
-                <>
-                  <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 10 }}>{t('MEANING')}</T>
-                  <T size={14} color={colors.inkSoft}>{a.meaning}</T>
-                </>
-              ) : null}
-              {canSpeak ? <ListenButton id={`improved-${id}`} text={a.improved} target={target} label={t('Hear it said naturally')} /> : null}
-            </Card>
+            <SayItBetter a={a} id={String(id)} target={target} canSpeak={canSpeak} />
           </>
         ) : null}
 
@@ -208,7 +194,8 @@ export default function SessionScreen() {
 
         {a.vocabulary.length ? (
           <>
-            <SectionTitle>{t('Better word choices')}</SectionTitle>
+            <SectionTitle right={<View style={{ backgroundColor: colors.vocabSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><T w="semibold" size={12} color={colors.vocab}>{t('Optional')}</T></View>}>{t('Better word choices')}</SectionTitle>
+            <T size={13} color={colors.inkSoft} style={{ marginTop: -6, marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
             {a.vocabulary.map((v, i) => (
               <Card key={i} style={{ marginBottom: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

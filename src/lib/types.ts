@@ -9,6 +9,8 @@ export type FillerCount = { word: string; count: number };
 export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null };
 export type VocabItem = { quote: string; better: string; explanation: string; time: number | null };
 export type PronItem = { word: string; tip: string; time: number | null };
+export type AlternativeKind = 'stronger' | 'shorter' | 'local' | 'formal';
+export type Alternative = { kind: AlternativeKind; text: string; why: string };
 
 export type Analysis = {
   overall: number;
@@ -25,6 +27,8 @@ export type Analysis = {
   /** Arabic practice only: the better version in Latin letters, and what it means. */
   romanized?: string;
   meaning?: string;
+  /** Other ways to say the main message, each labelled. Sessions from before this was added have none. */
+  alternatives?: Alternative[];
   engine: 'ai' | 'offline';
 };
 

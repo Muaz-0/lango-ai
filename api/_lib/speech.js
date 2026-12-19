@@ -155,7 +155,26 @@ function normalize(j) {
     strengths: arr(j.strengths, 3).map(clean).filter(Boolean),
     nextStep: cap(clean(j.nextStep)),
     improved: clean(j.improved),
+    alternatives: alternativesOf(j.alternatives, clean(j.improved)),
   };
+}
+
+const KINDS = ['stronger', 'shorter', 'local', 'formal'];
+/** Up to three different ways to say it, each a different kind and different from the main version. */
+function alternativesOf(v, improved) {
+  const seen = new Set([String(improved).toLowerCase()]);
+  const kinds = new Set();
+  const out = [];
+  for (const a of arr(v, 4)) {
+    const kind = KINDS.includes(a?.kind) ? a.kind : null;
+    const text = clean(a?.text);
+    if (!kind || !text || kinds.has(kind) || seen.has(text.toLowerCase())) continue;
+    kinds.add(kind);
+    seen.add(text.toLowerCase());
+    out.push({ kind, text, why: cap(clean(a?.why)) });
+    if (out.length === 3) break;
+  }
+  return out;
 }
 
 /**
@@ -189,7 +208,7 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
       : analysisPrompt({ transcript, context, segments, source, lang: explain });
   // Grammar in a language the learner is still building needs more careful thinking; it costs a few seconds.
   const careful = target === 'ar' ? process.env.AR_EFFORT || 'medium' : foreign ? process.env.FR_EFFORT || 'medium' : null;
-  const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2400 } : undefined);
+  const { json, provider, model } = await chatJSON(prompt, careful ? { effort: careful, maxTokens: 2700 } : undefined);
   const result = normalize(json);
   // Extra help for learners: what the better version means, and for Arabic how it sounds in Latin letters.
   if (target === 'ar') result.romanized = clean(json.romanized);

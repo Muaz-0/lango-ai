@@ -738,4 +738,14 @@ export const DE: Record<string, string> = {
   "Lango did not hear the corrected words. Read the correction above and try again.": "Lango hat die korrigierten Wörter nicht gehört. Lies die Korrektur oben und versuch es noch einmal.",
   "That was too short. Hold on for a second after you finish speaking.": "Das war zu kurz. Warte nach dem Sprechen noch eine Sekunde.",
   "Lango could not check your reading. Check your connection and try again.": "Lango konnte deinen Durchgang nicht prüfen. Prüfe deine Verbindung und versuch es noch einmal.",
+  // Say it better
+  "Optional": "Optional",
+  "Not mistakes: these words would sound more natural or precise.": "Keine Fehler: Diese Wörter klingen natürlicher oder genauer.",
+  "Suggestion {n} of {total}": "Vorschlag {n} von {total}",
+  "Previous suggestion": "Vorheriger Vorschlag",
+  "Next suggestion": "Nächster Vorschlag",
+  "Stronger vocabulary": "Stärkerer Wortschatz",
+  "Shorter version": "Kürzere Version",
+  "How locals say it": "So sagen es Einheimische",
+  "More formal": "Förmlicher",
 };

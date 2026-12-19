@@ -897,4 +897,14 @@ export const AR: Record<string, string> = {
   "Lango did not hear the corrected words. Read the correction above and try again.": "لم يسمع Lango الكلمات المصحّحة. اقرأ التصحيح أعلاه وحاول مجدداً.",
   "That was too short. Hold on for a second after you finish speaking.": "كان ذلك قصيراً جداً. انتظر ثانية بعد أن تنتهي من الكلام.",
   "Lango could not check your reading. Check your connection and try again.": "لم يتمكن Lango من التحقق من قراءتك. تحقق من اتصالك وحاول مجدداً.",
+  // Say it better
+  "Optional": "اختياري",
+  "Not mistakes: these words would sound more natural or precise.": "ليست أخطاء: هذه الكلمات تبدو أكثر طبيعية أو دقة.",
+  "Suggestion {n} of {total}": "الاقتراح {n} من {total}",
+  "Previous suggestion": "الاقتراح السابق",
+  "Next suggestion": "الاقتراح التالي",
+  "Stronger vocabulary": "مفردات أقوى",
+  "Shorter version": "نسخة أقصر",
+  "How locals say it": "كما يقولها أهل اللغة",
+  "More formal": "أكثر رسمية",
 };

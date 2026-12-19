@@ -6,6 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
+import { AfterSession } from '@/components/NextChallenge';
+import { planNext } from '@/lib/coachPlan';
+import { spokenHistory } from '@/lib/progress';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
 import { speak, stopSpeaking, useVoiceReady } from '@/lib/voice';
 import { fillerSpans, mistakeTotal } from '@/lib/analysis';
@@ -227,7 +230,10 @@ export default function SessionScreen() {
           </>
         ) : null}
 
-        {a.nextStep ? (
+        {s.source === 'voice' ? (
+          // Spoken practice: progress since last time, then the next challenge (newest session only), with the coach's tip inside it.
+          <AfterSession s={s} plan={spokenHistory(sessions, target)[0]?.id === s.id ? planNext(sessions, target) : null} tip={a.nextStep} canSpeak={canSpeak} />
+        ) : a.nextStep ? (
           <Card style={{ marginTop: 16, backgroundColor: colors.brandSoft }}>
             <T w="bold" size={13} color={colors.brand}>{t('YOUR NEXT DRILL')}</T>
             <T w="medium" size={15} style={{ marginTop: 4 }}>{a.nextStep}</T>

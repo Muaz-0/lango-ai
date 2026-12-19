@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import * as Font from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Ca
 import { StoreProvider, useStore } from '@/lib/store';
 import { hasArabic } from '@/lib/i18n';
 import { setVoiceRate } from '@/lib/voice';
+import { onReminderTap } from '@/lib/reminders';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
@@ -26,6 +27,20 @@ if (Platform.OS !== 'web') {
 const CAIRO = { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Cairo_800ExtraBold };
 // Phones load the Arabic font up front (it ships inside the app). The web loads it only for Arabic visitors.
 const FONTS = { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, ...(Platform.OS === 'web' ? {} : CAIRO) };
+
+/** A tapped practice reminder opens its challenge, once the saved sessions are loaded. */
+function ReminderTaps() {
+  const router = useRouter();
+  const { ready } = useStore();
+  useEffect(() => {
+    if (!ready) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A short wait lets the first screen settle when the tap is what opened the app.
+    const stop = onReminderTap((url) => { timer = setTimeout(() => router.push(url as never), 400); });
+    return () => { stop(); if (timer) clearTimeout(timer); };
+  }, [ready, router]);
+  return null;
+}
 
 /** Lays the app out right to left for Arabic, the same way on phones and on the web. */
 function LangRoot({ children }: { children: React.ReactNode }) {
@@ -66,6 +81,7 @@ export default function RootLayout() {
     <>
       <StatusBar style="dark" />
       <LangRoot>
+      <ReminderTaps />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />

@@ -105,7 +105,13 @@
       ],
       "expo-asset",
       "./plugins/app-controls-direction.js",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

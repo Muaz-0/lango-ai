@@ -1,6 +1,6 @@
 import { analyzeRemote } from './api';
 import { clean, countWords, findTime, hesitationCount, mergeAnalysis, offlineAnalysis } from './analysis';
-import type { Analysis, Segment, Session } from './types';
+import type { Analysis, ChallengeTag, Segment, Session } from './types';
 import type { ContextKey } from './theme';
 import { asTarget, type Target, type Variety } from './target';
 
@@ -12,6 +12,7 @@ export async function buildSession(input: {
   durationSec?: number | null;
   target?: Target;
   variety?: Variety;
+  challenge?: ChallengeTag;
 }): Promise<Session> {
   const target: Target = asTarget(input.target);
   const variety = target === 'ar' ? input.variety || 'msa' : undefined;
@@ -42,5 +43,6 @@ export async function buildSession(input: {
     wordCount: Math.max(0, countWords(transcript) - hesitationCount(transcript, target)),
     analysis,
     ...(target !== 'en' ? { target, variety } : null),
+    ...(input.challenge ? { challenge: input.challenge } : null),
   };
 }

@@ -42,6 +42,24 @@ export type Session = {
   variety?: Variety;
   /** Set when this session was a Next Challenge, so the next one can build on how it went. */
   challenge?: ChallengeTag;
+  /** Learning Loop: a second recording that targets one fix. Kept inside this session, never a new one. */
+  retry?: Retry;
+};
+
+/** The one correction a second attempt practices. Saved with the attempt so later wording changes do not move it. */
+export type RetryFocus =
+  | { kind: 'grammar' | 'vocabulary'; before: string; after: string; issue: string; explanation: string }
+  | { kind: 'filler'; word: string };
+
+export type Retry = {
+  focus: RetryFocus;
+  createdAt: number;
+  durationSec: number | null;
+  transcript: string;
+  segments: Segment[];
+  wordCount: number;
+  /** The coach's notes on the second attempt, from the same analysis as any session. */
+  analysis: Analysis;
 };
 
 /** What a learner works on. `levelup` is a harder general challenge for when nothing stands out. */

@@ -20,6 +20,7 @@ import { Loading } from '@/components/Loading';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
+import { LearningLoopCard } from '@/components/LearningLoop';
 
 const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
 
@@ -120,6 +121,8 @@ export default function SessionScreen() {
           <Count label={t('Grammar')} value={m.grammar} color={colors.grammar} bg={colors.grammarSoft} />
           <Count label={t('Pronunciation')} value={m.pronunciation} color={colors.pron} bg={colors.pronSoft} />
         </View>
+
+        <LearningLoopCard s={s} canSpeak={canSpeak} target={target} />
 
         <SectionTitle>{t('Score breakdown')}</SectionTitle>
         <Card>

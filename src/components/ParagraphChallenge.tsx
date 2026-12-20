@@ -8,6 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, T, fmtTime, tap } from './ui';
 import { FriendlyError, transcribe } from '@/lib/api';
 import { keepRecording } from '@/lib/audioStore';
+import { endActiveRecording, startActiveRecording } from '@/lib/activeRecording';
 import { ensureAiConsent } from '@/lib/consent';
 import { liveSupport, startLive, type LiveTake } from '@/lib/liveSpeech';
 import { useStore } from '@/lib/store';
@@ -21,6 +22,8 @@ import type { Mastery, Session } from '@/lib/types';
 
 /** Share of the paragraph that must be read for the take to count as the whole paragraph. */
 const READ_ENOUGH = 0.85;
+/** After the reader scrolls the paragraph by hand, this long before it starts following them again. */
+const HANDS_OFF_MS = 5000;
 const MAX_SEC = 300;
 const now = () => Date.now();
 
@@ -40,16 +43,21 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
   const stateRef = useRef(state);
   const textRef = useRef('');
   const startedAt = useRef(0);
-  const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile));
+  const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile), tr('Reading your paragraph'));
   const arabic = mostlyArabic(mastery.original);
   const target = mastery.target;
   const scroller = useRef<ScrollViewInstance>(null);
   // Where each word sits, so the paragraph scrolls along with the reader.
   // Where each word sits, measured on layout, so the view can follow the reader.
   const [rows] = useState(() => new Map<number, number>());
+  // Following the reader must never take the scroll away from them: once they drag the paragraph
+  // themselves, it stays where they put it until they have stopped touching it for a few seconds.
+  const scrolledBy = useRef(0);
   useEffect(() => {
     const y = rows.get(state.cursor);
-    if (y != null && (phase === 'live' || take.recording)) scroller.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
+    if (y == null || !(phase === 'live' || take.recording)) return;
+    if (now() - scrolledBy.current < HANDS_OFF_MS) return;
+    scroller.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.cursor]);
 
@@ -60,7 +68,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
     return () => clearInterval(t);
   }, [phase]);
   // Leaving the screen ends the take without saving it.
-  useEffect(() => () => { liveTake.current?.cancel(); }, []);
+  useEffect(() => () => { liveTake.current?.cancel(); endActiveRecording(); }, []);
 
   const unresolved = plan.items.filter((it, i) => it.from >= 0 && !state.green[i]).length;
   const tracked = plan.items.filter((it) => it.from >= 0).length;
@@ -72,6 +80,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
     stopClip();
     setError('');
     setNeedsPermission(false);
+    scrolledBy.current = 0;
     const fresh = initialLive(plan);
     setState(fresh);
     stateRef.current = fresh;
@@ -92,6 +101,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
       },
       onEnd: async (uri) => {
         liveTake.current = null;
+        endActiveRecording();
         if (!uri && !textRef.current) { setPhase('idle'); return; }
         setPhase('checking');
         // The last words may still be partial: count what was heard as final.
@@ -104,6 +114,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
     });
     if (!t) return;
     liveTake.current = t;
+    startActiveRecording({ label: tr('Reading your paragraph'), stop: () => stopLiveTake() });
     startedAt.current = now();
     setElapsed(0);
     setPhase('live');
@@ -135,6 +146,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
       return;
     }
     setError('');
+    scrolledBy.current = 0;
     setState(initialLive(plan));
     if (await take.start()) tap('medium');
   }
@@ -166,7 +178,15 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
             </Pressable>
           )}
         </View>
-        <ScrollView ref={scroller} style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 16 }} nestedScrollEnabled>
+        <ScrollView
+          ref={scroller}
+          style={{ maxHeight: 360 }}
+          contentContainerStyle={{ padding: 16 }}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => { scrolledBy.current = now(); }}
+          onMomentumScrollEnd={() => { scrolledBy.current = now(); }}
+        >
           {/* The paragraph flows in its own script's direction, whatever the app language is. */}
           <View style={[styles.flow, { direction: arabic ? 'rtl' : 'ltr' }]}>
             {renderWords(plan, state, peek, recordingNow, (i, y) => rows.set(i, y))}

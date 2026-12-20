@@ -73,3 +73,45 @@ test('green fixes stay green', () => {
   st = trackLive(plan, 'I', st, false);
   assert.equal(st.green[0], true);
 });
+
+test('two fixes in one sentence both turn green', () => {
+  const plan = buildPlan('Yesterday I go to the office and we discuss about the project', [
+    { quote: 'I go', fix: 'I went' },
+    { quote: 'discuss about', fix: 'discussed' },
+  ]);
+  const st = trackLive(plan, 'yesterday I went to the office and we discussed the project', initialLive(plan), true);
+  assert.deepEqual(st.green, [true, true]);
+});
+
+test('a word the recognizer adds inside a fix does not keep it red', () => {
+  const plan = buildPlan('We discuss about the project', [{ quote: 'discuss about', fix: 'have discussed' }]);
+  // "and" is not in the paragraph: the recognizer put it there, not the learner.
+  const st = trackLive(plan, 'we have and discussed the project', initialLive(plan), true);
+  assert.equal(st.green[0], true);
+});
+
+test('a fix said after reading past it still counts', () => {
+  const plan = buildPlan('Yesterday I go to the office and we discuss about the project', [
+    { quote: 'I go', fix: 'I went' },
+    { quote: 'discuss about', fix: 'discussed' },
+  ]);
+  // The learner reads the second one wrong, carries on, then goes back and says it properly.
+  const st = trackLive(plan, 'yesterday I went to the office and we discuss about the project we discussed the project', initialLive(plan), true);
+  assert.deepEqual(st.green, [true, true]);
+});
+
+test('repeating the original mistake never turns a fix green', () => {
+  const plan = buildPlan('Yesterday I go to the office and we discuss about the project', [
+    { quote: 'I go', fix: 'I went' },
+    { quote: 'discuss about', fix: 'discussed' },
+  ]);
+  const st = trackLive(plan, 'yesterday I go to the office and we discuss about the project', initialLive(plan), true);
+  assert.deepEqual(st.green, [false, false]);
+});
+
+test('a far-away word is not borrowed to complete a fix', () => {
+  const plan = buildPlan('I go to the office every day and I went home late', [{ quote: 'I go', fix: 'I went' }]);
+  // "went" appears much later in the paragraph; the fix at the start stays red.
+  const st = trackLive(plan, 'I go to the office every day and I went home late', initialLive(plan), true);
+  assert.equal(st.green[0], false);
+});

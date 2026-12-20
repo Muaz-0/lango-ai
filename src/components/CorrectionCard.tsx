@@ -32,7 +32,7 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
   const record = mastery.find((m) => m.sessionId === session.id);
   const base = record?.items[index] ?? newMastery(session).items[index];
   const target = asTarget(session.target);
-  const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile));
+  const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile), tr('Recording your correction'));
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ passed: boolean; heard: string; repeated: boolean } | null>(null);
   const [celebrate, setCelebrate] = useState(false);
@@ -118,6 +118,7 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
           <Ionicons name={item.verified ? 'checkmark' : 'close'} size={14} color={colors.white} />
         </View>
         <T w="semibold" size={15} color={item.verified ? colors.good : colors.grammar} style={{ flex: 1 }}>{item.issue || tr('Grammar')}</T>
+        {item.verified && item.selfMarked ? <T size={11} color={colors.inkFaint}>{tr('Marked by you')}</T> : null}
         {item.span ? <T size={12} color={colors.inkFaint}>{fmtTime(item.span.start)}</T> : null}
       </View>
 
@@ -216,6 +217,28 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
         </View>
       ) : null}
 
+      {/* Nobody should be stuck on one line. After a try that did not pass, the learner can say so
+          and move on; it is recorded as their own word, not as something Lango heard. */}
+      {mode === 'practice' && !item.verified && (item.attempts > 0 || take.error) && !take.recording && !checking ? (
+        <Pressable
+          onPress={() => { tap(); update((it) => ({ ...it, verified: true, selfMarked: true, verifiedAt: Date.now() })); }}
+          style={styles.skip}
+          accessibilityRole="button"
+        >
+          <Ionicons name="arrow-forward-circle-outline" size={17} color={colors.inkSoft} />
+          <T w="semibold" size={13} color={colors.inkSoft}>{tr('I said it right, move on')}</T>
+        </Pressable>
+      ) : null}
+      {item.verified && item.selfMarked ? (
+        <Pressable
+          onPress={() => { tap(); update((it) => ({ ...it, verified: false, selfMarked: false, verifiedAt: undefined })); }}
+          style={styles.skip}
+          accessibilityRole="button"
+        >
+          <Ionicons name="mic-outline" size={17} color={colors.brand} />
+          <T w="semibold" size={13} color={colors.brand}>{tr('Let me record it after all')}</T>
+        </Pressable>
+      ) : null}
       {/* Hints after two misses. They help, but only speech counts as fixing it. */}
       {mode === 'practice' && !item.verified && item.misses >= 2 ? (
         <View style={styles.hints}>
@@ -259,4 +282,5 @@ const styles = StyleSheet.create({
   celebrate: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.goodSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   hints: { marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.goldSoft },
   hintBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  skip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, paddingVertical: 4 },
 });

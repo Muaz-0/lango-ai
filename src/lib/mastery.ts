@@ -44,6 +44,9 @@ export function newMastery(s: Session): Mastery {
 
 export const allVerified = (m: Mastery) => m.items.length > 0 && m.items.every((i) => i.verified);
 
+/** Fixes the learner marked as done themselves rather than saying out loud. */
+export const selfMarkedCount = (m: Mastery) => m.items.filter((i) => i.verified && i.selfMarked).length;
+
 /**
  * First hint: a clue that does not give the answer away. Names the kind of fix and how the first
  * changed word starts, never the whole word.

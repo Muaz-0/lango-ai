@@ -169,11 +169,32 @@ export function initialLive(plan: Plan): LiveState {
   return { cursor: 0, heard: plan.words.map(() => false), green: plan.items.map(() => false), pending: plan.items.map(() => false) };
 }
 
+/** Spoken words allowed between two words of a fix before it stops counting as one piece. */
+const GAP = 2;
+
+/** Every place the whole corrected phrase was said, word for word, as runs of spoken-word positions. */
+function fixRuns(fix: string, said: string[]): number[][] {
+  const want = normWords(fix);
+  const runs: number[][] = [];
+  if (!want.length) return runs;
+  for (let i = 0; i + want.length <= said.length; i++) {
+    let ok = true;
+    for (let k = 0; k < want.length; k++) if (!sameWord(want[k], said[i + k])) { ok = false; break; }
+    if (ok) runs.push(Array.from({ length: want.length }, (_, k) => i + k));
+  }
+  return runs;
+}
+
 /**
  * Follows the learner through the paragraph. `transcript` is everything recognized so far in this
  * take (partial results included). Words are matched in order with a small look-ahead, so a
- * skipped or misheard word does not lose the place. A fix turns green only when all its words were
- * said in one piece, and on a partial result only after it is seen twice (partials get revised).
+ * skipped or misheard word does not lose the place.
+ *
+ * A fix turns green when its words were said in order while reading, or when the whole corrected
+ * phrase appears anywhere in the take. The second rule matters: recognizers drop and add words, and
+ * a learner who reads on and then goes back to say it properly has still said it right. Every word
+ * of the fix must still be heard, so repeating the original mistake never passes.
+ * On a partial result a fix waits to be seen twice, because partials get revised.
  */
 export function trackLive(plan: Plan, transcript: string, prev: LiveState, final: boolean): LiveState {
   const said = normWords(transcript).filter((w) => !isFiller(w));
@@ -195,15 +216,23 @@ export function trackLive(plan: Plan, transcript: string, prev: LiveState, final
   }
   const green = [...prev.green];
   const pending = plan.items.map(() => false);
+  // Which paragraph word each spoken word was taken for, so a word already read as part of the
+  // paragraph is not borrowed to complete a fix somewhere else.
+  const claimed: number[] = said.map(() => -1);
+  at.forEach((s, w) => { if (s >= 0) claimed[s] = w; });
   plan.items.forEach((it, idx) => {
     if (green[idx] || it.from < 0) return;
     let whole = true;
     for (let k = it.from; k < it.to; k++) {
-      if (!heard[k]) { whole = false; break; }
-      // Said in one piece: each word right after the previous one.
-      if (k > it.from && at[k] !== at[k - 1] + 1) { whole = false; break; }
+      if (!heard[k] || (k > it.from && at[k] <= at[k - 1])) { whole = false; break; }
     }
-    if (!whole) return;
+    // One or two stray words in the middle are the recognizer's, not the learner's.
+    if (whole && at[it.to - 1] - at[it.from] > it.to - it.from - 1 + GAP) whole = false;
+    // Said properly somewhere else in the take: only words that were not read as another part of
+    // the paragraph count, so a phrase the paragraph repeats elsewhere cannot pass a fix.
+    const elsewhere = () => fixRuns(it.fix, said)
+      .some((run) => run.every((s) => claimed[s] < 0 || (claimed[s] >= it.from && claimed[s] < it.to)));
+    if (!whole && !elsewhere()) return;
     if (final || prev.pending[idx]) green[idx] = true;
     else pending[idx] = true;
   });

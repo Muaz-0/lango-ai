@@ -92,6 +92,8 @@ export type MasteryItem = {
   hints: number;
   verified: boolean;
   verifiedAt?: number;
+  /** Marked as done by the learner instead of being heard. Counts for progress, never as evidence. */
+  selfMarked?: boolean;
   /** The learner's own recording of the fix: the latest successful one, or the last try. */
   audio?: string | null;
   audioVerified?: boolean;
@@ -115,7 +117,7 @@ export type Mastery = {
   items: MasteryItem[];
   status: 'practicing' | 'mastered';
   /** The best full read back: all fixes said right. Kept until a new one also passes. */
-  final?: { audio: string | null; transcript: string; at: number; live: boolean } | null;
+  final?: { audio: string | null; transcript: string; at: number; live: boolean; selfMarked?: boolean } | null;
   completedAt?: number;
   /** Times the whole paragraph was mastered. */
   rounds?: number;

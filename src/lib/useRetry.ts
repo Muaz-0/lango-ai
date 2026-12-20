@@ -22,7 +22,7 @@ export type RetryProblem = { message: string; take?: Take; permission?: boolean 
 
 export function useRetry(session: Session | undefined, focus: RetryFocus | null, onSaved: () => void) {
   const { profile, patchProfile, updateSession } = useStore();
-  const take = useTake(RETRY_MAX_SEC, () => ensureAiConsent(profile, patchProfile));
+  const take = useTake(RETRY_MAX_SEC, () => ensureAiConsent(profile, patchProfile), tr('Saying it again'));
   const [problem, setProblem] = useState<RetryProblem | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const target = asTarget(session?.target);

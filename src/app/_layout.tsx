@@ -13,6 +13,8 @@ import { hasArabic } from '@/lib/i18n';
 import { setVoiceRate } from '@/lib/voice';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
+import { RecordingBar, RECORDING_BAR_SPACE } from '@/components/RecordingBar';
+import { useActiveRecording } from '@/lib/activeRecording';
 import { Loading } from '@/components/Loading';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -31,6 +33,7 @@ const FONTS = { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Popp
 /** Lays the app out right to left for Arabic, the same way on phones and on the web. */
 function LangRoot({ children }: { children: React.ReactNode }) {
   const { lang, profile, sessions } = useStore();
+  const recording = useActiveRecording();
   // Arabic practice, or an Arabic name, needs the Arabic font even when the app is in English.
   const needsArabic = lang === 'ar' || profile?.target === 'ar' || hasArabic(profile?.name || '') || sessions.some((s) => s.target === 'ar');
   const slow = profile?.slowVoice === true;
@@ -40,7 +43,14 @@ function LangRoot({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
     if (needsArabic) Font.loadAsync(CAIRO).catch(() => {});
   }, [lang, needsArabic]);
-  return <View style={{ flex: 1, direction: lang === 'ar' ? 'rtl' : 'ltr' }}>{children}</View>;
+  return (
+    <View style={{ flex: 1, direction: lang === 'ar' ? 'rtl' : 'ltr' }}>
+      {/* While a take is running the app moves down, so the bar covers no part of the screen. */}
+      <View style={{ flex: 1, paddingTop: recording ? RECORDING_BAR_SPACE : 0 }}>{children}</View>
+      {/* Drawn last, so a running take always has a visible stop button on top of the screen. */}
+      <RecordingBar />
+    </View>
+  );
 }
 
 export default function RootLayout() {

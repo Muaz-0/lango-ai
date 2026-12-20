@@ -20,6 +20,7 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
+import { endActiveRecording, startActiveRecording } from '@/lib/activeRecording';
 import { useT } from '@/lib/useT';
 import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
 
@@ -123,9 +124,11 @@ export default function Practice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switching to another tab cancels the take, so the mic never keeps listening out of sight.
+  // Switching to another tab no longer cancels the take: the learner can look something up and come
+  // back, and the bar at the top of every screen keeps a stop button in reach. Builds that cannot
+  // record in the background would lose the microphone out of sight, so there the take still ends.
   useFocusEffect(useCallback(() => () => {
-    if (recordingRef.current) stop(true);
+    if (recordingRef.current && !BACKGROUND_OK) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
@@ -163,6 +166,7 @@ export default function Practice() {
       setAwayNote('');
       away.current = false;
       setRecording(true);
+      startActiveRecording({ label: tr('Your practice recording'), stop: () => { stop(); } });
       tap('medium');
     } catch {
       setProblem({ message: Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.' });
@@ -179,6 +183,7 @@ export default function Practice() {
       await recorder.stop();
     } catch {}
     setRecording(false);
+    endActiveRecording();
     setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     busy.current = false;
     if (cancel) return;
@@ -286,7 +291,7 @@ export default function Practice() {
               <View style={styles.recStatus} accessibilityLiveRegion="polite">
                 <View style={styles.recDot} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
-                  {BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
+                  {BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen, switch tabs or leave the app.') : t('Recording. Keep Lango open until you finish.')}
                 </T>
               </View>
               <Pressable onPress={() => stop(true)} style={{ marginTop: 10, padding: 8 }} accessibilityRole="button">

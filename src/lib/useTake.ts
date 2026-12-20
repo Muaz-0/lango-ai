@@ -4,15 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { useRecorderMeter } from './recorderMeter';
+import { endActiveRecording, startActiveRecording } from './activeRecording';
+import { hasNewNative } from './liveSpeech';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { tr } from './i18n';
+
+// Browsers keep the microphone in the background; phones need an app build with the recording service.
+const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
 
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
 export type Take = { uri: string; duration: number };
 
-export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
+export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, label?: string) {
   const recorder = useAudioRecorder(PRESET as any);
   const [recording, setRecording] = useState(false);
   // Only the halo follows the loudness (an Animated value); the card redraws once a second while recording.
@@ -40,11 +45,13 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
         setError(tr('Lango needs microphone access to hear you practice.'));
         return false;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      // Builds with the background recording service keep the microphone on when the screen locks.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, ...(BACKGROUND_OK && Platform.OS !== 'web' ? { allowsBackgroundRecording: true } : null) });
       await recorder.prepareToRecordAsync();
       meter.reset();
       recorder.record();
       setRecording(true);
+      startActiveRecording({ label: label || tr('Your recording'), stop: () => { stop(); } });
       return true;
     } catch {
       setError(tr(Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.'));
@@ -64,6 +71,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
     } catch {}
     setRecording(false);
     live.current = false;
+    endActiveRecording();
     if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     busy.current = false;
     const uri = recorder.uri;
@@ -76,19 +84,34 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
 
   // Stops at the time limit and keeps what was said.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (recording && seconds >= maxSec) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
-  // Leaving the app ends a short take but keeps what was recorded so far.
+  // Leaving the app no longer ends the take: only the stop button, the time limit, or the phone
+  // taking the microphone away does. Builds without the background recording service lose the
+  // microphone anyway, so there the take ends and what was said up to then is kept.
+  const away = useRef(false);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && live.current) stop();
+      if (!live.current) return;
+      if (st !== 'active') {
+        if (BACKGROUND_OK) away.current = true;
+        else stop();
+        return;
+      }
+      if (!away.current) return;
+      away.current = false;
+      // Back in the app: a call or the system may have taken the microphone while it was away.
+      if (!recorder.isRecording) stop();
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The component going away ends the take: the microphone never outlives the screen that owns it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (live.current) stop(true); }, []);
 
   /** A promise for the take that ends next (by the stop button, the time limit or leaving the app). */
   const next = () => new Promise<Take | null>((r) => { resolver.current = r; });

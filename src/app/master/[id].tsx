@@ -11,7 +11,7 @@ import { CorrectionCard } from '@/components/CorrectionCard';
 import { ParagraphChallenge, type ChallengeResult } from '@/components/ParagraphChallenge';
 import { Compare } from '@/components/Compare';
 import { useStore } from '@/lib/store';
-import { allVerified, canMaster, newMastery } from '@/lib/mastery';
+import { allVerified, canMaster, newMastery, selfMarkedCount } from '@/lib/mastery';
 import { dropRecording } from '@/lib/audioStore';
 import { colors, radius } from '@/lib/theme';
 import { tr } from '@/lib/i18n';
@@ -34,6 +34,9 @@ function MasterBody() {
   const source = session ?? (saved ? librarySession(saved) : undefined);
   const record = saved ?? (canMaster(source) ? newMastery(source) : null);
   const [last, setLast] = useState<ChallengeResult | null>(null);
+  // The latest take that did not pass is kept until it is replaced or the screen closes, so the
+  // learner can still save it if they decide to move on.
+  const spare = useRef<string | null>(null);
   const [step, setStep] = useState<Step>(() => (saved?.status === 'mastered' && !again ? 'done' : saved && allVerified(saved) ? 'read' : 'fix'));
   const scroller = useRef<ScrollViewInstance>(null);
 
@@ -42,7 +45,7 @@ function MasterBody() {
     if (!saved && record) saveMastery(record.sessionId, () => record);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved?.id]);
-  useEffect(() => () => stopClip(), []);
+  useEffect(() => () => { stopClip(); if (spare.current) dropRecording(spare.current); }, []);
 
   const verified = useMemo(() => record?.items.filter((i) => i.verified).length ?? 0, [record]);
 
@@ -63,12 +66,16 @@ function MasterBody() {
 
   function onChallenge(r: ChallengeResult) {
     setLast(r);
-    if (!r.allGreen) {
-      // Keep the audio only when it is the take that masters the paragraph.
-      dropRecording(r.audio);
-      return;
-    }
+    if (spare.current && spare.current !== r.audio) dropRecording(spare.current);
+    spare.current = r.allGreen ? null : r.audio;
+    if (!r.allGreen) return;
     tap('success');
+    master(r, false);
+  }
+
+  /** Saves the take as the paragraph's final read. `own` marks a read the learner passed themselves. */
+  function master(r: ChallengeResult, own: boolean) {
+    spare.current = null;
     saveMastery(record!.sessionId, (m) => {
       const cur = m ?? record!;
       // The new final take replaces the old one only now that it passed too.
@@ -78,7 +85,7 @@ function MasterBody() {
         status: 'mastered',
         completedAt: Date.now(),
         rounds: (cur.rounds || 0) + 1,
-        final: { audio: r.audio, transcript: r.transcript, at: Date.now(), live: r.live },
+        final: { audio: r.audio, transcript: r.transcript, at: Date.now(), live: r.live, selfMarked: own },
       };
     });
     setStep('done');
@@ -117,13 +124,13 @@ function MasterBody() {
             <View style={{ marginTop: 16 }}>
               <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} />
             </View>
-            {last && !last.allGreen ? <TryAgain r={last} /> : null}
+            {last && !last.allGreen ? <TryAgain r={last} onSkip={() => { tap(); master(last, true); }} /> : null}
           </>
         ) : null}
 
         {step === 'done' && record.status === 'mastered' ? (
           <>
-            <Trophy rounds={record.rounds || 1} />
+            <Trophy rounds={record.rounds || 1} own={!!record.final?.selfMarked} marked={selfMarkedCount(record)} />
             <Compare m={record} />
             <Button label={tr('Open my practice library')} icon="library" onPress={() => router.push('/library')} style={{ marginTop: 18 }} />
             <Button label={tr('Repeat the paragraph challenge')} icon="refresh" variant="secondary" onPress={() => { setLast(null); setStep('read'); }} style={{ marginTop: 10 }} />
@@ -178,7 +185,7 @@ function Steps({ step, verified, total, ready, mastered, onPick }: { step: Step;
   );
 }
 
-function TryAgain({ r }: { r: ChallengeResult }) {
+function TryAgain({ r, onSkip }: { r: ChallengeResult; onSkip: () => void }) {
   const left = r.green.filter((g) => !g).length;
   return (
     <Card style={{ marginTop: 16, backgroundColor: colors.grammarSoft }}>
@@ -186,11 +193,16 @@ function TryAgain({ r }: { r: ChallengeResult }) {
         {r.readShare < 0.85 ? tr('Read the whole paragraph, from start to finish.') : tr('{n} still red. Read it again and say those parts the right way.', { n: left })}
       </T>
       {r.transcript ? <T size={13} color={colors.inkSoft} style={{ marginTop: 6 }} content>{tr('We heard: "{text}"', { text: r.transcript })}</T> : null}
+      {/* If the words were right and Lango missed them, the learner says so and moves on. */}
+      <Pressable onPress={onSkip} style={styles.skip} accessibilityRole="button">
+        <Ionicons name="arrow-forward-circle-outline" size={17} color={colors.inkSoft} />
+        <T w="semibold" size={13} color={colors.inkSoft}>{tr('I read it right, finish this paragraph')}</T>
+      </Pressable>
     </Card>
   );
 }
 
-function Trophy({ rounds }: { rounds: number }) {
+function Trophy({ rounds, own, marked }: { rounds: number; own: boolean; marked: number }) {
   const [pop] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: false }).start();
@@ -200,8 +212,16 @@ function Trophy({ rounds }: { rounds: number }) {
       <View style={styles.trophyIcon}><Ionicons name="trophy" size={34} color={colors.gold} /></View>
       <T w="bold" size={20} style={{ marginTop: 10, textAlign: 'center' }}>{tr('Paragraph mastered!')}</T>
       <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 4 }}>
-        {rounds > 1 ? tr('Mastered {n} times. Saved to your practice library.', { n: rounds }) : tr('Every fix said right, in one full read. Saved to your practice library.')}
+        {own
+          ? tr('You marked this read as done. Saved to your practice library.')
+          : rounds > 1
+            ? tr('Mastered {n} times. Saved to your practice library.', { n: rounds })
+            : tr('Every fix said right, in one full read. Saved to your practice library.')}
       </T>
+      {/* Say plainly which parts Lango heard and which the learner marked themselves. */}
+      {marked > 0 && !own ? (
+        <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 6 }}>{tr('{n} of your fixes were marked by you rather than heard.', { n: marked })}</T>
+      ) : null}
     </Animated.View>
   );
 }
@@ -212,6 +232,7 @@ const styles = StyleSheet.create({
   stepOn: { borderColor: colors.brand },
   stepNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   locked: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.cardMuted, marginTop: 4 },
+  skip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12 },
   trophy: { alignItems: 'center', marginTop: 18, padding: 20, borderRadius: radius.lg, backgroundColor: colors.goldSoft },
   trophyIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
 });

@@ -31,6 +31,7 @@ from uagents_core.contrib.protocols.chat.cards import (
 
 from coach.llm import ChatClient
 from coach.service import CoachService
+from coach.mailbox_clock import align_mailbox_clock
 from coach.store import Store
 
 load_dotenv()
@@ -55,6 +56,9 @@ agent = Agent(
     description=DESCRIPTION,
     publish_agent_details=True,
 )
+# The mailbox signs each poll with a time window from this computer's clock; a clock that is off makes Agentverse
+# answer 401. This keeps the window on Agentverse's time. Identity, seed, address and mailbox are unchanged.
+align_mailbox_clock(agent)
 protocol = Protocol(spec=chat_protocol_spec)
 
 # One message per user at a time: messages from the same user are handled in order.

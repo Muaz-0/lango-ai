@@ -147,3 +147,14 @@ facts.
 - **"The model rejected the API key (401)"**: the key was pasted incorrectly. Create a new one and paste it again.
 - **The address changes every time**: `AGENT_SEED_PHRASE` is empty.
 - **Port already in use**: change `WEB_PORT` or `AGENT_PORT` in `.env`.
+- **`Failed to retrieve messages: 401 {"detail":"Could not validate credentials"}`**: the mailbox does not use a
+  stored token. Each poll is signed by the agent with a time window taken from this computer's clock, and Agentverse
+  refuses a window that is more than 60 seconds off its own clock. A clock that is off gives bursts of 401 roughly
+  every 16 minutes while messages still get through in between. The agent now signs on Agentverse's time and prints
+  `Mailbox clock check: ...` at startup with how far off this computer is. Also turn on automatic date and time
+  (System Settings, General, Date & Time). To check the mailbox for real, with nothing secret printed:
+  `python scripts/check_mailbox.py` (add `--send` to deliver one test message; stop the agent first to see it wait).
+- **"I do not have enough funds to register on Almanac contract"** and **"Ledger unavailable"**: harmless here.
+  They are about the optional on-chain Almanac contract, which costs FET. Agentverse and ASI:One find the agent
+  through the free Almanac API registration (`Registration on Almanac API successful`) and the mailbox. Do not
+  fund the wallet for the demo.

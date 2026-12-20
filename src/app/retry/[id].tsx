@@ -1,4 +1,4 @@
-// Learning Loop second attempt: record up to 3 minutes aimed at one better word or one filler, then go
+// Learning Loop second attempt: record for as long as needed, aimed at one better word or one filler, then go
 // back to the results, where the comparison shows. Nothing is saved if the person leaves or something fails.
 import { useCallback, useState } from 'react';
 import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,7 +9,8 @@ import { Button, Card, Chip, Header, Screen, T, fmtTime } from '@/components/ui'
 import { Analyzing } from '@/components/Analyzing';
 import { FocusSummary, retryFocusFor } from '@/components/LearningLoop';
 import { useStore } from '@/lib/store';
-import { RETRY_MAX_SEC, useRetry } from '@/lib/useRetry';
+import { useRetry } from '@/lib/useRetry';
+import { LONG_WARN_SEC } from '@/lib/recordingLimit';
 import { colors, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { ltr } from '@/lib/i18n';
@@ -82,10 +83,10 @@ export default function RetryScreen() {
             </LinearGradient>
           </Pressable>
           <T w="bold" size={30} style={{ marginTop: 20, fontVariant: ['tabular-nums'] }}>
-            {ltr(`${fmtTime(r.recording ? r.seconds : 0)} / ${fmtTime(RETRY_MAX_SEC)}`)}
+            {ltr(fmtTime(r.recording ? r.seconds : 0))}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {t(r.recording ? 'Listening... tap to finish' : 'Tap the mic and say it again')}
+            {t(r.recording ? (r.seconds >= LONG_WARN_SEC ? 'Less than a minute left. This recording will finish by itself.' : 'Listening... tap to finish') : 'Tap the mic and say it again')}
           </T>
           {r.recording ? (
             <Pressable onPress={() => r.stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">

@@ -214,7 +214,7 @@ const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter(
   await p.goto(URL0() + '/tour.html'); await p.waitForTimeout(1500);
   const page = await p.evaluate(() => { const v = document.querySelector('video'); const tr = v && v.querySelector('track'); return { src: v && v.currentSrc, track: tr && tr.getAttribute('src'), cues: v && v.textTracks[0] && v.textTracks[0].cues ? v.textTracks[0].cues.length : -1 }; });
   check('it uses the new video with a captions track', /lango-intro(-vertical)?\.mp4/.test(page.src || '') && page.track === '/lango-intro.vtt', page);
-  check('the captions file has all 12 lines', page.cues === 12, page);
+  check('the captions file has all 13 lines', page.cues === 13, page);
   await p.context().close();
 
   await browser.close(); srv.close();

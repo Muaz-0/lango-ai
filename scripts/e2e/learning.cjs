@@ -436,8 +436,8 @@ const since = (i) => mock.calls.slice(i);
   const asked = await until(p, /Is English your native language\?/, 20000);
   if (!asked) { for (const label of ['Get started', 'Continue', 'Next', 'Start']) { const b = p.getByText(label, { exact: true }); if (await b.count()) { await b.first().click().catch(() => {}); if (await until(p, /Is English your native language\?/, 3000)) break; } } }
   t = await text(p);
-  check('a new user is asked "Is English your native language?"', /Is English your native language\?/.test(t) && /Yes, English is my native language/.test(t) && /No, English is my second language/.test(t), t.slice(0, 400));
-  await p.getByText('No, English is my second language', { exact: true }).click();
+  check('a new user is asked "Is English your native language?"', /Is English your native language\?/.test(t) && /Yes, English is my native language/.test(t) && /No, English is not my native language/.test(t), t.slice(0, 400));
+  await p.getByText('No, English is not my native language', { exact: true }).click();
   await until(p, /What is your native language\?/);
   t = await text(p);
   check('choosing No asks which language, from the supported ones', /What is your native language\?/.test(t) && ['العربية', 'Français', 'Español', 'Deutsch'].every((x) => t.includes(x)));

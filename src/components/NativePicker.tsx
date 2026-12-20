@@ -23,7 +23,7 @@ export function NativeQuestion({ value, onChange }: { value: Lang | null; onChan
     <View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
         <Chip label={t('Yes, English is my native language')} active={value === 'en'} onPress={() => { setSaidNo(false); onChange('en'); }} />
-        <Chip label={t('No, English is my second language')} active={no} onPress={() => { if (!no) { setSaidNo(true); onChange(null); } }} />
+        <Chip label={t('No, English is not my native language')} active={no} onPress={() => { if (!no) { setSaidNo(true); onChange(null); } }} />
       </View>
       {no ? (
         <>

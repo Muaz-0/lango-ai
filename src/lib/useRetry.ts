@@ -8,21 +8,21 @@ import { buildSession } from './pipeline';
 import { ensureAiConsent } from './consent';
 import { useStore } from './store';
 import { useTake, type Take } from './useTake';
+import { LONG_MAX_SEC } from './recordingLimit';
 import { tap } from '@/components/ui';
 import { tr } from './i18n';
 import { asTarget } from './target';
 import type { Retry, RetryFocus, Session } from './types';
 import type { Step } from '@/components/Analyzing';
 
-/** The same limits as a Practice recording. */
+/** The same limits as a Practice recording: a few seconds at least, and no fixed length. */
 export const RETRY_MIN_SEC = 3;
-export const RETRY_MAX_SEC = 180;
 
 export type RetryProblem = { message: string; take?: Take; permission?: boolean };
 
 export function useRetry(session: Session | undefined, focus: RetryFocus | null, onSaved: () => void) {
   const { profile, patchProfile, updateSession } = useStore();
-  const take = useTake(RETRY_MAX_SEC, () => ensureAiConsent(profile, patchProfile));
+  const take = useTake(LONG_MAX_SEC, () => ensureAiConsent(profile, patchProfile), true);
   const [problem, setProblem] = useState<RetryProblem | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const target = asTarget(session?.target);

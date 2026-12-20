@@ -13,11 +13,12 @@ const { open, until, text, state, tall, S, T, fs, path } = require('./lib.cjs');
   await tall(p, 'home', ["Today's Mistakes", 'This Week', 'Total mistakes today']);
 
   await go('/master/' + sid, /Fix each mistake/i);
-  await tall(p, 'master', ['Your mistakes (0 of 6 fixed)']);
+  await tall(p, 'master', []);
   const why = p.getByLabel(/Why|Explain/i).first();
   console.log('  why buttons:', await p.getByLabel(/Why|Explain/i).count(), await why.getAttribute('aria-label').catch(() => null));
+  const wb = await why.boundingBox(); console.log('  why box', JSON.stringify(wb)); fs.writeFileSync(path.join(S, 'shots', 'why.json'), JSON.stringify(wb));
   await why.click(); await p.waitForTimeout(6000);
-  await tall(p, 'master-why', ['Your mistakes (0 of 6 fixed)']);
+  await tall(p, 'master-why', []);
 
   await go('/learn', /Your top mistakes/);
   const d = await p.evaluate(() => JSON.parse(localStorage.getItem('lango:v1')));

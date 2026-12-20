@@ -7,13 +7,17 @@ import { useRecorderMeter } from './recorderMeter';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { tr } from './i18n';
+import { LONG_BPS } from './recordingLimit';
 
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
+// A take with no fixed length (the second attempt in Practice this fix): the same sound as the Record screen.
+const LONG_PRESET = { ...PRESET, web: { mimeType: 'audio/webm', bitsPerSecond: LONG_BPS } };
+
 export type Take = { uri: string; duration: number };
 
-export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
-  const recorder = useAudioRecorder(PRESET as any);
+export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, long = false) {
+  const recorder = useAudioRecorder((long ? LONG_PRESET : PRESET) as any);
   const [recording, setRecording] = useState(false);
   // Only the halo follows the loudness (an Animated value); the card redraws once a second while recording.
   const meter = useRecorderMeter(recorder, recording);

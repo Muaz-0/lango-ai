@@ -23,9 +23,9 @@ import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
+import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
 import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
 
-const MAX_SEC = 180;
 // Browsers keep the mic in the background; phones need an app build with the recording service.
 const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
 const MIN_SEC = 3;
@@ -35,7 +35,7 @@ const PRESET = {
   numberOfChannels: 1,
   bitRate: 64000,
   isMeteringEnabled: true,
-  web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
+  web: { mimeType: 'audio/webm', bitsPerSecond: LONG_BPS },
 };
 
 type Problem = { message: string; uri?: string; duration?: number; permission?: boolean; ref?: string };
@@ -134,8 +134,9 @@ export default function Practice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
+  // No time limit. A recording only ends by itself when it is about as large as one upload can carry.
   useEffect(() => {
-    if (recording && seconds >= MAX_SEC) stop();
+    if (recording && seconds >= LONG_MAX_SEC) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
@@ -310,7 +311,7 @@ export default function Practice() {
               <View style={styles.recStatus} accessibilityLiveRegion="polite">
                 <View style={styles.recDot} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
-                  {BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
+                  {seconds >= LONG_WARN_SEC ? t('Less than a minute left. This recording will finish by itself.') : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
                 </T>
               </View>
               <Pressable onPress={() => stop(true)} style={{ marginTop: 10, padding: 8 }} accessibilityRole="button">

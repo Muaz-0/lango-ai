@@ -1,46 +1,14 @@
 [
- {
-  "id": "01",
-  "text": "What if your everyday conversations were your English lessons?"
- },
- {
-  "id": "02",
-  "text": "With Lango, they are. When a conversation starts, tap record."
- },
- {
-  "id": "03",
-  "text": "Lango asks for your microphone first, and it only listens after you tap."
- },
- {
-  "id": "04",
-  "text": "Then just talk, the way you normally do."
- },
- {
-  "id": "05",
-  "text": "You always see when it is recording, and you can stop or cancel at any time."
- },
- {
-  "id": "06",
-  "text": "Seconds later, your personal report is ready."
- },
- {
-  "id": "07",
-  "text": "Grammar mistakes, word choices, filler words, and more natural ways to say what you meant."
- },
- {
-  "id": "08",
-  "text": "Lango doesn't just show what went wrong. It explains why, in your own language."
- },
- {
-  "id": "09",
-  "text": "Then it gives you new sentences to practice out loud."
- },
- {
-  "id": "10",
-  "text": "No hours of studying. No artificial exercises. Just your real conversations, making you more confident every day."
- },
- {
-  "id": "11",
-  "text": "Lango AI. Your personal English coach."
- }
+ {"id":"01","text":"What if your everyday conversations were your English lessons?"},
+ {"id":"02","text":"With Lango AI, they are. When a conversation starts, tap record."},
+ {"id":"03","text":"Lango asks for your microphone first, and it only listens after you tap."},
+ {"id":"04","text":"Then just talk, the way you normally do."},
+ {"id":"05","text":"You always see when it's recording, and you can stop or cancel anytime."},
+ {"id":"06","text":"Seconds later, your personal report is ready."},
+ {"id":"07","text":"Grammar mistakes, word choices, filler words, and more natural ways to say it."},
+ {"id":"08","text":"Lango doesn't just show what went wrong. It explains why."},
+ {"id":"09","text":"Then it gives you new sentences to practice out loud."},
+ {"id":"10","text":"No hours of studying. No artificial exercises. Just your real conversations, making you a more confident communicator every day."},
+ {"id":"11","text":"Lango AI. Speak smarter. Learn faster."},
+ {"id":"12","text":"Learn from your mistakes."}
 ]

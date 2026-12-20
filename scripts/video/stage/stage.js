@@ -10,43 +10,51 @@ const E = { io: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 
 // 0 before a, rises over d, stays 1, falls over d2 before b
 const vis = (t, a, b, d = 0.45, d2 = 0.3) => Math.min(E.out(pr(t, a, a + d)), 1 - E.io(pr(t, b - d2, b)));
 const kf = (t, pts, ease = E.io) => { if (t <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * ease(pr(t, a, b)); } return pts[pts.length - 1][1]; };
-const TOTAL = 61;
+const TOTAL = 60;
 
 // ---------- timeline ----------
-const REC0 = 13.5, STOP = 24.3;
-const SCREENS = [
-  { id: 'reportA', in: 25.9, out: 30.45, pan: [[25.9, 0], [28.3, 70], [29.3, 985], [30.0, 1020]] },
-  { id: 'reportB', in: 30.05, out: 34.75, pan: [[30.05, 1540], [30.75, 1648], [32.1, 1664], [32.95, 168], [34.5, 232]] },
-  { id: 'home', in: 34.35, out: 36.2, pan: [[34.35, 0], [36.0, 36]] },
-  { id: 'master', in: 35.8, out: 39.75, pan: [[35.8, 0], [38.9, 44]] },
-  { id: 'masterwhy', in: 39.35, out: 42.5, pan: [[39.3, 44], [42.0, 70]] },
-  { id: 'skill', in: 42.1, out: 45.2, pan: [[42.1, 60], [43.4, 133]] },
-  { id: 'skillright', in: 44.8, out: 47.5, pan: [[44.8, 520], [45.6, 599]] },
-  { id: 'learn', in: 47.1, out: 50.75, pan: [[47.1, 0], [50.4, 330]] },
-  { id: 'progress', in: 50.35, out: 53.85, pan: [[50.35, 40], [53.5, 330]] },
-  { id: 'weekly', in: 53.45, out: 57.5, pan: [[53.45, 0], [56.4, 250]] },
-];
-// taps on the phone screen: time, x, y in app points
-const TAPS = [[9.85, 195, 425], [13.2, 262, 439], [STOP, 195, 462], [39.05, 300, 0], [44.3, 70, 0]];
+// Screen positions come from the captures themselves (a/meta.json, written by cut.py).
+const REC0 = 13.5, STOP = 23.7;
+let SCREENS = [], TAPS = [];
+function plan(M) {
+  const k = M.marks;
+  SCREENS = [
+    { id: 'reportA', in: 25.3, out: 29.35, pan: [[25.3, 0], [27.3, 70], [28.2, k.G - 8], [28.9, k.G + 27]] },
+    { id: 'reportB', in: 28.95, out: 33.45, pan: [[28.95, k.F - 108], [29.6, k.F], [30.9, k.F + 16], [31.8, 168], [33.2, 232]] },
+    { id: 'home', in: 33.05, out: 34.95, pan: [[33.05, 0], [34.8, 36]] },
+    { id: 'master', in: 34.55, out: 37.05, pan: [[34.55, 0], [36.9, 44]] },
+    { id: 'masterwhy', in: 36.65, out: 39.15, pan: [[36.6, 44], [38.9, 70]] },
+    { id: 'skill', in: 38.75, out: 41.25, pan: [[38.75, k.skillMicY - 830], [39.9, k.skillMicY - 757]] },
+    { id: 'skillright', in: 40.85, out: 42.55, pan: [[40.85, k.R], [41.6, k.R + 79]] },
+    { id: 'learn', in: 42.15, out: 45.7, pan: [[42.15, 0], [45.4, 330]] },
+    { id: 'progress', in: 45.3, out: 48.6, pan: [[45.3, 40], [48.3, 330]] },
+    { id: 'weekly', in: 48.2, out: 52.2, pan: [[48.2, 0], [51.0, 250]] },
+  ];
+  const panAt = (id, t) => kf(t, SCREENS.find((x) => x.id === id).pan);
+  // taps on the phone screen: time, x, y in app points
+  TAPS = [[9.85, M.mic.x + M.mic.width / 2, M.mic.y + M.mic.height / 2], [13.2, 262, 439], [STOP, M.stop.x + M.stop.width / 2, M.stop.y + M.stop.height / 2],
+    [36.45, k.whyX, k.whyY - panAt('master', 36.45)], [40.75, 70, k.skillMicY - panAt('skill', 40.75)]];
+}
 const ic = (code, color) => `<i class="i" style="background:${color}">&#x${code};</i>`;
 const STEPS = [
-  { n: 1, a: 5.5, b: 16.0, h: 'Turn on recording', sub: 'One tap when a conversation starts.',
-    chips: [[11.3, 'f454', '#EC2D5E', 'Asks for your microphone first'], [13.8, 'f578', '#22B07D', 'Only listens after you tap']] },
-  { n: 2, a: 16.0, b: 24.8, h: 'Talk like you normally do', sub: 'Let people know you’re recording. Up to 3 minutes each time.',
-    chips: [[20.1, 'f2e6', '#6C4BD8', 'You always see when it’s on'], [22.1, 'f59f', '#1C2033', 'Stop or cancel anytime']] },
-  { n: 3, a: 24.8, b: 35.6, h: 'Get your report', sub: 'Ready seconds after each conversation.',
-    chips: [[28.8, 'f24b', '#E5484D', 'Grammar mistakes'], [29.8, 'f1a5', '#3B82F6', 'Word choices'], [31.1, 'f212', '#F59E0B', 'Filler words'], [32.2, 'f58c', '#22B07D', 'More natural phrasing']] },
-  { n: 4, a: 35.6, b: 47.0, h: 'Learn from your mistakes', sub: 'Lango shows what went wrong, and why.',
-    chips: [[38.7, 'f1c0', '#F5B301', 'Explained in your own language'], [42.3, 'f454', '#EC2D5E', 'New sentences to say out loud']] },
-  { n: 5, a: 47.0, b: 56.5, h: 'Improve every day', sub: '',
-    chips: [[47.5, 'f24b', '#8B90A7', 'No hours of studying'], [49.3, 'f24b', '#8B90A7', 'No artificial exercises'], [51.4, 'f21e', '#22B07D', 'Just your real conversations']] },
+  { n: 1, a: 5.4, b: 15.8, h: 'Turn on recording', sub: 'One tap when a conversation starts.',
+    chips: [[11.2, 'f454', '#EC2D5E', 'Asks for your microphone first'], [13.6, 'f578', '#22B07D', 'Only listens after you tap']] },
+  { n: 2, a: 15.8, b: 24.0, h: 'Talk like you normally do', sub: 'Let people know you’re recording. Stop whenever you like.',
+    chips: [[19.5, 'f2e6', '#6C4BD8', 'You always see when it’s on'], [21.4, 'f59f', '#1C2033', 'Stop or cancel anytime']] },
+  { n: 3, a: 24.0, b: 33.2, h: 'Get your report', sub: 'Ready seconds after each conversation.',
+    chips: [[27.7, 'f24b', '#E5484D', 'Grammar mistakes'], [28.7, 'f1a5', '#3B82F6', 'Word choices'], [29.9, 'f212', '#F59E0B', 'Filler words'], [31.1, 'f58c', '#22B07D', 'More natural phrasing']] },
+  { n: 4, a: 33.2, b: 42.0, h: 'Learn from your mistakes', sub: 'Lango shows what went wrong, and why.',
+    chips: [[35.9, 'f1c0', '#F5B301', 'Clear explanations of why'], [38.6, 'f454', '#EC2D5E', 'New sentences to say out loud']] },
+  { n: 5, a: 42.0, b: 51.4, h: 'Improve every day', sub: '',
+    chips: [[42.4, 'f24b', '#8B90A7', 'No hours of studying'], [43.8, 'f24b', '#8B90A7', 'No artificial exercises'], [45.9, 'f21e', '#22B07D', 'Just your real conversations'], [47.9, 'f2e6', '#6C4BD8', 'More confident every day']] },
 ];
-const HOOK_END = 5.3, END0 = 56.5;
+const HOOK_END = 5.2, END0 = 51.4;
 
 // ---------- build ----------
 let META, layers = {}, textEls = [];
 async function build() {
   META = await (await fetch('a/meta.json')).json();
+  plan(META);
   for (const s of SCREENS) {
     const m = META[s.id]; const el = document.createElement('div'); el.className = 'abs layer';
     const bodyH = 844 - m.top - m.bot;
@@ -99,8 +107,8 @@ window.renderAt = async (t) => {
   // logo: top on the hook, centre on the end card
   const lg = $('logo');
   if (t < 10) { lg.style.display = bl > 0 ? 'block' : 'none'; lg.style.opacity = bl * cl(pr(t, 0, 0.4)); lg.style.top = (V ? 120 : 60) + 'px'; lg.style.transform = `scale(0.6)`; }
-  else { const k = E.back(pr(t, END0 + 0.35, END0 + 0.95)); lg.style.display = end > 0 ? 'block' : 'none'; lg.style.opacity = cl(pr(t, END0 + 0.35, END0 + 0.6)); lg.style.top = (V ? 470 : 150) + 'px'; lg.style.transform = `scale(${0.7 + 0.3 * k})`; }
-  [['endtitle', END0 + 0.6], ['endsub', END0 + 1.5], ['endfoot', END0 + 2.3]].forEach(([id, at]) => { const k = E.out(pr(t, at, at + 0.6)); const el = $(id); el.style.display = end > 0 ? 'block' : 'none'; el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 30}px)`; });
+  else { const k = E.back(pr(t, END0 + 0.7, END0 + 1.3)); lg.style.display = end > 0 ? 'block' : 'none'; lg.style.opacity = cl(pr(t, END0 + 0.7, END0 + 0.95)); lg.style.top = (V ? 500 : 150) + 'px'; lg.style.transform = `scale(${0.7 + 0.3 * k})`; }
+  [['endtitle', 53.1], ['endsub', 56.85], ['endfoot', 58.3]].forEach(([id, at]) => { const k = E.out(pr(t, at, at + 0.6)); const el = $(id); el.style.display = end > 0 ? 'block' : 'none'; el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 30}px)`; });
 
   // ----- phone -----
   const pin = E.out(pr(t, HOOK_END - 0.25, HOOK_END + 0.75));
@@ -131,10 +139,7 @@ window.renderAt = async (t) => {
   $('dim').style.opacity = pm; $('perm').style.opacity = pm; $('perm').style.transform = `scale(${0.9 + 0.1 * pm})`;
   // taps
   let dot = 0, ring = 0, tx = 0, ty = 0, rk = 0;
-  for (const [at, x, y0] of TAPS) {
-    let y = y0;
-    if (at === 39.05) y = 52 + (352 - 52) - kf(at, SCREENS[3].pan);
-    if (at === 44.3) y = 52 + (890 - 52) - kf(at, SCREENS[5].pan);
+  for (const [at, x, y] of TAPS) {
     const a = pr(t, at - 0.35, at), b = pr(t, at, at + 0.5);
     if (t >= at - 0.35 && t <= at + 0.5) { dot = Math.min(E.out(a), 1 - b); rk = b; ring = b > 0 ? 1 - b : 0; tx = x; ty = y; }
   }

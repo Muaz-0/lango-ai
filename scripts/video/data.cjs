@@ -17,7 +17,7 @@ const T = {
 };
 (async () => {
   for (const k of Object.keys(T)) {
-    const a = await call('analyze-' + k, 'analyze', { transcript: T[k], context: k === 'd3' ? 'professional' : 'casual', target: 'en', lang: 'ar', source: 'voice' });
+    const a = await call('analyze-' + k, 'analyze', { transcript: T[k], context: k === 'd3' ? 'professional' : 'casual', target: 'en', lang: 'en', source: 'voice' });
     console.log(k, 'overall', a.overall, 'grammar', (a.grammar || []).length, 'fillers', (a.fillers || []).map((f) => f.word + ':' + f.count).join(','), 'vocab', (a.vocabulary || []).length, a.engine && a.engine.provider);
     for (const g of a.grammar || []) console.log('   ', g.category, '|', g.quote, '=>', g.fix, '|', (g.explanation || '').slice(0, 60));
   }

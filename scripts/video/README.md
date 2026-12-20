@@ -1,24 +1,36 @@
 # The intro video (public/lango-intro*.mp4)
 
 The one minute video shown the first time Lango opens. Everything on the phone in the video is a real
-capture of the app; the answers shown are real AI answers saved from the live site and replayed.
+capture of the app in English; the answers shown are real AI answers saved from the live site and replayed.
 
 To make it again after the app changes, copy this folder to a scratch folder and run, in order:
 
 1. `npx expo export --platform web --output-dir <scratch>/app` (the app the captures are taken from)
-2. `node vo.cjs` (narration lines in `script.json`, read by the app's own voice through `/api/speak`)
-3. `node data.cjs` (real analyses of the sample conversations)
-4. `node capA.cjs`, `capB.cjs`, `capC.cjs`, `capD.cjs` (drive the app and capture its screens)
-5. cut the captures into `stage/a/` (screen pictures, recording frames, `meta.json`, fonts, logo)
-6. `node render.cjs v` and `node render.cjs w` (draws `stage/` frame by frame, 30 per second)
-7. add the narration with ffmpeg at the times in `cues.json`
+2. `node data.cjs` (real analyses of the sample conversations, in English)
+3. `node capA.cjs`, `capB.cjs`, `capC.cjs`, `capD.cjs` (drive the app and capture its screens)
+4. `python3 cut.py` (cuts the captures into `stage/a/`: screen pictures, recording frames, `meta.json`)
+5. `node render.cjs v` and `node render.cjs w` (draws `stage/` frame by frame, 30 per second, about 9 minutes each)
+6. `node narrate.cjs <voice id> <name>` (the lines of `script.json`, read by the app's own voice provider,
+   Shelled Voice Studio, model `eleven_v3`), then `python3 lines.py <name>` (where each line starts and ends)
+7. `python3 music.py out/music.wav` (the background music, see below)
+8. `python3 mix.py vo/<name>.mp3 vo/lines-<name>.json out/music.wav out/mix.wav` (narration + music)
+9. `ffmpeg -i out/video-v.mp4 -i out/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -frames:v 1800 -shortest -movflags +faststart final-v.mp4`
+   (and the same for `w`). A change to the sound only needs steps 6 to 9: the picture is not rendered again.
+
+The narrator is the provider's voice "Sarah" (`EXAVITQu4vr4xnSDxMaL`, American English). The picture and the
+captions are built around the second at which each line starts (`AT` in `mix.py`), so another voice must be
+placed at the same seconds and every line must end before its caption does.
+
+The music is `music.py`: an original instrumental written as code for this video (no samples, no library
+track), so there is nothing to license and nothing to pay for. `mix.py` turns it down while the narrator
+speaks, cuts a little room out of it where speech lives, and limits the sum. Measured on the published
+files: -14.5 LUFS, highest peak -3.8 dB, music about 15 dB under the voice.
 
 The spoken lines and their times are also in `src/lib/tourCaptions.ts` (captions in the app) and
-`public/lango-intro.vtt` (captions on `/tour`). Change all three together.
+`public/lango-intro.vtt` (captions on `/tour`). Change all three together, then build the app again.
 
-Rules for the video: only show what the app really does. Recording starts when the learner taps, shows
-that it is on, and stops at three minutes; do not describe it as automatic or always listening.
+Rules for the video: only show what the app really does. Recording starts when the learner taps and shows
+that it is on; the learner stops it. Do not describe it as automatic or always listening. All screens in
+the video are in English (the app itself keeps all five languages).
 
-The published files are exactly 60.000 s: the 61 s render is cut after frame 1800 without re-encoding the
-picture (`-c:v copy -frames:v 1800`), and the narration is mixed to mono explicitly
-(`pan=mono|c0=0.5*c0+0.5*c1`, then a limiter at -2 dB) so the sound never reaches full scale.
+The published files are exactly 60.000 s (1800 frames, `-c:v copy -frames:v 1800`).

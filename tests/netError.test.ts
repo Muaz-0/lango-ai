@@ -50,6 +50,9 @@ test('request ids are short, safe and different', () => {
 
 test('the client size guard stays under the measured Vercel limit', () => {
   assert.ok(MAX_BODY_BYTES < 4_500_000);
-  // 180 s at 64 kbps (the app's recording setting) is far below it once base64 encoded.
-  assert.ok(Math.ceil((180 * 64000) / 8 / 3) * 4 < MAX_BODY_BYTES);
+  // The longest recordings (src/lib/recordingLimit.ts: 12 minutes at 32 kbps, 6 minutes at 64 kbps) stay
+  // under it once base64 encoded, even with 10% more bytes than the bitrate asks for.
+  for (const [sec, bps] of [[720, 32000], [360, 64000]]) {
+    assert.ok(Math.ceil((sec * bps * 1.1) / 8 / 3) * 4 < MAX_BODY_BYTES);
+  }
 });

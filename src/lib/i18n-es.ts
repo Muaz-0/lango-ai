@@ -712,4 +712,14 @@ export const ES: Record<string, string> = {
   "Shelled AI was busy, so the usual coach models made this one.": "Shelled AI estaba ocupado, así que este lo hicieron los modelos habituales del coach.",
   "TODAY'S PLAN": "PLAN DE HOY",
   "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "Tu agente coach lee tus resultados recientes, elige una cosa para trabajar, escribe una tarea para ello y la comprueba.",
+  // Connection errors, full coaching retry, today's plan
+  "Get full AI coaching": "Obtener el coaching completo con IA",
+  "Ref": "Ref.",
+  "This is a quick on-device check. The full AI coaching did not finish: {reason}": "Esta es una revisión rápida en el dispositivo. El coaching completo con IA no terminó: {reason}",
+  "We could not read this recording. Please record again.": "No pudimos leer esta grabación. Vuelve a grabar, por favor.",
+  "You are offline. Connect to the internet and try again.": "No tienes conexión. Conéctate a internet y vuelve a intentarlo.",
+  "The coach took too long to answer. Please try again.": "El coach tardó demasiado en responder. Vuelve a intentarlo.",
+  "This preview link is protected by Vercel. Sign in to Vercel in this browser, or open the main Lango link.": "Este enlace de vista previa está protegido por Vercel. Inicia sesión en Vercel en este navegador o abre el enlace principal de Lango.",
+  "This recording is too large to send. Please try a shorter take.": "Esta grabación es demasiado grande para enviarla. Prueba una toma más corta.",
+  "The coach server had a problem. Please try again.": "El servidor del coach tuvo un problema. Vuelve a intentarlo.",
 };

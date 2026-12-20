@@ -8,7 +8,22 @@ export function env(name) {
 export function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Request-Id');
+  res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
+}
+
+/**
+ * Ties a request to one log line: the app's request id (or a new one), the route, the HTTP status,
+ * how long it took, and whatever the handler adds to `info` (sizes, provider, provider status).
+ * Never put transcripts, recordings, keys or other personal content in `info`.
+ */
+export function trace(req, res, route) {
+  const raw = String(req.headers?.['x-request-id'] || '');
+  const rid = /^[A-Za-z0-9_-]{4,40}$/.test(raw) ? raw : Math.random().toString(36).slice(2, 10);
+  const info = {};
+  try { res.setHeader('X-Request-Id', rid); } catch {}
+  res.__trace = { rid, route, started: Date.now(), info };
+  return { rid, info };
 }
 
 export async function readBody(req) {
@@ -24,6 +39,13 @@ export async function readBody(req) {
 
 export function send(res, status, data) {
   res.statusCode = status;
+  const t = res.__trace;
+  if (t && !t.logged) {
+    t.logged = true;
+    const line = { rid: t.rid, route: t.route, status, ms: Date.now() - t.started, ...t.info };
+    if (status >= 500) console.error(JSON.stringify(line));
+    else console.log(JSON.stringify(line));
+  }
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify(data));
 }

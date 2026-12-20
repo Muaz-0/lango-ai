@@ -56,6 +56,8 @@ export type Session = {
   words?: Word[];
   /** Learning Loop: a second recording aimed at one better word or one filler. Kept inside this session, never a new one. */
   retry?: Retry;
+  /** Set when the full AI coaching failed and this session shows the on-device check instead. */
+  aiError?: { message: string; ref?: string } | null;
 };
 
 /**

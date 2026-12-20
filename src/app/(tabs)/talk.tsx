@@ -64,6 +64,9 @@ type Busy = null | 'listening' | 'hearing' | 'thinking';
 let seq = 0;
 const newId = () => `m${Date.now().toString(36)}${seq++}`;
 
+
+/** The request reference under an error, so a screenshot shows which call failed. */
+const refOf = (e: unknown) => (e instanceof FriendlyError && e.ref ? `\n${tr('Ref')} ${e.ref}` : '');
 export default function TalkScreen() {
   const { t, lang } = useT();
   const { profile, patchProfile, addSession } = useStore();
@@ -195,7 +198,7 @@ export default function TalkScreen() {
         addCoach(turn.reply);
       }
     } catch (e) {
-      setError(`${e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')} ${t('Your words are kept below. Tap Send to try again.')}`);
+      setError(`${e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')} ${t('Your words are kept below. Tap Send to try again.')}${refOf(e)}`);
       // Take the unanswered line back out, and keep the words so they can send them again with one tap.
       setMessages((m) => m.filter((x) => x.id !== mine.id));
       if (mode === 'level') setTurns(turns);
@@ -232,7 +235,7 @@ export default function TalkScreen() {
       else setMode('wrap');
       tap('success');
     } catch (e) {
-      setError(e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.'));
+      setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + refOf(e));
     } finally {
       if (live.current) setBusy(null);
     }
@@ -907,7 +910,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
       onText(res.text, duration);
     } catch (e) {
       onBusy(null);
-      onError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+      onError((e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.')) + refOf(e));
     } finally {
       setHearing(false);
       busy.current = false;

@@ -872,4 +872,14 @@ export const AR: Record<string, string> = {
   "Shelled AI was busy, so the usual coach models made this one.": "كان Shelled AI مشغولًا، لذا أعدّ نماذج المدرّب المعتادة هذه الخطة.",
   "TODAY'S PLAN": "خطة اليوم",
   "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "يقرأ وكيل المدرّب نتائجك الأخيرة، ويختار شيئًا واحدًا للعمل عليه، ويكتب له مهمة ثم يتحقق منها.",
+  // Connection errors, full coaching retry, today's plan
+  "Get full AI coaching": "احصل على التدريب الكامل بالذكاء الاصطناعي",
+  "Ref": "المرجع",
+  "This is a quick on-device check. The full AI coaching did not finish: {reason}": "هذا فحص سريع على الجهاز. لم يكتمل التدريب الكامل بالذكاء الاصطناعي: {reason}",
+  "We could not read this recording. Please record again.": "لم نتمكّن من قراءة هذا التسجيل. سجّل مرة أخرى من فضلك.",
+  "You are offline. Connect to the internet and try again.": "أنت غير متصل. اتصل بالإنترنت وحاول مجدداً.",
+  "The coach took too long to answer. Please try again.": "تأخّر المدرّب في الرد. حاول مجدداً.",
+  "This preview link is protected by Vercel. Sign in to Vercel in this browser, or open the main Lango link.": "رابط المعاينة هذا محمي من Vercel. سجّل الدخول إلى Vercel في هذا المتصفح، أو افتح رابط Lango الرئيسي.",
+  "This recording is too large to send. Please try a shorter take.": "هذا التسجيل أكبر من أن يُرسل. جرّب تسجيلاً أقصر.",
+  "The coach server had a problem. Please try again.": "واجه خادم المدرّب مشكلة. حاول مجدداً.",
 };

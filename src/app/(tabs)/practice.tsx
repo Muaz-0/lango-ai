@@ -8,6 +8,7 @@ import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
+import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
@@ -36,7 +37,7 @@ const PRESET = {
   web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
 };
 
-type Problem = { message: string; uri?: string; duration?: number; permission?: boolean };
+type Problem = { message: string; uri?: string; duration?: number; permission?: boolean; ref?: string };
 // Whisper heard a different language from the one being practiced.
 type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: string; duration: number };
 
@@ -199,8 +200,10 @@ export default function Practice() {
     setMismatch(null);
     setStep('upload');
     const timer = setTimeout(() => setStep('transcribe'), 900);
+    // One id for this take's transcription and analysis, so the server logs line up with an error.
+    const rid = newRequestId();
     try {
-      const res = await transcribe(uri, as, force);
+      const res = await transcribe(uri, as, force, rid);
       clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
@@ -211,21 +214,21 @@ export default function Practice() {
         setStep(null);
         return setMismatch({ heard: res.detected, as, res, uri, duration });
       }
-      await coach(res, duration, as, uri);
+      await coach(res, duration, as, uri, rid);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
-      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
-  async function coach(res: Transcript, duration: number, as: Target, uri?: string) {
+  async function coach(res: Transcript, duration: number, as: Target, uri?: string, rid?: string) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
-    } catch {
+      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, rid });
+    } catch (e) {
       setStep(null);
-      setProblem({ message: 'Something went wrong. Please try again.' });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
@@ -322,6 +325,7 @@ export default function Practice() {
               <Ionicons name="information-circle" size={22} color={colors.grammar} />
               <T size={14} style={{ flex: 1 }}>{t(problem.message)}</T>
             </View>
+            {problem.ref ? <T size={10} color={colors.inkSoft} style={{ marginTop: 6, opacity: 0.8 }}>{t('Ref')} {problem.ref}</T> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               {problem.uri ? <Chip label={t('Try again')} icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
               {problem.permission && Platform.OS !== 'web' ? <Chip label={t('Open settings')} icon="settings" onPress={() => Linking.openSettings()} /> : null}

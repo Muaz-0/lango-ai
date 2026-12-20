@@ -7,7 +7,7 @@
 //      gets the problems back and tries again (once), and the reviewer checks the new version.
 // Every step is recorded and returned, so the app shows what actually ran. If Shelled cannot be
 // reached, a step falls back to the coach's usual models (Nebius, then Groq) and says so.
-import { cors, readBody, send } from './_lib/util.js';
+import { cors, readBody, send, trace } from './_lib/util.js';
 import { shelledText } from './_lib/shelled.js';
 import { chatJSON } from './_lib/llm.js';
 
@@ -63,6 +63,7 @@ function evidence(b) {
 export default async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return send(res, 200, {});
+  trace(req, res, 'plan');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
   const b = (await readBody(req).catch(() => ({}))) || {};
   const target = NAMES[b.target] ? b.target : 'en';

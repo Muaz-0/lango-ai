@@ -4,7 +4,7 @@
 //   wrap:  a short summary at the end of a conversation
 //   translate: one message into another language, so the learner can follow along
 //   hint:  two things the learner could say next, when they are stuck
-import { cors, readBody, send } from './_lib/util.js';
+import { cors, readBody, send, trace } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
 
@@ -127,6 +127,7 @@ const list = (v, n, len = 160) => (Array.isArray(v) ? v : []).map((x) => plain(x
 export default async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return send(res, 200, {});
+  trace(req, res, 'agent');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
 
   try {

@@ -1,6 +1,7 @@
 # Judge experience: what was tested
 
-Date: 20 Dec 2026. Tested on a development machine without access to Agentverse or ASI:One chat.
+Date: 20 Dec 2026. Tested on a development machine without access to Agentverse or ASI:One chat, except where
+the table says the result was reported from the owner's own Agentverse chat.
 
 ## What ran
 
@@ -12,9 +13,11 @@ Date: 20 Dec 2026. Tested on a development machine without access to Agentverse 
 | Judge journey, real model, direct calls to the coach | two runs on fresh databases, 41 messages in total | no errors |
 | Browser UI | `python web.py`, driven with a headless browser | welcome shown first, all tabs load, no page errors |
 | Agent profile limits | description 238 characters (limit 300), README under the limit | valid |
+| Agentverse mailbox | the owner opened the agent's Agentverse chat | agent shown as Running; the welcome arrived |
+| Card rendering | same chat, first message | the six suggestion buttons were drawn |
 
 The protocol check runs both agents inside one process. It proves the message formats, acknowledgements and
-cards. It does not prove the Agentverse mailbox or how ASI:One draws the cards.
+cards. The mailbox and card rows were reported by the owner from their own Agentverse chat, not measured here.
 
 ## The judge sequence that was run with the real model
 
@@ -45,7 +48,11 @@ address → `Hear my mistakes` → `Research Priya` → `Analyze my calls` → `
 
 ## Not tested
 
-- The Agentverse mailbox and ASI:One chat. Those hosts are not reachable from the test machine.
+- Pressing a suggestion button in Agentverse, and whether the answer comes back. Only the drawing of the
+  buttons was confirmed.
+- Whether a client shows both messages when an action sends a short "working on it" line and then the result
+  (research, meeting brief, drafts, end of a practice, analysing a pasted transcript).
+- How a long report and the call-analysis table are drawn in that chat.
 - Live web research with a Tavily key. The code path is covered with a stand-in provider only.
 - Audio. No audio feature exists.
 

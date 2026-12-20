@@ -15,10 +15,15 @@ app.
 
 - **Try it live on ASI:One:** https://asi1.ai/ai/agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste (open it in a new tab: ASI:One and
   Agentverse pages cannot be shown inside another site). It is the link behind "Chat with Agent" on Agentverse.
-- **Demo video** (1 min 50 s, recorded with the real ASI:One model, nothing staged): `docs/demo/lango-coach-demo.mp4`
-  in the repository. It shows the welcome, `Analyze my calls`, `Research Jordan`, `Prepare me for Jordan's
-  meeting`, a practice with Jordan ending in feedback (2/5 in the original call, 3/5 in the practice), and
+- **Demo video** (1 min 50 s, recorded with the real ASI:One model, nothing staged): the preview below plays at
+  3x speed; click it for the full video. It shows the welcome, `Analyze my calls`, `Research Jordan`, the meeting
+  brief, a practice with Jordan ending in feedback (2/5 in the original call, 3/5 in the practice), and
   `Analyze a sample call`.
+
+  [![Lango Performance Coach demo](https://raw.githubusercontent.com/Muaz-0/lango-ai/b0dd17aac7a86a64b2d9da119ebdf804d2d3c663/performance-agent/docs/demo/lango-coach-demo.gif)](https://github.com/Muaz-0/lango-ai/blob/b0dd17aac7a86a64b2d9da119ebdf804d2d3c663/performance-agent/docs/demo/lango-coach-demo.mp4)
+
+- **In ASI:One, mention the agent** before your message, for example `@lango-performance-coach Analyze my calls`,
+  or open the link above, which starts a chat with it directly.
 - **The 60-second path:** say `hi`, then `Analyze my calls`, `Research Jordan`, `Train me for Jordan`, reply twice
   as you would on the call, `end`, and finally `Analyze a sample call`.
 

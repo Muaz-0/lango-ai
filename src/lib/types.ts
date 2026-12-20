@@ -9,8 +9,12 @@ export type Span = { start: number; end: number };
 export type Segment = { start: number; end: number; text: string; confidence?: number | null };
 
 export type FillerCount = { word: string; count: number };
-export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null; span?: Span | null };
-export type VocabItem = { quote: string; better: string; explanation: string; time: number | null };
+/** What kind of habit a correction belongs to, so the same habit is recognised across sessions. */
+export type SkillCategory = 'agreement' | 'tense' | 'article' | 'preposition' | 'structure' | 'vocabulary' | 'expression' | 'clarity' | 'filler' | 'other';
+/** A sentence in the learner's native language, asked for once and then kept. */
+export type Translated = { lang: string; text: string; /** The sentence that was translated or explained. */ src?: string };
+export type GrammarItem = { quote: string; issue: string; fix: string; explanation: string; time: number | null; span?: Span | null; category?: SkillCategory; rule?: string; tr?: Translated };
+export type VocabItem = { quote: string; better: string; explanation: string; time: number | null; category?: SkillCategory; rule?: string };
 export type PronItem = { word: string; tip: string; time: number | null };
 
 export type Analysis = {
@@ -58,6 +62,10 @@ export type Session = {
   retry?: Retry;
   /** Set when the full AI coaching failed and this session shows the on-device check instead. */
   aiError?: { message: string; ref?: string } | null;
+  /** The learning target this recording was made for (after "I'm confident" in Practice). */
+  skillId?: string;
+  /** The language the explanations were written in. Older sessions have none (the app language then). */
+  explainedIn?: string;
 };
 
 /**
@@ -101,6 +109,10 @@ export type MasteryItem = {
   lastTry?: string | null;
   lastHeard?: string;
   lastPassed?: boolean;
+  /** The sentence in the learner's native language, kept after the first request. */
+  tr?: Translated;
+  /** A fuller explanation asked for on an older session, kept after the first request. */
+  why?: Translated;
 };
 
 /** A session the learner works through: each fix, then the whole paragraph read back. */
@@ -147,7 +159,96 @@ export type Profile = {
   /** Language they practice speaking, and for Arabic, which kind. */
   target?: Target;
   variety?: Variety;
+  /** The learner's own first language: explanations, translations and practice sentences use it. Not the app language. */
+  native?: 'en' | 'ar' | 'fr' | 'es' | 'de';
   /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
   reminder?: Reminder | null;
   updatedAt?: number;
 };
+
+/* ------------------------------------------------------------------ */
+/* Learning profile: recurring mistakes and the practice done on them  */
+/* ------------------------------------------------------------------ */
+
+/** One time the learner made this mistake, linked to the session (and so to its recording). */
+export type SkillExample = {
+  sessionId: string;
+  at: number;
+  quote: string;
+  fix: string;
+  why: string;
+  /** Where it was said in that session's recording, when word times were available. */
+  span: Span | null;
+  kind: 'grammar' | 'vocabulary' | 'filler';
+};
+
+/** One piece of evidence: a practice answer, a repeated correction, or a use in a normal recording. */
+export type SkillAttempt = {
+  id: string;
+  at: number;
+  /** voice / text: a Practice answer. repeat: the fix said back in Master this session. recording: used in an ordinary recording. */
+  via: 'voice' | 'text' | 'repeat' | 'recording';
+  ok: boolean;
+  /** The sentence the learner was asked to say (in their native language), for Practice answers. */
+  prompt?: string;
+  /** What the learner said or typed. */
+  answer: string;
+  /** The exact words that were still wrong, and the better form. */
+  part?: string;
+  better?: string;
+  note?: string;
+  /** The learner's own recording of this attempt, kept on this device. */
+  audio?: string | null;
+  /** For recordings: the session it was said in, and where. */
+  sessionId?: string;
+  span?: Span | null;
+};
+
+export type SkillStatus = 'discovered' | 'learning' | 'improving' | 'mastered';
+
+/** A learning target: one habit that keeps coming back, with everything known about it. */
+export type Skill = {
+  id: string;
+  target: Target;
+  category: SkillCategory;
+  /** The mistaken words and the right ones ("was" and "were"). Either can be empty (a missing or extra word). */
+  before: string;
+  after: string;
+  /** An English name for broad habits ("Past tense"). Empty when before and after say it all. */
+  label?: string;
+  rule?: string;
+  /** Newest first. */
+  examples: SkillExample[];
+  /** Every time it was heard, and the sessions it was heard in. */
+  count: number;
+  from: string[];
+  firstAt: number;
+  lastAt: number;
+  /** Newest first. */
+  attempts: SkillAttempt[];
+  right: number;
+  wrong: number;
+  /** Correct uses in ordinary recordings. */
+  usedRight: number;
+  /** Correct in a row, across practice and recordings. A new mistake resets it. */
+  streak: number;
+  /** Times the mistake came back after it had been said right. */
+  relapses: number;
+  /** Different sentences answered right, and the days they were answered on. */
+  rightPrompts: string[];
+  rightDays: string[];
+  firstRightAt?: number;
+  lastRightAt?: number;
+  /** When the learner said "I'm confident". Their own feeling, never proof of mastery. */
+  confidentAt?: number | null;
+  /** The explanation in the learner's native language, kept so it is asked for only once. */
+  why?: Translated;
+  status: SkillStatus;
+  masteredAt?: number;
+  /** Spaced review: the step in the schedule and when it is next due. */
+  step: number;
+  reviewAt: number | null;
+  updatedAt: number;
+};
+
+export type Learning = { v: 1; skills: Skill[]; seen: string[] };

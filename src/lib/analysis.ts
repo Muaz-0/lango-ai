@@ -2,6 +2,7 @@ import type { Analysis, FillerCount, GrammarItem, Segment, VocabItem } from './t
 import type { ContextKey } from './theme';
 import { langInText, tr } from './i18n';
 import { targetName, type Target } from './target';
+import { isCategory } from './skills';
 
 // Everything shown in the app goes through clean(): no long dashes, tidy spaces.
 export function clean(text: unknown): string {
@@ -491,7 +492,7 @@ export function mergeAnalysis(ai: any, text: string, target: Target = 'en'): Ana
     scores,
     summary: clean(ai?.summary) || tr('Here is your breakdown.'),
     fillers,
-    grammar: list(ai?.grammar).map((g: any) => ({ quote: clean(g.quote), issue: clean(g.issue), fix: clean(g.fix), explanation: clean(g.explanation), time: g.time ?? null })),
+    grammar: list(ai?.grammar).map((g: any) => ({ quote: clean(g.quote), issue: clean(g.issue), fix: clean(g.fix), explanation: clean(g.explanation), time: g.time ?? null, ...(isCategory(g.category) ? { category: g.category } : null), ...(typeof g.rule === 'string' && g.rule ? { rule: clean(g.rule).slice(0, 60) } : null) })),
     vocabulary: list(ai?.vocabulary).map((v: any) => ({ quote: clean(v.quote), better: clean(v.better), explanation: clean(v.explanation), time: v.time ?? null })),
     pronunciation: list(ai?.pronunciation).map((p: any) => ({ word: clean(p.word), tip: clean(p.tip), time: p.time ?? null })),
     strengths: list(ai?.strengths).map(clean).filter(Boolean),

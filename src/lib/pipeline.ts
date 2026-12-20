@@ -1,5 +1,5 @@
 import { analyzeRemote, FriendlyError } from './api';
-import { tr } from './i18n';
+import { getNative, tr } from './i18n';
 import { clean, countWords, findTime, hesitationCount, mergeAnalysis, offlineAnalysis } from './analysis';
 import type { Analysis, Segment, Session, Word } from './types';
 import { keepRecording } from './audioStore';
@@ -62,6 +62,8 @@ export async function buildSession(input: {
   words?: Word[];
   /** Ties this analysis to the transcription in the server logs. */
   rid?: string;
+  /** The learning target this recording was made for. */
+  skillId?: string;
 }): Promise<Session> {
   const target: Target = asTarget(input.target);
   const variety = target === 'ar' ? input.variety || 'msa' : undefined;
@@ -88,5 +90,7 @@ export async function buildSession(input: {
     ...(audio ? { audio } : null),
     ...(words ? { words } : null),
     ...(aiError ? { aiError } : null),
+    ...(input.skillId ? { skillId: input.skillId } : null),
+    ...(analysis.engine === 'ai' ? { explainedIn: getNative() } : null),
   };
 }

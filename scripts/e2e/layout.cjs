@@ -1,0 +1,69 @@
+// Layout check on small phones: the six-tab bar and the new screens at 320, 360 and 390 px wide,
+// in all five app languages (Arabic is right to left). Fails on sideways scrolling, clipped tab labels
+// or tabs that are too small to tap. No AI is involved.
+// Usage: node scripts/e2e/layout.cjs <web export dir> [screenshot dir]
+const { chromium } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const [ROOT, SHOTS] = process.argv.slice(2);
+if (!ROOT) { console.error('usage: node scripts/e2e/layout.cjs <web export dir> [screenshot dir]'); process.exit(2); }
+const PORT = 9700 + Math.floor(Math.random() * 200);
+const srv = http.createServer((q, r) => {
+  let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(ROOT, 'index.html');
+  r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'application/javascript' : p.endsWith('.html') ? 'text/html' : 'application/octet-stream' });
+  r.end(fs.readFileSync(p));
+}).listen(PORT);
+
+const DAY = 864e5;
+const tx = 'We was playing football in the park. Yesterday I go to school by bus.';
+const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
+  analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: [],
+    grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
+const PAGES = ['/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile'];
+
+(async () => {
+  const b = await chromium.launch();
+  let bad = 0, n = 0;
+  for (const lang of ['en', 'ar', 'fr', 'es', 'de']) {
+    for (const width of [320, 360, 390]) {
+      const ctx = await b.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+      const p = await ctx.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      await p.addInitScript(([s, l]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), native: l }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang]);
+      await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));
+      for (const page of PAGES) {
+        await p.goto(`http://localhost:${PORT}${page}`);
+        await p.waitForTimeout(page === '/home' ? 2500 : 1100);
+        const r = await p.evaluate(() => {
+          const out = { sideways: document.documentElement.scrollWidth - window.innerWidth, tabs: [] };
+          for (const el of document.querySelectorAll('[role="tab"]')) {
+            const box = el.getBoundingClientRect();
+            const label = [...el.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim() && !/^[\uE000-\uF8FF\s]+$/.test(x.textContent)).pop();
+            const lb = label ? label.getBoundingClientRect() : null;
+            out.tabs.push({ text: label ? label.textContent : '', w: Math.round(box.width), h: Math.round(box.height), clipped: label ? label.scrollWidth > label.clientWidth + 1 : false, outside: lb ? lb.left < box.left - 1 || lb.right > box.right + 1 : false, off: box.left < -1 || box.right > window.innerWidth + 1 });
+          }
+          return out;
+        });
+        n++;
+        const tabbed = ['/home', '/learn', '/practice', '/profile'].includes(page);
+        const problems = [];
+        if (r.sideways > 1) problems.push(`scrolls sideways by ${r.sideways}px`);
+        if (tabbed) {
+          if (r.tabs.length !== 6) problems.push(`${r.tabs.length} tabs`);
+          for (const t of r.tabs) { if (t.clipped || t.outside || t.off) problems.push(`tab "${t.text}" clipped`); if (t.h < 44 || t.w < 44) problems.push(`tab "${t.text}" is ${t.w}x${t.h}`); }
+        }
+        if (errs.length) problems.push('page error: ' + errs[0]);
+        if (problems.length) { bad++; console.log('  FAIL', lang, width, page, problems.join('; ')); }
+        if (SHOTS && width === 360 && ['/learn', '/practice'].includes(page)) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${lang}-${width}${page.replace(/\W/g, '-')}.png`) }); }
+        if (page === '/learn' && width === 320) console.log('  tabs', lang, width, r.tabs.map((t) => `${t.text}(${t.w})`).join(' '));
+      }
+      await ctx.close();
+    }
+  }
+  console.log(`${n - bad} of ${n} screens fit${bad ? `, ${bad} FAILED` : ''}`);
+  await b.close(); srv.close();
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error('crashed:', e.message.split('\n')[0]); srv.close(); process.exit(1); });

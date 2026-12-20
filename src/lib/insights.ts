@@ -81,7 +81,8 @@ export function nextPractice(sessions: Session[], mastery: Mastery[]): Rec[] {
     return [{ kind: 'start', title: 'Record your first practice', why: 'Your next steps will come from your own results.', vars: {}, icon: 'mic', route: { pathname: '/practice' } }];
   }
 
-  const open = mastery.find((m) => m.status === 'practicing' && m.items.length && list.some((s) => s.id === m.sessionId));
+  // A journey counts as started once a fix was tried. Only reading an explanation or a translation does not start one.
+  const open = mastery.find((m) => m.status === 'practicing' && m.items.some((i) => i.attempts > 0 || i.verified) && list.some((s) => s.id === m.sessionId));
   if (open) {
     const left = open.items.filter((i) => !i.verified).length;
     out.push({

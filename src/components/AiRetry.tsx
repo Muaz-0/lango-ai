@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, T } from '@/components/ui';
 import { FriendlyError } from '@/lib/api';
 import { reanalyze } from '@/lib/pipeline';
+import { getNative } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { Session } from '@/lib/types';
@@ -22,7 +23,9 @@ export function AiRetry({ session }: { session: Session }) {
     setBusy(true);
     setError(null);
     try {
-      await updateSession(session.id, { analysis: await reanalyze(session), aiError: null });
+      const analysis = await reanalyze(session);
+      // The new explanations are written in the learner's native language: remember that, so they are not asked for again.
+      await updateSession(session.id, { analysis, aiError: null, ...(analysis.engine === 'ai' ? { explainedIn: getNative() } : null) });
     } catch (e) {
       setError(e instanceof FriendlyError ? { message: e.message, ref: e.ref } : { message: t('Something went wrong. Please try again.') });
     } finally {

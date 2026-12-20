@@ -3,7 +3,7 @@ import type { Target } from './target';
 import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
-import { getLang, tr } from './i18n';
+import { getLang, getNative, tr } from './i18n';
 import { fromResponse, fromThrown, MAX_BODY_BYTES, MESSAGES, newRequestId, refLine, retryable } from './netError';
 
 const ENV_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
@@ -160,8 +160,9 @@ export async function transcribe(uri: string, language: Target = 'en', force = f
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string, rid?: string) {
-  // The coach explains in the app language. Corrections stay in the language being practiced.
-  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang(), target, variety }, 60000, { retry: true, rid });
+  // The coach explains in the learner's native language (the app language until they choose one).
+  // Corrections stay in the language being practiced.
+  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getNative(), target, variety }, 60000, { retry: true, rid });
 }
 
 /** Sends a feedback message to the Lango team. */
@@ -258,4 +259,34 @@ export type PracticePlan = {
 /** Asks the planning agent for today's practice, from a summary of the learner's own results. */
 export async function planPractice(body: { target: Target; level?: string } & Record<string, unknown>): Promise<PracticePlan> {
   return post('/api/plan', { ...body, lang: getLang() }, 70000, { retry: true });
+}
+
+/* Personal practice (see api/practice.js): exercises for one learning target, in the learner's native language. */
+export type SkillBrief = { category: string; before: string; after: string; label?: string; rule?: string; quote?: string; fix?: string };
+export type PracticeBase = { target: Target; native: string; variety?: string; level?: string; skill: SkillBrief };
+export type Challenge = { prompt: string; answer: string; topic: string };
+export type Verdict = { ok: boolean; meaning: 'yes' | 'partly' | 'no'; target: boolean; repeated: boolean; natural: boolean; part: string; better: string; feedback: string; hint: string };
+
+/** A new sentence to translate and say. Asked for only when the learner wants one. */
+export function practiceChallenge(base: PracticeBase, opts: { avoid?: string[]; topic?: string; change?: 'easier' | 'replace' | 'topic'; base?: string; word?: string } = {}) {
+  return post<Challenge | { isTarget: true; note: string }>('/api/practice', { mode: 'challenge', ...base, ...opts }, 45000, { retry: true });
+}
+export function practiceWord(base: PracticeBase, sentence: string, word: string) {
+  return post<{ meaning: string; note: string; isTarget: boolean }>('/api/practice', { mode: 'word', ...base, base: sentence, word }, 30000, { retry: true });
+}
+export function practiceEvaluate(base: PracticeBase, body: { prompt: string; reference: string; answer: string; via: 'voice' | 'text' }) {
+  return post<Verdict>('/api/practice', { mode: 'evaluate', ...base, ...body }, 45000, { retry: true });
+}
+
+const explanations = new Map<string, Promise<{ why: string; kind: string; lang: string }>>();
+/** Why one correction was made, in the learner's native language. Remembered, so each one is only asked for once. */
+export function practiceExplain(target: Target, native: string, quote: string, fix: string) {
+  const key = `${native}:${quote}>${fix}`;
+  let job = explanations.get(key);
+  if (!job) {
+    job = post<{ why: string; kind: string; lang: string }>('/api/practice', { mode: 'explain', target, native, skill: {}, quote, fix }, 45000, { retry: true });
+    job.catch(() => explanations.delete(key));
+    explanations.set(key, job);
+  }
+  return job;
 }

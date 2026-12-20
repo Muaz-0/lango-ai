@@ -1,0 +1,217 @@
+// Personal practice for one learning target (a mistake the learner keeps making). Short model calls:
+//   challenge: a NEW sentence in the learner's native language to translate and say, which needs the target
+//   word:      what one word of that sentence means
+//   evaluate:  was the answer right in meaning, and was the target applied? Other correct answers are accepted
+//   explain:   why one correction was made, in the learner's native language (for sessions analysed before this existed)
+// Nothing here is stored on the server. Logs carry the step, languages and provider only, never the text.
+import { cors, readBody, send, trace } from './_lib/util.js';
+import { chatJSON } from './_lib/llm.js';
+import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
+
+const LANGS = ['en', 'ar', 'fr', 'es', 'de'];
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const CATEGORIES = ['agreement', 'tense', 'article', 'preposition', 'structure', 'vocabulary', 'expression', 'clarity', 'other'];
+const KINDS = ['grammar', 'vocabulary', 'naturalness', 'clarity', 'tone'];
+
+const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+// Long dashes read as machine writing in the app; keep replies plain.
+const plain = (v, n = 400) => cut(v, n).replace(/\s*[\u2013\u2014\u2015]\s*/g, ', ').replace(/[\u2010\u2011]/g, '-').replace(/\s*[\u2192\u21D2\u27F6]\s*/g, ' to ');
+const words = (v) => String(v || '').toLowerCase().normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[\u2019`]/g, "'").replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+const flat = (v) => words(v).join(' ');
+
+function setup(body) {
+  const target = LANGS.includes(body.target) ? body.target : 'en';
+  const native = LANGS.includes(body.native) ? body.native : 'en';
+  const variety = ['msa', 'egy', 'lev', 'gulf'].includes(body.variety) ? body.variety : 'msa';
+  const sk = body.skill && typeof body.skill === 'object' ? body.skill : {};
+  return {
+    target,
+    native,
+    same: target === native,
+    L: target === 'ar' && VARIETIES[variety]?.name ? `Arabic (${VARIETIES[variety].name})` : LANG_NAMES[target],
+    N: LANG_NAMES[native],
+    level: LEVELS.includes(body.level) ? body.level : 'B1',
+    skill: {
+      category: CATEGORIES.includes(sk.category) ? sk.category : 'other',
+      before: cut(sk.before, 80),
+      after: cut(sk.after, 80),
+      label: cut(sk.label, 40),
+      rule: cut(sk.rule, 80),
+      quote: cut(sk.quote, 240),
+      fix: cut(sk.fix, 240),
+    },
+  };
+}
+
+/** The learning target in words the model can act on. */
+function describe(p) {
+  const s = p.skill;
+  const example = s.quote && s.fix ? ` Their own example: they said "${s.quote}", the right version is "${s.fix}".` : '';
+  const rule = s.rule || s.label ? ` The rule: ${s.rule || s.label}.` : '';
+  if (s.category === 'vocabulary' || s.category === 'expression') {
+    return `The learner is learning to use the ${p.L} word or phrase "${s.after}"${s.before ? ` instead of "${s.before}"` : ''}.${example}`;
+  }
+  if (s.before && s.after) return `The learner often says "${s.before}" in ${p.L} where "${s.after}" is right.${rule}${example}`;
+  if (s.after) return `The learner often leaves out "${s.after}" in ${p.L}.${rule}${example}`;
+  if (s.before) return `The learner often adds "${s.before}" in ${p.L} where it does not belong.${rule}${example}`;
+  return `The learner needs practice with this in ${p.L}.${rule}${example}`;
+}
+
+const need = (p) => (p.skill.category === 'vocabulary' || p.skill.category === 'expression'
+  ? `the word or phrase "${p.skill.after}" (or the form of it that fits)`
+  : `the same grammar pattern${p.skill.after ? ` (the kind of sentence where "${p.skill.after}" is needed)` : ''}`);
+
+const script = (lang) => (lang === 'ar' ? ' Write Arabic in Arabic script, in simple everyday Arabic that every Arabic speaker understands.' : '');
+
+function challengePrompt(p, { avoid, topic, change, base, word }) {
+  const how = change === 'easier' && base
+    ? `Make this exercise easier: "${base}". Keep the idea, but use a shorter sentence (at most 9 words) with only very common words.`
+    : change === 'replace' && base && word
+      ? `The learner does not know the word "${word}" in this exercise: "${base}". Write the sentence again with a simpler, more common word in its place. Keep it natural and keep the rest.`
+      : `Write a completely new sentence about a new everyday situation${topic ? ` on this topic: ${topic}` : ''}. At most 16 words. Do not reuse the learner's own example or its topic.`;
+  const system = `You are Lango, a language coach. You write one short speaking exercise for a learner of ${p.L} (around CEFR ${p.level}) whose native language is ${p.N}.
+${describe(p)}
+${p.same
+    ? `The exercise is a short instruction in ${p.L}: it describes a situation and asks the learner to say one sentence about it. A natural answer must need ${need(p)}. The instruction itself must not contain the words of the answer.`
+    : `The exercise is one sentence written in ${p.N}. The learner will translate it into ${p.L} out loud, in their own words. A correct, natural translation must need ${need(p)}. The sentence must be natural ${p.N}, as people really say it, and must not contain any ${p.L} words.`}
+${how}
+${avoid.length ? `Do not repeat or closely copy any of these earlier exercises:\n${avoid.map((a) => `- ${a}`).join('\n')}` : ''}
+The learner should build the ${p.L} sentence themselves, so this is about understanding, not memorising one fixed sentence.
+Reply with JSON only:
+{"prompt": "the exercise${p.same ? '' : ` in ${p.N}`}", "answer": "one natural, correct ${p.L} answer that applies the target", "topic": "the situation in 1 to 3 words${p.same ? '' : ` in ${p.N}`}"${change === 'replace' ? `, "isTarget": true only if "${word}" is the very part that the learner is practicing (then leave "prompt" empty and put one short sentence in "note", in ${p.N}, telling them this word is what they are practicing, without giving the ${p.L} answer), "note": ""` : ''}}
+Never use the long dash character.${script(p.native)}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: 'Write the exercise.' }];
+}
+
+function wordPrompt(p, base, word) {
+  return [
+    { role: 'system', content: `A learner of ${p.L} (native language ${p.N}) is translating this exercise into ${p.L}: "${base}".
+${describe(p)}
+They tapped the word "${word}" to understand it.
+Reply with JSON only: {"meaning": "that word in ${p.L}, 1 to 3 words, as it is used in this sentence", "note": "one short sentence in ${p.N} about what it means here", "isTarget": true only if this word is the very part the learner is practicing}
+Never use the long dash character.${script(p.native)}` },
+    { role: 'user', content: word },
+  ];
+}
+
+function evaluatePrompt(p, { prompt, reference, answer, mode }) {
+  const system = `You check one answer in a speaking exercise for a learner of ${p.L} (around CEFR ${p.level}, native language ${p.N}).
+${describe(p)}
+The exercise${p.same ? '' : ` (in ${p.N}, to be said in ${p.L})`}: "${prompt}"
+One possible answer: "${reference}". Any other natural ${p.L} answer with the same meaning is just as good. Never ask for this exact wording.
+The learner's answer was ${mode === 'voice' ? 'spoken and written down by a machine, so ignore punctuation, capital letters and spelling' : 'typed'}.
+Judge fairly:
+- "meaning": "yes" when the answer says what the exercise asks (small differences in detail are fine), "partly", or "no".
+- "target": true only when the answer applies the learning target correctly.
+- "repeated": true when the answer makes the learner's original mistake again.
+- "natural": true when it sounds natural. Informal and regional ${p.L} is fine and is never a mistake.
+- "part": when something is wrong, the exact wrong words copied from the answer (1 to 6 words). Otherwise "".
+- "better": the right form of only those words, not the whole sentence. Otherwise "".
+- "feedback": 1 or 2 short sentences in ${p.N}, addressed to the learner. When right: say exactly what they did well. When wrong: say what the problem is and why, without giving the whole correct sentence.
+- "hint": when wrong, one short nudge in ${p.N} that helps them find the fix themselves, without saying the full answer. Otherwise "".
+When you mention a ${p.L} word inside ${p.N} text, keep it in ${p.L} inside single quotes. Never use the long dash character.
+Reply with JSON only: {"meaning": "yes" | "partly" | "no", "target": true | false, "repeated": true | false, "natural": true | false, "part": "", "better": "", "feedback": "", "hint": ""}${script(p.native)}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: `The learner's answer: ${answer}` }];
+}
+
+function explainPrompt(p, quote, fix) {
+  return [
+    { role: 'system', content: `You are Lango, a kind ${p.L} coach. A learner (native language ${p.N}) said: "${quote}". The better version is: "${fix}".
+Explain this one change in ${p.N}, in simple words, addressed to the learner. Name the exact words that changed, say why the original was wrong, unnatural or unclear, and why the new version is better. End with what to remember next time. 2 or 3 short sentences.
+If the original is acceptable informal or regional ${p.L}, say so, and present the change as a more standard option, not as an error.
+"kind": what sort of change it is.
+When you mention a ${p.L} word inside ${p.N} text, keep it in ${p.L} inside single quotes. Never use the long dash character.
+Reply with JSON only: {"why": "...", "kind": "grammar" | "vocabulary" | "naturalness" | "clarity" | "tone"}${script(p.native)}` },
+    { role: 'user', content: 'Explain the change.' },
+  ];
+}
+
+export default async function handler(req, res) {
+  cors(res);
+  if (req.method === 'OPTIONS') return send(res, 200, {});
+  const { info } = trace(req, res, 'practice');
+  if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+
+  try {
+    const body = (await readBody(req).catch(() => ({}))) || {};
+    const p = setup(body);
+    info.mode = cut(body.mode, 12);
+    info.target = p.target;
+    info.native = p.native;
+    const done = (out, r) => {
+      info.provider = r.provider;
+      info.model = r.model;
+      return send(res, 200, out);
+    };
+
+    if (body.mode === 'challenge') {
+      if (!p.skill.after && !p.skill.before && !p.skill.fix) return send(res, 400, { error: 'Nothing to practice yet.' });
+      const change = ['easier', 'replace', 'topic'].includes(body.change) ? body.change : 'new';
+      const base = cut(body.base, 300);
+      const word = cut(body.word, 40);
+      const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((a) => cut(a, 200)).filter(Boolean).slice(-8);
+      const r = await chatJSON(challengePrompt(p, { avoid, topic: cut(body.topic, 40), change, base, word }), { maxTokens: 350, temperature: 0.8, budgetMs: 40000 });
+      if (change === 'replace' && r.json.isTarget === true) return done({ isTarget: true, note: plain(r.json.note, 300) }, r);
+      const prompt = plain(r.json.prompt, 300);
+      const answer = plain(r.json.answer, 300);
+      if (!prompt || !answer) throw new Error('no exercise');
+      return done({ prompt, answer, topic: plain(r.json.topic, 40) }, r);
+    }
+
+    if (body.mode === 'word') {
+      const base = cut(body.base, 300);
+      const word = cut(body.word, 40);
+      if (!base || !word) return send(res, 400, { error: 'Pick a word first.' });
+      const r = await chatJSON(wordPrompt(p, base, word), { maxTokens: 200, temperature: 0.1, budgetMs: 30000 });
+      const isTarget = r.json.isTarget === true;
+      const note = plain(r.json.note, 240);
+      // The word being practiced is explained, never handed over as the answer.
+      const meaning = isTarget ? '' : plain(r.json.meaning, 60);
+      if (!note && !meaning) throw new Error('no meaning');
+      return done({ meaning, note, isTarget }, r);
+    }
+
+    if (body.mode === 'evaluate') {
+      const prompt = cut(body.prompt, 300);
+      const answer = cut(body.answer, 500);
+      if (!prompt || words(answer).length < 1) return send(res, 400, { error: 'Say or type your answer first.' });
+      const r = await chatJSON(evaluatePrompt(p, { prompt, reference: cut(body.reference, 300), answer, mode: body.via === 'text' ? 'text' : 'voice' }), { maxTokens: 400, temperature: 0.1, budgetMs: 40000 });
+      const j = r.json;
+      const meaning = ['yes', 'partly', 'no'].includes(j.meaning) ? j.meaning : 'no';
+      const target = j.target === true;
+      const repeated = j.repeated === true;
+      // The wrong words must really be in the answer; otherwise nothing is pointed at.
+      const partWords = flat(j.part);
+      const found = partWords && ` ${flat(answer)} `.includes(` ${partWords} `);
+      const ok = meaning !== 'no' && target && !repeated;
+      return done({
+        ok,
+        meaning,
+        target,
+        repeated,
+        natural: j.natural !== false,
+        part: !ok && found ? plain(j.part, 120) : '',
+        better: !ok && found ? plain(j.better, 120) : '',
+        feedback: plain(j.feedback, 400),
+        hint: ok ? '' : plain(j.hint, 240),
+      }, r);
+    }
+
+    if (body.mode === 'explain') {
+      const quote = cut(body.quote, 300);
+      const fix = cut(body.fix, 300);
+      if (!quote || !fix) return send(res, 400, { error: 'Nothing to explain.' });
+      const r = await chatJSON(explainPrompt(p, quote, fix), { maxTokens: 350, temperature: 0.2, budgetMs: 40000 });
+      const why = plain(r.json.why, 600);
+      if (!why) throw new Error('no explanation');
+      return done({ why, kind: KINDS.includes(r.json.kind) ? r.json.kind : 'grammar', lang: p.native }, r);
+    }
+
+    return send(res, 400, { error: 'Unknown step.' });
+  } catch (e) {
+    info.code = e?.code || 'unknown';
+    // The code only: a provider's error text can quote what the learner wrote.
+    console.error('practice failed', e?.code || 'unknown');
+    return send(res, 502, { error: 'The coach is busy. Please try again.', code: e?.code || 'unknown' });
+  }
+}

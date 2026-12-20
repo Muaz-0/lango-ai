@@ -125,8 +125,10 @@ function MasterBody() {
           <>
             <Trophy rounds={record.rounds || 1} />
             <Compare m={record} />
-            <Button label={tr('Open my practice library')} icon="library" onPress={() => router.push('/library')} style={{ marginTop: 18 }} />
-            <Button label={tr('Repeat the paragraph challenge')} icon="refresh" variant="secondary" onPress={() => { setLast(null); setStep('read'); }} style={{ marginTop: 10 }} />
+            <Saved sessionId={record.sessionId} />
+            <Button label={tr('Back to Home')} icon="home" onPress={() => router.replace('/home')} style={{ marginTop: 14 }} />
+            <Button label={tr('See it in my records')} icon="library" variant="secondary" onPress={() => router.push({ pathname: '/library/[id]', params: { id: record.sessionId } })} style={{ marginTop: 10 }} />
+            <Button label={tr('Repeat the paragraph challenge')} icon="refresh" variant="ghost" onPress={() => { setLast(null); setStep('read'); }} style={{ marginTop: 4 }} />
           </>
         ) : null}
       </ScrollView>
@@ -158,7 +160,7 @@ function Steps({ step, verified, total, ready, mastered, onPick }: { step: Step;
   const items: { key: Step; label: string; sub: string; enabled: boolean; done: boolean }[] = [
     { key: 'fix', label: tr('Fix each mistake'), sub: `${verified}/${total}`, enabled: true, done: ready },
     { key: 'read', label: tr('Read it all'), sub: ready ? tr('Unlocked') : tr('Locked'), enabled: ready, done: mastered },
-    { key: 'done', label: tr('Compare'), sub: mastered ? tr('Mastered') : '', enabled: mastered, done: mastered },
+    { key: 'done', label: tr('Hear the difference'), sub: mastered ? tr('Mastered') : '', enabled: mastered, done: mastered },
   ];
   return (
     <View style={styles.steps}>
@@ -175,6 +177,52 @@ function Steps({ step, verified, total, ready, mastered, onPick }: { step: Step;
         );
       })}
     </View>
+  );
+}
+
+/**
+ * Says the finished challenge was saved only after reading it back from the device's storage.
+ * When that fails it says so and offers another try.
+ */
+function Saved({ sessionId }: { sessionId: string }) {
+  const { saveMastery, verifySaved } = useStore();
+  const [state, setState] = useState<'checking' | 'saved' | 'failed'>('checking');
+  const check = () => verifySaved((d) => d.mastery.some((m) => m.sessionId === sessionId && m.status === 'mastered' && !!m.completedAt && !!m.final));
+  useEffect(() => {
+    let live = true;
+    check().then((ok) => { if (live) setState(ok ? 'saved' : 'failed'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+  if (state === 'checking') return null;
+  if (state === 'failed') {
+    return (
+      <Card style={{ marginTop: 18, backgroundColor: colors.grammarSoft }}>
+        <T w="semibold" size={15} color={colors.grammar}>{tr('We could not save this on your device.')}</T>
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('Your device may be out of storage. Free some space, then try again.')}</T>
+        <Button
+          label={tr('Try again')}
+          icon="refresh"
+          variant="secondary"
+          onPress={() => {
+            setState('checking');
+            // Writes the same record again, then reads it back.
+            saveMastery(sessionId, (m) => m ?? null);
+            check().then((ok) => setState(ok ? 'saved' : 'failed'));
+          }}
+          style={{ marginTop: 10 }}
+        />
+      </Card>
+    );
+  }
+  return (
+    <Card style={{ marginTop: 18, backgroundColor: colors.goodSoft, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+      <Ionicons name="checkmark-circle" size={24} color={colors.good} />
+      <View style={{ flex: 1 }}>
+        <T w="bold" size={16} color={colors.good}>{tr('Your completed practice has been saved!')}</T>
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{tr('Lango uses what you practiced here to choose your next exercises.')}</T>
+      </View>
+    </Card>
   );
 }
 

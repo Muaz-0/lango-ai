@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FriendlyError, apiPost } from './api';
 import { useStore } from './store';
-import { forUpload, mergeData, type SyncData } from './syncMerge';
+import { forUpload as uploadBase, mergeData as mergeBase, type SyncData as SyncBase } from './syncMerge';
+import { learningForUpload, mergeLearning } from './skills';
+import type { Learning } from './types';
+
+// The learning profile travels with the rest; its recordings stay on the device like every other recording.
+type SyncData = SyncBase & { learning?: Learning };
+const forUpload = (d: SyncData): SyncData => ({ ...uploadBase(d), ...(d.learning ? { learning: learningForUpload(d.learning) } : null) });
+const mergeData = (local: SyncData, remote: SyncData | null): SyncData => ({ ...mergeBase(local, remote), learning: mergeLearning(local.learning, remote?.learning) });
 
 const KEY = 'lango:account';
 export type Account = { email: string; token: string; syncedAt?: number };
@@ -100,12 +107,13 @@ let lastPushed = '';
  * quiet upload a few seconds after anything changes. Renders nothing.
  */
 export function SyncAgent() {
-  const { ready, profile, sessions, mastery, replaceData } = useStore();
+  const { ready, profile, sessions, mastery, learning, replaceData } = useStore();
   const { account: a } = useAccount();
   const merged = useRef<string | null>(null);
-  const data = { profile, sessions, mastery };
+  const data = { profile, sessions, mastery, learning };
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; });
+  const rest = useRef({ profile, sessions, mastery });
 
   // Full merge once per sign-in.
   useEffect(() => {
@@ -125,6 +133,11 @@ export function SyncAgent() {
     // Never upload an empty device (just erased, or not set up yet) over the account's copy.
     if (!ready || !a || merged.current !== a.token || !profile) return;
     if (pushTimer) clearTimeout(pushTimer);
+    // Practice answers change only the learning profile, several times a minute. Wait for the learner to
+    // finish before uploading the account again; nothing is lost if the app closes first, because the next
+    // open merges both copies.
+    const onlyLearning = rest.current.profile === profile && rest.current.sessions === sessions && rest.current.mastery === mastery;
+    rest.current = { profile, sessions, mastery };
     pushTimer = setTimeout(async () => {
       const body = forUpload(dataRef.current);
       const json = JSON.stringify(body);
@@ -137,18 +150,18 @@ export function SyncAgent() {
         lastError = e instanceof FriendlyError ? e.message : 'Could not sync right now.';
         notify();
       }
-    }, 4000);
+    }, onlyLearning ? 45000 : 4000);
     return () => { if (pushTimer) clearTimeout(pushTimer); };
-  }, [ready, a, profile, sessions, mastery]);
+  }, [ready, a, profile, sessions, mastery, learning]);
 
   return null;
 }
 
 /** "Sync now" from the account screen. */
 export function useSyncNow() {
-  const { profile, sessions, mastery, replaceData } = useStore();
+  const { profile, sessions, mastery, learning, replaceData } = useStore();
   return async () => {
-    const m = await syncOnce({ profile, sessions, mastery });
+    const m = await syncOnce({ profile, sessions, mastery, learning });
     if (m) {
       lastPushed = JSON.stringify(forUpload(m));
       replaceData(m);

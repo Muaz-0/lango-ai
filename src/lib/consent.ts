@@ -12,9 +12,12 @@ const MESSAGE =
 // When the list of AI services changes, people who agreed before are asked again. Nebius was added on this date.
 const NOTICE_CHANGED = Date.UTC(2026, 11, 18);
 
+/** True when the person already agreed to the current notice, so nothing has to be asked. */
+export const hasAiConsent = (profile: Profile | null): boolean => !!profile?.aiConsent && profile.aiConsent >= NOTICE_CHANGED;
+
 /** Asks once for permission to send the person's voice or text to the AI services. Resolves true when allowed. */
 export async function ensureAiConsent(profile: Profile | null, patchProfile: (patch: Partial<Profile>) => void): Promise<boolean> {
-  if (profile?.aiConsent && profile.aiConsent >= NOTICE_CHANGED) return true;
+  if (hasAiConsent(profile)) return true;
   const ok = await ask();
   if (ok && profile) patchProfile({ aiConsent: Date.now() });
   return ok;

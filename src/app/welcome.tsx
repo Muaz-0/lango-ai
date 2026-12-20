@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Logo, T, inputText } from '@/components/ui';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
+import { NativeQuestion } from '@/components/NativePicker';
+import type { Lang } from '@/lib/i18n';
 import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
@@ -40,8 +42,10 @@ export default function Welcome() {
   const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
   const [target, setTarget] = useState<Target>(asTarget(profile?.target));
   const [variety, setVariety] = useState<Variety>(isVariety(profile?.variety) ? profile.variety : 'msa');
+  // Someone who already has a profile keeps their choice; a new learner answers once.
+  const [native, setNative] = useState<Lang | null>(profile?.native ?? null);
   const ok = name.trim().length >= 1;
-  const info = () => ({ ...profile, name: name.trim().slice(0, 30), goal, target, variety, createdAt: profile?.createdAt || Date.now() });
+  const info = () => ({ ...profile, name: name.trim().slice(0, 30), goal, target, variety, ...(native ? { native } : null), createdAt: profile?.createdAt || Date.now() });
 
   const start = async () => {
     await saveProfile(info());
@@ -105,6 +109,10 @@ export default function Welcome() {
 
           <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Which language do you want to speak better?')}</T>
           <TargetPicker target={target} variety={variety} onChange={(tg, v) => { setTarget(tg); setVariety(v); }} />
+
+          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 4 }}>{t('Is English your native language?')}</T>
+          <T size={12} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Lango explains your mistakes and writes your practice sentences in your own language.')}</T>
+          <NativeQuestion value={native} onChange={setNative} />
 
           <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Where do you want to sound better?')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

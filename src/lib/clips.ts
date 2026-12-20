@@ -14,6 +14,7 @@ let webSource: AudioBufferSourceNode | null = null;
 let ctx: AudioContext | null = null;
 let endTimer: ReturnType<typeof setInterval> | null = null;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
+const MAX_DECODED = 3;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -43,6 +44,8 @@ function webBuffer(ref: AudioRef): Promise<AudioBuffer | null> {
       return await ctx.decodeAudioData(await blob.arrayBuffer());
     })().catch(() => null);
     buffers.set(ref, job);
+    // Decoded sound is large (a 30 second take is several megabytes). Keep only the last few.
+    while (buffers.size > MAX_DECODED) buffers.delete(buffers.keys().next().value as string);
     job.then((b) => { if (!b) buffers.delete(ref); });
   }
   return job;

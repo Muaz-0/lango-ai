@@ -27,6 +27,16 @@ Language of your feedback: the learner reads the app in Arabic.
 
 
 /**
+ * Every correction also says which habit it is, so the app can recognise the same habit in later
+ * sessions. These two fields are always in English: the app reads them, the learner does not.
+ */
+export const HABIT_KEYS = `"category": "agreement" | "tense" | "article" | "preposition" | "structure" | "expression" | "clarity" | "other", "rule": "the general rule in 2 to 5 English words"`;
+const HABIT_RULES = `
+Rules for "category" and "rule" (always in English, whatever the other fields use):
+- category: agreement (subject and verb, gender, number), tense (verb tense or form), article, preposition, structure (word order, missing or extra words), expression (an unnatural phrase), clarity, or other.
+- rule: name the general rule, not this sentence, and word it the same way every time the same kind of mistake appears. Examples: "was/were with plural subject", "past simple", "a/an before a noun", "preposition after good".`;
+
+/**
  * Other ways to say the learner's own sentences. Correct sentences get alternatives too: the goal
  * is sounding natural and confident, not only fixing grammar.
  */
@@ -77,7 +87,7 @@ Return JSON with exactly these keys:
   "overall": 0-10 (one decimal),
   "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
   "summary": "two short sentences about how they did, addressed to them as 'you'${A}",
-  "grammar": [ { "quote": "exact words${E}", "issue": "what is wrong${A}", "fix": "corrected version${E}", "explanation": "why${A}", "time": seconds or null } ],
+  "grammar": [ { "quote": "exact words${E}", "issue": "what is wrong${A}", "fix": "corrected version${E}", "explanation": "why${A}", "time": seconds or null, ${HABIT_KEYS} } ],
   "vocabulary": [ { "quote": "exact words${E}", "better": "more natural or precise option${E}", "explanation": "why${A}", "time": seconds or null } ],
   "pronunciation": [ { "word": "a word that appears in the unsure segments above${E}", "tip": "how to say it clearly${A}", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well${A}" ],
@@ -85,7 +95,7 @@ Return JSON with exactly these keys:
 ${rephraseKey(`English`, 'everyday American English')}
   "improved": "their main message rewritten as a natural, fluent version for this context${E}"
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules('everyday spoken American English, relaxed and friendly')}${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${HABIT_RULES}${rephraseRules('everyday spoken American English, relaxed and friendly')}${other ? `\nReminder: summary, issue, explanation, tip, strengths and nextStep are in ${LANG_NAMES[lang]}. quote, fix, better, word and improved stay in English.` : ''}`;
 
   return [
     { role: 'system', content: system },
@@ -172,7 +182,7 @@ Return JSON with exactly these keys:
   "overall": 0-10 (one decimal),
   "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
   "summary": "two short sentences about how they did, addressed to them as 'you' (${L})",
-  "grammar": [ { "quote": "exact words (Arabic)", "issue": "what is wrong (${L})", "fix": "corrected version (Arabic)", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
+  "grammar": [ { "quote": "exact words (Arabic)", "issue": "what is wrong (${L})", "fix": "corrected version (Arabic)", "explanation": "why, with the rule (${L})", "time": seconds or null, ${HABIT_KEYS} } ],
   "vocabulary": [ { "quote": "exact words (Arabic)", "better": "more natural or precise option (Arabic)", "explanation": "why (${L})", "time": seconds or null } ],
   "pronunciation": [ { "word": "an Arabic word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ع, ح, ق, خ or a long vowel (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
@@ -182,7 +192,7 @@ ${rephraseKey(`Arabic script, ${v.name}`)}
   "romanized": "the improved version in simple Latin letters so a beginner can pronounce it, using 3 for ع, 7 for ح, 2 for ء, kh, gh, sh"${lang === 'ar' ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules(`everyday spoken ${v.name}, relaxed and friendly`)}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${HABIT_RULES}${rephraseRules(`everyday spoken ${v.name}, relaxed and friendly`)}`;
 
   return [
     { role: 'system', content: system },
@@ -261,7 +271,7 @@ Return JSON with exactly these keys:
   "overall": 0-10 (one decimal),
   "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
   "summary": "two short sentences about how they did, addressed to them as 'you' (${L})",
-  "grammar": [ { "quote": "exact words (${T.name})", "issue": "what is wrong (${L})", "fix": "corrected version (${T.name})", "explanation": "why, with the rule (${L})", "time": seconds or null } ],
+  "grammar": [ { "quote": "exact words (${T.name})", "issue": "what is wrong (${L})", "fix": "corrected version (${T.name})", "explanation": "why, with the rule (${L})", "time": seconds or null, ${HABIT_KEYS} } ],
   "vocabulary": [ { "quote": "exact words (${T.name})", "better": "more natural or precise option (${T.name})", "explanation": "why (${L})", "time": seconds or null } ],
   "pronunciation": [ { "word": "a ${T.name} word that appears in the unsure segments above", "tip": "how to say it clearly, naming the sound, for example ${T.pron} (${L})", "time": seconds or null } ] (return [] if there are no unsure segments),
   "strengths": [ "up to 3 specific things they did well (${L})" ],
@@ -270,7 +280,7 @@ ${rephraseKey(T.name)}
   "improved": "their main message rewritten as natural, fluent ${T.name} for this context"${sameLang ? '' : `,
   "meaning": "a faithful translation of the improved version into ${L}, sentence by sentence"`}
 }
-Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${rephraseRules(`everyday spoken ${T.name}, relaxed and friendly`)}`;
+Max 6 grammar items, 4 vocabulary items, 4 pronunciation items.${HABIT_RULES}${rephraseRules(`everyday spoken ${T.name}, relaxed and friendly`)}`;
 
   return [
     { role: 'system', content: system },

@@ -2,6 +2,9 @@
 
 ![tag:innovationlab](https://img.shields.io/badge/innovationlab-3D8BD3)
 ![tag:asi1-llm-agent](https://img.shields.io/badge/asi1-3D8BD3)
+![tag:sales](https://img.shields.io/badge/sales-3D8BD3)
+![tag:customer-service](https://img.shields.io/badge/customer--service-3D8BD3)
+![tag:coaching](https://img.shields.io/badge/coaching-3D8BD3)
 
 **Lango understands your customers, learns from your conversations, researches before your meetings, identifies your
 mistakes, trains you to improve, and helps you perform with confidence.** Built for Sales and Customer Service
@@ -12,7 +15,7 @@ app.
 
 Say `hi`. Lango introduces itself, shows what it can help with, and offers six one-click suggestions (also typed
 commands): `Analyze my performance`, `What are my most common mistakes?`, `Build my practice plan`,
-`Train me for my next meeting`, `Show my progress` and `See how it works`. You start in a **demo workspace** with
+`Train me for my next meeting`, `Analyze a sample call` and `See how it works`. You start in a **demo workspace** with
 simulated data, so every suggestion works without connecting any account.
 
 The chat is empty until you send the first message: an agent cannot write first. Any first message gets the welcome.
@@ -20,14 +23,35 @@ The chat is empty until you send the first message: an agent cannot write first.
 Lango coaches customer conversations. It does not run job-interview practice or teach general English, and it says
 so when asked.
 
+### Try your own call, or this sample
+
+Send `Analyze a sample call` to see a full analysis of the call below, or `sample` to get it in the chat to copy.
+Your own calls use the same format: the first line names the department, `Employee:` and `Customer:` name the people,
+and each line after `Transcript:` is one turn. Time stamps are optional. Your calls are saved in your own workspace,
+never in the demo.
+
+```
+analyze sales
+Employee: Alex Reed
+Customer: Jamie Fox
+Transcript:
+[00:02] Alex: Hi Jamie, thanks for making time. Did you get a chance to look at the proposal?
+[00:08] Jamie: I did. My main question is whether it fits our workflow. Our reps live in the CRM all day.
+[00:16] Alex: Totally. And honestly, if you sign this week I can do 20 percent off.
+[00:22] Jamie: That's nice, but it doesn't answer my question. Will my team have to switch screens?
+[00:30] Alex: It's really easy to use. Most teams love it.
+[00:35] Jamie: Okay. Who else uses it with a setup like ours?
+[00:41] Alex: Lots of companies. I can send you some case studies.
+[00:46] Jamie: Fine. Send them and I'll talk to my manager.
+[00:50] Alex: Great, I'll send them over. Can we get this signed by Friday?
+```
+
 The main actions, by name:
 
-| Type this | What you get |
-|---|---|
-| `Analyze my calls` | Your repeated mistakes across five saved calls and meetings, in your own quoted words |
-| `Research Jordan` | A Customer Intelligence Report with dated sources, each statement checked against its source |
-| `Prepare me for Jordan's meeting` | A one-page brief: open promises, what not to repeat, what to ask, show and say |
-| `Train me for Jordan` | Lango plays Jordan. Reply a few times, type `end`, and get an evaluation of what you said |
+- `Analyze my calls`: Your repeated mistakes across five saved calls and meetings, in your own quoted words
+- `Research Jordan`: A Customer Intelligence Report with dated sources, each statement checked against its source
+- `Prepare me for Jordan's meeting`: A one-page brief: open promises, what not to repeat, what to ask, show and say
+- `Train me for Jordan`: Lango plays Jordan. Reply a few times, type `end`, and get an evaluation of what you said
 
 More actions: `Analyze my week`, `Hear my mistakes`, `Show my Communication DNA`, `Find my missed commitments`,
 `Manage my follow-ups`, `Create follow-up drafts`, `Prepare all my customers for next week`.
@@ -88,32 +112,28 @@ If the department, the employee's name or the speakers are unclear, Lango asks i
 
 ## What is real, simulated, or not built
 
-| Capability | Status |
-|---|---|
-| Call analysis, scoring, coaching, practice, evaluation | Real, with the ASI:One model |
-| Demo customers, conversations, emails, meeting, product, sources | Simulated demo data, labelled as such |
-| Research in the demo | Real report from **simulated** sources. No web search is run |
-| Research for your own customers | Live public pages only when `TAVILY_API_KEY` is set. Otherwise the report says no public research was done and contains no company facts |
-| Hear my mistakes | Shows the exact words and time stamps. **No audio playback.** If you add `Recording: https://...` to a transcript, it links to that address at the right second |
-| Audio upload and transcription | Not built |
-| Gmail, Google Calendar, Google Meet, Zoom, phone systems | Not connected. `integrations` shows what each would need |
-| Reminders | A task in Lango's database. No notification is sent |
+- Call analysis, scoring, coaching, practice, evaluation: Real, with the ASI:One model
+- Demo customers, conversations, emails, meeting, product, sources: Simulated demo data, labelled as such
+- Research in the demo: Real report from **simulated** sources. No web search is run
+- Research for your own customers: Live public pages only when `TAVILY_API_KEY` is set. Otherwise the report says no public research was done and contains no company facts
+- Hear my mistakes: Shows the exact words and time stamps. **No audio playback.** If you add `Recording: https://...` to a transcript, it links to that address at the right second
+- Audio upload and transcription: Not built
+- Gmail, Google Calendar, Google Meet, Zoom, phone systems: Not connected. `integrations` shows what each would need
+- Reminders: A task in Lango's database. No notification is sent
 
 ## All commands
 
-| Say | What happens |
-|---|---|
-| `menu`, `help`, `demo`, `start guided demo`, `reset my demo`, `my workspace` | getting around |
-| `Analyze my calls`, `Analyze my previous calls with Jordan`, `What mistakes did I make with Sarah?` | patterns across conversations |
-| `Research Jordan`, `Research all my customers for next week`, `refresh research Jordan` | Customer Intelligence Report |
-| `Prepare me for Jordan's meeting`, `Prepare all my meetings this week` | meeting brief |
-| `Train me for Jordan`, `Practice handling a price objection`, `Practice my biggest weakness`, `practice again` | practice with a simulated customer |
-| during practice: your reply, `hint`, `end`, `quit` | talk, get one pointer, finish with feedback, or leave |
-| `Hear my mistakes`, `Show my Communication DNA`, `Show my progress`, `Build my improvement plan` | your profile |
-| `Manage my follow-ups`, `Find my missed commitments`, `Create follow-up drafts`, `approve D-1A2B`, `done T-1A2B` | follow-up |
-| `Analyze my week`, `Prepare all my customers for next week`, `customers`, `product`, `integrations` | overview |
-| `history`, `call C-1A2B`, `employees`, `manager`, `rubric sales`, `rubric service`, `tasks` | records, team view, rubrics |
-| `delete call C-1A2B`, `delete all my data` | remove your own records |
+- **Getting around**: `menu`, `help`, `demo`, `start guided demo`, `reset my demo`, `my workspace`
+- **Patterns across conversations**: `Analyze my calls`, `Analyze my previous calls with Jordan`, `What mistakes did I make with Sarah?`
+- **Customer Intelligence Report**: `Research Jordan`, `Research all my customers for next week`, `refresh research Jordan`
+- **Meeting brief**: `Prepare me for Jordan's meeting`, `Prepare all my meetings this week`
+- **Practice with a simulated customer**: `Train me for Jordan`, `Practice handling a price objection`, `Practice my biggest weakness`, `practice again`
+- **Talk, get one pointer, finish with feedback, or leave**: during practice: your reply, `hint`, `end`, `quit`
+- **Your profile**: `Hear my mistakes`, `Show my Communication DNA`, `Show my progress`, `Build my improvement plan`
+- **Follow-up**: `Manage my follow-ups`, `Find my missed commitments`, `Create follow-up drafts`, `approve D-1A2B`, `done T-1A2B`
+- **Overview**: `Analyze my week`, `Prepare all my customers for next week`, `customers`, `product`, `integrations`
+- **Records, team view, rubrics**: `history`, `call C-1A2B`, `employees`, `manager`, `rubric sales`, `rubric service`, `tasks`
+- **Remove your own records**: `delete call C-1A2B`, `delete all my data`
 
 ## Run it
 

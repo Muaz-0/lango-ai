@@ -337,3 +337,19 @@ SOURCES = {
          "text": "You will build and maintain links between StockRoot and our other systems using their APIs."},
     ],
 }
+
+
+# A short sales call to try the analysis with, shown by `sample` and analysed by "Analyze a sample call". Fictional.
+SAMPLE_CALL = """analyze sales
+Employee: Alex Reed
+Customer: Jamie Fox
+Transcript:
+[00:02] Alex: Hi Jamie, thanks for making time. Did you get a chance to look at the proposal?
+[00:08] Jamie: I did. My main question is whether it fits our workflow. Our reps live in the CRM all day.
+[00:16] Alex: Totally. And honestly, if you sign this week I can do 20 percent off.
+[00:22] Jamie: That's nice, but it doesn't answer my question. Will my team have to switch screens?
+[00:30] Alex: It's really easy to use. Most teams love it.
+[00:35] Jamie: Okay. Who else uses it with a setup like ours?
+[00:41] Alex: Lots of companies. I can send you some case studies.
+[00:46] Jamie: Fine. Send them and I'll talk to my manager.
+[00:50] Alex: Great, I'll send them over. Can we get this signed by Friday?"""

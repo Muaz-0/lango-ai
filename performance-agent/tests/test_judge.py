@@ -26,7 +26,7 @@ def test_first_message_gets_the_short_welcome_with_six_suggestions(svc, llm):
     assert order == sorted(order) and len(text) < 1600                  # short enough to read in a few seconds
     sends = [b["send"] for b in out[0]["buttons"]]
     assert sends == ["Analyze my performance", "What are my most common mistakes?", "Build my practice plan",
-                     "Train me for my next meeting", "Show my progress", "See how it works"]
+                     "Train me for my next meeting", "Analyze a sample call", "See how it works"]
     assert all(f"`{x}`" in text for x in sends) and out[0]["card"]      # every button is also a typed command
     for word in ("interview", "vocabulary", "English", "pronunciation"):   # nothing the coach cannot deliver
         assert word not in text
@@ -492,3 +492,27 @@ def test_a_draft_may_carry_a_total_the_price_list_gives_but_not_a_wrong_one():
     body, removed = insights.guard_amounts("Six sites on Plus: $6,408 a year, or $5,767.20 paid in advance. Not $5,766.80.",
                                   "", figures)
     assert "$6,408" in body and "$5,767.20" in body and "[amount: calculate and check]" in body and removed == 1
+
+
+
+def test_the_department_prefix_is_trusted_however_the_message_arrives(svc, llm):
+    t = ("Alex: Thanks for joining.\nJamie: Does it fit our workflow?\nAlex: I can do 20 percent off if you sign "
+         "today.\nJamie: That does not answer my question.")
+    for i, text in enumerate(("analyze sales " + t.replace("\n", " "),               # one line, prefix included
+                              "Please analyze this sales call transcript:\n" + t,   # reworded by a chat assistant
+                              "**analyze sales**\n" + t)):
+        out = svc.handle(f"prefix-{i}", text)
+        assert "Sales** call or a **Customer Service** call" not in said(out), text[:40]   # the prefix is trusted
+        assert [b["send"] for b in out[-1]["buttons"]] == ["Alex", "Jamie"]               # only who the employee is
+        assert "## Call C-" in said(svc.handle(f"prefix-{i}", "Alex")) 
+
+
+def test_a_sample_call_shows_the_format_and_can_be_analysed_in_one_tap(svc, llm):
+    svc.handle(J, "hi")
+    out = svc.handle(J, "What transcript should I send?")
+    assert "## A sample call to try" in out[0]["text"] and "Employee: Alex Reed" in out[0]["text"] and not llm.calls
+    assert out[0]["buttons"][0]["send"] == "Analyze a sample call"
+    assert svc.working_notice(J, "Analyze a sample call").startswith("Reading the sample call")
+    text = said(svc.handle(J, "Analyze a sample call"))
+    assert "## Call C-" in text and "Alex Reed" in text and "own workspace" in text
+    assert "Sales** call or a **Customer Service** call" not in text

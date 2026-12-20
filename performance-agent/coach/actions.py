@@ -10,6 +10,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+from . import demo_content
 from . import customers as cust
 from . import demo, insights, integrations, intents, research, views
 from .analysis import build_scenario, difficulty_for, persona_scenario, topic_for
@@ -104,6 +105,16 @@ class JudgeActions:
 
     def welcome_reply(self, is_demo: bool = True) -> dict:
         return {**reply(views.welcome(is_demo), *views.SUGGESTIONS, card="Choose where to start"), "home": True}
+
+    def act_sample(self) -> list[dict]:
+        """A call transcript to copy, so nobody has to guess what to send."""
+        return [reply("## A sample call to try\nSend it as it is, or change it. The first line names the department "
+                      "(`analyze sales` or `analyze service`), `Employee:` and `Customer:` name the people, and each "
+                      "line after `Transcript:` is one turn. Time stamps are optional. Your own calls work the same "
+                      "way and are saved in your own workspace, never in the demo.\n\n```\n"
+                      + demo_content.SAMPLE_CALL + "\n```",
+                      ("Analyze this sample", "Analyze a sample call"), ("Use the demo calls", "Analyze my calls"),
+                      card="Try it")]
 
     def act_outside(self, ws: str) -> list[dict]:
         """Requests this coach does not serve (job interviews, general English). Say so, and offer the nearest

@@ -46,6 +46,13 @@ DESCRIPTION = ("Lango coaches Sales and Customer Service teams. It analyzes cust
 
 service = CoachService(Store(os.getenv("COACH_DB_PATH", str(ROOT / "coach.db"))), ChatClient())
 
+# Shown on the agent's Agentverse profile and in ASI:One. The picture is the Lango logo served by the Lango web app.
+HANDLE = os.getenv("AGENT_HANDLE", "lango-coach")
+AVATAR_URL = "https://lango-ai-alpha.vercel.app/icon-512.png"
+# Suggested first messages that Agentverse and ASI:One show as one-tap prompts in the chat (Agentverse allows five).
+STARTER_PROMPTS = ["Analyze my calls", "Analyze a sample call", "Research Jordan", "Prepare me for Jordan's meeting",
+                   "Train me for Jordan"]
+
 agent = Agent(
     name=AGENT_NAME,
     seed=SEED or None,
@@ -53,12 +60,26 @@ agent = Agent(
     mailbox=True,
     handle_messages_concurrently=True,
     readme_path=str(ROOT / "README.md"),
+    handle=HANDLE,
+    avatar_url=AVATAR_URL,
     description=DESCRIPTION,
     publish_agent_details=True,
 )
 # The mailbox signs each poll with a time window from this computer's clock; a clock that is off makes Agentverse
 # answer 401. This keeps the window on Agentverse's time. Identity, seed, address and mailbox are unchanged.
 align_mailbox_clock(agent)
+
+
+# uagents 0.27 sends no starter prompts when the Inspector connects the agent; add them so a reconnect keeps them.
+_base_profile = agent._build_registration_profile
+
+
+def _profile_with_prompts():
+    profile = _base_profile()
+    return profile.model_copy(update={"starter_prompts": STARTER_PROMPTS}) if profile.readme else profile
+
+
+agent._build_registration_profile = _profile_with_prompts
 protocol = Protocol(spec=chat_protocol_spec)
 
 # One message per user at a time: messages from the same user are handled in order.

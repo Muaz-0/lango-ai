@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import time
 
+from . import demo_content
 from . import customers as cust
 from . import demo, intents, render, views
 from .actions import PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
@@ -130,6 +131,8 @@ class CoachService(JudgeActions):
             name = hit[0] if hit else ""
             if st.get("practice") and name != "reset_demo":
                 return self._in_practice(ws, st, text)
+            if name == "analyze_sample":  # the built-in sample call, analysed exactly like a pasted one
+                text, hit, name = demo_content.SAMPLE_CALL, None, ""
             lead = [self.welcome_reply(True)] if first_contact else []
             if first_contact and (low in GREETINGS or low in MENU_ASKS or name == "demo"):
                 self._set_mode(user, root, "demo")
@@ -184,6 +187,8 @@ class CoachService(JudgeActions):
         if not hit:
             return None
         name = hit[0]
+        if name == "analyze_sample":
+            return "Reading the sample call. Analysis usually takes under a minute."
         if name == "research":
             found = cust.find(self.store, ws, text)
             if len(found) == 1 and self.store.get_record(ws, "research", found[0]["key"]) \
@@ -324,6 +329,8 @@ class CoachService(JudgeActions):
             out = self.act_product(ws, text if name == "set_product" else "")
         elif name == "integrations":
             out = self.act_integrations()
+        elif name == "sample":
+            out = self.act_sample()
         elif name == "outside":
             out = self.act_outside(ws)
         else:

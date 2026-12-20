@@ -36,12 +36,12 @@ SUGGESTIONS = (
     ("🔍 Discover my mistakes", "What are my most common mistakes?"),
     ("🎯 Build my practice plan", "Build my practice plan"),
     ("🎭 Practice with a customer", "Train me for my next meeting"),
-    ("📈 Show my progress", "Show my progress"),
+    ("📄 Analyze a sample call", "Analyze a sample call"),
     ("✨ See how it works", "See how it works"),
 )
 
 DEMO_LINE = ("🧪 You start in a **demo workspace** with simulated calls, so every suggestion works straight away. "
-             "`menu` shows all actions. To use your own calls, paste a transcript (`help` shows the format).")
+             "`menu` shows all actions. To use your own calls, paste a transcript: `sample` shows one to copy.")
 
 MENU = """### Main actions
 

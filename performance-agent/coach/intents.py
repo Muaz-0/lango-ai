@@ -44,6 +44,9 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("customers", r"^(?:show |list )?(?:my |all )?customers$|^who are my customers$"),
     ("product", r"^(?:show |open )?(?:my |our |the )?product(?: knowledge| profile| info)?$|^what do (?:we|i) sell$"),
     ("integrations", r"^(?:show )?(?:my |the )?(?:integrations?|connections?)$|\bwhat is connected\b|^connect\b"),
+    ("analyze_sample", _P + r"(?:analy[sz]e|try|run|score|review) (?:a |the |your )?sample(?: sales)?(?: call| transcript)?$"),
+    ("sample", _P + r"(?:show |give |send |see )?(?:me )?(?:a |the |an )?(?:sample|example)(?: sales)?(?: call| transcript)?$|"
+               r"\bwhat (?:transcript|call|text) (?:should|do|can) i (?:send|paste|use)\b|\bhow do i (?:send|paste) a (?:call|transcript)\b"),
 )
 RULES = tuple((name, re.compile(rx, re.I)) for name, rx in _RULES)
 ROUTABLE = {"analyze_calls", "week", "research", "prepare", "train", "hear", "dna", "missed", "followups", "drafts",

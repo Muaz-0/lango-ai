@@ -17,7 +17,11 @@
       "destination": "/tour.html"
     },
     {
-      "source": "/((?!api/|privacy|tour).*)",
+      "source": "/agent",
+      "destination": "/coach-agent.html"
+    },
+    {
+      "source": "/((?!api/|privacy|tour|agent$|coach-agent).*)",
       "destination": "/index.html"
     }
   ],

@@ -56,10 +56,32 @@ def clean_label(label: str) -> str:
     return re.sub(r"\s*\([^)]*\)\s*", " ", label).strip()
 
 
+# A speaker label inside a line: "... Alex: ..." (a capitalised name of one or two words, or Employee/Customer).
+_INLINE_LABEL = re.compile(r"(?:(?<=\s)|^)(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?([A-Z][\w.'’-]{0,20}(?: [A-Z][\w.'’-]{0,20})?)\s*:\s")
+
+
+def unflatten(body: str) -> str:
+    """Chat apps sometimes deliver a pasted transcript on one line ("Alex: Hi. Jamie: Hello. Alex: ..."). When a
+    line holds three or more speaker turns from at most four speakers, with one speaker talking more than once, each
+    turn is put on its own line. Ordinary prose with a colon or two is left alone."""
+    out = []
+    for line in body.split("\n"):
+        hits = [m for m in _INLINE_LABEL.finditer(line) if _speaker_like(m.group(1))
+                and m.group(1).lower() not in NOT_A_NAME]
+        labels = [m.group(1) for m in hits]
+        if len(hits) >= 3 and len(set(labels)) <= 4 and len(set(labels)) < len(labels):
+            cuts = [m.start() for m in hits]
+            pieces = [line[:cuts[0]]] + [line[a:b] for a, b in zip(cuts, cuts[1:] + [len(line)])]
+            out.extend(x.strip() for x in pieces if x.strip())
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def split_turns(body: str) -> list[dict]:
     """Splits a transcript body into turns. Lines without a speaker label continue the previous turn."""
     turns: list[dict] = []
-    for line in body.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for line in unflatten(body.replace("\r\n", "\n").replace("\r", "\n")).split("\n"):
         if not line.strip():
             continue
         m = TURN_RE.match(line)
@@ -73,10 +95,35 @@ def split_turns(body: str) -> list[dict]:
     return [t for t in turns if t["text"]]
 
 
+# "analyze sales", "Please analyze this sales call transcript:", "**Analyse customer service**", and the same with the
+# transcript starting on that very line.
+_PREFIX = re.compile(
+    r"^[\s*_#>`]*(?:please\s+)?(?:can you\s+|could you\s+)?(?:analy[sz]e|review|evaluate|score|coach|check)\s+"
+    r"(?:this|a|the|my|our)?\s*(sales|customer[\s-]*service|customer[\s-]*support|service|support)\b"
+    r"(?:\s+(?:call|conversation|transcript|meeting|chat))?(?:\s+(?:transcript|call))?[\s*_`]*[:：.\-–]?[\s*_`]*(.*)$",
+    re.I)
+
+
+def _split_prefix(text: str) -> tuple[str | None, str]:
+    """Reads a department command at the start of a message, wherever the transcript starts. Returns the department
+    and the message without the command."""
+    lines = text.split("\n")
+    i = next((k for k, x in enumerate(lines) if x.strip()), None)
+    if i is None:
+        return None, text
+    m = _PREFIX.match(lines[i])
+    if not m:
+        return None, text
+    dept = "sales" if m.group(1).lower().startswith("sales") else "service"
+    rest = m.group(2).strip()
+    return dept, "\n".join(lines[:i] + ([rest] if rest else []) + lines[i + 1:])
+
+
 def parse_submission(text: str) -> dict:
     """Pulls department, employee, customer and the transcript body out of one pasted message."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out = {"department": None, "employee": None, "customer": None, "recording": None, "body": ""}
+    prefix_dept, text = _split_prefix(text.replace("\r\n", "\n").replace("\r", "\n"))
+    lines = text.split("\n")
+    out = {"department": prefix_dept, "employee": None, "customer": None, "recording": None, "body": ""}
     i = 0
     while i < len(lines) and not lines[i].strip():
         i += 1

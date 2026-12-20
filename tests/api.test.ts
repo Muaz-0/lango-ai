@@ -212,3 +212,115 @@ test('analysis keeps the habit category and rule the model gives, and drops unkn
   assert.equal(out.grammar[1].category, undefined);
   assert.match(prompt, /"category": "agreement"/);
 });
+
+/* Found by testing the live site with the real AI on 20 December 2026. The model answers below are stubs (mocked). */
+
+test('a practice sentence whose answer does not need the target is never shown: the server asks again (mocked)', async () => {
+  let calls = 0;
+  const r = await practice({ mode: 'challenge', target: 'en', native: 'ar', skill: WERE }, (_system, user) => {
+    calls++;
+    // What the real model did: "I was ..." for a learner practicing "were".
+    if (calls === 1) return { prompt: 'كنت مع أصدقائي في المقهى.', answer: 'I was with my friends at the café.', topic: 'المقهى' };
+    assert.match(user, /did not contain "were"/);
+    return { prompt: 'كنا نمشي في السوق.', answer: 'We were walking around the market.', topic: 'السوق' };
+  });
+  assert.equal(r.status, 200);
+  assert.equal(calls, 2);
+  assert.equal(r.out.answer, 'We were walking around the market.');
+  assert.match(r.system, /The answer must contain "were" exactly/);
+
+  // If the model never manages, the learner gets an honest error, not a useless exercise.
+  let tries = 0;
+  const bad = await practice({ mode: 'challenge', target: 'en', native: 'ar', skill: WERE }, () => { tries++; return { prompt: 'كنت هناك.', answer: 'I was there.', topic: 'x' }; });
+  assert.equal(bad.status, 502);
+  assert.equal(tries, 3);
+
+  // Targets whose words change from sentence to sentence are not checked this way: "a" and "an", a verb form, other languages.
+  for (const skill of [{ category: 'article', before: '', after: 'a' }, { category: 'tense', before: 'went', after: 'go', rule: 'base form after did' }, { category: 'agreement', before: "don't like", after: "doesn't like" }]) {
+    let n = 0;
+    const ok = await practice({ mode: 'challenge', target: 'en', native: 'ar', skill }, () => { n++; return { prompt: 'هي مهندسة ولا تأكل اللحم.', answer: 'She is an engineer and she does not eat meat.', topic: 'x' }; });
+    assert.equal(ok.status, 200, JSON.stringify(skill));
+    assert.equal(n, 1);
+  }
+  let de = 0;
+  const german = await practice({ mode: 'challenge', target: 'de', native: 'en', skill: { category: 'agreement', before: 'ist', after: 'bin' } }, () => { de++; return { prompt: 'We are at home.', answer: 'Wir sind zu Hause.', topic: 'home' }; });
+  assert.equal(german.status, 200);
+  assert.equal(de, 1);
+  // "weren't" counts as "were".
+  const neg = await practice({ mode: 'challenge', target: 'en', native: 'ar', skill: WERE }, () => ({ prompt: 'لم نكن في البيت.', answer: "We weren't at home.", topic: 'x' }));
+  assert.equal(neg.status, 200);
+  // A broad habit (a whole tense) and vocabulary have no fixed words, so they are not checked this way.
+  let once = 0;
+  const broad = await practice({ mode: 'challenge', target: 'en', native: 'ar', skill: { category: 'tense', before: 'go', after: 'went', label: 'Past tense' } }, () => { once++; return { prompt: 'أكلت التفاحة أمس.', answer: 'I ate the apple yesterday.', topic: 'x' }; });
+  assert.equal(broad.status, 200);
+  assert.equal(once, 1);
+});
+
+test('word help: an ordinary word is explained even when the model wrongly calls it the practiced word (mocked)', async () => {
+  // What the real model did for "نلعب" (playing): isTarget true, which hid the meaning.
+  const play = await practice({ mode: 'word', base: 'كنا نلعب كرة القدم', word: 'نلعب', target: 'en', native: 'ar', skill: WERE }, () => ({ meaning: 'playing', note: 'اللعب.', isTarget: true }));
+  assert.equal(play.out.isTarget, false);
+  assert.equal(play.out.meaning, 'playing');
+  // The real target is still protected.
+  const were = await practice({ mode: 'word', base: 'كنا نلعب كرة القدم', word: 'كنا', target: 'en', native: 'ar', skill: WERE }, () => ({ meaning: 'we were', note: 'فعل الكون في الماضي.', isTarget: true }));
+  assert.equal(were.out.isTarget, true);
+  assert.equal(were.out.meaning, '');
+  // When it cannot be checked, the target stays protected: no meaning, a meaning in Arabic, or a short form.
+  const IS = { category: 'agreement', before: 'are', after: 'is' };
+  for (const meaning of ['', 'هو', "it's"]) {
+    const kept = await practice({ mode: 'word', base: 'هو طبيب', word: 'هو', target: 'en', native: 'ar', skill: IS }, () => ({ meaning, note: 'ملاحظة.', isTarget: true }));
+    assert.equal(kept.out.isTarget, true, meaning);
+    assert.equal(kept.out.meaning, '');
+  }
+});
+
+test('informal English is not a mistake: only making it formal is dropped, real errors stay (mocked)', async () => {
+  const { onlyMoreFormal, analyzeSpeech } = await import('../api/_lib/speech.js');
+  assert.equal(onlyMoreFormal('gonna', 'going to'), true);
+  assert.equal(onlyMoreFormal("I'm gonna call y'all later", "I'm going to call you all later"), true);
+  assert.equal(onlyMoreFormal('we were playin football', 'we were playing football'), true);
+  assert.equal(onlyMoreFormal("goin' home", 'going home'), true);
+  assert.equal(onlyMoreFormal('me and my friends were hanging out', 'my friends and I were hanging out'), true);
+  assert.equal(onlyMoreFormal("we ain't got much time", "we didn't have much time"), true);
+  // Real mistakes are never hidden, even when an informal word is part of them.
+  assert.equal(onlyMoreFormal('We was really hungry', 'We were really hungry'), false);
+  assert.equal(onlyMoreFormal('me and my friend was hanging out', 'my friend and I were hanging out'), false);
+  assert.equal(onlyMoreFormal('i wanna to go', 'i want to go'), false);
+  assert.equal(onlyMoreFormal('she gonna went home', 'she went home'), false);
+  assert.equal(onlyMoreFormal('she wanna go', 'she wants to go'), false);
+  assert.equal(onlyMoreFormal("we ain't went there", "we didn't go there"), false);
+  assert.equal(onlyMoreFormal("I ain't go there", "I didn't go there"), false);
+  // Writing a short form out is not a correction either.
+  assert.equal(onlyMoreFormal("I'm gonna go", 'I am going to go'), true);
+  assert.equal(onlyMoreFormal('tell em to come', 'tell them to come'), true);
+  assert.equal(onlyMoreFormal('one thin I like', 'one thing I like'), false);
+  assert.equal(onlyMoreFormal('I like to sin', 'I like to sing'), false);
+  assert.equal(onlyMoreFormal('very big', 'huge'), false);
+
+  process.env.NEBIUS_API_KEY = 'test-nebius';
+  const realFetch = globalThis.fetch;
+  let system = '';
+  // The real model's answer for this transcript on the live site, shortened.
+  const answer = { scores: {}, overall: 6, grammar: [
+    { quote: 'me and my friends were hanging out at the park', issue: 'order', fix: 'my friends and I were hanging out at the park', explanation: 'x', category: 'structure', rule: 'subject pronoun order' },
+    { quote: 'We was really hungry', issue: 'agreement', fix: 'We were really hungry', explanation: 'x', category: 'agreement', rule: 'was/were with plural subject' },
+    { quote: "we ain't got much time though", issue: 'informal', fix: "we didn't have much time though", explanation: 'x', category: 'expression', rule: 'informal contraction' },
+  ], vocabulary: [{ quote: 'gonna', better: 'going to', explanation: 'x' }, { quote: "ain't", better: "didn't", explanation: 'x' }] };
+  globalThis.fetch = (async (_u: string | URL, init?: RequestInit) => {
+    system = JSON.parse(String(init?.body)).messages[0].content;
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }), { status: 200 });
+  }) as typeof fetch;
+  const transcript = "So yesterday me and my friends were hanging out at the park, and I'm gonna grab some food. We was really hungry. we ain't got much time though, so we went home early.";
+  let casual, work;
+  capture();
+  try {
+    casual = await analyzeSpeech({ transcript, context: 'casual' });
+    work = await analyzeSpeech({ transcript, context: 'professional' });
+  } finally { release(); globalThis.fetch = realFetch; }
+  assert.deepEqual(casual.grammar.map((g: { quote: string }) => g.quote), ['We was really hungry']);
+  assert.deepEqual(casual.vocabulary, []);
+  // In a professional setting it is still never grammar, but the formal option may be offered as a word choice.
+  assert.deepEqual(work.grammar.map((g: { quote: string }) => g.quote), ['We was really hungry']);
+  assert.equal(work.vocabulary.some((v: { quote: string }) => v.quote === 'gonna'), true);
+  assert.match(system, /Informal and regional English is correct English, never a mistake/);
+});

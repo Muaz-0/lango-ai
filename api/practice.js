@@ -61,6 +61,24 @@ const need = (p) => (p.skill.category === 'vocabulary' || p.skill.category === '
   ? `the word or phrase "${p.skill.after}" (or the form of it that fits)`
   : `the same grammar pattern${p.skill.after ? ` (the kind of sentence where "${p.skill.after}" is needed)` : ''}`);
 
+/** One target with fixed words ("was" to "were"), not a broad habit (a whole tense) and not vocabulary. */
+const specific = (p) => !p.skill.label && !['vocabulary', 'expression'].includes(p.skill.category) && !!p.skill.after;
+/** Small English words where the word itself is the whole point, so a right answer always contains it. */
+const FIXED_EN = new Set(['am', 'is', 'are', 'was', 'were', 'has', 'have', 'had', 'do', 'does', 'did', 'the', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'about', 'into', 'since', 'during']);
+/**
+ * The one word every right answer has to contain, when that can be said for sure: English, a single word,
+ * from the short list above. Empty otherwise: "a" and "an" swap, a verb changes from sentence to sentence,
+ * and other languages inflect, so those are left to the model.
+ */
+const mustSay = (p) => {
+  const w = words(p.skill.after);
+  return p.target === 'en' && specific(p) && w.length === 1 && FIXED_EN.has(w[0]) ? w[0] : '';
+};
+const says = (text, w) => words(text).some((x) => x === w || x === `${w}n't`);
+/** "it's" may stand for "it is": the short forms count as the words they stand for. */
+const longForms = (w) => (/'s$/.test(w) ? [w.slice(0, -2), 'is', 'has'] : /'re$/.test(w) ? [w.slice(0, -3), 'are'] : /'m$/.test(w) ? [w.slice(0, -2), 'am'] : /'ve$/.test(w) ? [w.slice(0, -3), 'have'] : /n't$/.test(w) ? [w.slice(0, -3), 'not', w] : [w]);
+const arabic = (w) => /[\u0600-\u06FF]/.test(w);
+
 const script = (lang) => (lang === 'ar' ? ' Write Arabic in Arabic script, in simple everyday Arabic that every Arabic speaker understands.' : '');
 
 function challengePrompt(p, { avoid, topic, change, base, word }) {
@@ -76,7 +94,8 @@ ${p.same
     : `The exercise is one sentence written in ${p.N}. The learner will translate it into ${p.L} out loud, in their own words. A correct, natural translation must need ${need(p)}. The sentence must be natural ${p.N}, as people really say it, and must not contain any ${p.L} words.`}
 ${how}
 ${avoid.length ? `Do not repeat or closely copy any of these earlier exercises:\n${avoid.map((a) => `- ${a}`).join('\n')}` : ''}
-The learner should build the ${p.L} sentence themselves, so this is about understanding, not memorising one fixed sentence.
+${mustSay(p) ? `The answer must contain "${p.skill.after}" exactly${p.skill.before ? `, in a place where this learner might wrongly say "${p.skill.before}"` : ''}. An exercise whose right answer does not contain "${p.skill.after}" is useless: choose the subject and the situation so that it is needed.
+` : ''}The learner should build the ${p.L} sentence themselves, so this is about understanding, not memorising one fixed sentence.
 Reply with JSON only:
 {"prompt": "the exercise${p.same ? '' : ` in ${p.N}`}", "answer": "one natural, correct ${p.L} answer that applies the target", "topic": "the situation in 1 to 3 words${p.same ? '' : ` in ${p.N}`}"${change === 'replace' ? `, "isTarget": true only if "${word}" is the very part that the learner is practicing (then leave "prompt" empty and put one short sentence in "note", in ${p.N}, telling them this word is what they are practicing, without giving the ${p.L} answer), "note": ""` : ''}}
 Never use the long dash character.${script(p.native)}`;
@@ -88,7 +107,8 @@ function wordPrompt(p, base, word) {
     { role: 'system', content: `A learner of ${p.L} (native language ${p.N}) is translating this exercise into ${p.L}: "${base}".
 ${describe(p)}
 They tapped the word "${word}" to understand it.
-Reply with JSON only: {"meaning": "that word in ${p.L}, 1 to 3 words, as it is used in this sentence", "note": "one short sentence in ${p.N} about what it means here", "isTarget": true only if this word is the very part the learner is practicing}
+Reply with JSON only: {"meaning": "that word in ${p.L}, 1 to 3 words, as it is used in this sentence (always fill this in)", "note": "one short sentence in ${p.N} about what it means here", "isTarget": true or false}
+"isTarget" is true only when this word is translated by ${p.skill.after ? `"${p.skill.after}"` : 'the part being practiced'} itself, the exact part the learner is practicing. It is false for every other word of the sentence, even a word that stands next to it.
 Never use the long dash character.${script(p.native)}` },
     { role: 'user', content: word },
   ];
@@ -150,12 +170,25 @@ export default async function handler(req, res) {
       const base = cut(body.base, 300);
       const word = cut(body.word, 40);
       const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((a) => cut(a, 200)).filter(Boolean).slice(-8);
-      const r = await chatJSON(challengePrompt(p, { avoid, topic: cut(body.topic, 40), change, base, word }), { maxTokens: 350, temperature: 0.8, budgetMs: 40000 });
-      if (change === 'replace' && r.json.isTarget === true) return done({ isTarget: true, note: plain(r.json.note, 300) }, r);
-      const prompt = plain(r.json.prompt, 300);
-      const answer = plain(r.json.answer, 300);
-      if (!prompt || !answer) throw new Error('no exercise');
-      return done({ prompt, answer, topic: plain(r.json.topic, 40) }, r);
+      const messages = challengePrompt(p, { avoid, topic: cut(body.topic, 40), change, base, word });
+      const must = mustSay(p);
+      // The model sometimes writes a sentence whose right answer does not need the target at all
+      // ("I was" for someone practicing "were"). Such an exercise is never shown: ask again, at most twice.
+      // All tries together stay under the app's own 45 second wait (and the server's 60 second limit).
+      const started = Date.now();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const left = 42000 - (Date.now() - started);
+        if (attempt > 0 && left < 6000) break;
+        const ask = attempt === 0 ? messages : [messages[0], { role: 'user', content: `Write the exercise. Your last one was wrong: its answer did not contain "${p.skill.after}". Write a different one whose answer needs "${p.skill.after}".` }];
+        const r = await chatJSON(ask, { maxTokens: 350, temperature: 0.8, budgetMs: attempt === 0 ? 36000 : Math.min(12000, left) });
+        if (change === 'replace' && r.json.isTarget === true) return done({ isTarget: true, note: plain(r.json.note, 300) }, r);
+        const prompt = plain(r.json.prompt, 300);
+        const answer = plain(r.json.answer, 300);
+        if (!prompt || !answer) throw new Error('no exercise');
+        info.tries = attempt + 1;
+        if (!must || says(answer, must)) return done({ prompt, answer, topic: plain(r.json.topic, 40) }, r);
+      }
+      throw new Error('no exercise for the target');
     }
 
     if (body.mode === 'word') {
@@ -163,7 +196,18 @@ export default async function handler(req, res) {
       const word = cut(body.word, 40);
       if (!base || !word) return send(res, 400, { error: 'Pick a word first.' });
       const r = await chatJSON(wordPrompt(p, base, word), { maxTokens: 200, temperature: 0.1, budgetMs: 30000 });
-      const isTarget = r.json.isTarget === true;
+      let isTarget = r.json.isTarget === true;
+      // The model calls ordinary words "the practiced word" too easily, which would hide their meaning.
+      // For a specific target, the word really has to translate to the target's own words.
+      // It stays hidden whenever that cannot be checked (no meaning given, or given in another script).
+      if (isTarget && specific(p)) {
+        // Arabic spellings of the same word (إلى and الى) count as the same.
+        const fold = (w) => w.replace(/[\u0622\u0623\u0625]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647');
+        const own = [...words(p.skill.after), ...words(p.skill.before)].map(fold);
+        const said = words(r.json.meaning).flatMap(longForms).map(fold);
+        const comparable = said.length > 0 && own.length > 0 && said.some((w) => arabic(w) === arabic(own[0]));
+        if (comparable && !said.some((w) => own.includes(w))) isTarget = false;
+      }
       const note = plain(r.json.note, 240);
       // The word being practiced is explained, never handed over as the answer.
       const meaning = isTarget ? '' : plain(r.json.meaning, 60);

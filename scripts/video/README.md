@@ -18,3 +18,7 @@ The spoken lines and their times are also in `src/lib/tourCaptions.ts` (captions
 
 Rules for the video: only show what the app really does. Recording starts when the learner taps, shows
 that it is on, and stops at three minutes; do not describe it as automatic or always listening.
+
+The published files are exactly 60.000 s: the 61 s render is cut after frame 1800 without re-encoding the
+picture (`-c:v copy -frames:v 1800`), and the narration is mixed to mono explicitly
+(`pan=mono|c0=0.5*c0+0.5*c1`, then a limiter at -2 dB) so the sound never reaches full scale.

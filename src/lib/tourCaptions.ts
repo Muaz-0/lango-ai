@@ -15,7 +15,7 @@ export const TOUR_CAPTIONS: { from: number; to: number; body: string }[] = [
   { from: 42.1, to: 45.9, body: 'Then it gives you new sentences to practice out loud.' },
   { from: 47.4, to: 51.2, body: 'No hours of studying. No artificial exercises.' },
   { from: 51.2, to: 56.4, body: 'Just your real conversations, making you more confident every day.' },
-  { from: 57.0, to: 60.6, body: 'Lango AI. Your personal English coach.' },
+  { from: 57.0, to: 60, body: 'Lango AI. Your personal English coach.' },
 ];
 
 /** Which caption is on screen at this second of the video, or -1 between lines. */

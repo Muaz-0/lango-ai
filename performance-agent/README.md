@@ -11,6 +11,17 @@ mistakes, trains you to improve, and helps you perform with confidence.** Built 
 people. It is a Fetch.ai uAgent that speaks the Agent Chat Protocol (ASI:One), and it also runs as a local browser
 app.
 
+## Demo
+
+- **Try it live on ASI:One:** https://asi1.ai/ai/lango-coach (open it in a new tab: ASI:One and Agentverse pages
+  cannot be shown inside another site).
+- **Demo video** (1 min 50 s, recorded with the real ASI:One model, nothing staged): `docs/demo/lango-coach-demo.mp4`
+  in the repository. It shows the welcome, `Analyze my calls`, `Research Jordan`, `Prepare me for Jordan's
+  meeting`, a practice with Jordan ending in feedback (2/5 in the original call, 3/5 in the practice), and
+  `Analyze a sample call`.
+- **The 60-second path:** say `hi`, then `Analyze my calls`, `Research Jordan`, `Train me for Jordan`, reply twice
+  as you would on the call, `end`, and finally `Analyze a sample call`.
+
 ## Try it in one minute
 
 Say `hi`. Lango introduces itself, shows what it can help with, and offers six one-click suggestions (also typed

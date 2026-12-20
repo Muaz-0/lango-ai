@@ -860,4 +860,16 @@ export const AR: Record<string, string> = {
   "Pauses over 2 seconds": "وقفات أطول من ثانيتين",
   "Restarted words": "كلمات مُعادة",
   "Hedging phrases (I think, maybe)": "عبارات التردّد (I think، maybe)",
+  "This takes about 20 seconds.": "يستغرق هذا نحو 20 ثانية.",
+  // Today's plan.
+  "Made in {n} steps: chose a focus, wrote a task, and checked it.": "أُعدّت في {n} خطوات: اختيار محور، ثم كتابة مهمة، ثم التحقق منها.",
+  "Made in {n} steps: chose a focus, wrote a task, checked it, and fixed what the check found.": "أُعدّت في {n} خطوات: اختيار محور، ثم كتابة مهمة، ثم التحقق منها، ثم إصلاح ما كشفه التحقق.",
+  "Make today's plan": "أعدّ خطة اليوم",
+  "New plan": "خطة جديدة",
+  "Practice this": "تدرّب على هذا",
+  "Runs on Shelled AI.": "يعمل عبر Shelled AI.",
+  "Say it like this": "قلها هكذا",
+  "Shelled AI was busy, so the usual coach models made this one.": "كان Shelled AI مشغولًا، لذا أعدّ نماذج المدرّب المعتادة هذه الخطة.",
+  "TODAY'S PLAN": "خطة اليوم",
+  "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "يقرأ وكيل المدرّب نتائجك الأخيرة، ويختار شيئًا واحدًا للعمل عليه، ويكتب له مهمة ثم يتحقق منها.",
 };

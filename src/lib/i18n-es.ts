@@ -700,4 +700,16 @@ export const ES: Record<string, string> = {
   "Pauses over 2 seconds": "Pausas de más de 2 segundos",
   "Restarted words": "Palabras repetidas",
   "Hedging phrases (I think, maybe)": "Frases de duda (I think, maybe)",
+  "This takes about 20 seconds.": "Esto tarda unos 20 segundos.",
+  // Today's plan.
+  "Made in {n} steps: chose a focus, wrote a task, and checked it.": "Hecho en {n} pasos: eligió un enfoque, escribió una tarea y la comprobó.",
+  "Made in {n} steps: chose a focus, wrote a task, checked it, and fixed what the check found.": "Hecho en {n} pasos: eligió un enfoque, escribió una tarea, la comprobó y corrigió lo que encontró la comprobación.",
+  "Make today's plan": "Crear el plan de hoy",
+  "New plan": "Nuevo plan",
+  "Practice this": "Practicar esto",
+  "Runs on Shelled AI.": "Funciona con Shelled AI.",
+  "Say it like this": "Dilo así",
+  "Shelled AI was busy, so the usual coach models made this one.": "Shelled AI estaba ocupado, así que este lo hicieron los modelos habituales del coach.",
+  "TODAY'S PLAN": "PLAN DE HOY",
+  "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "Tu agente coach lee tus resultados recientes, elige una cosa para trabajar, escribe una tarea para ello y la comprueba.",
 };

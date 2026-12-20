@@ -74,6 +74,7 @@ class CoachService:
         return None
 
     VIEW_RE = re.compile(r"^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|"
+                         r"practice p-[0-9a-f]{4}|"
                          r"employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$")
 
     def view(self, user: str, command: str) -> list[dict]:
@@ -168,7 +169,9 @@ class CoachService:
             return [reply(render.manager_view(team_overview(calls, self.store.list_practices(user)), open_tasks),
                           ("Employees", "employees"), ("Call history", "history"))]
         if low in ("employees", "people", "staff", "employee"):
-            return [reply(render.employees_view(self._employee_groups(user)))]
+            groups = self._employee_groups(user)
+            return [reply(render.employees_view(groups),
+                          *[(f"Open {name}", f"employee {name}") for name, _, _ in groups[:8]])]
         m = re.match(r"^(?:employee|profile|trends?|development|progress|compare)\s+(.+)$", low)
         if m:
             found = self._find_employees(user, m.group(1))
@@ -195,6 +198,14 @@ class CoachService:
             if dept:
                 return [reply(render.rubric_view(dept))]
             return [reply(render.rubric_view("sales")), reply(render.rubric_view("service"))]
+        m = re.match(r"^(?:practi[cs]e |session )?(p-[0-9a-f]{4})$", low)
+        if m:
+            p = self.store.get_practice(user, m.group(1))
+            call = self.store.get_call(user, p["call_id"]) if p else None
+            if not p or not call:
+                return [reply(f"There is no practice {m.group(1).upper()} in this workspace.")]
+            return [reply(render.practice_record(p, call), ("Call record", f"call {call['id']}"),
+                          (f"{p['employee']}'s development", f"employee {p['employee']}"))]
         m = PRACTICE_RE.match(low)
         if m:
             return self._practice_start(user, st, first, call_id=(m.group(2) or "").upper() or None,

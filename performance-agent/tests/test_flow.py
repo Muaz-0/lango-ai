@@ -59,6 +59,7 @@ def test_new_versus_recurring_weakness(svc, llm):
     new = text.split("**New in this call**")[1].split("**Improved")[0]
     assert "Discovery" in rec and "Next steps" not in rec
     assert "Next steps and closing" in new and "Discovery" not in new
+    assert "Lower than the call before" in text and "3/5 in the call before (still low)" in text
 
 
 def test_service_uses_its_own_rubric_and_never_claims_resolution(svc, llm):
@@ -103,6 +104,12 @@ def test_practice_is_personal_in_character_and_linked(svc, llm):
     rec = said(svc.handle(U, f"call {cid}"))
     assert "Practice linked to this call" in rec and "1/5 in the call → 4/5 in practice" in rec
     assert "practice exercise" in rec and "Transcript as submitted" in rec and "Saved record" in rec
+    pid = re.search(r"P-[0-9A-F]{4}", fb).group(0)
+    n = len(llm.calls)
+    saved = said(svc.handle(U, f"practice {pid}"))
+    assert "Practice conversation" in saved and "Before I show anything, what happens today" in saved
+    assert "Priya Nair:" in saved and "What still needs work" in saved and "Hints asked for" in saved
+    assert len(llm.calls) == n                                             # reopening a practice calls no model
     again = svc.handle(U, "practice again")
     assert "attempt 2 · difficulty 2 of 3" in again[0]["text"]             # harder after a good first practice
 
@@ -123,6 +130,7 @@ def test_history_tasks_and_manager_use_saved_records_only(svc, llm):
     assert "Most common weaknesses in Customer Service" in mgr and "Team coaching plan" in mgr
     assert "No criterion scored 4 or more in 2 calls on record" in mgr and "nobody to compare with yet" in mgr
     assert "Taylor" in mgr and "Alex Chen" in mgr
+    assert "named a top-3 priority in 2 call analyses" in mgr
     assert len(llm.calls) == n                                              # none of these views called the model
 
 

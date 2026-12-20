@@ -92,7 +92,7 @@ def measures_line(m: dict) -> str:
             f"question{'s' if m['employee_questions'] != 1 else ''} in {m['employee_turns']} turns "
             f"({m['employee_open_questions']} open); the customer asked {m['customer_questions']}; the employee "
             f"spoke {m['employee_word_share']}% of the words; {m['acknowledgement_phrases']} acknowledgement or "
-            f"apology phrases; {m['ownership_phrases']} uses of \"I will\", \"I'll\" or \"let me\".")
+            f"apology phrases; {plural(m['ownership_phrases'], 'use')} of \"I will\", \"I'll\" or \"let me\".")
 
 
 def rubric_table(call: dict) -> str:
@@ -149,7 +149,7 @@ def comparison(call: dict, trend: dict) -> str:
             base += (f" ({sc(row['before'])} in the call before); low (2 or under) in {len(row['low_in'])} of "
                      f"{scored} scored calls ({', '.join(row['low_in'])})")
         elif kind in ("improved", "declined"):
-            base += f", {sc(row['before'])} in the call before"
+            base += f", {sc(row['before'])} in the call before" + (" (still low)" if row["now"] <= LOW else "")
         else:
             base += "; not low in the earlier calls"
         it = notes.get("recurring" if kind == "recurring" else "new" if kind == "new" else "improved", {}).get(
@@ -305,7 +305,27 @@ def practice_brief(p: dict, call: dict) -> str:
     ])
 
 
-def practice_feedback(p: dict, call: dict, task: dict | None) -> str:
+def practice_record(p: dict, call: dict) -> str:
+    """A saved practice: what it targeted, the whole conversation, and the feedback."""
+    sc_, focus = p["scenario"], p["focus"]
+    out = [f"## Practice {p['id']} · {focus['label']} · {p['employee']}",
+           f"Started {when(p['started_at'])} · based on call {call['id']} with {call['customer']} · attempt "
+           f"{p['attempt']} · difficulty {p['difficulty']} of 3 · {practice_result(p)}",
+           "*Saved record. Nothing was re-analysed to show this.*", "",
+           f"**Why this practice:** {focus['why']}", "",
+           f"**Simulated customer:** {sc_['customer_name']}, {sc_['customer_role']} at {sc_['company']}. "
+           f"{sc_['situation']}", "", "### Practice conversation"]
+    for n, t in enumerate(p["turns"], 1):
+        who = sc_["customer_name"] if t["role"] == "customer" else p["employee"]
+        out.append(f"> **{n}. {who}:** {t['text']}")
+    if p.get("hints"):
+        out += ["", "### Hints asked for"] + [f"- {h}" for h in p["hints"]]
+    if p["status"] == "evaluated":
+        out += ["", practice_feedback(p, call, None, footer=False)]
+    return "\n".join(out)
+
+
+def practice_feedback(p: dict, call: dict, task: dict | None, footer: bool = True) -> str:
     ev, focus = p["evaluation"], p["focus"]
     emp_turns = sum(1 for t in p["turns"] if t["role"] == "employee")
     out = [f"## Practice feedback · {p['id']} · {focus['label']}",
@@ -344,8 +364,9 @@ def practice_feedback(p: dict, call: dict, task: dict | None) -> str:
     out += ["", "### Next exercise", f"**{ne['title']}:** {ne['instructions']}"]
     if task:
         out.append(f"Saved as task **{task['id']}**.")
-    out += ["", "---", f"**Next:** `practice again` for a new customer on the same skill, `call {call['id']}` for the "
-            f"full record, or `employee {p['employee']}` for development over time."]
+    if footer:
+        out += ["", "---", f"**Next:** `practice again` for a new customer on the same skill, `practice {p['id']}` "
+                f"to reopen this session, or `employee {p['employee']}` for development over time."]
     return "\n".join(out)
 
 
@@ -369,7 +390,8 @@ def history_view(calls: list[dict], practices: list[dict], tasks: list[dict]) ->
     open_t = [t for t in tasks if t["status"] != "done"]
     out += ["", f"### Follow-up tasks · {len(open_t)} open, {len(tasks) - len(open_t)} done"]
     out += [task_line(t) for t in open_t[:8]] or ["- No open tasks."]
-    out += ["", "Open a full record with `call C-XXXX`. See one person's development with `employee <name>`."]
+    out += ["", "Open a full record with `call C-XXXX` or `practice P-XXXX`. See one person's development with "
+                "`employee <name>`."]
     return "\n".join(out)
 
 
@@ -398,6 +420,8 @@ def employee_view(name: str, dept: str, calls: list[dict], trend: dict, practice
                 "- **New in the latest call:** " + names(trend["new_low"], lambda r: f"{r['label']} ({sc(r['now'])})"),
                 "- **Improved since the call before:** " + names(trend["improved"], lambda r: f"{r['label']} "
                                                                  f"({sc(r['before'])} → {sc(r['now'])})"),
+                "- **Lower than the call before:** " + names(trend["declined"], lambda r: f"{r['label']} "
+                                                             f"({sc(r['before'])} → {sc(r['now'])})"),
                 "- **Consistent strengths:** " + names(trend["steady"], lambda r: f"{r['label']} (4 or more in "
                                                        f"{len(r['high_in'])} of {r['scored']} calls)")]
     else:
@@ -467,7 +491,7 @@ def manager_view(ov: dict, open_tasks: int) -> str:
             who = ", ".join(r["low_employees"])
             ex = r["low_example"]
             example = f" Example: {q(ex['ev'])} ({ex['employee']}, {ex['call']})." if ex else ""
-            out.append(f"{n}. **{r['label']}**: scored 2 or under in {r['low']} of {r['scored']} scored calls "
+            out.append(f"{n}. **{r['label']}**: scored 2 or under in {r['low']} of {plural(r['scored'], 'scored call')} "
                        f"({len(r['low_employees'])} employee{'s' if len(r['low_employees']) != 1 else ''}: {who}), "
                        f"average {r['avg']}/5.{example}")
         if not x["priorities"]:
@@ -500,7 +524,9 @@ def manager_view(ov: dict, open_tasks: int) -> str:
         for r in x["priorities"]:
             step += 1
             out.append(f"{step}. **{dept_label(dept)} · {r['label']}** for {', '.join(r['low_employees'])}. "
-                       f"Evidence: low in {r['low']} of {r['scored']} scored calls. Drill: {r['drill']} "
+                       f"Evidence: low in {r['low']} of {plural(r['scored'], 'scored call')}"
+                       + (f", and named a top-3 priority in {plural(r['top3'], 'call analysis').replace('analysiss', 'analyses')}" if r["top3"] else "")
+                       + f". Drill: {r['drill']} "
                        f"Then re-check on the next calls.")
     if not step:
         out.append("No coaching priority stands out in the calls on record.")

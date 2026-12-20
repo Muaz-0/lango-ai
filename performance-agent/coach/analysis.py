@@ -117,7 +117,10 @@ def clean_rubric(dept: str, raw, turns: list[dict]) -> dict:
             score, missing = None, "The model gave a score without transcript evidence, so the score was withheld."
         if score is None and not missing:
             missing = "Not enough evidence in this transcript."
-        out[c.key] = {"score": score, "why": scrub(_s(r.get("why"), 400), full), "ev": ev,
+        why = scrub(_s(r.get("why"), 400), full)
+        if not why and score is not None:
+            why = absence or "No explanation was returned for this score."
+        out[c.key] = {"score": score, "why": why, "ev": ev,
                       "absence": absence if not ev else "", "missing": missing if score is None else ""}
     return out
 
@@ -159,6 +162,9 @@ def clean_coaching(dept: str, raw: dict, turns: list[dict], rubric: dict, previo
         if point and (ev or key):
             weaknesses.append({"point": point, "ev": ev, "criterion": key})
     out["weaknesses"] = weaknesses[:5]
+    # The same line cannot be both a strength and a weakness: the weakness wins.
+    weak_lines = {w["ev"]["line"] for w in out["weaknesses"] if w["ev"]}
+    out["strengths"] = [x for x in out["strengths"] if x["ev"]["line"] not in weak_lines]
 
     missed = []
     for it in _list(raw.get("missed"), 8):

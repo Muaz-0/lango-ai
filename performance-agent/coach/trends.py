@@ -39,9 +39,10 @@ def employee_trend(calls: list[dict], dept: str) -> dict:
             recurring.append(row)
         elif now <= LOW:
             new_low.append(row)
-        elif prev_scored and now >= prev_scored[-1] + 1:
+        # Movement is reported even when the score is still low, so a step from 1 to 2 is not hidden.
+        if prev_scored and now >= prev_scored[-1] + 1:
             improved.append(row)
-        if now > LOW and prev_scored and now <= prev_scored[-1] - 1:
+        if prev_scored and now <= prev_scored[-1] - 1:
             declined.append(row)
         if now >= HIGH and any(s >= HIGH for s in prev_scored):
             steady.append(row)
@@ -72,6 +73,7 @@ def team_overview(calls: list[dict], practices: list[dict]) -> dict:
             low = [call for call, r in scored if r["score"] <= LOW]
             crit_rows.append({
                 "key": c.key, "label": c.label, "drill": c.drill, "scored": len(scored),
+                "top3": sum(1 for call in d_calls if any(t["criterion"] == c.key for t in call["analysis"]["top3"])),
                 "avg": _mean([r["score"] for _, r in scored]), "low": len(low),
                 "low_employees": sorted({call["employee"] for call in low}),
                 "low_example": next(({"ev": call["analysis"]["rubric"][c.key]["ev"], "call": call["id"],
@@ -87,7 +89,7 @@ def team_overview(calls: list[dict], practices: list[dict]) -> dict:
                      for r in [call["analysis"]["rubric"][c.key]] if r["score"] is not None and r["ev"]]
             if cands:
                 s, call, c = max(cands, key=lambda x: x[0])
-                best = {"employee": call["employee"], "call": call["id"], "label": c.label, "score": s,
+                best = None if s < 3 else {"employee": call["employee"], "call": call["id"], "label": c.label, "score": s,
                         "ev": call["analysis"]["rubric"][c.key]["ev"]}
         emp_rows = []
         for key, e_calls in employees.items():
@@ -99,7 +101,9 @@ def team_overview(calls: list[dict], practices: list[dict]) -> dict:
             emp_rows.append({"name": e_calls[-1]["employee"], "key": key, "calls": len(e_calls), "avg": tr["avg"],
                              "lows": lows[:3], "highs": highs[:2], "recurring": tr["recurring"],
                              "practices": e_pr, "caveat": tr["caveat"]})
-        priorities = sorted([r for r in crit_rows if r["low"]], key=lambda r: (-r["low"], r["avg"] or 9))[:3]
+        # Most calls low first; ties go to what the call analyses themselves named as a top-3 priority.
+        priorities = sorted([r for r in crit_rows if r["low"]],
+                            key=lambda r: (-r["low"], -r["top3"], r["avg"] or 9))[:3]
         out["departments"][dept] = {"calls": len(d_calls), "employees": emp_rows, "criteria": crit_rows,
                                     "strong": strong[:5], "best": best, "priorities": priorities}
     return out

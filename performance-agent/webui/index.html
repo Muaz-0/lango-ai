@@ -138,7 +138,7 @@ form.call h2{margin:0;font-size:19px}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$/i;
+const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|practice p-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$/i;
 let busy = false, currentView = null;
 
 function inline(s){
@@ -146,7 +146,7 @@ function inline(s){
   s = s.replace(/`([^`]+)`/g, (m, c) => '<code>' + c + '</code>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
-  s = s.replace(/\bC-[0-9A-F]{4}\b/g, m => '<a href="#" class="ref" data-view="call ' + m + '">' + m + '</a>');
+  s = s.replace(/\b([CP])-[0-9A-F]{4}\b/g, (m, k) => '<a href="#" class="ref" data-view="' + (k === 'C' ? 'call ' : 'practice ') + m + '">' + m + '</a>');
   return s;
 }
 function chip(cellHtml){
@@ -232,8 +232,8 @@ function showTab(tab){
 }
 async function openView(cmd, tab){
   currentView = cmd; const key = cmd.split(' ')[0].toLowerCase();
-  showTab(tab || ({call: 'history', employee: 'employees', done: 'tasks', reopen: 'tasks'}[key]) || (key === 'rubric' ? 'rubrics' : key));
-  $('#viewTitle').textContent = key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
+  showTab(tab || ({call: 'history', practice: 'history', employee: 'employees', done: 'tasks', reopen: 'tasks'}[key]) || (key === 'rubric' ? 'rubrics' : key));
+  $('#viewTitle').textContent = key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'practice' ? 'Practice record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
   const body = $('#viewBody'); body.innerHTML = '<div class="typing">Loading…</div>';
   try {
     const d = await (await fetch('/api/view?cmd=' + encodeURIComponent(cmd))).json(); body.innerHTML = '';

@@ -56,6 +56,36 @@ def scrub(text: str, transcript_text: str) -> str:
     return " ".join(kept).strip()
 
 
+# ---------- what a practice is allowed to be about ----------
+# A practice stays on the skill it targets. The topic text goes into the prompts; the groups choose which of a known
+# customer's saved concerns may be used, so a pricing practice cannot wander into integrations or set-up.
+
+_TOPICS = {
+    "price": (("price", "value"), "price: the gap to a competitor's price, what the customer gets for the money, "
+                                   "and requests for a discount"),
+    "discover": (("value", "decision"), "the customer's situation: how they work today, what the problem costs "
+                                        "them, and who decides"),
+    "fit": (("integration", "technical"), "how the product fits the customer's existing systems and set-up"),
+    "close": (("decision", "price"), "agreeing the next step: who decides, what they need to see, and by when"),
+    "resolve": (("service",), "getting the customer's problem resolved: who owns it, what happens next, and by when"),
+    "care": (("service",), "the customer's reported problem: what happened, how it affects them, and what will be "
+                           "done about it"),
+}
+_TOPIC_OF = {
+    ("sales", "pricing"): "price", ("sales", "objections"): "price", ("sales", "value"): "price",
+    ("sales", "discovery"): "discover", ("sales", "questions"): "discover", ("sales", "pain_points"): "discover",
+    ("sales", "qualification"): "discover", ("sales", "listening"): "discover",
+    ("sales", "solution_fit"): "fit", ("sales", "next_steps"): "close",
+    ("service", "resolution"): "resolve", ("service", "ownership"): "resolve", ("service", "clarity"): "resolve",
+    ("service", "escalation"): "resolve",
+}
+
+
+def topic_for(dept: str, criterion_key: str) -> tuple[tuple[str, ...], str]:
+    """(groups of customer concerns that belong to this skill, the topic as words for the prompt)."""
+    return _TOPICS[_TOPIC_OF.get((dept, criterion_key), "care" if dept == "service" else "discover")]
+
+
 # ---------- call analysis ----------
 
 def _call_block(dept: str, employee: str, customer: str, turns: list[dict]) -> str:
@@ -82,22 +112,59 @@ def _previous_block(employee: str, previous: list[dict]) -> str:
 
 
 def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict], previous: list[dict]) -> dict:
-    """Scores the call, reviews what happened and writes the coaching. Three model calls run side by side, and
-    every answer is verified before it is used."""
+    """Scores the call, reviews what happened, writes the coaching and lists the promises made. Four model calls
+    run side by side, and every answer is verified before it is used."""
     block = _call_block(dept, employee, customer, turns)
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         f_score = pool.submit(ask_json, llm, prompts.score_system(dept), block, max_tokens=4000, temperature=0.1)
         f_review = pool.submit(ask_json, llm, prompts.review_system(dept), block, max_tokens=4000, temperature=0.2)
         f_coach = pool.submit(ask_json, llm, prompts.coach_system(dept, bool(previous)),
                               block + _previous_block(employee, previous), max_tokens=4500, temperature=0.3)
+        f_commit = pool.submit(ask_json, llm, prompts.COMMITMENTS_SYSTEM.format(rules=prompts.RULES), block,
+                               max_tokens=2500, temperature=0.1)
         raw_score, raw_coach = f_score.result(), {**f_review.result(), **f_coach.result()}
+        try:
+            raw_commit = f_commit.result()
+        except LLMError:  # commitments are an extra: a failure here must not lose the analysis
+            raw_commit = None
     rubric = clean_rubric(dept, raw_score.get("rubric"), turns)
     out = clean_coaching(dept, raw_coach, turns, rubric, previous)
     out["rubric"] = rubric
+    out["commitments"], out["unanswered"] = clean_commitments(raw_commit or {}, turns)
+    out["commitments_checked"] = raw_commit is not None
     scored = [v["score"] for v in rubric.values() if v["score"] is not None]
     out["scored"] = len(scored)
     out["avg"] = round(sum(scored) / len(scored), 1) if scored else None
     return out
+
+
+def clean_commitments(raw: dict, turns: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Promises and unanswered questions, each kept only with the transcript line that shows it."""
+    commitments, unanswered, by_line = [], [], {}
+    for it in _list(raw.get("commitments"), 7):
+        who = it.get("who") if it.get("who") in ("employee", "customer") else None
+        ev = find_quote(it.get("quote"), turns, who)
+        what = _s(it.get("what"), 200)
+        if not (who and what and ev and ev["role"] == who):
+            continue
+        if re.search(r"\blet me\b.{0,40}\b(now|right away)\b", ev["quote"], re.I):
+            continue  # something done during the conversation is not a promise for afterwards
+        same = by_line.get(ev["line"])
+        if same:  # two items from one spoken sentence are one promise
+            same["what"] = _s(f"{same['what'].rstrip('.')}; {what[0].lower()}{what[1:]}", 240)
+            same["due"] = same["due"] or _s(it.get("due"), 60)
+            if len(ev["quote"]) > len(same["ev"]["quote"]):
+                same["ev"] = ev
+            continue
+        by_line[ev["line"]] = {"who": who, "what": what, "due": _s(it.get("due"), 60), "ev": ev}
+        commitments.append(by_line[ev["line"]])
+    for it in _list(raw.get("unanswered"), 6):
+        ev = find_quote(it.get("quote"), turns, "customer")
+        if ev and ev["role"] == "customer":
+            reply = find_quote(it.get("reply_quote"), turns, "employee")
+            unanswered.append({"topic": _s(it.get("topic"), 160), "ev": ev,
+                               "reply": reply if reply and reply["role"] == "employee" else None})
+    return commitments[:5], unanswered[:4]
 
 
 def clean_rubric(dept: str, raw, turns: list[dict]) -> dict:
@@ -255,8 +322,43 @@ def difficulty_for(focus_score, last_practice_score) -> int:
     return max(1, min(3, level))
 
 
-def build_scenario(llm: LLM, call: dict, focus: dict, difficulty: int, earlier_titles: list[str]) -> dict:
+def persona_scenario(customer: dict, call: dict, focus: dict, meeting: dict | None) -> dict:
+    """A practice with a customer whose saved profile already says how they behave and what concerns them (the demo
+    customers). Built without the model, and only from the concerns that belong to the skill being practised."""
+    persona = customer["persona"]
+    groups, themes = topic_for(call["department"], focus["criterion"])
+    facts = [text for g, text in persona["facts"] if g in groups] or [text for _, text in persona["facts"]]
+    objections = [text for g, text in persona["objections"] if g in groups] or \
+        [text for _, text in persona["objections"]]
+    opening = persona["openings"].get(groups[0]) or persona["openings"]["default"]
+    first = customer["name"].split()[0]
+    occasion = (f"your {meeting['title'].lower()} with {customer['name']}" if meeting
+                else f"your next conversation with {customer['name']}")
+    c = criterion(call["department"], focus["criterion"])
+    return {
+        "title": f"{focus['label']} with {customer['name']}", "customer_name": customer["name"],
+        "customer_role": customer.get("role") or "customer", "company": customer.get("company") or "their company",
+        "situation": f"This rehearses {occasion}. {customer.get('summary', '')}".strip(),
+        "hidden_facts": facts[:6], "objections": objections[:3], "behavior": persona["behavior"],
+        "opening_line": opening, "themes": themes, "real_customer": True,
+        "success_criteria": [f"Deal with {first}'s concern before offering anything: {c.high}",
+                             f"Use what {first} has already told you in earlier conversations.",
+                             "End with a specific next step: who does what, and by when."],
+    }
+
+
+def build_scenario(llm: LLM, call: dict, focus: dict, difficulty: int, earlier_titles: list[str],
+                   customer: dict | None = None, history: str = "") -> dict:
+    """Designs the practice customer with the model. With `customer`, it rehearses that real customer from their
+    saved history instead of inventing a new one."""
     dept = call["department"]
+    _, themes = topic_for(dept, focus["criterion"])
+    real = ""
+    if customer:
+        real = (prompts.REAL_CUSTOMER_RULE + f"  Customer: {customer['name']}"
+                + (f", {customer['role']}" if customer.get("role") else "")
+                + (f" at {customer['company']}" if customer.get("company") else "") + ".\n"
+                + (f"  Customer history:\n{history[:3000]}\n" if history else ""))
     user = (f"Employee: {call['employee']}\nTarget skill: {focus['label']} ({focus['criterion']})\n"
             f"What went wrong in the real call: {focus['why']}\n"
             + (f"What the employee said: \"{focus['quote']}\"\n" if focus.get("quote") else "")
@@ -265,10 +367,12 @@ def build_scenario(llm: LLM, call: dict, focus: dict, difficulty: int, earlier_t
             + (f"\nEarlier practice scenarios, do not repeat them: {'; '.join(earlier_titles)}\n"
                if earlier_titles else ""))
     raw = ask_json(llm, prompts.SCENARIO_SYSTEM.format(dept=dept_label(dept), rules=prompts.RULES,
-                                                       difficulty=difficulty),
+                                                       difficulty=difficulty, themes=themes, real_customer=real),
                    user, max_tokens=2500, temperature=0.7)
     name = _s(raw.get("customer_name"), 60) or "Sam Rivera"
-    if name.lower() == call["customer"].lower():
+    if customer:
+        name = customer["name"]
+    elif name.lower() == call["customer"].lower():
         name = "Sam Rivera"
     sc = {
         "title": _s(raw.get("title"), 120) or f"{focus['label']} practice",
@@ -281,7 +385,11 @@ def build_scenario(llm: LLM, call: dict, focus: dict, difficulty: int, earlier_t
         "behavior": _s(raw.get("behavior"), 500),
         "opening_line": _s(raw.get("opening_line"), 400),
         "success_criteria": [_s(x, 200) for x in (raw.get("success_criteria") or []) if _s(x)][:3],
+        "themes": themes, "real_customer": bool(customer),
     }
+    if customer:
+        sc["customer_role"] = customer.get("role") or sc["customer_role"]
+        sc["company"] = customer.get("company") or sc["company"]
     if not sc["opening_line"] or not sc["situation"]:
         raise LLMError("The model did not return a usable practice scenario. Please try again.")
     return sc
@@ -295,6 +403,7 @@ def _customer_system(practice: dict) -> str:
         hidden="\n".join(f"- {x}" for x in sc["hidden_facts"]) or "- (nothing further)",
         objections="\n".join(f"- {x}" for x in sc["objections"]) or "- (none)",
         behavior=sc["behavior"] or "Polite and businesslike.",
+        themes=sc.get("themes") or topic_for(practice["department"], focus["criterion"])[1],
         weakness=f"{focus['label']}: {focus['why']}")
 
 

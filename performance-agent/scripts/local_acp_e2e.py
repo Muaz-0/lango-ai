@@ -19,7 +19,7 @@ os.environ.setdefault("AGENT_SEED_PHRASE", "local e2e seed phrase for the lango 
 
 from uagents import Agent, Bureau, Context  # noqa: E402
 from uagents_core.contrib.protocols.chat import (  # noqa: E402
-    ChatAcknowledgement, ChatMessage, MetadataContent, TextContent)
+    ChatAcknowledgement, ChatMessage, MetadataContent, StartSessionContent, TextContent)
 
 import agent as coach  # noqa: E402
 from conftest import SALES_1, FakeLLM  # noqa: E402
@@ -27,15 +27,30 @@ from conftest import SALES_1, FakeLLM  # noqa: E402
 if not REAL:
     coach.service.llm = FakeLLM()
 
+START = {"start": True}  # the session opens: ASI:One sends this before the user types anything
 STEPS = [
-    ("help", 1),
-    (SALES_1, 4),                       # working notice + three analysis messages
-    ({"send": "practice"}, 2),          # a card press: briefing + the customer's first line
-    ("Before I show you anything, what happens today when a new lead comes in?", 1),
+    (START, 1),                                             # welcome and the four main actions, with a card
+    ("Analyze my calls", 1),
+    ("Research Jordan", 2),                                 # working notice + the report
+    ("Prepare me for Jordan's meeting", 2),
+    ("Train me for Jordan", 2),                             # briefing + the customer's first line
+    ("Before we talk about price, what does the end of the day cost your managers today?", 1),
     ("hint", 1),
-    ("end", 1),
+    ("So like for like the gap is 15 dollars a site. Shall I send Dana the twelve-month total today?", 1),
+    ("end", 2),                                             # working notice + the evaluation
+    ("Show my Communication DNA", 1),
+    ("Hear my mistakes", 1),
+    ("Create follow-up drafts", 2),
+    ("Analyze my week", 1),
+    ("Reset my demo", 2),
+    (SALES_1, 4),                                           # own workspace: notice + three analysis messages
+    ({"send": "practice"}, 2),                              # a card press: briefing + the customer's first line
+    ("Before I show you anything, what happens today when a new lead comes in?", 1),
+    ("And who else needs to agree before you change anything?", 1),
+    ("end", 2),
     ("history", 1),
     ("manager", 1),
+    ("demo", 1),
 ]
 client = Agent(name="e2e-client", seed="e2e client seed phrase for the lango coach local test")
 state = {"step": 0, "acks": 0, "log": [], "waiting": 0}
@@ -50,8 +65,11 @@ async def send_step(ctx: Context):
         os._exit(0)
     s, state["waiting"] = STEPS[state["step"]]
     state["step"] += 1
-    text = json.dumps(s) if isinstance(s, dict) else s
     state["log"].append({"from": "user", "text": s})
+    if s is START:
+        await ctx.send(coach.agent.address, ChatMessage(content=[StartSessionContent()]))
+        return
+    text = json.dumps(s) if isinstance(s, dict) else s
     await ctx.send(coach.agent.address, ChatMessage(content=[TextContent(text=text)]))
 
 

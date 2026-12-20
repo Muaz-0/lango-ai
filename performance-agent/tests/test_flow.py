@@ -13,7 +13,8 @@ def call_id(text):
 def test_sales_analysis_is_complete_and_evidence_checked(svc, llm):
     out = svc.handle(U, SALES_1)
     text = said(out)
-    assert len(out) == 3 and sorted(llm.calls) == ["COACH THE EMPLOYEE", "REVIEW THE CALL", "SCORE THE CALL"]
+    assert len(out) == 3 and sorted(llm.calls) == [
+        "COACH THE EMPLOYEE", "EXTRACT COMMITMENTS", "REVIEW THE CALL", "SCORE THE CALL"]
     assert "Sales rubric" in text and "Discovery" in text and "Negotiation and pricing" in text
     assert "Ownership and responsibility" not in text                      # no Customer Service criteria
     assert "This sentence is not in the call" not in text                   # invented quote removed
@@ -44,7 +45,7 @@ def test_second_call_builds_a_trend_with_sample_size(svc, llm):
     assert f"(1/5 in the call before); low (2 or under) in 2 of 2 scored calls ({first}, {second})" in text
     assert "Pitched again without asking." in text and f"Before: “Absolutely. Our platform has dashboards" in text
     assert f"({first}, Employee, line 2)" in text
-    assert "<previous_call" in llm.users[llm.calls.index("COACH THE EMPLOYEE", 3)]
+    assert "<previous_call" in llm.users[llm.calls.index("COACH THE EMPLOYEE", 4)]
     prof = said(svc.handle(U, "employee alex"))
     assert "Alex Chen · Sales · 2 calls on record" in prof and "Recurring weaknesses:" in prof
     assert first in prof and second in prof
@@ -72,7 +73,8 @@ def test_service_uses_its_own_rubric_and_never_claims_resolution(svc, llm):
         assert label not in text
     assert "does not show that the issue was resolved" in text
     assert "Taking ownership" in text and "Pricing conversation" not in text
-    assert all("Customer Service" in x for x in llm.systems) and "ownership" in llm.users[0]
+    rubric_tasks = [x for x, task in zip(llm.systems, llm.calls) if task != "EXTRACT COMMITMENTS"]
+    assert len(rubric_tasks) == 3 and all("Customer Service" in x for x in rubric_tasks) and "ownership" in llm.users[0]
     assert "pricing" not in llm.users[0] and "discovery" not in llm.users[0]
 
 
@@ -120,9 +122,9 @@ def test_history_tasks_and_manager_use_saved_records_only(svc, llm):
     hist = said(svc.handle(U, "history"))
     assert "3 calls saved" in hist and hist.count("| Sales |") == 2 and hist.count("| Customer Service |") == 1
     tasks = said(svc.handle(U, "tasks"))
-    assert "3 open, 0 done" in tasks
+    assert "6 open, 0 done" in tasks and tasks.count("(commitment, open)") == 3   # next steps + promises made
     tid = re.search(r"T-[0-9A-F]{4}", tasks).group(0)
-    assert "1 done" in said(svc.handle(U, f"done {tid}")) and "2 open, 1 done" in said(svc.handle(U, "tasks"))
+    assert "1 done" in said(svc.handle(U, f"done {tid}")) and "5 open, 1 done" in said(svc.handle(U, "tasks"))
     mgr = said(svc.handle(U, "manager"))
     assert "Built from **3 saved calls** (2 Sales, 1 Customer Service) by 2 employees" in mgr
     assert "No new AI analysis was run" in mgr and "cannot represent a team or a company" in mgr
@@ -136,6 +138,9 @@ def test_history_tasks_and_manager_use_saved_records_only(svc, llm):
 
 def test_workspaces_are_isolated(svc):
     cid = call_id(said(svc.handle("user-a", SALES_1)))
+    theirs = said(svc.handle("user-b", "history"))                  # a new sender starts in their own demo copy
+    assert cid not in theirs and "Alex Chen" not in theirs and "Riley Carter" in theirs
+    svc.handle("user-b", "my workspace")
     assert "No calls are saved" in said(svc.handle("user-b", "history"))
     assert "There is no call" in said(svc.handle("user-b", f"call {cid}"))
     assert "nothing to report" in said(svc.handle("user-b", "manager"))

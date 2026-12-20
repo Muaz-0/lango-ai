@@ -90,6 +90,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             self._send(200, (ROOT / "webui" / "index.html").read_bytes(), "text/html; charset=utf-8", cookie)
         elif url.path == "/api/session":
+            with _lock(user):
+                if not service.store.list_messages(user):  # first visit: the welcome is the first message
+                    for r in service.welcome(user):
+                        service.store.add_message(user, "agent", {"text": r["text"], "buttons": r["buttons"],
+                                                                  "elapsed": None})
             self._json({"workspace": token[:6], "messages": service.store.list_messages(user),
                         **service.status(user)}, cookie=cookie)
         elif url.path == "/api/view":

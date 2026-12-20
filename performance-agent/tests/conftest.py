@@ -141,6 +141,90 @@ class FakeLLM:
                 "new": [], "improved": [], "coaching_update": "Same priority as before: ask first."}
         return json.dumps(out)
 
+    def _extract_commitments(self, system, messages):
+        user = messages[0]["content"]
+        emp, cust = _lines(user, "EMPLOYEE"), _lines(user, "CUSTOMER")
+        return json.dumps({
+            "commitments": [{"who": "employee", "what": "Send information", "due": "tomorrow", "quote": emp[-1]},
+                            {"who": "employee", "what": "Invented promise", "due": "", "quote": "I will fly to you."}],
+            "unanswered": [{"topic": "A question", "quote": cust[min(1, len(cust) - 1)],
+                            "reply_quote": emp[min(1, len(emp) - 1)]}]})
+
+    def _find_patterns_across_conversations(self, system, messages):
+        user = messages[0]["content"]
+        convs = re.findall(r'<conversation id="(C-\w+)".*?Transcript:\n(.*?)\n</conversation>', user, re.S)
+        emp = [(cid, re.findall(r"^L\d+ EMPLOYEE[^:]*: (.*)$", body, re.M)) for cid, body in convs]
+        cus = [(cid, re.findall(r"^L\d+ CUSTOMER[^:]*: (.*)$", body, re.M)) for cid, body in convs]
+        return json.dumps({
+            "headline": "You pitch before you ask.",
+            "repeated_mistakes": [
+                {"title": "Pitching before asking", "criterion": "discovery", "explanation": "Seen twice.",
+                 "fix": "Ask one question first.",
+                 "evidence": [{"conversation": emp[0][0], "quote": emp[0][1][0]},
+                              {"conversation": emp[1][0], "quote": emp[1][1][0]}]},
+                {"title": "Claimed twice but quoted once", "criterion": "next_steps", "explanation": "x", "fix": "y",
+                 "evidence": [{"conversation": emp[0][0], "quote": emp[0][1][-1]},
+                              {"conversation": emp[1][0], "quote": "These words are in no conversation."}]},
+                {"title": "Entirely invented", "criterion": "value", "explanation": "x", "fix": "y",
+                 "evidence": [{"conversation": emp[0][0], "quote": "Nobody ever said this sentence."}]}],
+            "seen_once": [],
+            "repeated_objections": [{"objection": "Cost", "evidence": [{"conversation": cus[0][0], "quote": cus[0][1][-1]},
+                                                                      {"conversation": cus[1][0], "quote": cus[1][1][-1]}]}],
+            "not_explained": [{"topic": "Fit", "evidence": [{"conversation": cus[0][0], "quote": cus[0][1][1]}]}],
+            "change_over_time": [{"skill": "Discovery", "direction": "same", "note": "No change.",
+                                  "evidence": [{"conversation": emp[0][0], "quote": emp[0][1][0]},
+                                               {"conversation": emp[-1][0], "quote": emp[-1][1][0]}]}],
+            "practice_next": {"skill": "Discovery", "why": "It repeats.", "customer": ""}})
+
+    def _report_verified_facts(self, system, messages):
+        docs = re.findall(r'<document id="(S\d+)"[^>]*>\n(.*?)\n</document>', messages[0]["content"], re.S)
+        first = lambda text: re.split(r"(?<=[.?!])\s+", text)[0]
+        out = {"overview": [{"fact": "What the company is.", "source": docs[0][0], "quote": first(docs[0][1]), "also": []},
+                            {"fact": "It has 900 staff.", "source": docs[0][0],
+                             "quote": "The company employs nine hundred people worldwide.", "also": []}],
+               "industry": [], "developments": [], "challenges": [], "conflicts": []}
+        if len(docs) > 1:
+            out["developments"] = [{"fact": "A recent development.", "source": docs[1][0], "quote": first(docs[1][1]),
+                                    "also": []}]
+            out["conflicts"] = [{"about": "the size of the company", "a": {"source": docs[0][0], "quote": first(docs[0][1])},
+                                 "b": {"source": docs[1][0], "quote": first(docs[1][1])}}]
+        return json.dumps(out)
+
+    def _build_the_customer_strategy(self, system, messages):
+        user = messages[0]["content"]
+        m = re.search(r'<conversation id="(C-\w+)"[^>]*>\n(.*?)\n</conversation>', user, re.S)
+        cus = re.findall(r"^L\d+ CUSTOMER[^:]*: (.*)$", m.group(2), re.M) if m else []
+        needs = [{"need": "A stated need", "ref": m.group(1), "quote": cus[0]}] if cus else []
+        return json.dumps({
+            "stated_needs": needs + [{"need": "An invented need", "ref": "C-0000", "quote": "We need a rocket."}],
+            "objections": [{"objection": "A stated objection", "ref": m.group(1), "quote": cus[-1]}] if cus else [],
+            "hypotheses": [{"hypothesis": "They may be short of time", "based_on": "the history",
+                            "confirm_by_asking": "How much time does this take today?"}],
+            "product_fit": [{"need": "Faster closing", "capability": "P1", "why": "Saves time.", "show": "The report."},
+                            {"need": "Loyalty cards", "capability": "P99", "why": "Invented.", "show": "x"}],
+            "gaps": [{"need": "A loyalty programme", "limitation": "L1", "handle": "Say so plainly."}],
+            "strategy": "Ask first, then show one thing.", "questions": ["What happens today?", "Who decides?"],
+            "demo": ["The report"], "next_action": "Send the numbers."})
+
+    def _prepare_the_meeting(self, system, messages):
+        return json.dumps({
+            "goal": "Agree the next step.", "opening": "Thanks for making time.",
+            "questions": ["What matters most?", "Who decides?"],
+            "show": [{"capability": "P1", "why": "It answers the main need."},
+                     {"capability": "P77", "why": "Invented capability."}],
+            "avoid": [{"weakness": 1, "instead": "Ask before offering."}, {"weakness": 9, "instead": "Invented."}],
+            "if_they_say": [{"they_say": "It costs too much.", "you_say": "Compared with what?"}],
+            "closing": "Propose a date."})
+
+    def _draft_follow_up_emails(self, system, messages):
+        names = re.findall(r'<customer name="([^"]+)">', messages[0]["content"])
+        return json.dumps({"drafts": [{"customer": n, "subject": f"Following up, {n}",
+                                       "body": f"Hi {n.split()[0]},\n\nHere is what I promised: [attachment]."}
+                                      for n in names] + [{"customer": "Nobody Known", "subject": "x", "body": "y"}]})
+
+    def _route_the_request(self, system, messages):
+        return json.dumps({"intent": "none", "customer": ""})
+
     def _design_a_practice_customer(self, system, messages):
         return json.dumps({"title": "Lead follow-up at a clinic group", "customer_name": "Priya Nair",
                            "customer_role": "operations lead", "company": "Northside Clinics",

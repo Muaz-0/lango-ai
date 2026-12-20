@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lango AI · Customer Performance & Coaching Agent</title>
+<title>Lango AI · Your AI Coach for Every Customer Conversation</title>
 <style>
 :root{--ink:#1d2130;--muted:#5c6475;--line:#e3e6ec;--bg:#f5f6f9;--card:#fff;--accent:#c2255c;--accent-soft:#fdecf2;--ok:#1b7f4d;--warn:#b4690e;--bad:#c0392b}
 *{box-sizing:border-box}
@@ -87,16 +87,18 @@ form.call h2{margin:0;font-size:19px}
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo">L</div><div><b>Lango AI</b><span>Customer Performance &amp; Coaching Agent</span></div></div>
+  <div class="brand"><div class="logo">L</div><div><b>Lango AI</b><span>Your AI Coach for Every Customer Conversation</span></div></div>
   <span class="ws" id="ws" title="Records are visible only inside this workspace">Private workspace</span>
   <button class="ghost" id="newWs" title="Start with an empty workspace. The current one is left as it is.">New workspace</button>
 </header>
 <nav role="tablist" aria-label="Sections">
   <button role="tab" data-tab="chat" aria-selected="true">Coach chat</button>
+  <button role="tab" data-tab="dna" data-cmd="show my communication dna">My DNA</button>
+  <button role="tab" data-tab="week" data-cmd="analyze my week">My week</button>
+  <button role="tab" data-tab="followups" data-cmd="manage my follow-ups">Follow-ups</button>
+  <button role="tab" data-tab="customers" data-cmd="customers">Customers</button>
   <button role="tab" data-tab="history" data-cmd="history">Call history</button>
-  <button role="tab" data-tab="employees" data-cmd="employees">Employees</button>
   <button role="tab" data-tab="manager" data-cmd="manager">Manager view</button>
-  <button role="tab" data-tab="tasks" data-cmd="tasks">Follow-up tasks</button>
   <button role="tab" data-tab="rubrics" data-cmd="rubric">Rubrics</button>
 </nav>
 <main>
@@ -138,7 +140,8 @@ form.call h2{margin:0;font-size:19px}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|practice p-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$/i;
+const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|practice p-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4}|show my communication dna|show my progress|build my improvement plan|analyze my week|manage my follow-ups|find my missed commitments|customers|product|integrations|drafts)$/i;
+const VIEW_TAB = {show: 'dna', build: 'dna', analyze: 'week', manage: 'followups', find: 'followups', drafts: 'followups', customers: 'customers', product: 'customers', integrations: 'customers'};
 let busy = false, currentView = null;
 
 function inline(s){
@@ -194,14 +197,17 @@ function addUser(text){
   el.appendChild(b); $('#log').appendChild(el);
 }
 function scrollEnd(){ const log = $('#log'); log.scrollTop = log.scrollHeight; }
+let wsId = '';
 function emptyState(){
-  $('#log').innerHTML = '<div class="empty" id="empty"><h2>Coach your team from real customer calls</h2>' +
-    '<p>Paste a call transcript. You get a department-specific score with quotes from the call, personal coaching, a follow-up email draft, and a practice customer for the skill that was missed.</p>' +
+  $('#log').innerHTML = '<div class="empty" id="empty"><h2>Your AI Coach for Every Customer Conversation</h2>' +
+    '<p>Lango analyses your calls and meetings, researches your customers, prepares your next meeting and trains you with a simulated customer. The demo workspace is ready: nothing needs to be connected.</p>' +
     '<p>Text transcripts only. Nothing is sent to customers.</p>' +
-    '<div class="btns" style="justify-content:center"><button data-open-form="1">Analyse a call</button><button data-tab-go="rubrics">See the two rubrics</button><button data-send="help">What can you do?</button></div></div>';
+    '<div class="btns" style="justify-content:center"><button data-send="menu">Show what Lango can do</button><button data-send="demo">Open the demo workspace</button><button data-open-form="1">Analyse my own call</button></div></div>';
 }
 function setStatus(d){
-  if (d.workspace) $('#ws').textContent = 'Private workspace ' + d.workspace;
+  if (d.workspace) wsId = d.workspace;
+  $('#ws').textContent = d.demo ? 'Demo workspace · simulated data' : 'Your own workspace ' + wsId;
+  $('#ws').title = d.demo ? 'A private copy of the demo. Type "my workspace" to use your own records.' : 'Records are visible only inside this workspace. Type "demo" for the demo.';
   const p = d.practice; $('#practiceBar').style.display = p ? 'flex' : 'none';
   if (p) $('#practiceText').innerHTML = 'Practice <b>' + esc(p.id) + '</b> in progress with <b>' + esc(p.customer) + '</b> · ' + esc(p.focus) + '. No feedback until you end it.';
   $('#input').placeholder = p ? 'Say it to the customer…' : 'Type a message, or paste a transcript';
@@ -225,14 +231,14 @@ async function send(text){
   busy = false; $('#send').disabled = false; $('#input').focus();
 }
 
-const TITLES = {history: 'Call history', employees: 'Employees', manager: 'Manager view', tasks: 'Follow-up tasks', rubric: 'Rubrics'};
+const TITLES = {history: 'Call history', employees: 'Employees', manager: 'Manager view', tasks: 'Follow-up tasks', rubric: 'Rubrics', show: 'My Communication DNA', build: 'My improvement plan', analyze: 'My week', manage: 'Follow-ups', find: 'Missed commitments', drafts: 'Follow-up drafts', customers: 'Customers', product: 'Product knowledge', integrations: 'Integrations'};
 function showTab(tab){
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   $('#chat').classList.toggle('on', tab === 'chat'); $('#view').classList.toggle('on', tab !== 'chat');
 }
 async function openView(cmd, tab){
   currentView = cmd; const key = cmd.split(' ')[0].toLowerCase();
-  showTab(tab || ({call: 'history', practice: 'history', employee: 'employees', done: 'tasks', reopen: 'tasks'}[key]) || (key === 'rubric' ? 'rubrics' : key));
+  showTab(tab || VIEW_TAB[key] || ({call: 'history', practice: 'history', employee: 'history', employees: 'history', done: 'followups', reopen: 'followups', tasks: 'followups'}[key]) || (key === 'rubric' ? 'rubrics' : key));
   $('#viewTitle').textContent = key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'practice' ? 'Practice record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
   const body = $('#viewBody'); body.innerHTML = '<div class="typing">Loading…</div>';
   try {

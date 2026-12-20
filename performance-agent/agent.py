@@ -30,7 +30,6 @@ from uagents_core.contrib.protocols.chat.cards import (
 )
 
 from coach.llm import ChatClient
-from coach.render import HELP
 from coach.service import CoachService
 from coach.store import Store
 
@@ -104,7 +103,7 @@ def to_message(r: dict) -> ChatMessage:
 
 async def respond(user: str, text: str, selection: dict | None, special: str | None) -> list[dict]:
     if special == "start" and not text and not selection:
-        return [{"text": HELP, "card": None, "buttons": []}]
+        return await asyncio.to_thread(service.welcome, user)
     if special == "cancelled":
         return [{"text": "No problem. Type your answer instead, or say **help**.", "card": None, "buttons": []}]
     if not text and not selection:

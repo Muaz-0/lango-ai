@@ -1,0 +1,79 @@
+"""Which action a one-line message asks for. Plain patterns first, so the same words always do the same thing; the
+model is asked only when no pattern matches (see CoachService._ask_router)."""
+from __future__ import annotations
+
+import re
+
+_P = r"^(?:please |can you |could you |i want to |i'd like to |let's |lets |ok |okay )*"
+
+# Checked in this order. The first match wins.
+_RULES: tuple[tuple[str, str], ...] = (
+    ("reset_demo", _P + r"(?:reset|restart|clear|rebuild) (?:my |the )?demo(?: workspace| data)?$"),
+    ("guide", _P + r"(?:start |begin |run |show )?(?:the |a |me )?(?:guided demo|guided tour|tour|walk-?through)$|"
+              r"^guide me$"),
+    ("demo", _P + r"(?:start |open |try |use |show |go to |back to |enter |load )?(?:the |my )?demo"
+                  r"(?: workspace| mode| data)?$"),
+    ("own", _P + r"(?:open |use |go to |switch to |show )?my (?:own )?(?:workspace|data)$|"
+            r"^(?:exit|leave|quit|close) (?:the |my )?demo(?: workspace)?$"),
+    ("approve", r"^approve (?:draft )?(d-[0-9a-f]{4})$"),
+    ("set_product", r"^product\s*:"),
+    ("week", _P + r"(?:analy[sz]e|review|summari[sz]e|show|check) (?:me )?my week\b|^how was my week$|"
+             r"^(?:my )?week(?:ly)?(?: review| summary| report)?$"),
+    ("research", _P + r"(?:refresh |redo |rerun |update |run )?research\b|\bwhat does .{1,60} need\b|"
+                 r"\bhow (?:can|could|does|would) (?:our|my|the) product help\b|\bstrategy for\b|"
+                 r"\b(?:customer )?intelligence report\b|\bcustomer intelligence\b"),
+    ("next_week", _P + r"(?:prepare|prep|get) (?:me )?(?:for )?(?:all )?(?:of )?my customers\b|"
+                  r"\bcustomers for next week$"),
+    ("prepare", _P + r"(?:prepare|prep|brief)\b|\bmeeting brief\b"),
+    ("train", _P + r"(?:train|coach|rehearse|role-?play|simulate)\b|"
+              r"^practi[cs]e (?:with|for|handling|my|a|an|the|on)\b"),
+    ("hear", _P + r"(?:hear|listen to|play|replay)\b"),
+    ("dna", r"\bcommunication dna\b|^(?:show )?(?:my )?dna$|\bmy (?:biggest |main |top )?(?:weakness(?:es)?|"
+            r"strengths?)\b|\bmy progress\b|\bimprovement plan\b"),
+    ("missed", r"\b(?:missed|broken|forgotten|overdue|unkept) (?:commitments?|promises?)\b|\bwhat did i promise\b|"
+               r"^(?:show |find )?(?:my )?commitments$"),
+    ("drafts", _P + r"(?:create|write|draft|generate|make|show|prepare)\b.{0,30}\b(?:drafts?|emails?)\b|^(?:my )?drafts?$"),
+    ("followups", r"\bfollow[- ]?ups?\b"),
+    ("analyze_calls", _P + r"analy[sz]e (?:all )?(?:of )?(?:my|our)\b.{0,30}\b(?:calls?|meetings?|conversations?)\b|"
+                      r"\b(?:what|which) mistakes\b|\b(?:repeated|recurring|common) (?:communication )?mistakes\b|"
+                      r"^(?:show |find )?my mistakes$|\breview my (?:calls|meetings|conversations)\b"),
+    ("customers", r"^(?:show |list )?(?:my |all )?customers$|^who are my customers$"),
+    ("product", r"^(?:show |open )?(?:my |our |the )?product(?: knowledge| profile| info)?$|^what do (?:we|i) sell$"),
+    ("integrations", r"^(?:show )?(?:my |the )?(?:integrations?|connections?)$|\bwhat is connected\b|^connect\b"),
+)
+RULES = tuple((name, re.compile(rx, re.I)) for name, rx in _RULES)
+ROUTABLE = {"analyze_calls", "week", "research", "prepare", "train", "hear", "dna", "missed", "followups", "drafts",
+            "customers", "product", "integrations", "menu"}
+SLOW = {"research": "Researching and checking every statement against its source. This takes about a minute.",
+        "prepare": "Building your meeting brief from the customer's history. This takes under a minute.",
+        "drafts": "Writing follow-up drafts from your open promises. This takes under a minute."}
+
+
+def detect(text: str) -> tuple[str, re.Match] | None:
+    """(intent, match) for a one-line message, or None."""
+    line = " ".join((text or "").split()).strip(" .!?`*\"'")
+    if not line or len(line) > 200 or "\n" in (text or "").strip():
+        return None
+    for name, rx in RULES:
+        m = rx.search(line)
+        if m:
+            return name, m
+    return None
+
+
+def dna_mode(text: str) -> str:
+    low = text.lower()
+    return ("plan" if "plan" in low else "progress" if "progress" in low
+            else "weak" if "weakness" in low else "dna")
+
+
+_VERBS = re.compile(r"^(?:please |can you |could you )*(?:show|find|manage|create|write|analy[sz]e|research|refresh|"
+                    r"prepare|train|hear|play|replay|build|reset|start|open|approve|practi[cs]e my|practi[cs]e handling|"
+                    r"menu|demo|customers|product|integrations|drafts)\b", re.I)
+
+
+def is_command(text: str) -> bool:
+    """A stricter test for use during a practice, where almost everything typed is meant for the customer: the
+    line must be short, start with a command word and match an action."""
+    line = " ".join((text or "").split())
+    return len(line.split()) <= 9 and bool(_VERBS.match(line)) and detect(line) is not None

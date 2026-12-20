@@ -1,0 +1,403 @@
+"""The judge experience: welcome, demo workspace, the main actions and their honesty rules. MOCK tests: the model
+is FakeLLM. The demo's call analyses come from coach/demo_seed.json, which was produced by the real engine."""
+import re
+from datetime import timedelta
+
+from conftest import SALES_1, SALES_2, said
+
+from coach import customers as cust
+from coach import demo, demo_content, insights, research, views
+from coach.analysis import topic_for
+
+J = "judge-1"
+D = demo.workspace(J)
+
+
+def test_first_message_gets_the_exact_welcome_and_the_four_main_actions(svc, llm):
+    out = svc.handle(J, "hi")
+    text = out[0]["text"]
+    assert len(out) == 1 and not llm.calls
+    assert text.startswith("Welcome to Lango AI.\n\nI'm your AI Coach for Every Customer Conversation.\n\n"
+                           "I help you understand your customers, research their businesses, analyze your previous "
+                           "calls and meetings, discover your communication mistakes, prepare for customer meetings, "
+                           "and train you to become more confident.\n\nYou can explore my capabilities using the demo "
+                           "workspace. No external account connection is required.")
+    order = [text.index(x) for x in ("Analyze my calls**", "Research my customers**", "Prepare my next meeting**",
+                                     "Train me for a customer**", "### More actions")]
+    assert order == sorted(order)
+    for cmd in ("`Analyze my calls`", "`Research Jordan`", "`Prepare me for Jordan's meeting`", "`Train me for Jordan`",
+                "`Analyze my week`", "`Hear my mistakes`", "`Show my Communication DNA`", "`Find my missed commitments`",
+                "`Manage my follow-ups`", "`Create follow-up drafts`", "`Prepare all my customers for next week`",
+                "`start guided demo`", "`reset my demo`"):
+        assert cmd in text
+    assert "simulated" in text and [b["send"] for b in out[0]["buttons"]] == [
+        "Analyze my calls", "Research Jordan", "Prepare me for Jordan's meeting", "Train me for Jordan"]
+    assert svc.welcome("judge-new")[0]["text"].startswith("Welcome to Lango AI.")      # session start, first time
+    assert svc.welcome("judge-new")[0]["text"].startswith("## Lango AI · what I can do")   # and after that the menu
+
+
+def test_a_first_message_that_means_nothing_gets_the_welcome_not_an_error(svc, llm):
+    out = svc.handle(J, "qwerty asdf")
+    assert len(out) == 1 and out[0]["text"].startswith("Welcome to Lango AI.")
+    again = svc.handle(J, "qwerty asdf")
+    assert "I did not understand that" in again[0]["text"] and "`Analyze my calls`" in again[0]["text"]
+    assert "help" in said(svc.handle(J, "help")) and "analyze sales" in said(svc.handle(J, "help"))
+
+
+def test_first_message_can_be_an_action_and_still_shows_the_welcome(svc, llm):
+    out = svc.handle(J, "Analyze my calls")
+    assert out[0]["text"].startswith("Welcome to Lango AI.") and "## Your calls and meetings" in out[1]["text"]
+
+
+def test_analyze_my_calls_uses_saved_engine_results_and_only_real_quotes(svc, llm):
+    svc.handle(J, "hi")
+    text = said(svc.handle(J, "Analyze my calls"))
+    assert not llm.calls                                         # the demo loads saved analyses and patterns
+    assert "5 conversations" in text and "simulated data" in text
+    for cid in ("C-1A01", "C-1A02", "C-2B01", "C-2B02", "C-3C01"):
+        assert f"**{cid}**" in text
+    assert "### Repeated mistakes" in text and "two or more" in text
+    spoken = " ".join(c["transcript"] for c in demo_content.CONVERSATIONS)
+    quotes = re.findall(r"“([^”]+)” \(C-", text)
+    assert len(quotes) >= 4 and all(q in spoken for q in quotes)             # every quote is in a transcript
+    assert re.search(r"at \d\d:\d\d\)", text)                                # with the time stamp from the transcript
+    jordan = said(svc.handle(J, "Analyze my previous calls with Jordan"))
+    assert "with Jordan Lee" in jordan and "C-1A01" in jordan and "C-2B01" not in jordan and "C-3C01" not in jordan
+    sarah = said(svc.handle(J, "What mistakes did I make with Sarah?"))
+    assert "with Sarah Miller" in sarah and "C-2B02" in sarah and "C-1A01" not in sarah
+    alex = said(svc.handle(J, "Analyze my calls with Alex"))
+    assert "One conversation is not enough to call anything a recurring weakness" in alex
+    assert not llm.calls
+
+
+def test_a_pattern_needs_two_conversations(svc, llm):
+    svc.handle(J, "hi")
+    calls = svc.store.list_calls(D)[:3]
+    found = insights.find_patterns(llm, calls)
+    assert [r["title"] for r in found["repeated"]] == ["Pitching before asking"]
+    assert len({e["call"] for e in found["repeated"][0]["evs"]}) == 2
+    assert [r["title"] for r in found["seen_once"]] == ["Claimed twice but quoted once"]   # demoted, not dropped
+    assert "Entirely invented" not in str(found)
+    assert len(found["objections"]) == 1 and found["not_explained"][0]["evs"][0]["role"] == "customer"
+
+
+def test_demo_is_private_per_judge_and_separate_from_own_records(svc, llm):
+    svc.handle(J, "hi")
+    svc.handle("judge-2", "hi")
+    task = cust.commitments(svc.store, D)[0]
+    assert "is now **done**" in said(svc.handle(J, f"done {task['id']}"))
+    assert all(t["status"] == "open" for t in svc.store.list_tasks(demo.workspace("judge-2")))
+    assert svc.store.list_calls(J) == [] and len(svc.store.list_calls(D)) == 5
+
+    out = svc.handle(J, SALES_1)                                 # a real transcript goes to the own workspace
+    assert "saved in your own workspace, not in the demo" in out[0]["text"]
+    assert len(svc.store.list_calls(J)) == 1 and len(svc.store.list_calls(D)) == 5
+    assert svc.status(J)["demo"] is False
+    hist = said(svc.handle(J, "history"))
+    assert "Alex Chen" in hist and "Riley Carter" not in hist and "C-1A01" not in hist
+    mine = said(svc.handle(J, "Analyze my calls"))
+    assert "simulated data" not in mine and "Riley" not in mine and "One conversation is not enough" in mine
+
+    back = said(svc.handle(J, "demo"))
+    assert "## Demo workspace" in back and "Riley Carter" in back and svc.status(J)["demo"] is True
+    assert "Alex Chen" not in said(svc.handle(J, "history"))
+    assert "own workspace" in said(svc.handle(J, "my workspace")) and svc.status(J)["demo"] is False
+    assert all(c.get("demo") for c in svc.store.list_calls(D)) and not svc.store.list_calls(J)[0].get("demo")
+
+
+def test_reset_my_demo_restores_the_demo_and_leaves_own_records_alone(svc, llm):
+    svc.handle(J, SALES_1)
+    svc.handle(J, "demo")
+    task = cust.commitments(svc.store, D)[0]
+    svc.handle(J, f"done {task['id']}")
+    svc.handle(J, "Research Jordan")
+    svc.handle(J, "Train me for Jordan")
+    svc.handle(J, "Compared with what, exactly?")
+    assert svc.store.list_practices(D) and svc.store.get_record(D, "research", "jordan lee")
+    text = said(svc.handle(J, "Reset my demo"))
+    assert "Your demo has been reset" in text and "Your own workspace was not touched" in text
+    assert not svc.store.list_practices(D) and not svc.store.get_record(D, "research", "jordan lee")
+    assert all(t["status"] == "open" for t in svc.store.list_tasks(D)) and len(svc.store.list_calls(D)) == 5
+    assert svc.store.get_state(D).get("practice") is None and len(svc.store.list_calls(J)) == 1
+
+
+def test_an_unused_demo_from_an_earlier_day_is_rebuilt_around_today(svc):
+    today = cust.today()
+    demo.seed(svc.store, D, today - timedelta(days=9))
+    assert not cust.meetings(svc.store, D)                                   # its meeting is in the past
+    assert demo.ensure(svc.store, D) is True
+    assert cust.relative(cust.meetings(svc.store, D)[0]["at"]) == "in 2 days"
+    assert demo.ensure(svc.store, D) is False
+
+
+def test_research_keeps_only_what_a_source_or_the_customer_really_says(svc, llm):
+    svc.handle(J, "hi")
+    text = said(svc.handle(J, "Research Jordan"))
+    assert sorted(llm.calls) == ["BUILD THE CUSTOMER STRATEGY", "REPORT VERIFIED FACTS"]
+    assert "Customer Intelligence Report · Jordan Lee, Harbour & Vine Cafés" in text
+    assert "Demo research" in text and "simulated documents" in text and "No live web search was run" in text
+    assert "✅ What the company is. [S1]" in text and "900 staff" not in text       # invented fact dropped
+    assert "Sources disagree" in text and "[S1] says" in text and "[S2] says" in text
+    assert "🗣 A stated need." in text and "rocket" not in text                       # invented need dropped
+    assert "**P1 Multi-site reporting**" in text and "P99" not in text and "Loyalty cards" not in text
+    assert "*Hypotheses. Do not present these to the customer as facts.*" in text and "💡 They may be short of time." in text
+    assert "No built-in loyalty or gift-card programme." in text
+    for s in demo_content.SOURCES["jordan lee"]:
+        assert s["url"] in text and s["url"].split("/")[2].endswith(".example")
+    assert text.count("published ") == 4 and text.count("older than 12 months") == 1  # the 430-day-old page
+    assert "3 statements from the model were left out" in text
+    for n in range(1, 16):
+        assert re.search(rf"### (8 and )?{n}[. ]", text) or n == 8
+    n = len(llm.calls)
+    again = said(svc.handle(J, "How can our product help Jordan?"))
+    assert len(llm.calls) == n and "Report saved" in again
+    assert len(svc.handle(J, "refresh research Jordan")) == 1 and len(llm.calls) == n + 2
+
+
+def test_research_without_live_search_invents_nothing(svc, llm, monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    svc.handle(J, SALES_1)
+    text = said(svc.handle(J, "Research Jordan Lee"))
+    assert "REPORT VERIFIED FACTS" not in llm.calls
+    assert "No public research was done" in text and "I did not invent any company facts" in text
+    assert "- No sources." in text and "✅ What the company is" not in text
+    assert "🗣 A stated need." in text and "No product information is saved" in text and "P1" not in text
+    n = len(llm.calls)
+    nope = said(svc.handle(J, "Research Acme Robotics"))
+    assert "I cannot research “Acme Robotics”" in nope and "will not make up facts" in nope and len(llm.calls) == n
+    svc.handle(J, "demo")
+    assert "is not one of the demo customers" in said(svc.handle(J, "Research Acme Robotics"))
+
+
+def test_live_research_shows_real_addresses_and_dates(svc, llm, monkeypatch):
+    class Stub:
+        name, configured = "Stub search", True
+
+        def search(self, company, hint=""):
+            return [{"id": "S1", "kind": "Web page", "publisher": "example.org", "title": "About Acme Robotics",
+                     "url": "https://example.org/acme", "published": "2026-11-02",
+                     "text": "Acme Robotics builds warehouse robots. It was founded in 2019."}]
+
+    monkeypatch.setattr(research, "live_provider", lambda: Stub())
+    svc.handle(J, "my workspace")
+    text = said(svc.handle(J, "Research Acme Robotics"))
+    assert "Live research" in text and "through Stub search" in text and "simulated" not in text
+    assert "https://example.org/acme" in text and "published 2 Nov 2026" in text
+    assert "✅ What the company is. [S1]" in text and "900 staff" not in text
+
+
+def test_meeting_brief_uses_records_and_only_real_capabilities(svc, llm):
+    svc.handle(J, "hi")
+    text = said(svc.handle(J, "Prepare me for Jordan's meeting"))
+    assert llm.calls == ["PREPARE THE MEETING"]
+    assert "Meeting brief · Proposal discussion with Jordan Lee" in text and "(in 2 days)" in text
+    assert "Dana Vine" in text and "No real calendar is connected" in text
+    assert "### Before you walk in: promises still open" in text and re.search(r"\*\*T-[0-9A-F]{4}\*\*", text)
+    assert "**P1 Multi-site reporting**" in text and "P77" not in text and "Invented" not in text
+    assert "### Do not repeat" in text and "conversations with Jordan" in text and "Ask before offering." in text
+    assert "no research report yet" in text
+    assert "C-2B0" not in text and "Sarah" not in text                      # nothing from another customer
+    user = llm.users[-1]
+    assert "Sarah" not in user and "Alex Morgan" not in user and "Tallyfern POS" in user
+    n = len(llm.calls)
+    assert "Saved brief." in said(svc.handle(J, "Prepare my next meeting")) and len(llm.calls) == n
+    none = said(svc.handle(J, "Prepare all my meetings this week"))
+    assert "Proposal discussion with Jordan Lee" in none and len(llm.calls) == n
+
+
+def test_training_stays_on_the_skill_and_is_evaluated_from_what_was_said(svc, llm):
+    svc.handle(J, "hi")
+    out = svc.handle(J, "Train me for Jordan")
+    assert not llm.calls                                         # Jordan's saved profile builds the practice
+    brief, opening = out[0]["text"], out[1]["text"]
+    p = svc.store.list_practices(D)[-1]
+    assert p["customer_key"] == "jordan lee" and p["call_id"] in ("C-1A01", "C-1A02") and p["meeting"] == "M-1"
+    assert "with Jordan Lee" in brief and "simulation, not the real person" in brief and "You said: “" in brief
+    assert p["focus"]["quote"] in " ".join(c["transcript"] for c in demo_content.CONVERSATIONS)
+    assert opening.startswith("**Jordan Lee:**")
+    groups, themes = topic_for("sales", p["focus"]["criterion"])
+    persona = svc.store.get_record(D, "customer", "jordan lee")["persona"]
+    allowed = {t for g, t in persona["facts"] + persona["objections"] if g in groups}
+    assert set(p["scenario"]["hidden_facts"]) <= allowed and set(p["scenario"]["objections"]) <= allowed
+    assert f"**This practice stays on:** {themes}." in brief
+
+    svc.handle(J, "Before we talk about price, what does the end of the day cost your managers today?")
+    system = llm.systems[-1]
+    assert themes in system and "Topic boundary" in system and "Stay on it" in system
+    if "integration" not in groups:                              # a price practice must not carry integration facts
+        off_topic = {t for g, t in persona["facts"] + persona["objections"] if g in ("integration", "technical")}
+        assert not off_topic & set(p["scenario"]["hidden_facts"] + p["scenario"]["objections"])
+        assert "nothing in writing about Ledgerly" not in system
+    note = said(svc.handle(J, "Show my Communication DNA"))      # a command during practice is not sent to Jordan
+    assert "You are in practice" in note and llm.calls.count("PLAY THE CUSTOMER") == 1
+    svc.handle(J, "So the like-for-like price gap is 15 dollars a site. Shall I send Dana the twelve-month total today?")
+    text = said(svc.handle(J, "end"))
+    assert llm.calls[-1] == "EVALUATE THE PRACTICE" and "in this practice**" in text
+    assert "Before we talk about price" in text and "I never said this" not in text
+    assert "Your Communication DNA now includes this practice" in text and "not proof of improvement" in text
+    dna = said(svc.handle(J, "Show my Communication DNA"))
+    assert f"Practice {p['id']}" in dna and "→ 4/5 in practice" in dna and "1 evaluated practice" in dna
+
+    again = svc.handle(J, "practice again")
+    p2 = svc.store.list_practices(D)[-1]
+    assert p2["customer_key"] == "jordan lee" and p2["focus"]["criterion"] == p["focus"]["criterion"]
+    assert p2["attempt"] == 2 and again[1]["text"].startswith("**Jordan Lee:**")
+    svc.handle(J, "quit")
+
+
+def test_practice_a_named_skill_or_the_biggest_weakness(svc, llm):
+    svc.handle(J, "hi")
+    svc.handle(J, "Practice handling a price objection")
+    p = svc.store.list_practices(D)[-1]
+    assert p["department"] == "sales" and p["focus"]["criterion"] in ("pricing", "objections", "value")
+    assert "price" in p["scenario"]["themes"] and p["customer_key"] == "jordan lee"
+    svc.handle(J, "quit")
+    svc.handle(J, "Practice my biggest weakness")
+    p = svc.store.list_practices(D)[-1]
+    assert p["focus"]["seen_in"] >= 2 and p["customer_key"]
+    svc.handle(J, "quit")
+    svc.handle(J, "Practice with Sarah")
+    p = svc.store.list_practices(D)[-1]
+    assert p["customer_key"] == "sarah miller" and p["department"] == "service" and p["call_id"].startswith("C-2B")
+
+
+def test_hear_my_mistakes_never_pretends_to_play_audio(svc, llm):
+    svc.handle(J, "hi")
+    text = said(svc.handle(J, "Hear my mistakes"))
+    assert not llm.calls and "There is no audio to play" in text and "I have not listened to any recording" in text
+    assert "▶️" not in text and "<audio" not in text and re.search(r"> \*\*You \(\d\d:\d\d\):\*\*", text)
+    assert "**Say instead:**" in text and "**Why it cost you:**" in text
+    one = said(svc.handle(J, "Play the moment where I handled Jordan's objection poorly"))
+    assert "with Jordan Lee" in one and "Sarah" not in one and "There is no audio to play" in one
+
+    svc.handle(J, SALES_1.replace("Transcript:\n", "Recording: https://files.example.com/call-17.mp3\nTranscript:\n")
+               .replace("Employee: Okay, I'll send", "[01:15] Employee: Okay, I'll send"))
+    mine = said(svc.handle(J, "Hear my mistakes"))
+    assert "(https://files.example.com/call-17.mp3#t=75)" in mine and "at 01:15" in mine
+    assert "I have not listened to it" in mine and "There is no audio to play" not in mine
+
+
+def test_dna_shows_evidence_and_does_not_call_one_example_a_pattern(svc, llm):
+    svc.handle(J, "hi")
+    text = said(svc.handle(J, "Show my Communication DNA"))
+    assert not llm.calls and "Riley Carter" in text and "5 saved conversations" in text
+    assert "Nothing here describes your personality or emotions" in text
+    assert "### Recurring weak spots (low in two or more conversations)" in text
+    assert "Follow-up discipline" in text and "counted from your promises" in text
+    d = insights.communication_dna(svc.store.list_calls(D), [], cust.commitments(svc.store, D))
+    assert len(d["rows"]) == 10
+    for r in d["rows"]:
+        if r["status"] == "recurring":
+            assert r["low"] >= 2
+    assert "## Your biggest weaknesses" in said(svc.handle(J, "What are my biggest weaknesses?"))
+    assert "## Your progress" in said(svc.handle(J, "Show my progress"))
+    assert "### Three things to work on, in order" in said(svc.handle(J, "Build my improvement plan"))
+    svc.handle(J, SALES_1)                                       # own workspace, one call
+    own = said(svc.handle(J, "Show my Communication DNA"))
+    assert "Recurring weak spots" not in own and "Weak once (one conversation: not a pattern yet)" in own
+
+
+def test_follow_ups_come_from_real_promises_and_drafts_are_never_sent(svc, llm):
+    svc.handle(J, "hi")
+    tasks = cust.commitments(svc.store, D)
+    spoken = " ".join(c["transcript"] for c in demo_content.CONVERSATIONS)
+    assert len(tasks) >= 5 and all(t["ev"]["quote"] in spoken and t["ev"]["role"] == "employee" for t in tasks)
+    late = [t for t in tasks if cust.due_state(t)[0] == "overdue"]
+    assert late and {t["customer"] for t in late} >= {"jordan lee", "sarah miller"}
+    text = said(svc.handle(J, "Manage my follow-ups"))
+    assert "does not send reminders or notifications" in text and "overdue by" in text and "### Jordan Lee" in text
+    missed = said(svc.handle(J, "Find my missed commitments"))
+    assert f"{len(late)} overdue" in missed and "You said: “" in missed and not llm.calls
+
+    out = said(svc.handle(J, "Create follow-up drafts"))
+    assert llm.calls == ["DRAFT FOLLOW UP EMAILS"] and "Nothing has been sent" in out
+    drafts = svc.store.list_records(D, "draft")
+    assert {d["name"] for d in drafts} == {"Jordan Lee", "Sarah Miller", "Alex Morgan"} and "Nobody Known" not in out
+    assert all(d["status"] == "draft" for d in drafts) and "jordan.lee@harbourandvine.example" in out
+    ok = said(svc.handle(J, f"approve {drafts[0]['id']}"))
+    assert "It has not been sent" in ok and "not connected to an email account" in ok
+    assert "approved by you, **not sent**" in said(svc.handle(J, "drafts"))
+    assert svc.store.get_record(D, "draft", drafts[0]["id"])["status"] == "approved"
+
+
+def test_week_customers_product_and_integrations_are_counted_not_claimed(svc, llm, monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    svc.handle(J, "hi")
+    week = said(svc.handle(J, "Analyze my week"))
+    assert "4 conversations this week" in week and "(5 saved in total)" in week and "### Who needs you first" in week
+    assert week.index("**Jordan Lee**") < week.index("**Sarah Miller**") and "proposal discussion in 2 days" in week
+    nxt = said(svc.handle(J, "Prepare all my customers for next week"))
+    assert "### 1. Jordan Lee" in nxt and "Research: not done yet" in nxt and "`Prepare me for Jordan's meeting`" in nxt
+    assert "## Your customers · 3" in said(svc.handle(J, "customers"))
+    prod = said(svc.handle(J, "product"))
+    assert "Tallyfern POS" in prod and "**P1 Multi-site reporting**" in prod and "simulated" in prod
+    integ = said(svc.handle(J, "integrations"))
+    assert "✅ **Analysis model (ASI:One)**: connected" in integ and integ.count("✅") == 1
+    for name in ("Gmail", "Google Calendar", "Google Meet and Zoom", "Phone system"):
+        assert f"⚪ **{name}**: not connected" in integ
+    assert "Public web research**: not configured" in integ and "TAVILY_API_KEY" in integ
+    assert not llm.calls
+    svc.handle(J, "my workspace")
+    assert "No product information is saved" in said(svc.handle(J, "product"))
+    saved = said(svc.handle(J, "product: Acme Desk is a help-desk tool with shared inboxes. No phone support."))
+    assert "Saved your product information" in saved and "shared inboxes" in saved
+
+
+def test_guided_demo_walks_through_every_main_action(svc, llm):
+    svc.handle(J, "hi")
+    start = said(svc.handle(J, "start guided demo"))
+    assert "step 1 of 8" in start and "`Analyze my calls`" in start
+    assert "step 2 of 8:** type `Research Jordan`" in said(svc.handle(J, "Analyze my calls"))
+    assert "step 3 of 8" in said(svc.handle(J, "Research Jordan"))
+    assert "step 4 of 8:** type `Train me for Jordan`" in said(svc.handle(J, "Prepare me for Jordan's meeting"))
+    assert "Guided demo" not in said(svc.handle(J, "Train me for Jordan"))
+    svc.handle(J, "What would Dana need to see to say yes?")
+    svc.handle(J, "Then let me send the twelve-month total today.")
+    assert "step 5 of 8:** type `Show my Communication DNA`" in said(svc.handle(J, "end"))
+    assert "step 6 of 8" in said(svc.handle(J, "Show my Communication DNA"))
+    assert "step 7 of 8" in said(svc.handle(J, "Hear my mistakes"))
+    assert "step 8 of 8" in said(svc.handle(J, "Create follow-up drafts"))
+    assert "Guided demo complete" in said(svc.handle(J, "Analyze my week"))
+
+
+def test_own_calls_get_promises_saved_as_tasks_and_patterns_across_calls(svc, llm):
+    svc.handle(J, SALES_1)
+    tasks = cust.commitments(svc.store, J)
+    assert len(tasks) == 1 and tasks[0]["text"] == "Send information" and "Invented promise" not in str(tasks)
+    made = cust.day_of(tasks[0]["made_at"])
+    assert tasks[0]["due"] == (made + timedelta(days=1)).isoformat() and tasks[0]["customer"] == "jordan lee"
+    svc.handle(J, SALES_2)
+    n = len(llm.calls)
+    assert svc.working_notice(J, "Analyze my calls")
+    text = said(svc.handle(J, "Analyze my calls"))
+    assert llm.calls[n:] == ["FIND PATTERNS ACROSS CONVERSATIONS"] and "2 conversations" in text
+    assert "**1. Pitching before asking.**" in text and "### Seen once (not a pattern yet)" in text
+    assert svc.working_notice(J, "Analyze my calls") is None
+    assert len(said(svc.handle(J, "Analyze my calls"))) > 100 and len(llm.calls) == n + 1     # saved, not re-run
+    llm.fail = "FIND PATTERNS ACROSS CONVERSATIONS"
+    svc.store.delete_records(J, "patterns")
+    fallback = said(svc.handle(J, "Analyze my calls"))
+    assert "counted from the saved scores" in fallback and "Repeated: " in fallback
+
+
+def test_a_draft_never_carries_the_models_own_arithmetic():
+    known = "Plus: $89 per location per month. Paying for 12 months in advance: 10% off. QuickTill is 49 dollars."
+    body = "Plus is $89 per location. For six sites that is $534 a month, or $5,766.80 a year. QuickTill is 49 dollars."
+    text, removed = insights.guard_amounts(body, known)
+    assert removed == 2 and "$89" in text and "49 dollars" in text and "534" not in text and "5,766" not in text
+    assert text.count("[amount: calculate and check]") == 2
+
+
+def test_one_spoken_sentence_is_one_promise_and_in_call_actions_are_not_promises():
+    from coach.analysis import clean_commitments
+    turns = [{"role": "customer", "label": "C", "text": "Where is my order?"},
+             {"role": "employee", "label": "E", "text": "Let me look at the order now."},
+             {"role": "employee", "label": "E", "text": "I'll check with the warehouse and call you back tomorrow."}]
+    raw = {"commitments": [
+        {"who": "employee", "what": "Look at the order", "due": "", "quote": "Let me look at the order now."},
+        {"who": "employee", "what": "Check with the warehouse", "due": "", "quote": "I'll check with the warehouse"},
+        {"who": "employee", "what": "Call the customer back", "due": "tomorrow",
+         "quote": "I'll check with the warehouse and call you back tomorrow."}]}
+    got, _ = clean_commitments(raw, turns)
+    assert len(got) == 1 and got[0]["due"] == "tomorrow" and got[0]["ev"]["line"] == 3
+    assert got[0]["what"] == "Check with the warehouse; call the customer back"

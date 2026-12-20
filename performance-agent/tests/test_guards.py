@@ -16,7 +16,7 @@ def test_asks_for_department_and_name_instead_of_guessing(svc, llm):
     out = svc.handle(U, "sales")
     assert "What is the employee's name?" in out[0]["text"] and not llm.calls
     text = said(svc.handle(U, "Alex Chen"))
-    assert "Sales · Alex Chen with Customer" in text and len(llm.calls) == 3
+    assert "Sales · Alex Chen with Customer" in text and len(llm.calls) == 4
 
 
 def test_unclear_speakers_are_asked_about_not_scored(svc, llm):

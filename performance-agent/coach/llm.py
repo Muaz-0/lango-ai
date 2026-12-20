@@ -13,6 +13,10 @@ class LLMError(Exception):
     """The model could not be reached or returned something unusable. The message is safe to show."""
 
 
+class _Unsupported(Exception):
+    """The endpoint rejected an optional request setting."""
+
+
 class LLM(Protocol):
     def complete(self, system: str, messages: list[dict[str, str]], *, json_mode: bool = False,
                  max_tokens: int = 1200, temperature: float = 0.3) -> str: ...
@@ -57,6 +61,10 @@ class ChatClient:
         self.base_url = (base_url or os.getenv("LLM_BASE_URL") or os.getenv("ASI1_BASE_URL",
                                                                               "https://api.asi1.ai/v1")).rstrip("/")
         self.timeout = timeout
+        # ASI:One reasons at length by default (often 15,000+ hidden tokens and about a minute for one analysis
+        # request, sometimes using up the whole answer budget). "medium" answers in a few seconds. Set
+        # ASI1_REASONING_EFFORT=high for the slow default, or leave it empty to send no setting at all.
+        self.effort = os.getenv("ASI1_REASONING_EFFORT", "medium").strip().lower()
 
     @property
     def configured(self) -> bool:
@@ -68,6 +76,21 @@ class ChatClient:
         sys_text = system + ("\n\nReply with one JSON object only, no other text." if json_mode else "")
         body = {"model": self.model, "messages": [{"role": "system", "content": sys_text}, *messages],
                 "max_tokens": max_tokens, "temperature": temperature}
+        content = ""
+        for _ in range(2):  # the model occasionally returns nothing at all: ask once more before giving up
+            if self.effort in ("low", "medium", "high"):
+                try:
+                    content = self._post({**body, "reasoning_effort": self.effort})
+                except _Unsupported:  # an endpoint that does not know the setting: stop sending it
+                    self.effort = ""
+                    content = self._post(body)
+            else:
+                content = self._post(body)
+            if content.strip():
+                return content
+        raise LLMError("The model returned an empty reply.")
+
+    def _post(self, body: dict) -> str:
         try:
             r = httpx.post(f"{self.base_url}/chat/completions", json=body,
                            headers={"Authorization": f"Bearer {self.api_key}"}, timeout=self.timeout)
@@ -79,12 +102,13 @@ class ChatClient:
             raise LLMError("The model rejected the API key (401). Check ASI1_API_KEY.")
         if r.status_code == 429:
             raise LLMError("The model's rate limit was reached (429). Please try again in a minute.")
+        if r.status_code in (400, 422) and "reasoning_effort" in body:
+            raise _Unsupported()
         if r.status_code >= 400:
             raise LLMError(f"The model returned HTTP {r.status_code}.")
         try:
             content = r.json()["choices"][0]["message"]["content"]
         except (KeyError, IndexError, ValueError, TypeError) as e:
             raise LLMError("The model returned an unexpected response.") from e
-        if not isinstance(content, str) or not content.strip():
-            raise LLMError("The model returned an empty reply.")
-        return content
+        return content if isinstance(content, str) else ""
+

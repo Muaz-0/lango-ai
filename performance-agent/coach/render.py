@@ -55,7 +55,7 @@ def q(ev: dict | None, with_call: bool = False, practice: bool = False) -> str:
         return ""
     if practice:
         return f"“{ev['quote']}” (practice line {ev['line']})"
-    src = f"{ROLE.get(ev['role'], 'Speaker')}, line {ev['line']}"
+    src = f"{ROLE.get(ev['role'], 'Speaker')}, line {ev['line']}" + (f", at {ev['ts']}" if ev.get("ts") else "")
     if with_call and ev.get("call"):
         src = f"{ev['call']}, {src}"
     return f"“{ev['quote']}” ({src})"
@@ -240,7 +240,8 @@ def followup_part(call: dict, tasks: list[dict], practices: list[dict], hints: b
 
 
 def transcript_block(call: dict) -> str:
-    lines = [f"> **L{n} {ROLE.get(t['role'], 'Speaker')}:** {t['text']}" for n, t in enumerate(call["turns"], 1)]
+    lines = [f"> **L{n} {ROLE.get(t['role'], 'Speaker')}" + (f" ({t['ts']})" if t.get("ts") else "")
+             + f":** {t['text']}" for n, t in enumerate(call["turns"], 1)]
     return "### Transcript as submitted\n" + "\n".join(lines)
 
 
@@ -365,8 +366,9 @@ def practice_feedback(p: dict, call: dict, task: dict | None, footer: bool = Tru
     if task:
         out.append(f"Saved as task **{task['id']}**.")
     if footer:
-        out += ["", "---", f"**Next:** `practice again` for a new customer on the same skill, `practice {p['id']}` "
-                f"to reopen this session, or `employee {p['employee']}` for development over time."]
+        again = (f"another round with {p['scenario']['customer_name'].split()[0]} on the same skill"
+                 if p.get("customer_key") else "a new customer on the same skill")
+        out += ["", "---", f"**Next:** `practice again` for {again}, or `practice {p['id']}` to reopen this session."]
     return "\n".join(out)
 
 

@@ -1,14 +1,20 @@
 """The conversation: what a message means, which step comes next, and what is saved.
 
 One entry point, `handle(user, text)`, used by both the ASI:One agent and the browser interface. Routing is plain
-code, so the same message always does the same thing. The model is only called to analyse a call, to build and play a
-practice customer, to give a hint and to evaluate a practice."""
+code first, so the same message always does the same thing; the model is asked what a message means only when no
+pattern matches.
+
+Every sender has two separate workspaces: a private demo copy with simulated data (the default for a new sender) and
+their own workspace. Sending a transcript always goes to their own workspace, so demo records and real records never
+mix."""
 from __future__ import annotations
 
 import re
 import time
 
-from . import render
+from . import customers as cust
+from . import demo, intents, render, views
+from .actions import JudgeActions, reply
 from .analysis import (analyze, build_scenario, customer_reply, difficulty_for, evaluate_practice, practice_hint)
 from .llm import LLM, LLMError
 from .rubrics import criterion, dept_label, parse_department
@@ -26,7 +32,16 @@ START_RE = re.compile(r"^(?:please\s+)?(?:(?:analy[sz]e|new call)\b.{0,40}|"
 CALL_RE = re.compile(r"^(?:show |open |view )?(?:call |record )?(c-[0-9a-f]{4})$")
 PRACTICE_RE = re.compile(r"^practi[cs]e(\s+again)?(?:\s+(?:call\s+)?(c-[0-9a-f]{4}))?"
                          r"(?:\s+(?:priority\s+)?#?([123]))?$")
-MENU_WORDS = {"history", "calls", "manager", "team", "dashboard", "tasks", "employees", "records"}
+MENU_WORDS = {"history", "calls", "manager", "team", "dashboard", "tasks", "employees", "records", "menu", "demo"}
+GREETINGS = {"hi", "hello", "hey", "start", "hi there", "hello there", "good morning", "good afternoon", "begin"}
+MENU_ASKS = {"menu", "?", "what can you do", "commands", "what do you do", "options", "main menu", "show menu",
+             "what can you do for me", "who are you", "what is this", "what is lango"}
+END_WORDS = {"end", "end practice", "finish", "done", "stop", "end call", "feedback", "end the practice",
+             "end practice and get feedback", "end and get feedback"}
+ROOT = "::root"
+OWN_NOTE = ("📁 *This is saved in your own workspace, not in the demo. `demo` takes you back to the demo "
+            "workspace.*\n\n")
+READ_ONLY = {"dna", "week", "followups", "missed", "hear", "customers", "product", "integrations", "next_week"}
 
 
 def _is_name(label: str) -> bool:
@@ -36,15 +51,45 @@ def _is_name(label: str) -> bool:
             and not re.search(r"\d", label) and not low.startswith(("speaker", "person", "caller")))
 
 
-def reply(text: str, *buttons: tuple[str, str], card: str | None = None) -> dict:
-    """One message. `buttons` are shortcuts for typed commands. `card` asks chat clients that support cards
-    (ASI:One) to show the buttons as a card with this title; the text always works on its own."""
-    return {"text": text, "card": card, "buttons": [{"label": label, "send": send} for label, send in buttons]}
-
-
-class CoachService:
+class CoachService(JudgeActions):
     def __init__(self, store: Store, llm: LLM):
         self.store, self.llm = store, llm
+
+    # ---------- workspaces ----------
+
+    def _mode(self, user: str) -> dict:
+        return self.store.get_state(user + ROOT)
+
+    def _ws(self, user: str, root: dict | None = None) -> str:
+        """The workspace the sender is in: their private demo copy (default for a new sender) or their own records."""
+        root = self._mode(user) if root is None else root
+        if root.get("mode", "demo") == "demo":
+            ws = demo.workspace(user)
+            demo.ensure(self.store, ws)
+            return ws
+        return user
+
+    def _set_mode(self, user: str, root: dict, mode: str) -> None:
+        root["mode"] = mode
+        self.store.set_state(user + ROOT, root)
+
+    def welcome(self, user: str) -> list[dict]:
+        """What a sender sees when they open the agent: the welcome on first contact, the menu after that."""
+        root = self._mode(user)
+        ws = self._ws(user, root)
+        if root.get("welcomed"):
+            return [self.menu_reply(ws)]
+        root["welcomed"] = True
+        self.store.set_state(user + ROOT, root)
+        return [self.welcome_reply(demo.is_demo(ws))]
+
+    @staticmethod
+    def _is_intake(text: str) -> bool:
+        """True when the message starts or contains a call to analyse (which always belongs to the own workspace)."""
+        if len(split_turns(parse_submission(text)["body"])) >= 2:
+            return True
+        first = text.split("\n", 1)[0].strip()
+        return len(first) < 60 and bool(START_RE.match(first)) and not intents.detect(first)
 
     # ---------- entry point ----------
 
@@ -56,44 +101,115 @@ class CoachService:
             return []
         if len(text) > MAX_INPUT:
             return [reply(f"That message is too long ({len(text):,} characters). Please send at most {MAX_INPUT:,}.")]
-        st = self.store.get_state(user)
+        root = self._mode(user)
+        first_contact = not root.get("welcomed")
+        if first_contact:
+            root["welcomed"] = True
+            self.store.set_state(user + ROOT, root)
+        ws = self._ws(user, root)
+        st = self.store.get_state(ws)
+        low = " ".join(text.lower().split()).strip(" .!?`*")
         try:
-            if st.get("practice"):
-                return self._in_practice(user, st, text)
-            return self._route(user, st, text)
+            hit = intents.detect(text)
+            name = hit[0] if hit else ""
+            if st.get("practice") and name != "reset_demo":
+                return self._in_practice(ws, st, text)
+            lead = [self.welcome_reply(True)] if first_contact else []
+            if first_contact and (low in GREETINGS or low in MENU_ASKS or name == "demo"):
+                self._set_mode(user, root, "demo")
+                return lead
+            if name in ("demo", "guide", "reset_demo"):
+                self._set_mode(user, root, "demo")
+                ws = demo.workspace(user)
+                if name == "reset_demo":
+                    demo.reset(self.store, ws)
+                    return lead + [reply("♻️ **Your demo has been reset.** Every practice, research report, draft and "
+                                         "completed task in your demo copy was deleted and the simulated records "
+                                         "were restored. Your own workspace was not touched.")] \
+                        + self.act_demo(ws, {})
+                demo.ensure(self.store, ws)
+                st = self.store.get_state(ws)
+                return lead + (self.act_guide(ws, st) if name == "guide" else self.act_demo(ws, st))
+            if name == "own":
+                self._set_mode(user, root, "own")
+                n = len(self.store.list_calls(user))
+                return lead + [reply(f"You are now in **your own workspace** ({render.plural(n, 'saved call')}). The "
+                                     f"demo is untouched and separate.\n\n" + views.OWN_NOTE.split("\n", 1)[1]
+                                     + "\n\nEvery action in the menu works here on your own records.",
+                                     ("Help", "help"), ("Back to the demo", "demo"))]
+            note = ""
+            if demo.is_demo(ws) and self._is_intake(text):
+                self._set_mode(user, root, "own")
+                ws, note = user, OWN_NOTE
+                st = self.store.get_state(ws)
+                lead = []
+            out = self._route(ws, st, text)
+            if lead and out and out[0].get("unknown"):
+                return lead  # a first message that means nothing yet: the welcome is the answer
+            if note and out:
+                out[0] = {**out[0], "text": note + out[0]["text"]}
+            return lead + out
         except LLMError as e:
             return [reply(f"⚠️ {e}\n\nNothing was saved from that step. Reply `retry` to try again.",
                           ("Retry", "retry"))]
 
     def working_notice(self, user: str, text: str) -> str | None:
         """A short 'working on it' line for slow steps, so a chat client is not left silent."""
-        if self.store.get_state(user).get("practice"):
-            return None
-        if len(split_turns(parse_submission(text or "")["body"])) >= 2:
+        text = (text or "").strip()
+        ws = self._ws(user)
+        st = self.store.get_state(ws)
+        low = " ".join(text.lower().split()).strip(" .!?`*")
+        if st.get("practice"):
+            return ("Evaluating what you said against the original conversation. This takes under a minute."
+                    if low in END_WORDS else None)
+        if len(split_turns(parse_submission(text)["body"])) >= 2:
             return "Reading the call. Analysis usually takes under a minute."
-        return None
+        hit = intents.detect(text)
+        if not hit:
+            return None
+        name = hit[0]
+        if name == "research":
+            found = cust.find(self.store, ws, text)
+            if len(found) == 1 and self.store.get_record(ws, "research", found[0]["key"]) \
+                    and not low.startswith(("refresh", "redo", "rerun", "update")):
+                return None
+        if name == "analyze_calls" and not (len(self.store.list_calls(ws)) >= 2
+                                            and not self.store.list_records(ws, "patterns")):
+            return None
+        if name == "analyze_calls":
+            return "Looking for what repeats across your conversations. This takes under a minute."
+        return intents.SLOW.get(name)
 
     VIEW_RE = re.compile(r"^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|"
-                         r"practice p-[0-9a-f]{4}|"
+                         r"practice p-[0-9a-f]{4}|menu|help|drafts|"
                          r"employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$")
 
     def view(self, user: str, command: str) -> list[dict]:
-        """Read-only pages for the browser tabs (history, manager and so on). Works during a practice too,
-        and never calls the model."""
+        """Read-only pages for the browser tabs (history, profile, follow-ups and so on). Works during a practice
+        too, and never calls the model."""
         first = " ".join((command or "").split())
         low = first.lower()
+        ws = self._ws(user)
+        st = dict(self.store.get_state(ws))
+        hit = intents.detect(first)
+        if hit and hit[0] in READ_ONLY:
+            return self._act(ws, st, hit[0], first, guide=False) or []
         if not self.VIEW_RE.match(low):
             return [reply("That page is not available.")]
-        return self._command(user, dict(self.store.get_state(user)), first, low) or []
+        if low == "drafts":
+            return [reply(views.drafts_view(self.store.list_records(ws, "draft"), demo.is_demo(ws), fresh=False))]
+        return self._command(ws, st, first, low) or []
 
     def status(self, user: str) -> dict:
-        st = self.store.get_state(user)
-        practice = self.store.get_practice(user, st["practice"]) if st.get("practice") else None
+        ws = self._ws(user)
+        st = self.store.get_state(ws)
+        practice = self.store.get_practice(ws, st["practice"]) if st.get("practice") else None
         if practice and practice["status"] != "active":
             practice = None
         return {"practice": {"id": practice["id"], "customer": practice["scenario"]["customer_name"],
                              "focus": practice["focus"]["label"]} if practice else None,
-                "calls": len(self.store.list_calls(user)), "model_ready": bool(getattr(self.llm, "configured", True))}
+                "demo": demo.is_demo(ws), "calls": len(self.store.list_calls(ws)),
+                "model_ready": bool(getattr(self.llm, "configured", True))}
 
     @staticmethod
     def _selection_text(sel: dict) -> str:
@@ -125,6 +241,12 @@ class CoachService:
                                   "messages.")]
                 self._save(user, st)
                 return [reply("Nothing was deleted.")]
+            if not PRACTICE_RE.match(low):
+                hit = intents.detect(first)
+                if hit:
+                    out = self._act(user, st, hit[0], first, hit[1])
+                    if out is not None:
+                        return out
             out = self._command(user, st, first, low)
             if out is not None:
                 return out
@@ -138,14 +260,69 @@ class CoachService:
         found = self._find_employees(user, text, loose=True)
         if found:
             return self._employee_views(user, found[:2])
-        return [reply("I did not understand that. Send a call transcript to analyse it, or use one of these: "
-                      "`history`, `employees`, `manager`, `tasks`, `practice`, `help`.",
-                      ("Help", "help"), ("Call history", "history"))]
+        if single:  # no pattern matched: ask the model which action this sentence means
+            name, who = self._ask_router(user, text)
+            if name == "menu":
+                return [self.menu_reply(user)]
+            if name != "none":
+                out = self._act(user, st, name, text if not who or who.lower() in text.lower() else f"{text} {who}")
+                if out is not None:
+                    return out
+        menu = self.menu_reply(user)
+        return [{**reply("I did not understand that. Here is what I can do.\n\n" + menu["text"].split("\n\n", 1)[1],
+                         *[(b["label"], b["send"]) for b in menu["buttons"]], card=menu["card"]), "unknown": True}]
+
+    def _act(self, ws: str, st: dict, name: str, text: str, m=None, guide: bool = True) -> list[dict] | None:
+        """Runs one of the judge-facing actions. Returns None when `name` is not one of them."""
+        slow = name in ("research", "prepare", "drafts", "train", "analyze_calls")
+        if slow and guide:
+            st["retry"] = text  # so `retry` repeats the action if the model fails
+            self._save(ws, st)
+        if name == "analyze_calls":
+            out = self.act_calls(ws, st, text)
+        elif name == "research":
+            out = self.act_research(ws, st, text)
+        elif name == "prepare":
+            out = self.act_prepare(ws, st, text)
+        elif name == "next_week":
+            out = self.act_next_week(ws, st)
+        elif name == "train":
+            out = self.act_train(ws, st, text)
+        elif name == "hear":
+            out = self.act_hear(ws, st, text)
+        elif name == "dna":
+            out = self.act_dna(ws, st, text)
+        elif name == "missed":
+            out = self.act_missed(ws, st)
+        elif name == "followups":
+            out = self.act_followups(ws, st)
+        elif name == "drafts":
+            out = self.act_drafts(ws, st, text)
+        elif name == "approve":
+            out = self.act_approve(ws, m.group(1))
+        elif name == "week":
+            out = self.act_week(ws, st)
+        elif name == "customers":
+            out = self.act_customers(ws, st)
+        elif name in ("product", "set_product"):
+            out = self.act_product(ws, text if name == "set_product" else "")
+        elif name == "integrations":
+            out = self.act_integrations()
+        else:
+            return None
+        if slow and guide:
+            now = self.store.get_state(ws)
+            if now.pop("retry", None) is not None:
+                self._save(ws, now)
+        return self.guide_after(ws, name, out) if guide and name != "train" else out
 
     def _command(self, user: str, st: dict, first: str, low: str) -> list[dict] | None:
-        if low in ("help", "hi", "hello", "hey", "start", "menu", "?", "what can you do", "commands"):
-            return [reply(render.HELP, ("Sales rubric", "rubric sales"), ("Customer Service rubric", "rubric service"),
-                          ("Call history", "history"))]
+        if low in GREETINGS:
+            return [self.welcome_reply(demo.is_demo(user))]
+        if low in MENU_ASKS:
+            return [self.menu_reply(user)]
+        if low in ("help", "help me", "how does this work", "how do i use this"):
+            return [self.menu_reply(user, full=True)]
         if low in ("cancel", "never mind", "nevermind", "quit"):
             st.pop("pending", None), st.pop("await", None), st.pop("retry", None)
             self._save(user, st)
@@ -179,7 +356,7 @@ class CoachService:
                 return [reply(f"No employee matching “{m.group(1)}” has calls in this workspace. `employees` lists "
                               f"everyone on record.")]
             return self._employee_views(user, found[:2])
-        if low in ("tasks", "task list", "follow-ups", "followups", "follow ups", "todo", "to do"):
+        if low in ("tasks", "task list", "todo", "to do", "all tasks"):
             return [self._tasks_reply(user)]
         m = re.match(r"^(done|complete|completed|finish|reopen|undo)\s+(t-[0-9a-f]{4})$", low)
         if m:
@@ -225,6 +402,10 @@ class CoachService:
             return [reply(f"Call {m.group(1).upper()} and its practices and tasks were deleted." if ok else
                           f"There is no call {m.group(1).upper()} in this workspace.")]
         if low in ("delete all my data", "delete everything", "delete all", "reset workspace"):
+            if demo.is_demo(user):
+                return [reply("You are in the demo workspace. `reset my demo` restores it to its starting state. To "
+                              "delete your own records, switch with `my workspace` first.",
+                              ("Reset my demo", "reset my demo"))]
             st["confirm_wipe"] = True
             self._save(user, st)
             return [reply("This deletes every call, practice, task and message in this workspace and cannot be "
@@ -241,8 +422,8 @@ class CoachService:
     def _intake(self, user: str, st: dict, text: str, fresh: bool) -> list[dict]:
         p = parse_submission(text)
         pend = {} if fresh else dict(st.get("pending") or {})
-        for k in ("department", "employee", "customer"):
-            if p[k]:
+        for k in ("department", "employee", "customer", "recording"):
+            if p.get(k):
                 pend[k] = p[k]
         if p["body"] and split_turns(p["body"]):
             pend["body"] = p["body"]
@@ -372,7 +553,11 @@ class CoachService:
         call = self.store.add_call(user, {
             "department": dept, "employee": employee, "employee_key": key, "customer": customer,
             "transcript": pend["body"], "turns": turns, "hash": digest, "analysis": analysis,
-            "measures": measures(turns), "flags": flags, "elapsed": round(elapsed, 1)})
+            "measures": measures(turns), "flags": flags, "elapsed": round(elapsed, 1), "kind": "call",
+            "recording": pend.get("recording")})
+        known = cust.get(self.store, user, cust.key_of(customer))
+        cust.save_commitments(self.store, user, call,
+                              next(iter(cust.meetings(self.store, user, known)), None) if known else None)
         na = analysis["next_action"]
         task_text = na["task"] or f"Review the follow-up email draft for {customer} and decide whether to send it."
         self.store.add_task(user, task_text, call_id=call["id"], employee=key, employee_name=employee,
@@ -385,8 +570,9 @@ class CoachService:
         return [reply(render.analysis_part(call, len(previous) + 1)),
                 reply(render.coaching_part(call, trend)),
                 reply(render.followup_part(call, tasks, []),
-                      ("Practise priority 1", f"practice {call['id']} 1"), ("Call history", "history"),
-                      ("Manager view", "manager"), card="What next?")]
+                      ("Practise priority 1", f"practice {call['id']} 1"), ("Analyze my calls", "Analyze my calls"),
+                      ("Communication DNA", "Show my Communication DNA"), ("Call history", "history"),
+                      card="What next?")]
 
     # ---------- records ----------
 
@@ -451,6 +637,10 @@ class CoachService:
     def _practice_start(self, user: str, st: dict, text: str, call_id: str | None, n: int, again: bool) -> list[dict]:
         if again and not call_id:
             done = self.store.list_practices(user)
+            if done and done[-1].get("customer_key"):  # repeat the practice with the same customer and skill
+                last = done[-1]
+                return self.act_train(user, st, text, customer_key=last["customer_key"],
+                                      keys=((last["department"], last["focus"]["criterion"]),))
             if done:
                 call_id, n = done[-1]["call_id"], n or done[-1]["focus"].get("n", 1)
         call = self._pick_call(user, st, call_id)
@@ -498,8 +688,7 @@ class CoachService:
         name = p["scenario"]["customer_name"]
         low = " ".join(text.lower().split()).strip(" .!`*")
         buttons = (("Hint", "hint"), ("End practice and get feedback", "end"))
-        if low in ("end", "end practice", "finish", "done", "stop", "end call", "feedback", "end the practice",
-                   "end practice and get feedback"):
+        if low in END_WORDS:
             return self._practice_end(user, st, p)
         if low in ("quit", "cancel", "exit", "leave", "abandon", "quit practice"):
             p["status"], p["ended_at"] = "abandoned", now_iso()
@@ -517,7 +706,8 @@ class CoachService:
             self.store.save_practice(user, p)
             return [reply(f"💡 *Hint ({len(p['hints'])} of {MAX_HINTS}, not part of the conversation):* {hint}",
                           *buttons)]
-        if low in ("help", "?", "retry") or low in MENU_WORDS or CALL_RE.match(low) or PRACTICE_RE.match(low):
+        if low in ("help", "?", "retry") or low in MENU_WORDS or CALL_RE.match(low) or PRACTICE_RE.match(low) \
+                or intents.is_command(text):
             return [reply(f"*You are in practice {p['id']} with {name}. Type what you would say to the customer. "
                           f"`hint` gives one pointer, `end` finishes and gives feedback, `quit` leaves without "
                           f"feedback.*", *buttons)]
@@ -551,6 +741,10 @@ class CoachService:
         st.pop("practice", None)
         st["last_call"] = call["id"]
         self._save(user, st)
-        return [reply(render.practice_feedback(p, call, task),
-                      ("Practise again", "practice again"), ("Call record", f"call {call['id']}"),
-                      (f"{p['employee']}'s development", f"employee {p['employee']}"), card="What next?")]
+        extra = ("\n\nYour Communication DNA now includes this practice: `Show my Communication DNA`. A practice "
+                 "score is what you did with a simulated customer, not proof of improvement with real ones.")
+        out = [reply(render.practice_feedback(p, call, task) + extra,
+                     ("Communication DNA", "Show my Communication DNA"), ("Practise again", "practice again"),
+                     ("Hear my mistakes", "Hear my mistakes"), ("Call record", f"call {call['id']}"),
+                     card="What next?")]
+        return self.guide_after(user, "train", out)

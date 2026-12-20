@@ -1,7 +1,7 @@
 # Start here (Mac, no programming needed)
 
-This guide gets the Lango Customer Performance & Coaching Agent running on your Mac, first in your browser and then
-on ASI:One. It takes about 20 minutes. You will copy and paste a few commands into the **Terminal** app.
+This guide gets Lango AI, your AI Coach for Every Customer Conversation, running on your Mac, first in your browser
+and then on ASI:One. It takes about 20 minutes. You will copy and paste a few commands into the **Terminal** app.
 
 ## What you need
 
@@ -79,9 +79,23 @@ You should see `passed`. These checks do not use your key.
 python web.py
 ```
 
-Open <http://localhost:8080>. Click **Analyse a call**, choose Sales or Customer Service, enter the names, paste a
-transcript and press **Analyse call**. Then try **Practise priority 1**, and the **Call history** and **Manager
-view** tabs. To stop it, press `Ctrl + C` in Terminal.
+Open <http://localhost:8080>. Lango greets you and shows its main actions. The **demo workspace** is ready, so
+nothing needs to be connected. Type these one after another:
+
+1. `Analyze my calls`
+2. `Research Jordan`
+3. `Prepare me for Jordan's meeting`
+4. `Train me for Jordan` (answer the customer two or three times, then type `end`)
+5. `Show my Communication DNA`
+6. `Hear my mistakes`
+7. `Create follow-up drafts`
+8. `Analyze my week`
+
+Or type `start guided demo` and Lango tells you the next step each time. `reset my demo` starts again.
+
+To use a real call instead, click **Analyse a call**, choose Sales or Customer Service, enter the names, paste a
+transcript and press **Analyse call**. It is saved in your own workspace, separate from the demo. To stop the app,
+press `Ctrl + C` in Terminal.
 
 ## Step 6: Put it on ASI:One
 
@@ -98,9 +112,17 @@ view** tabs. To stop it, press `Ctrl + C` in Terminal.
    Agentverse account.
 4. In Agentverse, open the agent's page and check that the README and the chat protocol are shown.
 5. Open <https://asi1.ai>, start a chat and mention the agent with `@` and its name or address, or use the
-   **Chat with agent** button on its Agentverse page. Send `help`.
+   **Chat with agent** button on its Agentverse page. Send `hi`. Lango replies with its welcome and the four main
+   actions. Then try `Analyze my calls`.
 
 Keep the Terminal window open while people use the agent. When you close it, the agent goes offline.
+
+## Optional: research real companies
+
+In the demo, research uses simulated sources and says so. To research the real companies of your own customers, add
+a search key: create one at <https://tavily.com>, open `.env` again and add a line `TAVILY_API_KEY=` followed by the
+key. Without it, Lango does no web research for your own customers and tells you so. It never makes up company
+facts.
 
 ## If something goes wrong
 

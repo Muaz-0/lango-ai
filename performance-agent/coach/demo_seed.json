@@ -1,0 +1,3206 @@
+{
+ "calls": {
+  "C-1A01": {
+   "analysis": {
+    "summary": "Jordan Lee runs six cafés, replacing tills on QuickTill and old registers. Jordan described a 45-minute daily end-of-day reconciliation problem, asked about price and Ledgerly integration, and asked for written details before involving Dana. Riley agreed to send an integration list and 12-month cost breakdown.",
+    "customer": {
+     "needs": [
+      {
+       "point": "Replace tills across six cafés currently on QuickTill and old registers",
+       "ev": {
+        "quote": "We run six cafés and we're looking at replacing our tills. Two sites are on QuickTill, the other four are on old registers",
+        "line": 2,
+        "role": "customer",
+        "ts": "00:11"
+       }
+      },
+      {
+       "point": "Reduce time managers spend on end-of-day reconciliation",
+       "ev": {
+        "quote": "Each manager spends about 45 minutes matching the till to the card totals and typing it into our accounts",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:38"
+       }
+      }
+     ],
+     "problems": [
+      {
+       "point": "Daily manual till-to-card matching and data entry into accounts",
+       "ev": {
+        "quote": "Each manager spends about 45 minutes matching the till to the card totals and typing it into our accounts",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:38"
+       }
+      }
+     ],
+     "expectations": [
+      {
+       "point": "Written integration confirmation and 12-month cost for six sites before owner review",
+       "ev": {
+        "quote": "I'd need to see that in writing, and a 12-month cost for all six sites, before I take it to Dana, our owner",
+        "line": 12,
+        "role": "customer",
+        "ts": "01:48"
+       }
+      }
+     ],
+     "objections": [
+      {
+       "point": "Price is nearly double the QuickTill quote with unclear justification",
+       "ev": {
+        "quote": "Why is it nearly double, though? What do I get for that?",
+        "line": 8,
+        "role": "customer",
+        "ts": "01:21"
+       }
+      }
+     ]
+    },
+    "strengths": [
+     {
+      "point": "Agreed to provide the specific written materials Jordan requested",
+      "ev": {
+       "quote": "Sure, I'll send you the integration list and a 12-month cost breakdown tomorrow",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:59"
+      }
+     }
+    ],
+    "outcome": {
+     "status": "not_resolved",
+     "note": "Riley agreed to send an integration list and 12-month cost breakdown; no decision or resolution is confirmed in the transcript.",
+     "ev": {
+      "quote": "Sure, I'll send you the integration list and a 12-month cost breakdown tomorrow",
+      "line": 13,
+      "role": "employee",
+      "ts": "01:59"
+     }
+    },
+    "weaknesses": [
+     {
+      "point": "Pitched a feature list before asking anything about Jordan's situation",
+      "ev": {
+       "quote": "Great, Tallyfern is perfect for cafés. We have multi-site reporting, stock tracking, online ordering, an open API, and a lot more",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:24"
+      },
+      "criterion": "discovery"
+     },
+     {
+      "point": "Offered a discount before establishing any value, and apologised for the price",
+      "ev": {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09"
+      },
+      "criterion": "pricing"
+     },
+     {
+      "point": "Answered the value question with a vague claim, not tied to Jordan's stated problem",
+      "ev": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "criterion": "value"
+     },
+     {
+      "point": "Gave an unconfirmed, vague answer on the Ledgerly integration Jordan asked about",
+      "ev": {
+       "quote": "Yes, it should. We have lots of integrations",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:42"
+      },
+      "criterion": "solution_fit"
+     }
+    ],
+    "missed": [
+     {
+      "ev": {
+       "quote": "Each manager spends about 45 minutes matching the till to the card totals and typing it into our accounts",
+       "line": 4,
+       "role": "customer",
+       "ts": "00:38"
+      },
+      "missed": "Riley did not explore the impact or quantify what solving this would be worth.",
+      "ask": "What would it mean for your managers if that 45 minutes a day went away?"
+     },
+     {
+      "ev": {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21"
+      },
+      "missed": "Riley did not connect the price difference to the end-of-day time savings or Ledgerly integration.",
+      "ask": "The difference covers automated end-of-day matching, which addresses the 45 minutes per manager you mentioned. What else would you want it to cover?"
+     },
+     {
+      "ev": {
+       "quote": "I'd need to see that in writing, and a 12-month cost for all six sites, before I take it to Dana, our owner",
+       "line": 12,
+       "role": "customer",
+       "ts": "01:48"
+      },
+      "missed": "Riley did not ask about Dana's role, the decision process or the timeline.",
+      "ask": "What will Dana need to see to decide, and when do you expect to make the call?"
+     }
+    ],
+    "ineffective": [
+     {
+      "ev": {
+       "quote": "Right, we have reporting for that. It's all in the dashboard",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:52"
+      },
+      "why": "Vague feature mention with no link to the 45-minute problem Jordan described.",
+      "better": "Our end-of-day report matches till and card totals automatically, so managers could skip the manual matching and typing into your accounts."
+     },
+     {
+      "ev": {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09"
+      },
+      "why": "Apologised for the price and discounted immediately, before establishing any value against the 49-dollar QuickTill quote.",
+      "better": "We're 89 a location. That includes automated end-of-day matching, which targets the 45 minutes each manager loses daily. Let's confirm the fit before discussing price."
+     },
+     {
+      "ev": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "why": "Did not answer what the extra cost buys, and repeated the discount instead of addressing the concern.",
+      "better": "Compared to QuickTill, you'd get automated end-of-day reconciliation and Ledgerly integration, which speaks directly to the 45 minutes per manager you mentioned."
+     }
+    ],
+    "recommendations": {
+     "objection_handling": "When Jordan asked why the price is nearly double, Riley repeated the discount instead of exploring the concern. Next time, ask what comparison matters most to Jordan, then answer with the specific outcomes behind the price gap, such as the 45-minute daily reconciliation.",
+     "value_explanation": "Jordan named a concrete pain: 45 minutes per manager each day matching tills to card totals. Riley answered with 'It's all in the dashboard'. Tie every capability to that number: show how end-of-day reconciliation time drops and what that saves across six sites.",
+     "pricing_conversation": "Riley discounted 15 percent immediately after quoting, before establishing any value, and repeated the discount when questioned. Anchor the 89 dollars to the daily time cost per site, and only discuss discounts in exchange for something, such as a longer term or a case study.",
+     "closing": "Riley agreed to send an integration list and 12-month cost breakdown, which is a real step, but left the timing vague ('tomorrow') and did not confirm what happens after Jordan reviews it or how Dana decides. Confirm a date, a follow-up call, and Dana's role."
+    },
+    "top3": [
+     {
+      "criterion": "pricing",
+      "title": "Discount before value",
+      "why": "Riley offered 15 percent off immediately after quoting, before linking the price to Jordan's stated problem, then repeated the discount instead of justifying the price when challenged.",
+      "ev": {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09"
+      },
+      "drill": "Write the 89-dollar price next to Jordan's own numbers: 45 minutes per manager per day across six sites. Rehearse saying the price, pausing, and stating that daily savings in dollars before mentioning any discount. Practise with a colleague who pushes back twice."
+     },
+     {
+      "criterion": "objections",
+      "title": "Objection answered with a repeat, not an answer",
+      "why": "When Jordan asked what justifies nearly double the QuickTill price, Riley restated the discount and gave no reason. The concern was never explored or answered.",
+      "ev": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "drill": "Practise a three-step objection pattern: acknowledge ('That's a fair question'), ask what is behind it ('Compared to QuickTill, what would make the difference worth it?'), then answer with one specific outcome. Role-play Jordan's exact question until the pattern is automatic."
+     },
+     {
+      "criterion": "value",
+      "title": "Pain point named but not answered with value",
+      "why": "Jordan described a specific, costly problem: 45 minutes per manager daily on end-of-day reconciliation. Riley responded with a generic feature mention and never connected the product to that cost.",
+      "ev": {
+       "quote": "Right, we have reporting for that. It's all in the dashboard",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:52"
+      },
+      "drill": "Take Jordan's 45-minute figure and script two sentences linking one Tallyfern capability to it: what changes in the end-of-day routine and roughly what the saved time is worth per site per month. Rehearse delivering it in under 30 seconds without listing other features."
+     }
+    ],
+    "ideal": "\"Fair question. You said each manager spends about 45 minutes a day matching tills to card totals. On our Plus plan, that reconciliation is automated and posts straight into Ledgerly, so across six sites you'd reclaim roughly [X] hours a week. That's the gap the price difference covers. If it helps, send me the QuickTill quote and I'll map both side by side against that 45 minutes.\"",
+    "email": {
+     "subject": "Tallyfern: Ledgerly integration confirmation and 12-month cost for your six sites",
+     "body": "Hi Jordan,\n\nThanks for the call today. You mentioned the end-of-day reconciliation takes each manager about 45 minutes, so I've focused the breakdown on that.\n\nAs promised, attached are:\n- Written confirmation that Tallyfern integrates with Ledgerly [confirm before sending]\n- A 12-month cost breakdown for all six sites\n\nYou also mentioned sending over the QuickTill quote so we can compare like for like — I'll build the comparison once it arrives.\n\nHappy to set up a short call with you, and Dana if useful, to walk through the numbers.\n\nBest,\nRiley Carter\nTallyfern"
+    },
+    "next_action": {
+     "task": "Send Jordan the written Ledgerly integration confirmation and the 12-month cost breakdown for all six sites, then propose a specific follow-up call date with Jordan and Dana to review the numbers against the QuickTill quote.",
+     "when": "Tomorrow morning, with the follow-up call proposed for later this week"
+    },
+    "vs_previous": null,
+    "rubric": {
+     "discovery": {
+      "score": 1,
+      "why": "Riley pitched a feature list immediately after the greeting without asking any question about the customer's situation, goals or current process; all situation information came unprompted from the customer.",
+      "ev": {
+       "quote": "Great, Tallyfern is perfect for cafés. We have multi-site reporting, stock tracking, online ordering, an open API, and a lot more",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:24"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "qualification": {
+      "score": 1,
+      "why": "Riley made no attempt to learn budget, decision makers, timeline or decision process; the customer volunteered the decision maker (Dana) and a competitor price, and Riley never followed up on either.",
+      "ev": null,
+      "absence": "Riley never asked about budget, who decides, timeline or how the decision will be made at any point in the call.",
+      "missing": ""
+     },
+     "questions": {
+      "score": 1,
+      "why": "Riley asked no questions at all during the entire call, so there were no follow-up questions building on the customer's words.",
+      "ev": null,
+      "absence": "The employee asked no questions in the whole call.",
+      "missing": ""
+     },
+     "listening": {
+      "score": 1,
+      "why": "When the customer asked 'Why is it nearly double, though? What do I get for that?', Riley did not answer the question and instead repeated the discount offer; earlier, the customer's detailed pain description got only a vague 'It's all in the dashboard'.",
+      "ev": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "pain_points": {
+      "score": 2,
+      "why": "The customer named a specific, quantified pain (45 minutes per manager per day matching tills to card totals), but Riley acknowledged it only vaguely and never explored or confirmed its impact or cost.",
+      "ev": {
+       "quote": "Right, we have reporting for that. It's all in the dashboard",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:52"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "value": {
+      "score": 1,
+      "why": "Riley presented a feature list with no link to the customer's stated problem, and when asked what justified the higher price, offered only 'It's a more complete product' with no outcome tied to the customer's situation.",
+      "ev": {
+       "quote": "It's a more complete product",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "solution_fit": {
+      "score": 2,
+      "why": "The proposal stayed generic despite the customer's mixed setup (two QuickTill sites, four old registers) and named accounting system (Ledgerly); the integration question got an unverified 'it should' rather than how it fits their workflow.",
+      "ev": {
+       "quote": "Yes, it should. We have lots of integrations",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:42"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "objections": {
+      "score": 1,
+      "why": "The customer's direct objection about the price gap was not explored or answered; Riley restated the product claim and repeated the discount without acknowledging the concern or checking it was settled.",
+      "ev": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "pricing": {
+      "score": 1,
+      "why": "Riley apologised for the price ('I know that sounds high') and offered a discount before any value was established, with no exchange of comparable substance for the concession.",
+      "ev": {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "next_steps": {
+      "score": 4,
+      "why": "The call ended with an agreed, specific next step with a clear what and when (integration list and 12-month cost breakdown sent tomorrow, QuickTill quote sent back), though there was no agreed step involving the decision maker Dana or a follow-up date after the materials were sent.",
+      "ev": {
+       "quote": "Sure, I'll send you the integration list and a 12-month cost breakdown tomorrow",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:59"
+      },
+      "absence": "",
+      "missing": ""
+     }
+    },
+    "commitments": [
+     {
+      "who": "employee",
+      "what": "Send the integration list and a 12-month cost breakdown for all six sites",
+      "due": "tomorrow",
+      "ev": {
+       "quote": "Sure, I'll send you the integration list and a 12-month cost breakdown tomorrow",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:59"
+      }
+     },
+     {
+      "who": "customer",
+      "what": "Send the QuickTill quote for comparison",
+      "due": "",
+      "ev": {
+       "quote": "And I'll send you the QuickTill quote so you can compare like for like",
+       "line": 14,
+       "role": "customer",
+       "ts": "02:07"
+      }
+     }
+    ],
+    "unanswered": [
+     {
+      "topic": "Price difference justification",
+      "ev": {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21"
+      },
+      "reply": {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28"
+      }
+     },
+     {
+      "topic": "Ledgerly integration",
+      "ev": {
+       "quote": "Does it connect to our accounting system? We use Ledgerly",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:36"
+      },
+      "reply": {
+       "quote": "Yes, it should. We have lots of integrations",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:42"
+      }
+     }
+    ],
+    "commitments_checked": true,
+    "scored": 10,
+    "avg": 1.5
+   },
+   "elapsed": 6.1
+  },
+  "C-2B01": {
+   "analysis": {
+    "summary": "Sarah Miller reports order TF-48213, two card readers ordered nine days ago, still not shipped. Riley promises to check with the warehouse and call back tomorrow but gives no specific time. The call ends with the issue open and no confirmed date.",
+    "customer": {
+     "needs": [
+      {
+       "point": "Needs the card readers for a market stall opening in ten days",
+       "ev": {
+        "quote": "I open a market stall in ten days and I need them for that",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:24"
+       }
+      }
+     ],
+     "problems": [
+      {
+       "point": "Order nine days overdue against a three-working-day promise",
+       "ev": {
+        "quote": "They were meant to arrive in three working days and I have nothing",
+        "line": 2,
+        "role": "customer",
+        "ts": "00:06"
+       }
+      }
+     ],
+     "expectations": [
+      {
+       "point": "Wants a concrete delivery date, not vague reassurance",
+       "ev": {
+        "quote": "Please do, I really need a date",
+        "line": 10,
+        "role": "customer",
+        "ts": "01:01"
+       }
+      }
+     ],
+     "objections": []
+    },
+    "strengths": [
+     {
+      "point": "Riley keeps ownership of the warehouse check rather than sending the customer elsewhere",
+      "ev": {
+       "quote": "I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      }
+     }
+    ],
+    "outcome": {
+     "status": "not_resolved",
+     "note": "Call ends with the delivery location unknown and only a vague callback promised.",
+     "ev": {
+      "quote": "Alright. Please do, I really need a date",
+      "line": 10,
+      "role": "customer",
+      "ts": "01:01"
+     }
+    },
+    "weaknesses": [
+     {
+      "point": "Speculates the order will move without any diagnostic questions or facts",
+      "ev": {
+       "quote": "I see. Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "criterion": "accuracy"
+     },
+     {
+      "point": "Gives a vague callback window with no specific time or named owner",
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "criterion": "clarity"
+     },
+     {
+      "point": "Ends the call with the issue open and no owned next step or reference",
+      "ev": {
+       "quote": "No problem. Bye for now",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05"
+      },
+      "criterion": "resolution"
+     },
+     {
+      "point": "No acknowledgement of the delay's impact on the customer's stall opening",
+      "ev": {
+       "quote": "Okay. Have you checked the tracking link in your confirmation email?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:19"
+      },
+      "criterion": "acknowledgement"
+     }
+    ],
+    "missed": [
+     {
+      "ev": {
+       "quote": "I open a market stall in ten days and I need them for that",
+       "line": 4,
+       "role": "customer",
+       "ts": "00:24"
+      },
+      "missed": "Riley did not respond to the deadline or treat it as urgent.",
+      "ask": "Given your stall opens in ten days, let me get a firm answer from the warehouse today so you have a date before then."
+     },
+     {
+      "ev": {
+       "quote": "Tomorrow, okay. What time?",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:52"
+      },
+      "missed": "Riley declined to commit to a specific callback time.",
+      "ask": "I'll call you tomorrow morning between nine and eleven with the warehouse's answer."
+     }
+    ],
+    "ineffective": [
+     {
+      "ev": {
+       "quote": "Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "why": "This is a guess with no facts behind it and does not answer where the order actually is.",
+      "better": "I can't confirm that from here, so let me get the actual status from the warehouse before I tell you anything."
+     },
+     {
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "why": "Vague wording leaves the customer waiting without a time or a named person.",
+      "better": "I will call you myself tomorrow morning with the warehouse's answer and a delivery date."
+     }
+    ],
+    "recommendations": {
+     "acknowledgement": "Sarah stated a hard deadline (market stall in ten days) and a week of 'preparing to ship'. Riley never apologised or named the inconvenience. Open with a specific acknowledgement: 'Nine days past the three-day promise is not okay, especially with your opening date.'",
+     "ownership": "Riley said 'I'll check with them and call you back tomorrow' but then softened it to 'someone will be in touch'. Keep the promise in your own name: 'I will call you by 10am tomorrow with the warehouse's answer, whatever it is.'",
+     "diagnosis": "Riley only asked about tracking, which Sarah had already checked. Ask for details that locate the cause: order date, dispatch confirmation received or not, delivery address on the order, and whether payment was taken. Then check the order status while Sarah is on the line.",
+     "resolution": "The call ended with no date, no reference and no owned step. Close with specifics: what you will do, when Sarah will hear back, by what time, and a reference number she can quote if she needs to chase."
+    },
+    "top3": [
+     {
+      "criterion": "acknowledgement",
+      "title": "Acknowledge the delay and the deadline",
+      "why": "Sarah gave a concrete inconvenience: nine days waiting against a three-day promise and a market opening in ten days. Riley said only 'I see' and 'No problem', with no apology or recognition of the impact.",
+      "ev": {
+       "quote": "I see. Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "drill": "Rewrite the opening of this call three times. Each version must name the specific problem (order TF-48213, nine days, no arrival) and the customer's stated deadline (market stall in ten days) in one sincere sentence before any troubleshooting. Read each aloud and keep the one that sounds most natural."
+     },
+     {
+      "criterion": "clarity",
+      "title": "Replace vague timing with a specific commitment",
+      "why": "When Sarah asked 'What time?', Riley answered 'At some point during the day. Someone will be in touch.' This gives no time, no named person and no reference, leaving Sarah unable to plan or chase.",
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "drill": "Practise the callback commitment formula: your name, the action, the deadline, the fallback. Say aloud: 'I will call you tomorrow before 10am on this number. If I have no warehouse answer by then, I will still call to update you.' Use it in every call where you promise contact."
+     },
+     {
+      "criterion": "escalation",
+      "title": "Escalate to the warehouse with context, not as a maybe",
+      "why": "Riley said 'I'd have to ask the warehouse team' but gave no reference, no details of what would be passed on, and no statement of what happens next. Sarah was left holding the follow-up burden.",
+      "ev": {
+       "quote": "I'd have to ask the warehouse team. I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      },
+      "drill": "Write the escalation note you would send the warehouse for this call: order number TF-48213, nine days since order, tracking stuck on 'preparing to ship' for a week, customer deadline in ten days, requested action and callback commitment. Then practise confirming to the customer what you escalated and what happens next."
+     }
+    ],
+    "ideal": "Sarah, I'm sorry — nine days against a three-day promise isn't good enough, and with your stall opening in ten days I understand the urgency. Let me check order TF-48213 with our warehouse team now while we're on the line, and I'll come back to you today with a firm answer.",
+    "email": {
+     "subject": "Your order TF-48213 - card readers - update and next steps",
+     "body": "Dear Sarah,\n\nThank you for your call today about order TF-48213, the two card readers ordered nine days ago.\n\nI'm sorry the tracking has shown 'preparing to ship' for a week and that this puts your market stall opening at risk.\n\nAs promised, I am checking with our warehouse team and will call you by [time] on [date] with a firm update on where your order is.\n\nIf anything changes before then, I will contact you straight away on [phone number].\n\nKind regards,\nRiley Carter\nTallyfern Support\n[reference number]"
+    },
+    "next_action": {
+     "task": "Contact the warehouse team about order TF-48213, get a dispatch status or firm date, then call Sarah Miller back with the answer and a reference number before the promised time.",
+     "when": "Tomorrow morning, before 10:00, as committed on the call."
+    },
+    "vs_previous": null,
+    "rubric": {
+     "listening": {
+      "score": 3,
+      "why": "Riley does not make Sarah repeat herself and asks a follow-up question, but never reflects back the core details Sarah gave, such as the ten-day market stall deadline, and moves to a generic reassurance instead.",
+      "ev": {
+       "quote": "I see. Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "acknowledgement": {
+      "score": 2,
+      "why": "Riley offers only a minimal 'I see' and never acknowledges the inconvenience of a nine-day delay or the impact on Sarah's market stall opening; there is no apology at any point.",
+      "ev": {
+       "quote": "I see. Sometimes the warehouse is a bit behind",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "understanding": {
+      "score": 3,
+      "why": "Riley correctly treats the issue as a delayed delivery for order TF-48213, but never states the problem back to Sarah or confirms understanding before advising.",
+      "ev": {
+       "quote": "Okay. Have you checked the tracking link in your confirmation email?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:19"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "diagnosis": {
+      "score": 2,
+      "why": "Riley asks only one question about the tracking link and then accepts the vague 'warehouse is behind' explanation without asking targeted questions about the order, dispatch date, or address to locate the cause.",
+      "ev": {
+       "quote": "Have you checked the tracking link in your confirmation email?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:19"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "accuracy": {
+      "score": 2,
+      "why": "Riley guesses at the outcome with no supporting fact in the conversation, telling Sarah the order 'should move soon' when nothing in the transcript supports that.",
+      "ev": {
+       "quote": "It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "clarity": {
+      "score": 2,
+      "why": "When Sarah asks for a specific time, Riley gives a vague commitment with no named person, time, or process, which is exactly the pattern of 'someone will be in touch'.",
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "ownership": {
+      "score": 3,
+      "why": "Riley keeps the task with herself rather than sending Sarah elsewhere, but then dilutes it by saying 'Someone will be in touch' instead of confirming that Riley personally will call back.",
+      "ev": {
+       "quote": "I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "de_escalation": {
+      "score": 2,
+      "why": "Sarah signals urgency twice ('I need them for that', 'I really need a date') and Riley's responses add uncertainty rather than removing steps, offering no apology for the delay and no concrete commitment.",
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "escalation": {
+      "score": 3,
+      "why": "Riley escalates on Sarah's behalf by offering to check with the warehouse team rather than telling her to contact them, but provides no reference number, no context handover details, and no statement of what happens next.",
+      "ev": {
+       "quote": "I'd have to ask the warehouse team. I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "resolution": {
+      "score": 2,
+      "why": "The call ends with the issue open and only a vague, unowned next step: no specific time, no reference, and no timeframe, despite Sarah explicitly asking for a date.",
+      "ev": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      },
+      "absence": "",
+      "missing": ""
+     }
+    },
+    "commitments": [
+     {
+      "who": "employee",
+      "what": "Check with the warehouse team about the order's location",
+      "due": "tomorrow",
+      "ev": {
+       "quote": "I'd have to ask the warehouse team. I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      }
+     }
+    ],
+    "unanswered": [
+     {
+      "topic": "Where the order actually is",
+      "ev": {
+       "quote": "Can you find out where they actually are?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:41"
+      },
+      "reply": {
+       "quote": "I'd have to ask the warehouse team. I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45"
+      }
+     },
+     {
+      "topic": "What time the callback will happen",
+      "ev": {
+       "quote": "Tomorrow, okay. What time?",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:52"
+      },
+      "reply": {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55"
+      }
+     }
+    ],
+    "commitments_checked": true,
+    "scored": 10,
+    "avg": 2.4
+   },
+   "elapsed": 5.3
+  },
+  "C-1A02": {
+   "analysis": {
+    "summary": "Jordan Lee is deciding between Tallyfern and QuickTill ahead of opening two cafés in spring. Jordan asked twice why Tallyfern is worth more, and Riley discounted without first establishing value. A proposal discussion with Dana is set for next week, pending twelve-month numbers.",
+    "customer": {
+     "needs": [
+      {
+       "point": "Wants total cost over twelve months and time-saving reporting for managers",
+       "ev": {
+        "quote": "Total cost over twelve months, and whether the reporting really saves the managers time",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:30"
+       }
+      },
+      {
+       "point": "Decision needed soon because of spring café openings",
+       "ev": {
+        "quote": "We open two more cafés in the spring, so I want this decided soon",
+        "line": 2,
+        "role": "customer",
+        "ts": "00:10"
+       }
+      }
+     ],
+     "problems": [
+      {
+       "point": "Never received the promised cost breakdown",
+       "ev": {
+        "quote": "I never got the cost breakdown, by the way",
+        "line": 2,
+        "role": "customer",
+        "ts": "00:10"
+       }
+      }
+     ],
+     "expectations": [
+      {
+       "point": "Wants twelve-month numbers before the meeting with Dana",
+       "ev": {
+        "quote": "I need the twelve-month numbers before then",
+        "line": 12,
+        "role": "customer",
+        "ts": "01:34"
+       }
+      }
+     ],
+     "objections": [
+      {
+       "point": "Price gap versus QuickTill",
+       "ev": {
+        "quote": "QuickTill is still 49 a location. You're 89",
+        "line": 6,
+        "role": "customer",
+        "ts": "00:43"
+       }
+      },
+      {
+       "point": "Value over QuickTill never explained",
+       "ev": {
+        "quote": "You keep lowering the price, but nobody has told me why Tallyfern is worth more than QuickTill in the first place",
+        "line": 8,
+        "role": "customer",
+        "ts": "01:03"
+       }
+      }
+     ]
+    },
+    "strengths": [
+     {
+      "point": "Asked what matters most to the other decision maker",
+      "ev": {
+       "quote": "Can I ask what matters most to Dana in this decision?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21"
+      }
+     }
+    ],
+    "outcome": {
+     "status": "not_resolved",
+     "note": "Deal still open: proposal discussion with Dana planned for next week, and Riley must send twelve-month numbers first.",
+     "ev": {
+      "quote": "Let's do a proper proposal discussion with Dana next week. I need the twelve-month numbers before then",
+      "line": 12,
+      "role": "customer",
+      "ts": "01:34"
+     }
+    },
+    "weaknesses": [
+     {
+      "point": "Offered a discount before establishing any value for the price difference",
+      "ev": {
+       "quote": "If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54"
+      },
+      "criterion": "pricing"
+     },
+     {
+      "point": "Answered the value question with a feature list, not outcomes for Jordan's situation",
+      "ev": {
+       "quote": "It's the multi-site reporting and the accounting sync, mainly. Those are included in Plus",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:13"
+      },
+      "criterion": "value"
+     },
+     {
+      "point": "Deflected the reporting comparison with a vague claim instead of addressing the concern",
+      "ev": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      },
+      "criterion": "objections"
+     },
+     {
+      "point": "Agreed a next step with no date, owner or confirmation of what will be sent",
+      "ev": {
+       "quote": "Okay, that works. I'll send the numbers before the meeting",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:43"
+      },
+      "criterion": "next_steps"
+     }
+    ],
+    "missed": [
+     {
+      "ev": {
+       "quote": "You keep lowering the price, but nobody has told me why Tallyfern is worth more than QuickTill in the first place",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:03"
+      },
+      "missed": "Chance to explain Tallyfern's value against QuickTill using Jordan's own stated needs before discussing price again.",
+      "ask": "What would the reporting need to do for your six managers to be worth the difference?"
+     },
+     {
+      "ev": {
+       "quote": "QuickTill says they have reporting too. Is yours different?",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:21"
+      },
+      "missed": "Chance to ask which reports Jordan's managers actually use, then show how Tallyfern handles those.",
+      "ask": "Which reports do your managers rely on most week to week?"
+     }
+    ],
+    "ineffective": [
+     {
+      "ev": {
+       "quote": "If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54"
+      },
+      "why": "Discounted immediately after Jordan raised price, before any value was established for the 89 versus 49 gap.",
+      "better": "Before we discuss price, let me show how the multi-site reporting saves your managers time across the new cafés."
+     },
+     {
+      "ev": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      },
+      "why": "A vague claim that did not answer Jordan's direct question about how the reporting differs from QuickTill's.",
+      "better": "Ours pulls all your locations into one report, so your six managers don't compile numbers by hand. Can I show you with your spring sites in mind?"
+     },
+     {
+      "ev": {
+       "quote": "It's the multi-site reporting and the accounting sync, mainly. Those are included in Plus",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:13"
+      },
+      "why": "Listed features without linking them to Jordan's stated priorities: twelve-month cost and manager time savings.",
+      "better": "The multi-site reporting means you see every café in one place, and the accounting sync cuts manual work for your finance lead."
+     }
+    ],
+    "recommendations": {
+     "objection_handling": "When Jordan says nobody has explained why Tallyfern is worth more, acknowledge it, then answer with the 45-minute end-of-day reconciliation problem and ask what QuickTill's reporting actually covers before claiming yours is more advanced.",
+     "value_explanation": "Connect multi-site reporting and the Ledgerly sync to Jordan's stated pain: managers spending 45 minutes a day matching tills to card totals. Quantify hours saved across six sites instead of naming features.",
+     "pricing_conversation": "Do not offer discounts before value is established. Anchor the 89 rate to the twelve-month total cost Jordan cares about; if discounting, trade it explicitly for the twelve-month commitment only after value has landed.",
+     "closing": "Agree a dated next step: confirm the exact day of the proposal meeting with Dana, name the date the twelve-month numbers will be sent, and confirm Jordan forwards the QuickTill quote today."
+    },
+    "top3": [
+     {
+      "criterion": "value",
+      "title": "Stop discounting before proving value",
+      "why": "Jordan asked twice why Tallyfern is worth more than QuickTill. Riley offered a discount before answering, repeating the same pattern as the previous call.",
+      "ev": {
+       "quote": "I hear you. If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54"
+      },
+      "drill": "Role-play: a partner asks 'Why are you double QuickTill?' Riley must answer only with the 45-minute end-of-day reconciliation problem and estimated monthly hours saved across six managers, and may not mention price or discounts until the partner says the value is clear."
+     },
+     {
+      "criterion": "objections",
+      "title": "Answer the worth objection with specifics",
+      "why": "When Jordan challenged the price gap and QuickTill's reporting, Riley answered with feature names and a vague demo offer, without exploring what was behind the concern.",
+      "ev": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      },
+      "drill": "Write three sentences comparing Tallyfern's reporting to QuickTill using only facts from these calls, then practise delivering them and asking Jordan what QuickTill's reporting actually does, so the answer is specific and checks the concern is settled."
+     },
+     {
+      "criterion": "next_steps",
+      "title": "Make the next step dated and specific",
+      "why": "The proposal meeting with Dana is a good step, but 'next week' and 'before the meeting' carry no dates, and the earlier cost breakdown was already missed.",
+      "ev": {
+       "quote": "Okay, that works. I'll send the numbers before the meeting",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:43"
+      },
+      "drill": "Practise a closing script: state the exact date you will send the numbers, ask Jordan to confirm the meeting date with Dana, then read the agreed details back before ending the call."
+     }
+    ],
+    "ideal": "That is a fair challenge, and I should have led with it. You told me each manager spends about 45 minutes a day matching the till to card totals and typing it into your accounts. Across six sites, that is the problem our reporting and Ledgerly sync are built to remove. Before I quote anything, can I show you exactly how that would work for your managers?",
+    "email": {
+     "subject": "Tallyfern twelve-month numbers before your meeting with Dana",
+     "body": "Hi Jordan,\n\nThanks for today, and apologies again that the cost breakdown from our last conversation slipped.\n\nYou will have the twelve-month cost breakdown for all six locations by [date], ahead of your proposal discussion with Dana next week.\n\nI am building it around what you said matters most: total cost over twelve months, and whether the reporting saves your six managers time.\n\nCould you forward the QuickTill quote if you have not already? Comparing like for like will help.\n\nAnything else Dana will want covered?\n\nBest regards,\nRiley"
+    },
+    "next_action": {
+     "task": "Send Jordan the twelve-month cost breakdown for all six locations, framed around total cost and manager time saved, at least two days before the proposal meeting with Dana.",
+     "when": "Within 24 hours, and no later than [date] two days before the Dana meeting."
+    },
+    "vs_previous": {
+     "recurring": [
+      {
+       "criterion": "pricing",
+       "note": "Discount offered before any value was established, for the second call running, and the discount grew from 15 to 20 percent.",
+       "ev_now": {
+        "quote": "I hear you. If it helps, I could go to 20 percent off for a twelve-month commitment",
+        "line": 7,
+        "role": "employee",
+        "ts": "00:54"
+       },
+       "ev_before": {
+        "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+        "line": 7,
+        "role": "employee",
+        "ts": "01:09",
+        "call": "C-1A01"
+       }
+      },
+      {
+       "criterion": "value",
+       "note": "Value answers stay at feature level and never use Jordan's stated 45-minute reconciliation pain to justify the price gap.",
+       "ev_now": {
+        "quote": "It's the multi-site reporting and the accounting sync, mainly. Those are included in Plus",
+        "line": 9,
+        "role": "employee",
+        "ts": "01:13"
+       },
+       "ev_before": {
+        "quote": "Right, we have reporting for that. It's all in the dashboard",
+        "line": 5,
+        "role": "employee",
+        "ts": "00:52",
+        "call": "C-1A01"
+       }
+      },
+      {
+       "criterion": "objections",
+       "note": "Worth objections are answered with assertions rather than explored; the demo offer replaces an actual answer, as the discount repeat did before.",
+       "ev_now": {
+        "quote": "Ours is more advanced. I can show you in a demo sometime",
+        "line": 11,
+        "role": "employee",
+        "ts": "01:27"
+       },
+       "ev_before": {
+        "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+        "line": 9,
+        "role": "employee",
+        "ts": "01:28",
+        "call": "C-1A01"
+       }
+      }
+     ],
+     "new": [],
+     "improved": [
+      {
+       "criterion": "qualification",
+       "note": "Riley now asks what matters to Dana, the decision maker named last call, instead of waiting for Jordan to raise the process.",
+       "ev_now": {
+        "quote": "Can I ask what matters most to Dana in this decision?",
+        "line": 3,
+        "role": "employee",
+        "ts": "00:21"
+       }
+      }
+     ],
+     "coaching_update": "Discount-before-value is now a two-call pattern. Make proving worth with the 45-minute pain the default reply to any price question, and hold all discounts until Jordan confirms the value case."
+    },
+    "rubric": {
+     "discovery": {
+      "score": 3,
+      "why": "Riley asks a few discovery questions (what matters to Dana, how many people would use the reports), but does not explore the customer's situation, goals or current process in depth before the conversation turns to price.",
+      "ev": {
+       "quote": "Can I ask what matters most to Dana in this decision?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "qualification": {
+      "score": 2,
+      "why": "Riley asks about the decision maker (Dana) but never asks about budget, timeline or how the decision will be made; the timeline and price context come from the customer unprompted.",
+      "ev": {
+       "quote": "Can I ask what matters most to Dana in this decision?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "questions": {
+      "score": 4,
+      "why": "Riley's follow-ups build on the customer's words: after Dana's priorities mention reporting time, Riley asks how many people would use the reports. Minor gap: no follow-up on the twelve-month cost concern.",
+      "ev": {
+       "quote": "Understood. And how many people would use the reports?",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:38"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "listening": {
+      "score": 2,
+      "why": "Riley acknowledges the customer ('Understood', 'I hear you') but then answers the value question 'Is yours different?' with a vague 'Ours is more advanced' and offers a demo instead of answering, and responds to the price gap with a discount rather than addressing the stated concern.",
+      "ev": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "pain_points": {
+      "score": 2,
+      "why": "The customer states two concrete concerns (total cost over twelve months, whether reporting saves managers time), but Riley never names these problems back or confirms their impact; the closest is a question about report users.",
+      "ev": {
+       "quote": "Understood. And how many people would use the reports?",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:38"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "value": {
+      "score": 2,
+      "why": "Riley lists capabilities ('multi-site reporting and the accounting sync') without connecting them to the customer's stated problem or outcome, and the follow-up answer 'Ours is more advanced' gives no substance.",
+      "ev": {
+       "quote": "It's the multi-site reporting and the accounting sync, mainly. Those are included in Plus",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:13"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "solution_fit": {
+      "score": 2,
+      "why": "No tailored proposal is made; multi-site reporting is mentioned only as an included feature, and Riley never explains how it fits the customer's two new cafés or existing setup with QuickTill.",
+      "ev": {
+       "quote": "It's the multi-site reporting and the accounting sync, mainly. Those are included in Plus",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:13"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "objections": {
+      "score": 2,
+      "why": "When the customer says nobody has explained why Tallyfern is worth more, Riley responds with a brief feature list and does not explore what is behind the concern; the follow-up 'Is yours different?' is deflected to a future demo rather than answered or checked as settled.",
+      "ev": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "pricing": {
+      "score": 2,
+      "why": "Riley offers a 20 percent discount immediately after the customer cites the price gap, before any value has been established; the discount is tied to a twelve-month commitment, but the customer's next line shows the value gap was never addressed.",
+      "ev": {
+       "quote": "I hear you. If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "next_steps": {
+      "score": 4,
+      "why": "The call ends with an agreed next step: a proposal discussion with Dana next week, with Riley sending the twelve-month numbers before the meeting. Minor gap: no specific date or confirmation of who exactly will attend.",
+      "ev": {
+       "quote": "Okay, that works. I'll send the numbers before the meeting",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:43"
+      },
+      "absence": "",
+      "missing": ""
+     }
+    },
+    "commitments": [
+     {
+      "who": "employee",
+      "what": "Send the cost breakdown to Jordan",
+      "due": "",
+      "ev": {
+       "quote": "Sorry about that, it slipped. I'll get it to you",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21"
+      }
+     },
+     {
+      "who": "employee",
+      "what": "Offer 20 percent discount tied to a twelve-month commitment",
+      "due": "",
+      "ev": {
+       "quote": "If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54"
+      }
+     },
+     {
+      "who": "employee",
+      "what": "Send the twelve-month numbers before the meeting with Dana",
+      "due": "before the meeting",
+      "ev": {
+       "quote": "Okay, that works. I'll send the numbers before the meeting",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:43"
+      }
+     },
+     {
+      "who": "customer",
+      "what": "Forward the QuickTill quote to Riley",
+      "due": "today",
+      "ev": {
+       "quote": "I still owe you the QuickTill quote, I'll forward it today",
+       "line": 14,
+       "role": "customer",
+       "ts": "01:49"
+      }
+     }
+    ],
+    "unanswered": [
+     {
+      "topic": "How Tallyfern reporting differs from QuickTill",
+      "ev": {
+       "quote": "QuickTill says they have reporting too. Is yours different?",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:21"
+      },
+      "reply": {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27"
+      }
+     }
+    ],
+    "commitments_checked": true,
+    "scored": 10,
+    "avg": 2.5
+   },
+   "elapsed": 9.7
+  },
+  "C-3C01": {
+   "analysis": {
+    "summary": "Alex asked about offline tills, StockRoot ERP integration and single sign-on for 140 staff across nine garden centres. Riley answered some points, deferred on others, and agreed to send API documentation and propose demo dates.",
+    "customer": {
+     "needs": [
+      {
+       "point": "Offline capability for tills with patchy internet",
+       "ev": {
+        "quote": "our sites have patchy internet, especially the outdoor tills. What happens when the connection drops?",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:20"
+       }
+      },
+      {
+       "point": "Single sign-on for about 140 staff accounts",
+       "ev": {
+        "quote": "we need single sign-on for about 140 staff accounts",
+        "line": 12,
+        "role": "customer",
+        "ts": "01:06"
+       }
+      }
+     ],
+     "problems": [
+      {
+       "point": "Patchy internet at sites, especially outdoor tills",
+       "ev": {
+        "quote": "our sites have patchy internet, especially the outdoor tills",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:20"
+       }
+      }
+     ],
+     "expectations": [
+      {
+       "point": "Demo showing offline payments and stock API with garden-centre data, not a standard tour",
+       "ev": {
+        "quote": "I don't want the standard tour. I want to see offline payments and the stock API with our kind of data",
+        "line": 14,
+        "role": "customer",
+        "ts": "01:18"
+       }
+      },
+      {
+       "point": "Documentation sent before the demo for the developer to review",
+       "ev": {
+        "quote": "Please send the docs first, I want my developer to read them before the demo",
+        "line": 18,
+        "role": "customer",
+        "ts": "01:44"
+       }
+      }
+     ],
+     "objections": [
+      {
+       "point": "Does not want the standard demo tour",
+       "ev": {
+        "quote": "For the demo, I don't want the standard tour",
+        "line": 14,
+        "role": "customer",
+        "ts": "01:18"
+       }
+      }
+     ]
+    },
+    "strengths": [
+     {
+      "point": "Reflected the customer's demo requirements back and confirmed them",
+      "ev": {
+       "quote": "So: offline payments and the stock API, using garden-centre examples. Did I get that right?",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:28"
+      }
+     }
+    ],
+    "outcome": {
+     "status": "not_confirmed",
+     "note": "Offline duration, offline card payments and StockRoot connector remain unconfirmed. Next step agreed: send docs, then propose demo dates.",
+     "ev": {
+      "quote": "I'll send you the API documentation and propose some demo dates",
+      "line": 17,
+      "role": "employee",
+      "ts": "01:38"
+     }
+    },
+    "weaknesses": [
+     {
+      "point": "Moved straight to answering technical questions without exploring Alex's situation or priorities",
+      "ev": {
+       "quote": "Sure, go ahead",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:18"
+      },
+      "criterion": "discovery"
+     },
+     {
+      "point": "Gave a vague answer on offline card payments with no commitment to confirm",
+      "ev": {
+       "quote": "I believe so. I'd have to double-check the details",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:38"
+      },
+      "criterion": "listening"
+     },
+     {
+      "point": "Claimed integration with anything without confirming fit with StockRoot",
+      "ev": {
+       "quote": "We have an open API, so it should integrate with pretty much anything",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:51"
+      },
+      "criterion": "solution_fit"
+     },
+     {
+      "point": "Proposed next steps with no dates or named people",
+      "ev": {
+       "quote": "I'll send you the API documentation and propose some demo dates",
+       "line": 17,
+       "role": "employee",
+       "ts": "01:38"
+      },
+      "criterion": "next_steps"
+     }
+    ],
+    "missed": [
+     {
+      "ev": {
+       "quote": "For how long? And do card payments still work offline?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:33"
+      },
+      "missed": "Could have asked how long outages typically last to size the requirement, and committed to a specific confirmation time.",
+      "ask": "How long do your connection drops usually last? I'll confirm exact offline limits and card payment handling by tomorrow."
+     },
+     {
+      "ev": {
+       "quote": "Is there a ready-made connector, or would we build it?",
+       "line": 10,
+       "role": "customer",
+       "ts": "00:57"
+      },
+      "missed": "Could have explored who would build it and what effort Alex expects before answering.",
+      "ask": "If a ready-made connector doesn't exist, would your developer build it, and what timeline would work for you?"
+     },
+     {
+      "ev": {
+       "quote": "Please send the docs first, I want my developer to read them before the demo",
+       "line": 18,
+       "role": "customer",
+       "ts": "01:44"
+      },
+      "missed": "Could have asked when the developer would review and tied demo dates to that.",
+      "ask": "When will your developer have reviewed the docs? I'll propose demo dates for the day after."
+     }
+    ],
+    "ineffective": [
+     {
+      "ev": {
+       "quote": "We have an offline mode, so you'd be fine",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:29"
+      },
+      "why": "Dismisses the concern without addressing duration or offline card payments, which Alex asked about next.",
+      "better": "Offline mode keeps tills running during drops. Let me confirm the exact duration and how card payments behave offline, and I'll come back to you today."
+     },
+     {
+      "ev": {
+       "quote": "We have an open API, so it should integrate with pretty much anything",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:51"
+      },
+      "why": "Generic claim that does not confirm fit with StockRoot or answer whether a connector exists.",
+      "better": "Our open API can connect to StockRoot. Let me check whether a ready-made connector exists and confirm before your demo."
+     },
+     {
+      "ev": {
+       "quote": "Great. I'll send you the API documentation and propose some demo dates",
+       "line": 17,
+       "role": "employee",
+       "ts": "01:38"
+      },
+      "why": "No date, no named people, and no link to the developer's review of the docs.",
+      "better": "I'll send the docs today for your developer, then propose demo dates for next week once they've reviewed them. Does that work?"
+     }
+    ],
+    "recommendations": {
+     "objection_handling": "Alex's questions were technical tests. Answer only what you know; for the rest, say 'I'll confirm that in writing by [date]' and follow through. Hedged answers like 'I believe so' put the nine-site deal at risk.",
+     "value_explanation": "Link each capability to Alex's situation: offline mode means outdoor tills keep selling through outages; the API means StockRoot data stays connected. Replace 'should integrate with pretty much anything' with the specific StockRoot outcome.",
+     "pricing_conversation": "No pricing came up, so prepare before the demo: confirm which plan fits nine sites and 140 staff, and anchor Plus to the SSO and offline needs Alex named. Do not introduce discounts unprompted, as in earlier calls.",
+     "closing": "Agree a dated next step: docs by a named day, demo dates proposed by a named day, and who reviews what. 'I'll send you the API documentation and propose some demo dates' leaves both sides without a date."
+    },
+    "top3": [
+     {
+      "criterion": "objections",
+      "title": "Answer technical questions with verified facts, not hedges",
+      "why": "Alex is evaluating fit for nine sites and asked three specific questions. Two got hedged answers, which risks the demo if the facts turn out wrong.",
+      "ev": {
+       "quote": "I believe so. I'd have to double-check the details",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:38"
+      },
+      "drill": "Before your next call, list every technical claim you plan to make. For each, write the exact verified answer or mark it 'unverified'. On the call, say 'I'll confirm that by [time]' for unverified items, then send written answers within 24 hours."
+     },
+     {
+      "criterion": "value",
+      "title": "Turn features into outcomes for Alex's garden centres",
+      "why": "Riley named capabilities but not what they do for patchy internet, StockRoot stock or 140 staff logins, leaving Alex to work out the benefit alone.",
+      "ev": {
+       "quote": "We have an open API, so it should integrate with pretty much anything",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:51"
+      },
+      "drill": "Take each feature you mentioned — offline mode, open API, single sign-on — and rewrite it as an outcome for Alex, for example 'tills keep taking payments through any outage'. Practise saying each outcome aloud, then ask Alex which matters most."
+     },
+     {
+      "criterion": "qualification",
+      "title": "Qualify budget, decision makers and timeline",
+      "why": "Nine sites and 140 staff came up, but Riley never asked about budget, who decides, or when Alex needs a decision before proposing Plus across all sites.",
+      "ev": {
+       "quote": "Yes, we support single sign-on on the Plus plan. So you'd want Plus across the nine sites",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "drill": "Write four questions covering budget range, who signs off for nine sites, the decision timeline, and how Alex will evaluate vendors. Practise asking them once technical questions are resolved, and record the answers in your notes before proposing next steps."
+     }
+    ],
+    "ideal": "Good question — offline mode keeps the tills running through outages, and card payments are handled a specific way offline. Let me confirm the exact limits and the card process with our technical team today and send you written answers before we speak next.",
+    "email": {
+     "subject": "Tallyfern: API docs plus answers on offline mode and StockRoot",
+     "body": "Hi Alex,\n\nThanks for your questions today. Attached are the API documentation for your developer to review.\n\nI'm also confirming two details and will send written answers by [date]: how long offline mode lasts and whether card payments work offline, and whether a ready-made StockRoot connector exists or integration would be custom-built.\n\nFor the demo, we'll focus on offline payments and the stock API using garden-centre examples, as you asked.\n\nOnce your developer has reviewed the docs, I'll propose demo dates that work across the nine sites.\n\nBest regards,\nRiley"
+    },
+    "next_action": {
+     "task": "Send Alex the API documentation plus written, verified answers on offline mode duration, offline card payments and StockRoot connector availability, then propose specific demo dates.",
+     "when": "Within 24 hours, by [date]."
+    },
+    "vs_previous": {
+     "recurring": [
+      {
+       "criterion": "next_steps",
+       "note": "Again ended with undated sends. Alex added a condition, that the developer reads the docs first, but no dates were agreed on either side.",
+       "ev_now": {
+        "quote": "I'll send you the API documentation and propose some demo dates",
+        "line": 17,
+        "role": "employee",
+        "ts": "01:38"
+       },
+       "ev_before": {
+        "quote": "Okay, that works. I'll send the numbers before the meeting",
+        "line": 13,
+        "role": "employee",
+        "ts": "01:43",
+        "call": "C-1A02"
+       }
+      },
+      {
+       "criterion": "value",
+       "note": "Features still come without customer outcomes. Riley names capabilities but leaves the customer to infer the benefit, as with Jordan's reporting question.",
+       "ev_now": {
+        "quote": "We have an open API, so it should integrate with pretty much anything",
+        "line": 9,
+        "role": "employee",
+        "ts": "00:51"
+       },
+       "ev_before": {
+        "quote": "Right, we have reporting for that. It's all in the dashboard",
+        "line": 5,
+        "role": "employee",
+        "ts": "00:52",
+        "call": "C-1A01"
+       }
+      }
+     ],
+     "new": [
+      {
+       "criterion": "objections",
+       "note": "Riley admitted knowledge gaps instead of overclaiming, which is more honest than earlier calls, but the answers were still left open rather than resolved with a deadline.",
+       "ev_now": {
+        "quote": "I'm not sure. I can find out",
+        "line": 11,
+        "role": "employee",
+        "ts": "01:02"
+       }
+      }
+     ],
+     "improved": [
+      {
+       "criterion": "listening",
+       "note": "Riley reflected Alex's demo requirements back and checked them, unlike earlier calls where customer points received generic feature replies.",
+       "ev_now": {
+        "quote": "Makes sense. So: offline payments and the stock API, using garden-centre examples. Did I get that right?",
+        "line": 15,
+        "role": "employee",
+        "ts": "01:28"
+       }
+      }
+     ],
+     "coaching_update": "Discounting did not appear, so pricing coaching shifts to preparation: anchor Plus to Alex's stated needs before the demo. Keep pressing for dated next steps; two calls ended without dates."
+    },
+    "rubric": {
+     "discovery": {
+      "score": 2,
+      "why": "Riley opened with one open question about the customer's goal, but after that asked nothing about the customer's situation, current process or priorities; the customer drove the entire agenda.",
+      "ev": {
+       "quote": "What would you like to get out of today?",
+       "line": 1,
+       "role": "employee",
+       "ts": "00:04"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "qualification": {
+      "score": 1,
+      "why": "Riley made no attempt to learn budget, decision makers, timeline or how a decision would be made at any point in the call.",
+      "ev": null,
+      "absence": "Riley never asked about budget, who decides, timeline or the decision process in the whole call.",
+      "missing": ""
+     },
+     "questions": {
+      "score": 3,
+      "why": "Riley asked a relevant opening question and a follow-up that built on the customer's own words, but asked no probing follow-ups on the technical requirements the customer raised.",
+      "ev": {
+       "quote": "So: offline payments and the stock API, using garden-centre examples. Did I get that right?",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "listening": {
+      "score": 4,
+      "why": "Riley reflected the customer's demo requirements back in the customer's own terms and confirmed accuracy, and answered the questions asked, though some answers were vague.",
+      "ev": {
+       "quote": "Makes sense. So: offline payments and the stock API, using garden-centre examples. Did I get that right?",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:28"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "pain_points": {
+      "score": null,
+      "why": "",
+      "ev": null,
+      "absence": "",
+      "missing": "The transcript would need to show the customer describing a problem or its impact, and Riley naming or exploring that problem."
+     },
+     "value": {
+      "score": 2,
+      "why": "Riley gave brief feature statements ('offline mode', 'open API') without connecting them to an outcome for the customer's situation, and offered no value explanation beyond that.",
+      "ev": {
+       "quote": "We have an offline mode, so you'd be fine",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:29"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "solution_fit": {
+      "score": 4,
+      "why": "Riley tied the plan recommendation to the customer's stated staff count and site count, and tailored the demo to the customer's requested topics and data type.",
+      "ev": {
+       "quote": "Yes, we support single sign-on on the Plus plan. So you'd want Plus across the nine sites",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "objections": {
+      "score": null,
+      "why": "",
+      "ev": null,
+      "absence": "",
+      "missing": "The transcript would need to show the customer raising a concern or objection about the offer, and Riley responding to it."
+     },
+     "pricing": {
+      "score": null,
+      "why": "",
+      "ev": null,
+      "absence": "",
+      "missing": "The transcript would need to show price being discussed, anchored to value, or negotiated."
+     },
+     "next_steps": {
+      "score": 3,
+      "why": "Riley agreed a concrete next step (send API documentation first, then propose demo dates, with the customer's developer reading the docs before the demo), but no dates or timing were confirmed.",
+      "ev": {
+       "quote": "I'll send you the API documentation and propose some demo dates",
+       "line": 17,
+       "role": "employee",
+       "ts": "01:38"
+      },
+      "absence": "",
+      "missing": ""
+     }
+    },
+    "commitments": [
+     {
+      "who": "employee",
+      "what": "Find out whether a ready-made StockRoot connector exists",
+      "due": "",
+      "ev": {
+       "quote": "I'm not sure. I can find out",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:02"
+      }
+     },
+     {
+      "who": "employee",
+      "what": "Send API documentation and propose demo dates",
+      "due": "",
+      "ev": {
+       "quote": "I'll send you the API documentation and propose some demo dates",
+       "line": 17,
+       "role": "employee",
+       "ts": "01:38"
+      }
+     }
+    ],
+    "unanswered": [
+     {
+      "topic": "Offline mode limits and card payments",
+      "ev": {
+       "quote": "For how long? And do card payments still work offline?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:33"
+      },
+      "reply": {
+       "quote": "I believe so. I'd have to double-check the details",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:38"
+      }
+     },
+     {
+      "topic": "StockRoot connector availability",
+      "ev": {
+       "quote": "Is there a ready-made connector, or would we build it?",
+       "line": 10,
+       "role": "customer",
+       "ts": "00:57"
+      },
+      "reply": {
+       "quote": "I'm not sure. I can find out",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:02"
+      }
+     }
+    ],
+    "commitments_checked": true,
+    "scored": 7,
+    "avg": 2.7
+   },
+   "elapsed": 12.1
+  },
+  "C-2B02": {
+   "analysis": {
+    "summary": "Sarah Miller contacted support a third time about order TF-48213 after no promised callback. Riley apologised, identified that the order was never released due to a stock shortage, and said the warehouse would be asked to prioritise it. No date, owner or timeframe was given, and the call ended with the issue still open.",
+    "customer": {
+     "needs": [
+      {
+       "point": "Needs the readers before the stall opens in six days.",
+       "ev": {
+        "quote": "The stall opens in six days",
+        "line": 4,
+        "role": "customer",
+        "ts": "00:25"
+       }
+      },
+      {
+       "point": "Needs a firm date today to decide whether to rent elsewhere.",
+       "ev": {
+        "quote": "I need a date. If I can't have them in time, I need to know today so I can rent readers somewhere else",
+        "line": 8,
+        "role": "customer",
+        "ts": "00:46"
+       }
+      }
+     ],
+     "problems": [
+      {
+       "point": "Promised callback never happened; this is the third contact about the same order.",
+       "ev": {
+        "quote": "Nobody called me back. This is the third time I've contacted you about order TF-48213",
+        "line": 2,
+        "role": "customer",
+        "ts": "00:06"
+       }
+      }
+     ],
+     "expectations": [
+      {
+       "point": "Will wait only until tomorrow midday before renting elsewhere.",
+       "ev": {
+        "quote": "I'll wait until tomorrow midday, then I'm renting elsewhere",
+        "line": 14,
+        "role": "customer",
+        "ts": "01:15"
+       }
+      }
+     ],
+     "objections": [
+      {
+       "point": "Distrusts vague timing after being told 'soon' before.",
+       "ev": {
+        "quote": "Soon\" is what I heard last week. I need a date",
+        "line": 8,
+        "role": "customer",
+        "ts": "00:46"
+       }
+      }
+     ]
+    },
+    "strengths": [
+     {
+      "point": "Acknowledged the broken callback promise and took responsibility.",
+      "ev": {
+       "quote": "I'm sorry, Sarah. You were promised a call and didn't get one, and that's on us",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:16"
+      }
+     },
+     {
+      "point": "Located the cause of the delay before advising.",
+      "ev": {
+       "quote": "I can see the readers were out of stock and the order was never released. New stock arrived yesterday",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:29"
+      }
+     }
+    ],
+    "outcome": {
+     "status": "not_resolved",
+     "note": "No date or confirmed dispatch was given; Sarah set her own deadline and the issue remains open.",
+     "ev": {
+      "quote": "Okay. I'll wait until tomorrow midday, then I'm renting elsewhere",
+      "line": 14,
+      "role": "customer",
+      "ts": "01:15"
+     }
+    },
+    "weaknesses": [
+     {
+      "point": "Gave no date despite the customer explicitly asking for one.",
+      "ev": {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41"
+      },
+      "criterion": "clarity"
+     },
+     {
+      "point": "Could not say who would provide the update or when.",
+      "ev": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "criterion": "clarity"
+     },
+     {
+      "point": "Committed to ask the warehouse but set no timeframe or follow-up.",
+      "ev": {
+       "quote": "I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57"
+      },
+      "criterion": "resolution"
+     },
+     {
+      "point": "Did not confirm the deadline or commit to answering before it.",
+      "ev": {
+       "quote": "Understood. Thanks for your patience, Sarah",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:21"
+      },
+      "criterion": "ownership"
+     }
+    ],
+    "missed": [
+     {
+      "ev": {
+       "quote": "Soon\" is what I heard last week. I need a date. If I can't have them in time, I need to know today so I can rent readers somewhere else",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:46"
+      },
+      "missed": "Riley did not check with the warehouse for a concrete dispatch date during the call.",
+      "ask": "Let me confirm with the warehouse right now so I can give you a date before we hang up."
+     },
+     {
+      "ev": {
+       "quote": "From whom, and when?",
+       "line": 12,
+       "role": "customer",
+       "ts": "01:08"
+      },
+      "missed": "Riley did not name an owner or a time for the update.",
+      "ask": "I will call you myself by tomorrow morning with the warehouse's answer."
+     },
+     {
+      "ev": {
+       "quote": "Okay. I'll wait until tomorrow midday, then I'm renting elsewhere",
+       "line": 14,
+       "role": "customer",
+       "ts": "01:15"
+      },
+      "missed": "Riley did not commit to resolving or updating before that deadline.",
+      "ask": "I'll have an answer for you before tomorrow midday so you don't have to make that call."
+     }
+    ],
+    "ineffective": [
+     {
+      "ev": {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41"
+      },
+      "why": "'Soon' repeats the vague answer the customer had already rejected.",
+      "better": "I'll confirm a dispatch date with the warehouse now and give it to you on this call."
+     },
+     {
+      "ev": {
+       "quote": "Yes, you'll get an update",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05"
+      },
+      "why": "Says nothing about who will update or when, prompting more questions.",
+      "better": "I will personally update you by tomorrow morning, before your midday deadline."
+     },
+     {
+      "ev": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "why": "Vague on both owner and timing, leaving the customer with no concrete next step.",
+      "better": "I'll call you myself as soon as the warehouse confirms, and no later than tomorrow midday."
+     }
+    ],
+    "recommendations": {
+     "acknowledgement": "Your apology for the missed callback was strong. Extend it to the repeated vagueness: acknowledge that hearing 'soon' last week and getting no callback is what pushed Sarah to set her own deadline.",
+     "ownership": "Replace 'you'll get an update' with 'I will call you'. Name yourself as the owner, give a specific time, and keep responsibility until Sarah confirms the readers are dispatched or she has her answer.",
+     "diagnosis": "You located the cause quickly: out-of-stock readers and an unreleased order. Build on it by confirming the exact dispatch date and shipping time with the warehouse before answering, given the six-day deadline.",
+     "resolution": "Close with a concrete commitment before Sarah's midday deadline: 'I will call you tomorrow before 11:00 with a dispatch date or a clear no, so you can decide about renting.' Never let the customer set the deadline alone."
+    },
+    "top3": [
+     {
+      "criterion": "clarity",
+      "title": "Replace vague timing with named owners and specific times",
+      "why": "Sarah asked 'From whom, and when?' and got no name or time. Vague answers in the previous call led to a missed callback, so vagueness is now actively destroying trust.",
+      "ev": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "drill": "Rewrite your last three answers so each names who acts, what they do, and a clock time: 'I, Riley, will call you tomorrow before 11:00 with the warehouse's dispatch date.' Practise saying them aloud until specific commitments are automatic."
+     },
+     {
+      "criterion": "resolution",
+      "title": "End the call with an owned next step and timeframe",
+      "why": "The call ended with the issue open and Sarah setting her own deadline to rent elsewhere. No one committed to a callback time, repeating the pattern from the previous call that failed her.",
+      "ev": {
+       "quote": "Yes, you'll get an update",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05"
+      },
+      "drill": "Before every closing, state aloud: what will happen, who does it, by when, and how Sarah will hear. Role-play ending this exact call with 'I will call you tomorrow before midday, whatever the warehouse says.'"
+     },
+     {
+      "criterion": "de_escalation",
+      "title": "Apologise for the repeat, not just the original failure",
+      "why": "Sarah signalled rising frustration by quoting last week's 'soon'. Riley acknowledged but did not apologise for the repeated vagueness or take a step that removed her need to chase again.",
+      "ev": {
+       "quote": "I understand. I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57"
+      },
+      "drill": "When a customer cites a previous broken promise, practise a two-part reply: apologise for the repeat specifically, then remove a step, e.g. 'I'm sorry you had to ask again. I will chase this and call you, so you don't have to.'"
+     }
+    ],
+    "ideal": "Sarah, you're right to demand a date, and I'm sorry 'soon' is all you've had. Here is what I'll do: I'll confirm the dispatch date with the warehouse now and call you back today by [time] — either with a date that beats your deadline or a clear no, so you can decide about renting today, not tomorrow.",
+    "email": {
+     "subject": "Order TF-48213 - confirmed next steps before your stall opening",
+     "body": "Hi Sarah,\n\nThank you for your patience today. To recap: your card readers were out of stock and the order was not released; new stock arrived yesterday.\n\nI am confirming the dispatch date with the warehouse and will call you personally by [time] tomorrow, before your midday deadline, whether or not the date works for your opening.\n\nIf it does not work, I will tell you clearly so you can arrange the rental in time.\n\nApologies again for the missed callback.\n\nRiley Carter\nTallyfern Support\n[phone number]"
+    },
+    "next_action": {
+     "task": "Call Sarah personally with the warehouse's confirmed dispatch date, or a clear answer that it will miss the deadline, before her stated cutoff.",
+     "when": "Tomorrow before 11:00, ahead of her midday deadline."
+    },
+    "vs_previous": {
+     "recurring": [
+      {
+       "criterion": "clarity",
+       "note": "Same vague timing pattern in both calls: no name, no time, no commitment Sarah can rely on.",
+       "ev_now": {
+        "quote": "From the team, as soon as we know more",
+        "line": 13,
+        "role": "employee",
+        "ts": "01:11"
+       },
+       "ev_before": {
+        "quote": "At some point during the day. Someone will be in touch",
+        "line": 9,
+        "role": "employee",
+        "ts": "00:55",
+        "call": "C-2B01"
+       }
+      },
+      {
+       "criterion": "resolution",
+       "note": "Both calls end with an unowned update promise. The C-2B01 callback never happened, so this pattern has already cost the customer trust once.",
+       "ev_now": {
+        "quote": "Yes, you'll get an update",
+        "line": 11,
+        "role": "employee",
+        "ts": "01:05"
+       },
+       "ev_before": {
+        "quote": "I'll check with them and call you back tomorrow",
+        "line": 7,
+        "role": "employee",
+        "ts": "00:45",
+        "call": "C-2B01"
+       }
+      }
+     ],
+     "new": [],
+     "improved": [
+      {
+       "criterion": "acknowledgement",
+       "note": "Riley now opens with a direct apology that names the failure, where the previous call had none.",
+       "ev_now": {
+        "quote": "I'm sorry, Sarah. You were promised a call and didn't get one, and that's on us",
+        "line": 3,
+        "role": "employee",
+        "ts": "00:16"
+       }
+      },
+      {
+       "criterion": "diagnosis",
+       "note": "Riley found the actual cause instead of suggesting steps the customer had already tried.",
+       "ev_now": {
+        "quote": "I can see the readers were out of stock and the order was never released",
+        "line": 5,
+        "role": "employee",
+        "ts": "00:29"
+       }
+      }
+     ],
+     "coaching_update": "The apology and diagnosis improved, but vague timing recurred and the earlier callback promise failed. Make specific, owned commitments with times your single priority; verify with the warehouse before promising anything."
+    },
+    "rubric": {
+     "listening": {
+      "score": 5,
+      "why": "Riley reflects back exactly what Sarah reported (the missed promised call) and builds on it by checking the order immediately, without asking Sarah to repeat anything.",
+      "ev": {
+       "quote": "You were promised a call and didn't get one, and that's on us",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:16"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "acknowledgement": {
+      "score": 5,
+      "why": "Riley opens with a direct apology that names the specific failure (the promised callback that never happened) and takes responsibility in plain words.",
+      "ev": {
+       "quote": "I'm sorry, Sarah. You were promised a call and didn't get one, and that's on us",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:16"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "understanding": {
+      "score": 4,
+      "why": "Riley correctly identifies the actual problem (order never released because readers were out of stock), but never explicitly confirms this understanding with Sarah.",
+      "ev": {
+       "quote": "I can see the readers were out of stock and the order was never released",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:29"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "diagnosis": {
+      "score": 2,
+      "why": "Riley asked no diagnostic questions at any point; the cause was located through a system lookup rather than by questioning, so the diagnostic step was attempted by other means but the questioning behaviour itself was absent.",
+      "ev": null,
+      "absence": "The employee asked no diagnostic questions in the whole call; the cause was found via system lookup instead.",
+      "missing": ""
+     },
+     "accuracy": {
+      "score": 4,
+      "why": "The stock and release explanation is consistent with Sarah's report of a delayed order, but 'They should go out soon now that stock is in' is an unverified prediction rather than a confirmed fact.",
+      "ev": {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "clarity": {
+      "score": 2,
+      "why": "Riley repeatedly gives vague answers on timing and ownership: 'soon', an 'update' from 'the team' 'as soon as we know more', with no named person, date or reference, despite Sarah explicitly asking for a date and a source.",
+      "ev": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "ownership": {
+      "score": 3,
+      "why": "Riley takes an action step ('I'll ask the warehouse to prioritise it') but then hands the follow-up to an unnamed 'the team' rather than staying personally responsible for the callback Sarah asked about.",
+      "ev": {
+       "quote": "Yes, you'll get an update",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "de_escalation": {
+      "score": 3,
+      "why": "Riley opens well with an apology and immediate action for a third-time caller, but when Sarah presses for a date, Riley offers only vague timing, which adds friction for a customer who says she heard 'soon' before.",
+      "ev": {
+       "quote": "I understand. I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "escalation": {
+      "score": 3,
+      "why": "Riley routes the fix to the relevant internal team (the warehouse) on Sarah's behalf, but provides no reference, no confirmation of the handover and no statement of what happens next.",
+      "ev": {
+       "quote": "I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57"
+      },
+      "absence": "",
+      "missing": ""
+     },
+     "resolution": {
+      "score": 2,
+      "why": "The call ends with the issue unresolved and only a vague, unowned next step ('an update' from 'the team') with no timeframe or reference; the deadline given ('tomorrow midday') comes from the customer, not from Riley.",
+      "ev": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      },
+      "absence": "",
+      "missing": ""
+     }
+    },
+    "commitments": [
+     {
+      "who": "employee",
+      "what": "Ask the warehouse to prioritise the order",
+      "due": "",
+      "ev": {
+       "quote": "I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57"
+      }
+     },
+     {
+      "who": "employee",
+      "what": "Give the customer an update on the order",
+      "due": "",
+      "ev": {
+       "quote": "Yes, you'll get an update",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05"
+      }
+     }
+    ],
+    "unanswered": [
+     {
+      "topic": "Delivery date for the readers",
+      "ev": {
+       "quote": "So when will I get them?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:38"
+      },
+      "reply": {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41"
+      }
+     },
+     {
+      "topic": "Who will provide the update and when",
+      "ev": {
+       "quote": "From whom, and when?",
+       "line": 12,
+       "role": "customer",
+       "ts": "01:08"
+      },
+      "reply": {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11"
+      }
+     }
+    ],
+    "commitments_checked": true,
+    "scored": 10,
+    "avg": 3.3
+   },
+   "elapsed": 8.2
+  }
+ },
+ "patterns": {
+  "all": {
+   "headline": "Across every conversation, you replace specific facts and dates with vague promises, from discounts to delivery times, leaving customers chasing details you already had.",
+   "repeated": [
+    {
+     "title": "Discounting before proving value",
+     "skill": "Negotiation and pricing",
+     "explanation": "In both sales calls with Jordan, you offered a discount immediately after hearing the price, before demonstrating why Tallyfern is worth more than QuickTill.",
+     "fix": "Before we discuss price, let me show you what the extra 40 dollars a location saves your managers each week.",
+     "evs": [
+      {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "I hear you. If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "title": "Vague timing instead of specific commitments",
+     "skill": "Clarity of communication",
+     "explanation": "When Sarah asked when things would happen, you answered with 'soon' and 'someone', never a named person, date or time, across both support calls.",
+     "fix": "I will call you tomorrow by 10am with a confirmed ship date.",
+     "evs": [
+      {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "title": "Hedged answers instead of verified facts",
+     "skill": "Accuracy of information",
+     "explanation": "When customers asked whether integrations or offline payments work, you answered with 'should' and 'I believe so' instead of checking and confirming.",
+     "fix": "I don't want to guess; I'll confirm that with our technical team and email you the answer today.",
+     "evs": [
+      {
+       "quote": "Yes, it should. We have lots of integrations",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:42",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "I believe so. I'd have to double-check the details",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:38",
+       "call": "C-3C01",
+       "at": "[[iso:-3]]T15:30:00+00:00",
+       "customer": "Alex Morgan",
+       "title": "Intro meeting: technical questions"
+      }
+     ]
+    },
+    {
+     "title": "Follow-up promises that slip",
+     "skill": "Next steps and closing",
+     "explanation": "You promised Jordan a cost breakdown and Sarah a callback; in later conversations both customers state these follow-ups never happened.",
+     "fix": "I'll send the cost breakdown by Friday 5pm and confirm once you've received it.",
+     "evs": [
+      {
+       "quote": "Sure, I'll send you the integration list and a 12-month cost breakdown tomorrow",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:59",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "I'd have to ask the warehouse team. I'll check with them and call you back tomorrow",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:45",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      }
+     ]
+    }
+   ],
+   "seen_once": [
+    {
+     "title": "Pain point acknowledged but not answered",
+     "skill": "Explaining value",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Right, we have reporting for that. It's all in the dashboard",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:52",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      }
+     ]
+    },
+    {
+     "title": "Apology for the missed callback",
+     "skill": "Ownership and responsibility",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "I'm sorry, Sarah. You were promised a call and didn't get one, and that's on us",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:16",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "title": "Open-ended discovery invitation",
+     "skill": "Discovery",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Sure, go ahead",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:18",
+       "call": "C-3C01",
+       "at": "[[iso:-3]]T15:30:00+00:00",
+       "customer": "Alex Morgan",
+       "title": "Intro meeting: technical questions"
+      }
+     ]
+    },
+    {
+     "title": "Admitting a slipped commitment without a new date",
+     "skill": "Next steps and closing",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Sorry about that, it slipped. I'll get it to you",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    }
+   ],
+   "objections": [
+    {
+     "text": "The price gap versus QuickTill is not justified",
+     "evs": [
+      {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "You keep lowering the price, but nobody has told me why Tallyfern is worth more than QuickTill in the first place",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:03",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "text": "Customers need a specific date or time, not 'soon'",
+     "evs": [
+      {
+       "quote": "Tomorrow, okay. What time?",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:52",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "Soon\" is what I heard last week. I need a date",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:46",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "text": "Customers want proof of specific integrations, not general claims",
+     "evs": [
+      {
+       "quote": "Does it connect to our accounting system? We use Ledgerly",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:36",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "Is there a ready-made connector, or would we build it?",
+       "line": 10,
+       "role": "customer",
+       "ts": "00:57",
+       "call": "C-3C01",
+       "at": "[[iso:-3]]T15:30:00+00:00",
+       "customer": "Alex Morgan",
+       "title": "Intro meeting: technical questions"
+      }
+     ]
+    }
+   ],
+   "objections_once": [],
+   "not_explained": [
+    {
+     "text": "What justifies the higher price per location",
+     "evs": [
+      {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      }
+     ]
+    },
+    {
+     "text": "How Tallyfern's reporting differs from QuickTill's",
+     "evs": [
+      {
+       "quote": "QuickTill says they have reporting too. Is yours different?",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "text": "Offline mode limits and offline card payments",
+     "evs": [
+      {
+       "quote": "For how long? And do card payments still work offline?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:33",
+       "call": "C-3C01",
+       "at": "[[iso:-3]]T15:30:00+00:00",
+       "customer": "Alex Morgan",
+       "title": "Intro meeting: technical questions"
+      }
+     ]
+    },
+    {
+     "text": "When the card readers will actually ship",
+     "evs": [
+      {
+       "quote": "So when will I get them?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:38",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    }
+   ],
+   "changes": [
+    {
+     "skill": "listening",
+     "note": "In the first call you deflected Jordan's pain point with a feature claim. With Alex you restated the demo requirements and checked you had understood correctly.",
+     "evs": [
+      {
+       "quote": "Right, we have reporting for that. It's all in the dashboard",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:52",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "Makes sense. So: offline payments and the stock API, using garden-centre examples. Did I get that right?",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:28",
+       "call": "C-3C01",
+       "at": "[[iso:-3]]T15:30:00+00:00",
+       "customer": "Alex Morgan",
+       "title": "Intro meeting: technical questions"
+      }
+     ],
+     "direction": "better"
+    }
+   ],
+   "n": 5,
+   "calls": [
+    "C-1A01",
+    "C-2B01",
+    "C-1A02",
+    "C-3C01",
+    "C-2B02"
+   ],
+   "practice_next": {
+    "skill": "Giving specific, dated commitments with named owners",
+    "why": "Vague timing is your most repeated mistake, and Sarah has contacted you three times, has a six-day deadline, and will rent elsewhere without a date.",
+    "customer": "Sarah Miller"
+   },
+   "elapsed": 9.7
+  },
+  "jordan lee": {
+   "headline": "You offer discounts before proving why Tallyfern is worth more than QuickTill, so the price objection keeps returning.",
+   "repeated": [
+    {
+     "title": "Discounting before proving value",
+     "skill": "Negotiation and pricing",
+     "explanation": "In both conversations you cut the price immediately after the customer mentions QuickTill's lower quote, before showing what justifies the difference.",
+     "fix": "Before any discount, I'll say: 'Let me show you what the extra 40 dollars a location saves your managers each week, then we can talk price.'",
+     "evs": [
+      {
+       "quote": "We're 89 a location on the Plus plan. I know that sounds high, so I can take 15 percent off if you decide this month",
+       "line": 7,
+       "role": "employee",
+       "ts": "01:09",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "If it helps, I could go to 20 percent off for a twelve-month commitment",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:54",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "title": "Value claims without specifics",
+     "skill": "Explaining value",
+     "explanation": "When asked why Tallyfern costs more, you answer with general claims like 'more complete' or 'more advanced' instead of facts the customer can check.",
+     "fix": "Instead of 'more advanced', I'll say: 'Our reporting cut end-of-day reconciliation from 45 minutes to 10 at a similar six-site chain.'",
+     "evs": [
+      {
+       "quote": "It's a more complete product. And like I said, I can do the 15 percent",
+       "line": 9,
+       "role": "employee",
+       "ts": "01:28",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "title": "Vague answers to direct product questions",
+     "skill": "Relevance of the proposed solution",
+     "explanation": "Jordan asks specific questions about integrations and reporting differences, and you reply with generalities rather than checking or giving a concrete fact.",
+     "fix": "I'll answer with a fact or commit to a dated check: 'Ledgerly is a standard sync, I'll confirm in writing by tomorrow.'",
+     "evs": [
+      {
+       "quote": "Yes, it should. We have lots of integrations",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:42",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "Ours is more advanced. I can show you in a demo sometime",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:27",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    }
+   ],
+   "seen_once": [
+    {
+     "title": "Missed follow-up commitment",
+     "skill": "Next steps and closing",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Sorry about that, it slipped. I'll get it to you",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "title": "Feature list instead of discovery questions",
+     "skill": "Discovery",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Great, Tallyfern is perfect for cafés. We have multi-site reporting, stock tracking, online ordering, an open API, and a lot more",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:24",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      }
+     ]
+    }
+   ],
+   "objections": [
+    {
+     "text": "Tallyfern's price is nearly double QuickTill without a stated reason",
+     "evs": [
+      {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "You keep lowering the price, but nobody has told me why Tallyfern is worth more than QuickTill in the first place",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:03",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    },
+    {
+     "text": "QuickTill's lower per-location quote",
+     "evs": [
+      {
+       "quote": "What does it cost? QuickTill is quoting us 49 dollars a location",
+       "line": 6,
+       "role": "customer",
+       "ts": "01:01",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "But let's talk price. QuickTill is still 49 a location. You're 89",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:43",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    }
+   ],
+   "objections_once": [],
+   "not_explained": [
+    {
+     "text": "What justifies the higher price per location",
+     "evs": [
+      {
+       "quote": "Why is it nearly double, though? What do I get for that?",
+       "line": 8,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      }
+     ]
+    },
+    {
+     "text": "Whether Tallyfern connects to Ledgerly",
+     "evs": [
+      {
+       "quote": "Does it connect to our accounting system? We use Ledgerly",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:36",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      }
+     ]
+    },
+    {
+     "text": "How your reporting differs from QuickTill's",
+     "evs": [
+      {
+       "quote": "QuickTill says they have reporting too. Is yours different?",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:21",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ]
+    }
+   ],
+   "changes": [
+    {
+     "skill": "discovery",
+     "note": "In the first call you led with a feature list; a week later you asked what matters to Dana and who uses the reports.",
+     "evs": [
+      {
+       "quote": "Great, Tallyfern is perfect for cafés. We have multi-site reporting, stock tracking, online ordering, an open API, and a lot more",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:24",
+       "call": "C-1A01",
+       "at": "[[iso:-12]]T10:30:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Discovery call"
+      },
+      {
+       "quote": "Can I ask what matters most to Dana in this decision?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:21",
+       "call": "C-1A02",
+       "at": "[[iso:-5]]T14:00:00+00:00",
+       "customer": "Jordan Lee",
+       "title": "Video meeting: pricing follow-up"
+      }
+     ],
+     "direction": "better"
+    }
+   ],
+   "n": 2,
+   "calls": [
+    "C-1A01",
+    "C-1A02"
+   ],
+   "practice_next": {
+    "skill": "value",
+    "why": "The worth objection appears in both conversations and you answered it with discounts and vague claims, so it stayed unresolved.",
+    "customer": "Jordan Lee"
+   },
+   "elapsed": 5.0
+  },
+  "sarah miller": {
+   "headline": "You repeatedly give vague timing instead of a specific date, leaving Sarah without the commitment she asks for in every conversation.",
+   "repeated": [
+    {
+     "title": "Vague timing instead of a specific date",
+     "skill": "Clarity of communication",
+     "explanation": "In both calls you answer direct timing questions with 'soon' or 'at some point', so the customer still has no date to plan around.",
+     "fix": "Instead say: \"The readers will ship today, and you will have them by Thursday at the latest.\"",
+     "evs": [
+      {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "They should go out soon now that stock is in",
+       "line": 7,
+       "role": "employee",
+       "ts": "00:41",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "title": "Next steps without a named owner",
+     "skill": "Ownership and responsibility",
+     "explanation": "You promise updates from 'someone' and 'the team' without naming who is responsible or when they will act.",
+     "fix": "Instead say: \"I will call you myself tomorrow before midday with the warehouse's answer.\"",
+     "evs": [
+      {
+       "quote": "At some point during the day. Someone will be in touch",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:55",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "From the team, as soon as we know more",
+       "line": 13,
+       "role": "employee",
+       "ts": "01:11",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "title": "Closing without an owned commitment",
+     "skill": "Resolution quality and next steps",
+     "explanation": "Both calls end with a polite goodbye or thanks rather than a confirmed next step with a time attached.",
+     "fix": "Instead say: \"To confirm: I will call you by midday tomorrow with a delivery date.\"",
+     "evs": [
+      {
+       "quote": "No problem. Bye for now",
+       "line": 11,
+       "role": "employee",
+       "ts": "01:05",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "Understood. Thanks for your patience, Sarah",
+       "line": 15,
+       "role": "employee",
+       "ts": "01:21",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    }
+   ],
+   "seen_once": [
+    {
+     "title": "Deflected the opening question to self-service",
+     "skill": "Acknowledging customer concerns",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "Okay. Have you checked the tracking link in your confirmation email?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:19",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      }
+     ]
+    },
+    {
+     "title": "Speculated instead of diagnosing",
+     "skill": "Diagnosis and relevant questions",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "I see. Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      }
+     ]
+    },
+    {
+     "title": "Unowned escalation promise",
+     "skill": "Appropriate escalation",
+     "explanation": "",
+     "fix": "",
+     "evs": [
+      {
+       "quote": "I'll ask the warehouse to prioritise it",
+       "line": 9,
+       "role": "employee",
+       "ts": "00:57",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    }
+   ],
+   "objections": [
+    {
+     "text": "The card readers are needed for a fixed stall opening date",
+     "evs": [
+      {
+       "quote": "I open a market stall in ten days and I need them for that",
+       "line": 4,
+       "role": "customer",
+       "ts": "00:24",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "The stall opens in six days",
+       "line": 4,
+       "role": "customer",
+       "ts": "00:25",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "text": "The customer needs a specific delivery date, not vague reassurance",
+     "evs": [
+      {
+       "quote": "Please do, I really need a date",
+       "line": 10,
+       "role": "customer",
+       "ts": "01:01",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "Soon\" is what I heard last week. I need a date",
+       "line": 8,
+       "role": "customer",
+       "ts": "00:46",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    }
+   ],
+   "objections_once": [],
+   "not_explained": [
+    {
+     "text": "Where the order actually is",
+     "evs": [
+      {
+       "quote": "Can you find out where they actually are?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:41",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      }
+     ]
+    },
+    {
+     "text": "When the readers will arrive",
+     "evs": [
+      {
+       "quote": "So when will I get them?",
+       "line": 6,
+       "role": "customer",
+       "ts": "00:38",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    },
+    {
+     "text": "Who will send the update and when",
+     "evs": [
+      {
+       "quote": "From whom, and when?",
+       "line": 12,
+       "role": "customer",
+       "ts": "01:08",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ]
+    }
+   ],
+   "changes": [
+    {
+     "skill": "diagnosis",
+     "note": "In the first call you guessed at the cause; in the second you checked the order and stated the actual reason.",
+     "evs": [
+      {
+       "quote": "I see. Sometimes the warehouse is a bit behind. It should move soon",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:34",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "I can see the readers were out of stock and the order was never released",
+       "line": 5,
+       "role": "employee",
+       "ts": "00:29",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ],
+     "direction": "better"
+    },
+    {
+     "skill": "acknowledgement",
+     "note": "In the first call you skipped the delay; in the second you apologised and accepted responsibility for the missed callback.",
+     "evs": [
+      {
+       "quote": "Okay. Have you checked the tracking link in your confirmation email?",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:19",
+       "call": "C-2B01",
+       "at": "[[iso:-6]]T09:15:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: delayed order"
+      },
+      {
+       "quote": "I'm sorry, Sarah. You were promised a call and didn't get one, and that's on us",
+       "line": 3,
+       "role": "employee",
+       "ts": "00:16",
+       "call": "C-2B02",
+       "at": "[[iso:-2]]T11:40:00+00:00",
+       "customer": "Sarah Miller",
+       "title": "Support call: second call about the order"
+      }
+     ],
+     "direction": "better"
+    }
+   ],
+   "n": 2,
+   "calls": [
+    "C-2B01",
+    "C-2B02"
+   ],
+   "practice_next": {
+    "skill": "clarity",
+    "why": "Every open question in both calls is about timing, and vague answers are why Sarah is now threatening to rent elsewhere.",
+    "customer": "Sarah Miller"
+   },
+   "elapsed": 4.9
+  }
+ },
+ "built_at": "2026-12-20",
+ "model": "asi1"
+}

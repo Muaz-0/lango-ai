@@ -13,7 +13,8 @@ EMPLOYEE_LABELS = {"employee", "agent", "rep", "representative", "sales rep", "s
 CUSTOMER_LABELS = {"customer", "client", "prospect", "caller", "buyer", "user", "lead", "guest", "member"}
 HEADER_KEYS = {"employee": "employee", "employee name": "employee", "agent name": "employee", "rep name": "employee",
                "customer": "customer", "customer name": "customer", "client": "customer", "client name": "customer",
-               "prospect": "customer", "department": "department", "dept": "department", "team": "department"}
+               "prospect": "customer", "department": "department", "dept": "department", "team": "department",
+               "recording": "recording", "recording url": "recording", "audio": "recording", "audio url": "recording"}
 NOT_A_NAME = {"hello", "hi", "hey", "yes", "no", "okay", "ok", "sure", "thanks", "thank you", "absolutely", "great",
               "right", "well", "good morning", "good afternoon", "good evening", "hello there", "hi there"}
 
@@ -23,7 +24,8 @@ CMD_RE = re.compile(
     r"(?:call|transcript|conversation)?\s*[:.\-]?$", re.I)
 MARKER_RE = re.compile(r"^\s*(?:call\s+)?transcript\s*[:：]?\s*(.*)$", re.I)
 HEADER_RE = re.compile(r"^\s*([A-Za-z ]{2,20}?)\s*[:：]\s*(.+?)\s*$")
-TURN_RE = re.compile(r"^\s*(?:[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*[-–]?\s*)?([^:：\n]{1,40}?)\s*[:：]\s*(.*)$")
+URL_RE = re.compile(r"^https?://[^\s<>\"']{4,500}$", re.I)
+TURN_RE = re.compile(r"^\s*(?:[\[(]?(\d{1,2}:\d{2}(?::\d{2})?)[\])]?\s*[-–]?\s*)?([^:：\n]{1,40}?)\s*[:：]\s*(.*)$")
 NUMBERED_SPEAKER = re.compile(r"^(speaker|agent|rep|customer|caller|person|spk|s)\s*\d+$", re.I)
 INJECTION_RE = re.compile(
     r"ignore (all |any |the )?(previous|prior|above|earlier)|disregard (all |any |the |your )?(previous |prior )?"
@@ -61,8 +63,11 @@ def split_turns(body: str) -> list[dict]:
         if not line.strip():
             continue
         m = TURN_RE.match(line)
-        if m and _speaker_like(m.group(1)) and not m.group(2).startswith("//"):
-            turns.append({"label": clean_label(m.group(1)), "text": m.group(2).strip()})
+        if m and _speaker_like(m.group(2)) and not m.group(3).startswith("//"):
+            turn = {"label": clean_label(m.group(2)), "text": m.group(3).strip()}
+            if m.group(1):
+                turn["ts"] = m.group(1)  # the time stamp printed in the transcript, kept for quotes
+            turns.append(turn)
         elif turns:
             turns[-1]["text"] = (turns[-1]["text"] + " " + line.strip()).strip()
     return [t for t in turns if t["text"]]
@@ -71,7 +76,7 @@ def split_turns(body: str) -> list[dict]:
 def parse_submission(text: str) -> dict:
     """Pulls department, employee, customer and the transcript body out of one pasted message."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out = {"department": None, "employee": None, "customer": None, "body": ""}
+    out = {"department": None, "employee": None, "customer": None, "recording": None, "body": ""}
     i = 0
     while i < len(lines) and not lines[i].strip():
         i += 1
@@ -96,6 +101,10 @@ def parse_submission(text: str) -> dict:
             dept = parse_department(m.group(2))
             if dept:
                 out["department"] = dept
+            return True
+        if key == "recording":
+            if URL_RE.match(m.group(2).strip()):
+                out["recording"] = m.group(2).strip()
             return True
         if not _name_like(m.group(2)):
             return False
@@ -204,19 +213,36 @@ def find_quote(quote, turns: list[dict], role: str | None = None) -> dict | None
         order += [(n, t) for n, t in enumerate(turns, 1) if t.get("role") != role]
     for n, t in order:
         if q in _norm(t["text"]):
-            return {"quote": _original_span(t["text"], q), "line": n, "role": t.get("role", "unknown")}
+            return _ev(_original_span(t["text"], q), n, t)
     parts = [p.strip(" .,\"'") for p in q.split("...") if len(p.strip(" .,\"'")) >= 4]
     if len(parts) > 1:
         for n, t in order:
             if all(p in _norm(t["text"]) for p in parts):
-                return {"quote": t["text"], "line": n, "role": t.get("role", "unknown")}
+                return _ev(t["text"], n, t)
     best, best_ratio = None, 0.0
     for n, t in order:
         for sent in [t["text"]] + re.split(r"(?<=[.?!])\s+", t["text"]):
             ratio = SequenceMatcher(None, q, _norm(sent).strip(" \"'.")).ratio()
             if ratio > best_ratio:
-                best, best_ratio = {"quote": sent.strip(), "line": n, "role": t.get("role", "unknown")}, ratio
+                best, best_ratio = _ev(sent.strip(), n, t), ratio
     return best if best_ratio >= 0.88 else None
+
+
+def _ev(quote: str, line: int, turn: dict) -> dict:
+    ev = {"quote": quote, "line": line, "role": turn.get("role", "unknown")}
+    if turn.get("ts"):
+        ev["ts"] = turn["ts"]
+    return ev
+
+
+def seconds(ts: str | None) -> int | None:
+    """'01:09' or '1:02:03' as seconds."""
+    if not ts:
+        return None
+    n = 0
+    for part in ts.split(":"):
+        n = n * 60 + int(part)
+    return n
 
 
 def _original_span(text: str, q_norm: str) -> str:

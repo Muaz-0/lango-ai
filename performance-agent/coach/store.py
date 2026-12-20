@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS messages (
   n INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL, role TEXT NOT NULL, data TEXT NOT NULL,
   created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS messages_user ON messages(user, n);
+CREATE TABLE IF NOT EXISTS records (
+  kind TEXT NOT NULL, id TEXT NOT NULL, user TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (user, kind, id));
 """
 
 
@@ -66,7 +69,8 @@ class Store:
     # ----- calls -----
     def add_call(self, user: str, rec: dict) -> dict:
         with self._lock:
-            rec = {**rec, "id": self._new_id("C", "calls", user), "created_at": rec.get("created_at") or now_iso()}
+            rec = {**rec, "id": rec.get("id") or self._new_id("C", "calls", user),
+                   "created_at": rec.get("created_at") or now_iso()}
             self.db.execute("INSERT INTO calls(id, user, department, employee_key, hash, data, created_at) "
                             "VALUES(?,?,?,?,?,?,?)",
                             (rec["id"], user, rec["department"], rec["employee_key"], rec["hash"], json.dumps(rec),
@@ -106,7 +110,7 @@ class Store:
 
     def delete_everything(self, user: str) -> None:
         with self._lock:
-            for table in ("calls", "practices", "tasks", "messages", "users"):
+            for table in ("calls", "practices", "tasks", "messages", "records", "users"):
                 self.db.execute(f"DELETE FROM {table} WHERE user=?", (user,))
             self.db.commit()
 
@@ -145,15 +149,18 @@ class Store:
 
     # ----- follow-up tasks -----
     def add_task(self, user: str, text: str, *, call_id: str | None = None, employee: str | None = None,
-                 employee_name: str = "", when: str = "", kind: str = "follow-up") -> dict:
+                 employee_name: str = "", when: str = "", kind: str = "follow-up",
+                 extra: dict | None = None) -> dict:
+        """`extra` carries optional fields: customer, due (ISO date), ev (the quote behind a commitment),
+        made_at, status."""
         with self._lock:
             now = now_iso()
             rec = {"id": self._new_id("T", "tasks", user), "text": text, "when": when, "kind": kind,
                    "call_id": call_id, "employee_key": employee, "employee": employee_name, "status": "open",
-                   "created_at": now, "updated_at": now}
+                   "created_at": now, "updated_at": now, **(extra or {})}
             self.db.execute("INSERT INTO tasks(id, user, call_id, employee_key, status, data, created_at, updated_at) "
                             "VALUES(?,?,?,?,?,?,?,?)",
-                            (rec["id"], user, call_id, employee, "open", json.dumps(rec), now, now))
+                            (rec["id"], user, call_id, employee, rec["status"], json.dumps(rec), now, now))
             self.db.commit()
         return rec
 
@@ -177,6 +184,36 @@ class Store:
                             (status, json.dumps(rec), rec["updated_at"], user, rec["id"]))
             self.db.commit()
         return rec
+
+    # ----- other records: customers, emails, meetings, research, product knowledge, drafts -----
+    def put_record(self, user: str, kind: str, rec_id: str, data: dict) -> dict:
+        with self._lock:
+            rec = {**data, "id": rec_id, "kind": kind, "saved_at": data.get("saved_at") or now_iso()}
+            self.db.execute("INSERT INTO records(kind, id, user, data, created_at) VALUES(?,?,?,?,?) "
+                            "ON CONFLICT(user, kind, id) DO UPDATE SET data=excluded.data",
+                            (kind, rec_id, user, json.dumps(rec), rec["saved_at"]))
+            self.db.commit()
+        return rec
+
+    def get_record(self, user: str, kind: str, rec_id: str) -> dict | None:
+        with self._lock:
+            row = self.db.execute("SELECT data FROM records WHERE user=? AND kind=? AND id=?",
+                                  (user, kind, rec_id)).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def list_records(self, user: str, kind: str) -> list[dict]:
+        with self._lock:
+            rows = self.db.execute("SELECT data FROM records WHERE user=? AND kind=? ORDER BY created_at, rowid",
+                                   (user, kind)).fetchall()
+        return [json.loads(r["data"]) for r in rows]
+
+    def delete_records(self, user: str, kind: str, rec_id: str | None = None) -> None:
+        with self._lock:
+            if rec_id is None:
+                self.db.execute("DELETE FROM records WHERE user=? AND kind=?", (user, kind))
+            else:
+                self.db.execute("DELETE FROM records WHERE user=? AND kind=? AND id=?", (user, kind, rec_id))
+            self.db.commit()
 
     # ----- chat log (browser interface) -----
     def add_message(self, user: str, role: str, data: dict) -> None:

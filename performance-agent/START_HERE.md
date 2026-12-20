@@ -117,6 +117,20 @@ press `Ctrl + C` in Terminal.
 
 Keep the Terminal window open while people use the agent. When you close it, the agent goes offline.
 
+## A public demo page that can be embedded
+
+Agentverse pages refuse to be shown inside another site (`X-Frame-Options: DENY`), so a hackathon page that embeds
+the Agentverse link shows a broken page. `performance-agent/site/` is a small standalone page that can be embedded:
+it explains the agent, lists the suggested prompts and a sample call, and opens the chat in a new tab.
+
+Publish it as its **own** Vercel project, so it never touches the Lango app's site:
+
+1. In Vercel, **Add New, Project**, and import this same GitHub repository.
+2. **Root Directory**: `performance-agent/site`. **Framework Preset**: Other. No build command.
+3. Deploy. Use the address Vercel gives it (for example `https://lango-coach-agent.vercel.app`) as the demo URL.
+4. Until this folder is on the default branch, set the project's production branch (Settings, Git) to the branch
+   that has it.
+
 ## Keep it answering
 
 People can reach the agent **only while it is running on your computer**. If the program stops, the Mac sleeps or

@@ -10,8 +10,17 @@ app.
 
 ## Try it in one minute
 
-Say `hi`. Lango introduces itself and opens a **demo workspace** with simulated data, so every action works without
-connecting any account. Then type any of these:
+Say `hi`. Lango introduces itself, shows what it can help with, and offers six one-click suggestions (also typed
+commands): `Analyze my performance`, `What are my most common mistakes?`, `Build my practice plan`,
+`Train me for my next meeting`, `Show my progress` and `See how it works`. You start in a **demo workspace** with
+simulated data, so every suggestion works without connecting any account.
+
+The chat is empty until you send the first message: an agent cannot write first. Any first message gets the welcome.
+
+Lango coaches customer conversations. It does not run job-interview practice or teach general English, and it says
+so when asked.
+
+The main actions, by name:
 
 | Type this | What you get |
 |---|---|

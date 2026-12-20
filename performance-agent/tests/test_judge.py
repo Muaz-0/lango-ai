@@ -13,32 +13,58 @@ J = "judge-1"
 D = demo.workspace(J)
 
 
-def test_first_message_gets_the_exact_welcome_and_the_four_main_actions(svc, llm):
+def test_first_message_gets_the_short_welcome_with_six_suggestions(svc, llm):
     out = svc.handle(J, "hi")
     text = out[0]["text"]
     assert len(out) == 1 and not llm.calls
-    assert text.startswith("Welcome to Lango AI.\n\nI'm your AI Coach for Every Customer Conversation.\n\n"
-                           "I help you understand your customers, research their businesses, analyze your previous "
-                           "calls and meetings, discover your communication mistakes, prepare for customer meetings, "
-                           "and train you to become more confident.\n\nYou can explore my capabilities using the demo "
-                           "workspace. No external account connection is required.")
-    order = [text.index(x) for x in ("Analyze my calls**", "Research my customers**", "Prepare my next meeting**",
-                                     "Train me for a customer**", "### More actions")]
-    assert order == sorted(order)
-    for cmd in ("`Analyze my calls`", "`Research Jordan`", "`Prepare me for Jordan's meeting`", "`Train me for Jordan`",
-                "`Analyze my week`", "`Hear my mistakes`", "`Show my Communication DNA`", "`Find my missed commitments`",
-                "`Manage my follow-ups`", "`Create follow-up drafts`", "`Prepare all my customers for next week`",
-                "`start guided demo`", "`reset my demo`"):
-        assert cmd in text
-    assert "simulated" in text and [b["send"] for b in out[0]["buttons"]] == [
-        "Analyze my calls", "Research Jordan", "Prepare me for Jordan's meeting", "Train me for Jordan"]
-    assert svc.welcome("judge-new")[0]["text"].startswith("Welcome to Lango AI.")      # session start, first time
+    assert text.startswith("Hi! I'm Lango Performance Coach 👋\n\nI help you understand how you perform in customer "
+                           "conversations, discover your recurring communication mistakes, and find practical ways "
+                           "to improve.\n\nYou don't need to know what to ask. Choose one of the suggestions below "
+                           "and I'll show you how I can help.")
+    order = [text.index(x) for x in ("### Here's what I can help you with", "**What I show you**",
+                                     "**What I do with you**", "### Try one", "demo workspace")]
+    assert order == sorted(order) and len(text) < 1600                  # short enough to read in a few seconds
+    sends = [b["send"] for b in out[0]["buttons"]]
+    assert sends == ["Analyze my performance", "What are my most common mistakes?", "Build my practice plan",
+                     "Train me for my next meeting", "Show my progress", "See how it works"]
+    assert all(f"`{x}`" in text for x in sends) and out[0]["card"]      # every button is also a typed command
+    for word in ("interview", "vocabulary", "English", "pronunciation"):   # nothing the coach cannot deliver
+        assert word not in text
+    assert "simulated" in text and "`menu`" in text
+    assert svc.welcome("judge-new")[0]["text"].startswith("Hi! I'm Lango Performance Coach")   # session start
     assert svc.welcome("judge-new")[0]["text"].startswith("## Lango AI · what I can do")   # and after that the menu
+
+
+def test_every_welcome_suggestion_does_real_work(svc, llm):
+    svc.handle(J, "hi")
+    heads = {"Analyze my performance": "## Your Communication DNA", "What are my most common mistakes?":
+             "## Your calls and meetings", "Build my practice plan": "## Your improvement plan",
+             "Show my progress": "## Your progress", "See how it works": "## Guided demo"}
+    for send, head in heads.items():
+        assert svc.handle(J, send)[0]["text"].startswith(head), send
+    for send, head in {"Analyze my speaking performance": "## Your Communication DNA",
+                       "What are my most common speaking mistakes?": "## Your calls and meetings",
+                       "Create a personalized 5-minute practice plan": "## Your improvement plan",
+                       "Show me how my communication has improved": "## Your progress"}.items():
+        assert svc.handle(J, send)[0]["text"].startswith(head), send
+    out = svc.handle(J, "Train me for my next meeting")              # the saved meeting is with Jordan
+    assert "with Jordan Lee" in out[0]["text"] and out[1]["text"].startswith("**Jordan Lee:**")
+    svc.handle(J, "quit")
+
+
+def test_requests_outside_customer_coaching_get_an_honest_answer(svc, llm):
+    svc.handle(J, "hi")
+    for ask in ("Help me practice a job interview", "Help me use more natural English expressions",
+                "Fix my pronunciation"):
+        out = svc.handle(J, ask)
+        assert out[0]["text"].startswith("That is outside what I do") and "customer conversations" in out[0]["text"]
+        assert [b["send"] for b in out[0]["buttons"]][0] == "Train me for Jordan"
+    assert not llm.calls and not svc.store.get_state(J + "::demo").get("practice")   # nothing was started
 
 
 def test_a_first_message_that_means_nothing_gets_the_welcome_not_an_error(svc, llm):
     out = svc.handle(J, "qwerty asdf")
-    assert len(out) == 1 and out[0]["text"].startswith("Welcome to Lango AI.")
+    assert len(out) == 1 and out[0]["text"].startswith("Hi! I'm Lango Performance Coach")
     again = svc.handle(J, "qwerty asdf")
     assert "I did not understand that" in again[0]["text"] and "`Analyze my calls`" in again[0]["text"]
     assert "help" in said(svc.handle(J, "help")) and "analyze sales" in said(svc.handle(J, "help"))
@@ -46,7 +72,7 @@ def test_a_first_message_that_means_nothing_gets_the_welcome_not_an_error(svc, l
 
 def test_first_message_can_be_an_action_and_still_shows_the_welcome(svc, llm):
     out = svc.handle(J, "Analyze my calls")
-    assert out[0]["text"].startswith("Welcome to Lango AI.") and "## Your calls and meetings" in out[1]["text"]
+    assert out[0]["text"].startswith("Hi! I'm Lango Performance Coach") and "## Your calls and meetings" in out[1]["text"]
 
 
 def test_analyze_my_calls_uses_saved_engine_results_and_only_real_quotes(svc, llm):

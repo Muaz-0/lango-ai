@@ -96,10 +96,21 @@ class JudgeActions:
     # ---------- welcome, demo, guide ----------
 
     def welcome_reply(self, is_demo: bool = True) -> dict:
-        return reply(views.welcome(is_demo), ("Analyze my calls", "Analyze my calls"),
-                     ("Research Jordan", "Research Jordan"),
-                     ("Prepare my meeting", "Prepare me for Jordan's meeting"),
-                     ("Train me for Jordan", "Train me for Jordan"), card="Try a main action")
+        return reply(views.welcome(is_demo), *views.SUGGESTIONS, card="Choose where to start")
+
+    def act_outside(self, ws: str) -> list[dict]:
+        """Requests this coach does not serve (job interviews, general English). Say so, and offer the nearest
+        thing that really exists."""
+        who = self._first_name(ws) if cust.directory(self.store, ws) else ""
+        train = f"Train me for {who}" if who else "Practice my biggest weakness"
+        return [reply("That is outside what I do. I coach **customer conversations** in sales and customer service. "
+                      "I do not run job-interview practice, and I do not teach general English, vocabulary, grammar "
+                      "or pronunciation.\n\nThe closest things I can really do:\n"
+                      f"- `{train}`: rehearse a customer conversation with me playing the customer.\n"
+                      "- `Hear my mistakes`: your weakest moments in customer calls, each with a better way to "
+                      "say it.\n- `Build my practice plan`: what to work on first, from your own conversations.",
+                      (train, train), ("Hear my mistakes", "Hear my mistakes"),
+                      ("Build my practice plan", "Build my practice plan"), card="What I can do instead")]
 
     def menu_reply(self, ws: str, full: bool = False) -> dict:
         is_demo = demo.is_demo(ws)

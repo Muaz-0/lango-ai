@@ -12,13 +12,36 @@ from .render import bare, dot, plural, sc
 from .rubrics import dept_label
 from .transcript import seconds
 
-WELCOME = """Welcome to Lango AI.
+WELCOME = """Hi! I'm Lango Performance Coach 👋
 
-I'm your AI Coach for Every Customer Conversation.
+I help you understand how you perform in customer conversations, discover your recurring communication mistakes, and find practical ways to improve.
 
-I help you understand your customers, research their businesses, analyze your previous calls and meetings, discover your communication mistakes, prepare for customer meetings, and train you to become more confident.
+You don't need to know what to ask. Choose one of the suggestions below and I'll show you how I can help."""
 
-You can explore my capabilities using the demo workspace. No external account connection is required."""
+# What the welcome advertises. Every line maps to an action that exists; nothing here is aspirational.
+CAPABILITIES = """### Here's what I can help you with
+**What I show you**
+- 📊 **Performance**: how your calls and meetings went, skill by skill.
+- 🔍 **Mistake detection**: the mistakes you repeat, in your own words, and how to correct them.
+- 📈 **Progress insights**: what changed across your conversations and practices.
+
+**What I do with you**
+- 🎯 **Personalized coaching**: a practice plan built from what you actually said.
+- 🎭 **Practice**: I play your customer, then evaluate your answers.
+- 🤝 **Real-life preparation**: a brief for your next customer meeting."""
+
+# (button label, what the button sends). The strongest first; the welcome shows all six.
+SUGGESTIONS = (
+    ("📊 Understand my performance", "Analyze my performance"),
+    ("🔍 Discover my mistakes", "What are my most common mistakes?"),
+    ("🎯 Build my practice plan", "Build my practice plan"),
+    ("🎭 Practice with a customer", "Train me for my next meeting"),
+    ("📈 Show my progress", "Show my progress"),
+    ("✨ See how it works", "See how it works"),
+)
+
+DEMO_LINE = ("🧪 You start in a **demo workspace** with simulated calls, so every suggestion works straight away. "
+             "`menu` shows all actions. To use your own calls, paste a transcript (`help` shows the format).")
 
 MENU = """### Main actions
 
@@ -86,7 +109,10 @@ GUIDE = (
 
 
 def welcome(demo: bool = True) -> str:
-    return WELCOME + "\n\n" + MENU + "\n\n" + (DEMO_NOTE if demo else OWN_NOTE)
+    """Short on purpose: who I am, what I do, six things to try. The full list of actions is `menu`."""
+    tries = "\n".join(f"{n}. {label}: `{send}`" for n, (label, send) in enumerate(SUGGESTIONS, 1))
+    return (WELCOME + "\n\n" + CAPABILITIES + "\n\n### Try one\n" + tries + "\n\n"
+            + (DEMO_LINE if demo else OWN_NOTE))
 
 
 def menu(demo: bool) -> str:

@@ -9,8 +9,10 @@ _P = r"^(?:please |can you |could you |i want to |i'd like to |let's |lets |ok |
 # Checked in this order. The first match wins.
 _RULES: tuple[tuple[str, str], ...] = (
     ("reset_demo", _P + r"(?:reset|restart|clear|rebuild) (?:my |the )?demo(?: workspace| data)?$"),
+    ("outside", r"\binterviews?\b|\bvocabulary\b|\benglish\b|\bnatural (?:expressions?|phrases?)\b|"
+                r"\bpronunciation\b|\bgrammar\b|\baccent\b"),
     ("guide", _P + r"(?:start |begin |run |show )?(?:the |a |me )?(?:guided demo|guided tour|tour|walk-?through)$|"
-              r"^guide me$"),
+              r"^guide me$|^(?:see|show me|show) how (?:it|this|lango) works$|^how does (?:it|this|lango) work$"),
     ("demo", _P + r"(?:start |open |try |use |show |go to |back to |enter |load )?(?:the |my )?demo"
                   r"(?: workspace| mode| data)?$"),
     ("own", _P + r"(?:open |use |go to |switch to |show )?my (?:own )?(?:workspace|data)$|"
@@ -29,13 +31,15 @@ _RULES: tuple[tuple[str, str], ...] = (
               r"^practi[cs]e (?:with|for|handling|my|a|an|the|on)\b"),
     ("hear", _P + r"(?:hear|listen to|play|replay)\b"),
     ("dna", r"\bcommunication dna\b|^(?:show )?(?:my )?dna$|\bmy (?:biggest |main |top )?(?:weakness(?:es)?|"
-            r"strengths?)\b|\bmy progress\b|\bimprovement plan\b"),
+            r"strengths?)\b|\bmy progress\b|\b(?:improvement|practice|coaching|training) plan\b|"
+            r"\bmy (?:speaking |communication |overall )?performance\b|\bhow am i (?:doing|performing)\b|"
+            r"\bhow (?:my|i) .{0,40}\bimprov(?:ed|ing)\b|\bhave i improved\b"),
     ("missed", r"\b(?:missed|broken|forgotten|overdue|unkept) (?:commitments?|promises?)\b|\bwhat did i promise\b|"
                r"^(?:show |find )?(?:my )?commitments$"),
     ("drafts", _P + r"(?:create|write|draft|generate|make|show|prepare)\b.{0,30}\b(?:drafts?|emails?)\b|^(?:my )?drafts?$"),
     ("followups", r"\bfollow[- ]?ups?\b"),
     ("analyze_calls", _P + r"analy[sz]e (?:all )?(?:of )?(?:my|our)\b.{0,30}\b(?:calls?|meetings?|conversations?)\b|"
-                      r"\b(?:what|which) mistakes\b|\b(?:repeated|recurring|common) (?:communication )?mistakes\b|"
+                      r"\b(?:what|which) mistakes\b|\b(?:repeated|recurring|common) (?:communication |speaking )?mistakes\b|"
                       r"^(?:show |find )?my mistakes$|\breview my (?:calls|meetings|conversations)\b"),
     ("customers", r"^(?:show |list )?(?:my |all )?customers$|^who are my customers$"),
     ("product", r"^(?:show |open )?(?:my |our |the )?product(?: knowledge| profile| info)?$|^what do (?:we|i) sell$"),
@@ -63,7 +67,7 @@ def detect(text: str) -> tuple[str, re.Match] | None:
 
 def dna_mode(text: str) -> str:
     low = text.lower()
-    return ("plan" if "plan" in low else "progress" if "progress" in low
+    return ("plan" if "plan" in low else "progress" if "progress" in low or "improved" in low or "improving" in low
             else "weak" if "weakness" in low else "dna")
 
 

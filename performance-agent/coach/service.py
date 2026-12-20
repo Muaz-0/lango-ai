@@ -308,6 +308,8 @@ class CoachService(JudgeActions):
             out = self.act_product(ws, text if name == "set_product" else "")
         elif name == "integrations":
             out = self.act_integrations()
+        elif name == "outside":
+            out = self.act_outside(ws)
         else:
             return None
         if slow and guide:

@@ -62,6 +62,7 @@ export function analysisPrompt({ transcript, context, segments, source, lang = '
 You analyze a transcript of the learner's own speech and return ONLY a JSON object.
 Rules:
 - Spoken English is not written English. Do not flag normal spoken patterns, sentence fragments that are natural in speech, or missing punctuation.
+- Informal and regional English is correct English, never a mistake. Do not list it under "grammar" and never call it wrong: gonna, wanna, gotta, kinda, ain't, y'all, a dropped g (playin'), "me and my friends" as a subject, "I was like" for reporting what someone said, "there's" before a plural, "real quick", "you guys", and British, American, Indian, African, Australian or any other regional words and spellings. In a professional, academic or presentation context you may offer the more formal wording under "vocabulary" as an option for that setting. In a casual context leave it alone.
 - Be specific and kind. Every correction must quote the learner's exact words.
 - Never use the long dash character. Use commas or periods instead.
 - Keep each field short: issue under 12 words, explanation under 20 words.

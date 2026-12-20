@@ -211,6 +211,57 @@ function exactWords(transcript, want, norm) {
 }
 
 /** Runs the coaching model over a transcript and returns the cleaned analysis. */
+const FORMAL_CONTEXTS = new Set(['professional', 'academic', 'presentation']);
+/** Reduced and regional forms that are normal spoken English, with the formal wording each one stands for. */
+const INFORMAL_EN = {
+  gonna: ['going to'], wanna: ['want to'], gotta: ['got to', 'have to', 'have got to', 'need to'], kinda: ['kind of'], sorta: ['sort of'],
+  lemme: ['let me'], gimme: ['give me'], dunno: ["don't know", 'do not know'], outta: ['out of'], lotta: ['lot of'], hafta: ['have to'], tryna: ['trying to'],
+  "ain't": ["isn't", "aren't", 'am not', 'is not', 'are not', "haven't", "hasn't", 'have not', 'has not'],
+  "y'all": ['you all', 'you'], yall: ['you all', 'you'], cuz: ['because'], coz: ['because'], "'cause": ['because'], cause: ['because'],
+  yeah: ['yes'], yep: ['yes'], nope: ['no'], ya: ['you'], "'em": ['them'], em: ['them'],
+};
+/** Short forms and the word each ending stands for: "I'm" is "I am". Writing one out is never a correction. */
+const SHORT_EN = [["'m", ['am']], ["'re", ['are']], ["'s", ['is', 'has']], ["'ve", ['have']], ["'ll", ['will']], ["'d", ['would', 'had']], ["n't", ['not']]];
+
+/**
+ * True when a suggested change only turns informal or regional English into its formal twin, word for word:
+ * "gonna" to "going to", "ain't got" to "don't have", "playin'" to "playing", "me and my friends" to
+ * "my friends and I". Anything else in the change means it may be a real mistake, and it is kept:
+ * "I wanna to go", "she gonna went home", "me and my friend was" are all left for the learner to see.
+ * `wordChoice`: the pair is a better-word tip (a word or two), not a corrected sentence.
+ */
+export function onlyMoreFormal(quote, fix, wordChoice = false) {
+  const tok = (t) => String(t || '').toLowerCase().replace(/[\u2019\u2018`]/g, "'").replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
+  const q = tok(quote);
+  const f = tok(fix);
+  if (!q.length || !f.length) return false;
+  // Words the fix added, and words it took away.
+  const added = f.slice();
+  const removed = q.filter((w) => { const i = added.indexOf(w); if (i < 0) return true; added.splice(i, 1); return false; });
+  if (!removed.length) return false;
+  // "me and my friends" as a subject, moved to "my friends and I", with nothing else changed.
+  if (/\bme and\b/.test(q.join(' ')) && /\band i\b/.test(f.join(' ')) && removed.every((w) => w === 'me') && added.every((w) => w === 'i')) return true;
+  const rest = added.slice();
+  const take = (ws) => { const copy = rest.slice(); for (const w of ws) { const i = copy.indexOf(w); if (i < 0) return false; copy.splice(i, 1); } rest.length = 0; rest.push(...copy); return true; };
+  const aint = removed.includes("ain't");
+  const twin = (w) => {
+    // A dropped g: "playin'" or "playing" written as "playin". Short real words ("thin", "sin") are not touched.
+    if ((/in'$/.test(w) || (/in$/.test(w) && (w.length >= 5 || w === 'goin' || w === 'doin'))) && take([`${w.replace(/'$/, '')}g`])) return true;
+    // "ain't got" is "don't have": only together, because "ain't" for "didn't" on its own may be a real slip.
+    if (w === 'got' && aint && (take(['have']) || take(['has']))) return true;
+    // (As a word choice tip there is no sentence around it, so "ain't" to "didn't" is just the formal twin.)
+    if (w === "ain't" && (removed.includes('got') || wordChoice) && ["don't", "doesn't", "didn't"].some((e) => take([e]))) return true;
+    if ((INFORMAL_EN[w] || []).some((e) => take(e.split(' ')))) return true;
+    for (const [end, full] of SHORT_EN) {
+      const base = w.endsWith(end) && w.length > end.length ? w.slice(0, -end.length) : '';
+      if (base && full.some((x) => take([base, x]))) return true;
+    }
+    return false;
+  };
+  // Every removed word is an informal form, and what was added is exactly its formal wording.
+  return removed.every(twin) && !rest.length;
+}
+
 export async function analyzeSpeech({ transcript, context = 'casual', segments = [], source = 'voice', lang = 'en', target = 'en', variety = 'msa' }) {
   const explain = ['ar', 'fr', 'es', 'de'].includes(lang) ? lang : 'en';
   const foreign = ['fr', 'es', 'de'].includes(target);
@@ -246,6 +297,12 @@ export async function analyzeSpeech({ transcript, context = 'casual', segments =
     if (!said.includes(` ${w.join(' ')} `)) g.quote = exactWords(transcript, w, norm) || g.quote;
     return true;
   });
+  // Informal English is correct English. A "correction" that only makes it formal is not a mistake:
+  // it never counts as grammar, and in a casual conversation it is not suggested at all.
+  if (target === 'en') {
+    result.grammar = result.grammar.filter((g) => !onlyMoreFormal(g.quote, g.fix));
+    if (!FORMAL_CONTEXTS.has(context)) result.vocabulary = result.vocabulary.filter((v) => !onlyMoreFormal(v.quote, v.better, true));
+  }
   const grammarQuotes = result.grammar.map((g) => flat(g.quote)).filter(Boolean);
   result.vocabulary = result.vocabulary.filter((v) => {
     const q = flat(v.quote);

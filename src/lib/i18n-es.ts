@@ -883,6 +883,7 @@ export const ES: Record<string, string> = {
   "How Lango turns your conversations into lessons": "Cómo Lango convierte tus conversaciones en clases",
   "Captions": "Subtítulos",
   "Captions are on, in your language.": "Los subtítulos están activados, en tu idioma.",
+  "The video could not load. Check your connection and tap Play again.": "No se pudo cargar el vídeo. Revisa tu conexión y toca Reproducir otra vez.",
   "What if your everyday conversations were your English lessons?": "¿Y si tus conversaciones de cada día fueran tus clases de inglés?",
   "With Lango, they are. When a conversation starts, tap record.": "Con Lango, lo son. Cuando empiece una conversación, toca grabar.",
   "Lango asks for your microphone first, and it only listens after you tap.": "Lango te pide primero el micrófono, y solo escucha después de que toques.",

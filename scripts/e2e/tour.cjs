@@ -40,6 +40,12 @@ async function open(browser, { width = 390, height = 844, mobile = true, seed, l
   const p = await ctx.newPage();
   p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
   await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  await p.addInitScript(() => {
+    const live = (window.__timers = new Map());
+    const set = window.setInterval, clear = window.clearInterval;
+    window.setInterval = (fn, ms, ...a) => { const id = set(fn, ms, ...a); live.set(id, ms); return id; };
+    window.clearInterval = (id) => { live.delete(id); return clear(id); };
+  });
   if (seed || lang) await p.addInitScript(([s, l]) => { if (!localStorage.getItem('lango:v1')) localStorage.setItem('lango:v1', JSON.stringify(s || { sessions: [], mastery: [], lang: l })); }, [seed, lang]);
   return p;
 }
@@ -50,9 +56,15 @@ const fits = (p) => p.evaluate(() => {
   const btn = d ? [...d.querySelectorAll('[role="button"]')].pop() : null;
   const r = btn ? btn.getBoundingClientRect() : null;
   const all = d ? [...d.querySelectorAll('[role="button"], [role="switch"]')].map((e) => e.getBoundingClientRect()) : [];
-  return { hasDialog: !!d, bottom: r ? Math.round(r.bottom) : null, right: all.length ? Math.round(Math.max(...all.map((x) => x.right))) : null, left: all.length ? Math.round(Math.min(...all.map((x) => x.left))) : null, vh: innerHeight, vw: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+  // Every button must also stay inside the white card, not only inside the window.
+  const card = d ? d.getBoundingClientRect() : null;
+  const outside = card ? all.filter((x) => x.left < card.left - 0.5 || x.right > card.right + 0.5).length : 0;
+  const top = all.length ? Math.round(Math.min(...all.map((x) => x.top))) : null;
+  return { hasDialog: !!d, top, bottom: r ? Math.round(r.bottom) : null, right: all.length ? Math.round(Math.max(...all.map((x) => x.right))) : null, left: all.length ? Math.round(Math.min(...all.map((x) => x.left))) : null, outside, vh: innerHeight, vw: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
 });
-const inside = (f) => f.bottom !== null && f.bottom <= f.vh && f.right <= f.vw && f.left >= 0 && !f.sideways;
+const inside = (f) => f.bottom !== null && f.bottom <= f.vh && f.top >= 0 && f.right <= f.vw && f.left >= 0 && f.outside === 0 && !f.sideways;
+// Timers that tick four times a second or faster and are still running (the caption timer must not outlive the popup).
+const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter((ms) => ms <= 300).length);
 
 (async () => {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -141,6 +153,10 @@ const inside = (f) => f.bottom !== null && f.bottom <= f.vh && f.right <= f.vw &
     await p.goto(URL0() + '/'); await until(p, /Lango AI/); await p.waitForTimeout(2800);
     f = await fits(p);
     check(`the popup fits 320 x 568 in ${lang}`, inside(f), f);
+    await p.getByRole('button', { name: { fr: 'Lecture', es: 'Reproducir', de: 'Abspielen' }[lang] }).first().click().catch(() => {});
+    await p.waitForFunction(() => { const el = document.querySelector('video'); return el && el.currentTime > 0.5; }, null, { timeout: 20000 }).catch(() => {});
+    f = await fits(p);
+    check(`while playing, every control stays inside the card in ${lang}`, inside(f), f);
     await p.context().close();
   }
 
@@ -153,6 +169,44 @@ const inside = (f) => f.bottom !== null && f.bottom <= f.vh && f.right <= f.vw &
   check('the wide file plays, 1920 x 1080, about 60 seconds', !!v && /lango-intro\.mp4/.test(v.src) && v.w === 1920 && v.h === 1080 && v.d > 57 && v.d < 63, v);
   f = await fits(p);
   check('the popup fits the desktop window', inside(f), f);
+  await p.context().close();
+
+  console.log('\nI. A phone held sideways');
+  for (const [width, height] of [[667, 331], [568, 320], [844, 390]]) {
+    p = await open(browser, { width, height });
+    await p.goto(URL0() + '/'); await until(p, /Lango AI in one minute/, 8000); await p.waitForTimeout(2800);
+    f = await fits(p);
+    check(`${width} x ${height}: Skip and Play are on screen before playing`, inside(f) && (await p.getByRole('button', { name: 'Skip' }).count()) === 1, f);
+    await p.getByRole('button', { name: 'Play' }).first().click().catch((e) => console.log('   could not tap Play:', e.message.split('\n')[0]));
+    await p.waitForFunction(() => { const el = document.querySelector('video'); return el && el.currentTime > 0.5; }, null, { timeout: 20000 }).catch(() => {});
+    v = await video(p);
+    const box = await p.evaluate(() => { const r = document.querySelector('video')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top), bottom: Math.round(r.bottom) } : null; });
+    f = await fits(p);
+    check(`${width} x ${height}: the wide video plays at a size that fits`, !!v && /lango-intro\.mp4/.test(v.src) && !v.paused && !!box && box.h >= 100 && box.top >= 0 && box.bottom <= height, { box, src: v && v.src });
+    check(`${width} x ${height}: Skip and Pause stay within reach while it plays`, inside(f), f);
+    await p.getByRole('button', { name: 'Skip' }).click();
+    await p.waitForTimeout(600);
+    check(`${width} x ${height}: Skip closes it`, (await p.getByRole('button', { name: 'Skip' }).count()) === 0);
+    await p.context().close();
+  }
+
+  console.log('\nJ. Nothing keeps running after the popup is closed');
+  p = await open(browser);
+  await p.goto(URL0() + '/'); await until(p, /Lango AI in one minute/, 8000); await p.waitForTimeout(1500);
+  const idle = await fastTimers(p);
+  await p.getByRole('button', { name: 'Play' }).first().click();
+  await p.waitForFunction(() => { const el = document.querySelector('video'); return el && el.currentTime > 1; }, null, { timeout: 20000 }).catch(() => {});
+  const during = await fastTimers(p);
+  await p.getByRole('button', { name: 'Pause' }).first().click();
+  await p.waitForTimeout(500);
+  const held = await fastTimers(p);
+  await p.getByRole('button', { name: 'Play' }).first().click();
+  await p.waitForTimeout(800);
+  await p.getByRole('button', { name: 'Skip' }).click();
+  await p.waitForTimeout(1000);
+  const after = await fastTimers(p);
+  check('the caption timer runs only while the video plays', during === idle + 1 && held === idle, { idle, during, held });
+  check('after Skip no timer is left running', after === idle, { idle, after });
   await p.context().close();
 
   console.log('\nH. The standalone tour page (older app builds open it)');

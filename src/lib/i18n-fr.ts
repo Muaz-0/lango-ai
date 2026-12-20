@@ -883,6 +883,7 @@ export const FR: Record<string, string> = {
   "How Lango turns your conversations into lessons": "Comment Lango transforme tes conversations en leçons",
   "Captions": "Sous-titres",
   "Captions are on, in your language.": "Les sous-titres sont activés, dans ta langue.",
+  "The video could not load. Check your connection and tap Play again.": "La vidéo n’a pas pu se charger. Vérifie ta connexion et touche de nouveau Lecture.",
   "What if your everyday conversations were your English lessons?": "Et si tes conversations de tous les jours étaient tes leçons d'anglais ?",
   "With Lango, they are. When a conversation starts, tap record.": "Avec Lango, c'est le cas. Quand une conversation commence, touche Enregistrer.",
   "Lango asks for your microphone first, and it only listens after you tap.": "Lango demande d'abord l'accès au micro, et n'écoute qu'après ton appui.",
@@ -892,7 +893,7 @@ export const FR: Record<string, string> = {
   "Grammar mistakes, word choices, filler words, and more natural ways to say what you meant.": "Fautes de grammaire, choix des mots, mots de remplissage, et des façons plus naturelles de dire ce que tu voulais dire.",
   "Lango doesn't just show what went wrong. It explains why, in your own language.": "Lango ne se contente pas de montrer l'erreur. Il explique pourquoi, dans ta langue.",
   "Then it gives you new sentences to practice out loud.": "Puis il te donne de nouvelles phrases à dire à voix haute.",
-  "No hours of studying. No artificial exercises.": "Pas des heures d'étude. Pas d'exercices artificiels.",
+  "No hours of studying. No artificial exercises.": "Pas d'heures d'étude. Pas d'exercices artificiels.",
   "Just your real conversations, making you more confident every day.": "Juste tes vraies conversations, qui te donnent plus d'assurance chaque jour.",
   "Lango AI. Your personal English coach.": "Lango AI. Ton coach d'anglais personnel.",
 };

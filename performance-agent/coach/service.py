@@ -34,6 +34,8 @@ CALL_RE = re.compile(r"^(?:show |open |view )?(?:call |record )?(c-[0-9a-f]{4})$
 PRACTICE_RE = re.compile(r"^practi[cs]e(\s+again)?(?:\s+(?:call\s+)?(c-[0-9a-f]{4}))?"
                          r"(?:\s+(?:priority\s+)?#?([123]))?$")
 MENU_WORDS = {"history", "calls", "manager", "team", "dashboard", "tasks", "employees", "records", "menu", "demo"}
+# Actions that name a customer: asking for a demo customer from your own workspace switches to the demo.
+CUSTOMER_ACTIONS = {"research", "prepare", "train", "hear", "analyze_calls", "drafts", "followups", "missed", "dna"}
 GREETINGS = {"hi", "hello", "hey", "start", "hi there", "hello there", "good morning", "good afternoon", "begin"}
 MENU_ASKS = {"menu", "?", "what can you do", "commands", "what do you do", "options", "main menu", "show menu",
              "what can you do for me", "who are you", "what is this", "what is lango"}
@@ -162,6 +164,18 @@ class CoachService(JudgeActions):
                 ws, note = user, OWN_NOTE
                 st = self.store.get_state(ws)
                 lead = []
+            elif not demo.is_demo(ws) and name in CUSTOMER_ACTIONS and not st.get("await"):
+                # Jordan, Sarah and Alex live in the demo. Asking for one of them from your own workspace takes you
+                # back to the demo instead of answering that the customer is unknown.
+                dws = demo.workspace(user)
+                demo.ensure(self.store, dws)
+                found = cust.find(self.store, dws, text)
+                if found and not cust.find(self.store, ws, text):
+                    self._set_mode(user, root, "demo")
+                    ws, st = dws, self.store.get_state(dws)
+                    who = found[0]["name"].split()[0]
+                    note = (f"🧪 *{who} is a demo customer, so I switched you back to the demo workspace. "
+                            f"`my workspace` takes you to your own calls.*\n\n")
             out = self._route(ws, st, text)
             if lead and out and out[0].get("unknown"):
                 return lead  # a first message that means nothing yet: the welcome is the answer

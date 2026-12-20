@@ -516,3 +516,22 @@ def test_a_sample_call_shows_the_format_and_can_be_analysed_in_one_tap(svc, llm)
     text = said(svc.handle(J, "Analyze a sample call"))
     assert "## Call C-" in text and "Alex Reed" in text and "own workspace" in text
     assert "Sales** call or a **Customer Service** call" not in text
+
+
+def test_a_customer_can_be_named_by_their_company(svc, llm):
+    svc.handle(J, "hi")
+    for text, who in (("Tell me about Harbour & Vine", "jordan lee"), ("research greenway", "alex morgan"),
+                      ("what about Miller's Bakehouse?", "sarah miller")):
+        assert [c["key"] for c in cust.find(svc.store, D, text)] == [who], text
+    assert cust.find(svc.store, D, "research the weather") == []
+
+
+def test_naming_a_demo_customer_from_your_own_workspace_goes_back_to_the_demo(svc, llm):
+    svc.handle(J, "hi")
+    svc.handle(J, demo_content.SAMPLE_CALL)                        # own workspace now; its customer is Jamie Fox
+    out = said(svc.handle(J, "Research Jordan"))
+    assert "Jordan is a demo customer, so I switched you back to the demo" in out
+    assert "Customer Intelligence Report · Jordan Lee" in out and "cannot research" not in out
+    svc.handle(J, "my workspace")
+    own = said(svc.handle(J, "Research Jamie"))
+    assert "switched you back" not in own and "Jamie Fox" in own    # their own customer stays in their workspace

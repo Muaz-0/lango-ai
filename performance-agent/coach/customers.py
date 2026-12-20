@@ -64,10 +64,29 @@ def find(store: Store, ws: str, text: str) -> list[dict]:
     hits = []
     for c in people:
         words = [w for w in c["key"].split() if len(w) > 2]
-        company = key_of(c.get("company", ""))
-        if any(re.search(rf"\b{re.escape(w)}(?:'s)?\b", low) for w in words) or (company and company in low):
+        if any(re.search(rf"\b{re.escape(w)}(?:'s)?\b", low) for w in words) or _company_named(c, low):
             hits.append(c)
     return hits
+
+
+# Words that end many company names and say nothing about which company it is.
+_GENERIC = {"cafe", "cafes", "café", "cafés", "ltd", "limited", "inc", "llc", "plc", "gmbh", "co", "company", "group",
+            "centre", "centres", "center", "centers", "shop", "shops", "store", "stores", "the", "and", "&"}
+
+
+def _company_named(c: dict, low: str) -> bool:
+    """The customer's company named in full, by its core ("Harbour & Vine" for "Harbour & Vine Cafés"), or by its
+    first distinctive word ("Greenway")."""
+    company = key_of(c.get("company", ""))
+    if not company:
+        return False
+    words = re.sub(r"[^\w\s&'-]", " ", company).split()
+    core = list(words)
+    while core and core[-1] in _GENERIC:
+        core.pop()
+    first = next((w for w in words if w not in _GENERIC and len(w.strip("'s")) >= 4), "")
+    return (f" {company} " in low or (len(core) > 1 and f" {' '.join(core)} " in low)
+            or bool(first and re.search(rf"\b{re.escape(first.removesuffix(chr(39) + 's'))}(?:'s)?\b", low)))
 
 
 def get(store: Store, ws: str, key: str) -> dict | None:

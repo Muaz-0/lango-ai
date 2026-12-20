@@ -117,6 +117,23 @@ press `Ctrl + C` in Terminal.
 
 Keep the Terminal window open while people use the agent. When you close it, the agent goes offline.
 
+## Keep it answering
+
+People can reach the agent **only while it is running on your computer**. If the program stops, the Mac sleeps or
+the lid closes, every message waits and nobody gets an answer: from outside it looks like a broken link.
+
+Start it with the launcher instead of `python agent.py`. It keeps the Mac from idle-sleeping and restarts the agent
+if it ever stops:
+
+```bash
+cd performance-agent && ./scripts/run_forever.sh
+```
+
+- Keep the Mac on power and the lid open while people may use it. Closing a MacBook's lid still puts it to sleep.
+- Ctrl+C stops it for good. Each start and stop is written to `agent-runs.log`, so you can see if it went down.
+- Share the page the agent prints at startup (`Public page to share: ...`), not the `/playground/chat` page: that
+  one is your own test window and other people cannot use it.
+
 ## Optional: research real companies
 
 In the demo, research uses simulated sources and says so. To research the real companies of your own customers, add

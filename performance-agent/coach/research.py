@@ -11,7 +11,8 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -26,6 +27,29 @@ STALE_DAYS = 365
 
 class ResearchError(Exception):
     """Research could not be carried out. The message is safe to show."""
+
+
+def published_date(value, today: date | None = None) -> str:
+    """A search result's publication date as YYYY-MM-DD, or "" when it cannot be read with confidence.
+
+    Search services state dates in several formats: ISO ("2024-11-20", "2024-11-20T10:30:00Z") and RFC 822
+    ("Wed, 20 Nov 2024 10:30:00 GMT") both occur. A date we cannot parse, one in the future, or one before 1990
+    is dropped: the report then says no publication date was found, which is better than printing a wrong one.
+    """
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    got = None
+    try:
+        got = datetime.fromisoformat(raw.replace("Z", "+00:00")).date()
+    except ValueError:
+        try:
+            got = parsedate_to_datetime(raw).date()
+        except (TypeError, ValueError, IndexError):
+            return ""
+    if got is None or got.year < 1990 or got > (today or cust.today()):
+        return ""
+    return got.isoformat()
 
 
 # ---------- where sources come from ----------
@@ -71,10 +95,9 @@ class TavilySearch:
                 if not url.startswith("http") or url in seen or len(text) < 200 or company.lower() not in text.lower():
                     continue
                 seen.add(url)
-                published = str(x.get("published_date") or "")[:10]
                 out.append({"title": str(x.get("title") or url)[:160], "url": url, "kind": "Web page",
                             "publisher": re.sub(r"^www\.", "", url.split("/")[2]),
-                            "published": published if re.match(r"^\d{4}-\d{2}-\d{2}$", published) else "",
+                            "published": published_date(x.get("published_date")),
                             "text": text[:6000]})
         for n, src in enumerate(out[:6], 1):
             src["id"] = f"S{n}"

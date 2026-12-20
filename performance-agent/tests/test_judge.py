@@ -1,7 +1,7 @@
 """The judge experience: welcome, demo workspace, the main actions and their honesty rules. MOCK tests: the model
 is FakeLLM. The demo's call analyses come from coach/demo_seed.json, which was produced by the real engine."""
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from conftest import SALES_1, SALES_2, said
 
@@ -210,6 +210,19 @@ def test_live_research_shows_real_addresses_and_dates(svc, llm, monkeypatch):
     assert "Live research" in text and "through Stub search" in text and "simulated" not in text
     assert "https://example.org/acme" in text and "published 2 Nov 2026" in text
     assert "✅ What the company is. [S1]" in text and "900 staff" not in text
+
+
+def test_a_source_date_is_read_or_dropped_but_never_invented():
+    """Search services state dates in more than one format. A date we cannot read becomes "no publication date
+    found" in the report; it is never guessed."""
+    today = date(2026, 12, 20)
+    for raw, want in (("2026-11-02", "2026-11-02"),                     # ISO
+                      ("2026-11-02T10:30:00Z", "2026-11-02"),           # ISO with a time
+                      ("Mon, 02 Nov 2026 10:30:00 GMT", "2026-11-02"),  # RFC 822, as news results often give it
+                      ("2026-12-20", "2026-12-20"),                     # today is allowed
+                      ("", ""), (None, ""), ("Nov 2026", ""), ("last week", ""),
+                      ("2099-01-01", ""), ("1870-01-01", "")):          # implausible dates are dropped
+        assert research.published_date(raw, today) == want, raw
 
 
 def test_meeting_brief_uses_records_and_only_real_capabilities(svc, llm):

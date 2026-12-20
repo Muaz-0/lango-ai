@@ -479,7 +479,7 @@ def test_every_answer_can_be_navigated_with_buttons(svc, llm):
                                           for r in out for b in r["buttons"]) or out[-1].get("home"), ask
     out = svc.handle(J, "Train me for Jordan")
     line = out[-1]
-    assert line["text"].startswith("**Jordan Lee:**") and line["card"] == "Your turn: type your reply"
+    assert line["text"].startswith("**Jordan Lee:**") and line["card"] == "Your turn: say or type your reply"
     assert [b["send"] for b in line["buttons"]] == ["hint", "end", "quit"]
     out = svc.handle(J, "Compared with what, exactly?")
     assert [b["send"] for b in out[0]["buttons"]] == ["hint", "end", "quit"] and "menu" not in str(out)
@@ -546,3 +546,13 @@ def test_an_asi_one_mention_in_front_of_a_command_is_ignored(svc, llm):
                        ("@lango-performance-coach Train me for Jordan", "## Practice")):
         assert svc.handle(J, text)[0]["text"].startswith(head), text
     assert svc.working_notice(J, "@lango-coach end") and svc.handle(J, "@lango-coach quit")
+
+
+
+def test_people_are_told_they_can_talk_instead_of_typing(svc, llm):
+    out = svc.handle(J, "hi")
+    assert "tap the microphone" in out[0]["text"] and "I receive your words as text" in out[0]["text"]
+    assert "tap the microphone" in said(svc.handle(J, "menu"))
+    brief = svc.handle(J, "Train me for Jordan")
+    assert "Answer out loud if you can: tap the microphone" in brief[0]["text"]
+    assert brief[-1]["card"] == "Your turn: say or type your reply"

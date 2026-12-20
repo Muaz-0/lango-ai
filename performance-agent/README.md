@@ -36,6 +36,10 @@ simulated data, so every suggestion works without connecting any account.
 
 The chat is empty until you send the first message: an agent cannot write first. Any first message gets the welcome.
 
+🎙️ **You can talk instead of typing.** Tap the microphone in the ASI:One message box and say your message; the agent
+receives your words as text. It is especially useful in a practice: answer the simulated customer out loud, as you
+would on the real call.
+
 Lango coaches customer conversations. It does not run job-interview practice or teach general English, and it says
 so when asked.
 

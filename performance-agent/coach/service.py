@@ -748,7 +748,7 @@ class CoachService(JudgeActions):
                           *buttons)]
         if low in ("help", "?", "retry") or low in MENU_WORDS or CALL_RE.match(low) or PRACTICE_RE.match(low) \
                 or intents.is_command(text):
-            return [reply(f"*You are in practice {p['id']} with {name}. Type what you would say to the customer. "
+            return [reply(f"*You are in practice {p['id']} with {name}. Say or type what you would say to the customer. "
                           f"`hint` gives one pointer, `end` finishes and gives feedback, `quit` leaves without "
                           f"feedback.*", *buttons)]
         if len(text) > 1500:

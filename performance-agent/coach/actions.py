@@ -23,7 +23,7 @@ from .trends import employee_trend
 
 # Every line the practice customer says ends with these, so nobody has to remember a command mid-conversation.
 PRACTICE_BUTTONS = (("Hint", "hint"), ("End and get feedback", "end"), ("Quit", "quit"))
-YOUR_TURN = "Your turn: type your reply"
+YOUR_TURN = "Your turn: say or type your reply"
 
 
 def reply(text: str, *buttons: tuple[str, str], card: str | None = None) -> dict:

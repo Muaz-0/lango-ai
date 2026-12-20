@@ -108,15 +108,23 @@ GUIDE = (
 )
 
 
+# ASI:One's message box has a microphone. What is said there reaches the agent as text, so talking works everywhere,
+# and in a practice it makes the rehearsal feel like the real call.
+VOICE_TIP = ("🎙️ **You can talk instead of typing:** tap the microphone in the chat box and say your message. "
+             "I receive your words as text.")
+PRACTICE_VOICE = ("Answer out loud if you can: tap the microphone and say what you would say on the call. Typing "
+                  "works too.")
+
+
 def welcome(demo: bool = True) -> str:
     """Short on purpose: who I am, what I do, six things to try. The full list of actions is `menu`."""
     tries = "\n".join(f"{n}. {label}: `{send}`" for n, (label, send) in enumerate(SUGGESTIONS, 1))
     return (WELCOME + "\n\n" + CAPABILITIES + "\n\n### Try one\n" + tries + "\n\n"
-            + (DEMO_LINE if demo else OWN_NOTE))
+            + (DEMO_LINE if demo else OWN_NOTE) + "\n\n" + VOICE_TIP)
 
 
 def menu(demo: bool) -> str:
-    return "## Lango AI · what I can do\n\n" + MENU + "\n\n" + (DEMO_NOTE if demo else OWN_NOTE)
+    return "## Lango AI · what I can do\n\n" + MENU + "\n\n" + (DEMO_NOTE if demo else OWN_NOTE) + "\n\n" + VOICE_TIP
 
 
 def help_view(demo: bool) -> str:
@@ -541,8 +549,8 @@ def train_brief(p: dict, call: dict, customer: dict | None, meeting: dict | None
     out += ["", f"**This practice stays on:** {sc_.get('themes', focus['label'])}.", "",
             f"**How it works:** I play {first} and stay in character"
             + (f", using what {first} told you in your saved conversations" if customer else "")
-            + ". It is a simulation, not the real person. There is no feedback during the conversation. Type what "
-              "you would say. `hint` if you are stuck, `end` when you are finished to get your evaluation."]
+            + ". It is a simulation, not the real person. There is no feedback during the conversation. "
+            + PRACTICE_VOICE + " `hint` if you are stuck, `end` when you are finished to get your evaluation."]
     return "\n".join(out)
 
 

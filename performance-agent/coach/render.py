@@ -301,8 +301,8 @@ def practice_brief(p: dict, call: dict) -> str:
            else f", {sc_['customer_role']} at {sc_['company']}") + f". {sc_['situation']}",
         "",
         "**How it works:** I play the customer and stay in character. There is no feedback, score or correction "
-        "during the conversation. Type what you would say. Reply `hint` if you are stuck, and `end` when you are "
-        "finished to get your feedback.",
+        "during the conversation. Answer out loud if you can: tap the microphone and say what you would say on the "
+        "call. Typing works too. Reply `hint` if you are stuck, and `end` when you are finished to get your feedback.",
     ])
 
 

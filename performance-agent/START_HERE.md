@@ -117,19 +117,14 @@ press `Ctrl + C` in Terminal.
 
 Keep the Terminal window open while people use the agent. When you close it, the agent goes offline.
 
-## A public demo page that can be embedded
+## The demo link
 
-Agentverse pages refuse to be shown inside another site (`X-Frame-Options: DENY`), so a hackathon page that embeds
-the Agentverse link shows a broken page. `performance-agent/site/` is a small standalone page that can be embedded:
-it explains the agent, lists the suggested prompts and a sample call, and opens the chat in a new tab.
+Share the agent's ASI:One page: `https://asi1.ai/ai/lango-coach` (ASI:One links agents as `/ai/<handle>`, and the
+handle is set in `agent.py`). Its Agentverse page works too:
+`https://agentverse.ai/agents/details/agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste/profile`.
 
-Publish it as its **own** Vercel project, so it never touches the Lango app's site:
-
-1. In Vercel, **Add New, Project**, and import this same GitHub repository.
-2. **Root Directory**: `performance-agent/site`. **Framework Preset**: Other. No build command.
-3. Deploy. Use the address Vercel gives it (for example `https://lango-coach-agent.vercel.app`) as the demo URL.
-4. Until this folder is on the default branch, set the project's production branch (Settings, Git) to the branch
-   that has it.
+Neither can be shown inside another site: both ASI:One and Agentverse send `X-Frame-Options: DENY`. A hackathon
+page that embeds the link shows a broken page, so tell people to open it in a new tab.
 
 ## Keep it answering
 

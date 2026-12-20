@@ -40,10 +40,9 @@ ROOT = Path(__file__).parent
 AGENT_NAME = os.getenv("AGENT_NAME", "lango-performance-coach")
 SEED = os.getenv("AGENT_SEED_PHRASE", "")
 PORT = int(os.getenv("AGENT_PORT", "8002"))
-DESCRIPTION = ("Customer performance and coaching for Sales and Customer Service teams. Paste a call transcript: "
-               "Lango scores it on a department-specific 10-point rubric with transcript evidence, writes personal "
-               "coaching and a follow-up email draft, tracks recurring weaknesses across calls, runs a realistic "
-               "practice customer for the skill that was missed, and gives managers a team view.")
+DESCRIPTION = ("Lango coaches Sales and Customer Service teams. It analyzes customer-call transcripts, scores employee "
+               "skills with transcript evidence, identifies coaching priorities, creates realistic roleplay, and helps "
+               "managers track team performance.")
 
 service = CoachService(Store(os.getenv("COACH_DB_PATH", str(ROOT / "coach.db"))), ChatClient())
 

@@ -94,12 +94,29 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
         liveTake.current = null;
         if (!uri && !textRef.current) { setPhase('idle'); return; }
         setPhase('checking');
+        let text = textRef.current;
         // The last words may still be partial: count what was heard as final.
-        const last = trackLive(plan, textRef.current, stateRef.current, true);
+        let last = trackLive(plan, text, stateRef.current, true);
+        let live = true;
+        // The browser's speech service can stop hearing without a word of warning (no service, a dropped
+        // connection). When live tracking caught less than half the paragraph, check the recording itself.
+        if (uri && last.cursor < plan.words.length / 2) {
+          try {
+            const res = await transcribe(uri, target, true);
+            const again = trackLive(plan, res.text, initialLive(plan), true);
+            if (again.cursor > last.cursor) {
+              text = res.text;
+              last = again;
+              live = false;
+            }
+          } catch (e) {
+            if (!text.trim()) setError(e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
+          }
+        }
         setState(last);
         const audio = await keepRecording(uri, `paragraph-${session.id}-${now().toString(36)}`);
         setPhase('idle');
-        finish(last, textRef.current, audio, true);
+        finish(last, text, audio, live);
       },
     });
     if (!t) return;

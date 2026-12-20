@@ -1,0 +1,148 @@
+# Mobile performance: baseline, budgets and how to measure
+
+Lango AI is used mostly on phones. This file is the reference the **Mobile Performance Guardian**
+(`.claude/agents/mobile-performance-guardian.md`) checks every change against.
+
+Every number here was measured, with the command shown. Nothing is estimated. When you re-measure, replace
+the numbers and the date; do not edit a number by hand.
+
+## How the numbers are measured
+
+```bash
+npx expo export --clear --platform web --output-dir /tmp/lango-web
+node scripts/perf/measure.cjs /tmp/lango-web 5
+```
+
+`scripts/perf/measure.cjs` drives the built web app in headless Chromium with a phone profile:
+
+- 390 x 844 screen, touch, **CPU slowed 4 times**, network about 6 Mbps with 150 ms delay
+- an account with **40 saved sessions**, each with 4 corrections and one better word, varied the way real
+  history is (about 60 learning targets). `SESSIONS=300 node scripts/perf/measure.cjs ...` measures a long
+  history; the budgets below are for the 40 session account
+- the server is mocked and answers `transcribe` and `analyze` after 300 ms each, so the numbers are the
+  app's own cost, not the AI provider's speed
+- memory is read after asking the browser to clean up unused memory first, so the number is what the app
+  really keeps, not rubbish waiting to be collected
+- 5 runs, the median is reported
+
+What this is **not**: it is not a real iPhone and it is not Safari. Chromium with a slowed CPU is a fair
+stand-in for a mid-range Android phone. Safari on iPhone has to be checked by hand on a real device before a
+release (see "Not covered" below).
+
+## Baseline
+
+<!-- measured:start -->
+Measured on 20 December 2026, in a Linux container (not a phone), 5 runs each, median.
+
+| What | Production (`master`, 556e126) | This branch |
+| --- | --- | --- |
+| JavaScript bundle | 2,160,840 bytes | 2,336,552 bytes |
+| JavaScript bundle, gzip | 601,136 bytes | 652,806 bytes |
+| Cold load to a usable Home screen | 3,095 ms | 3,111 ms |
+| Script time during load | 768 ms | 780 ms |
+| Script time while idle for 6 s | 0 ms | 0 ms |
+| Memory held on Home | 9.4 MB | 9.7 MB |
+| Tabs in the tab bar | 5 | 6 |
+| Switching tabs (mean) | 222 ms | 225 ms |
+| Opening the Practice tab | not in this build | 143 ms |
+| Script time opening Practice | not in this build | 66 ms |
+| Long tasks opening Practice | not in this build | 0 |
+| Server calls opening Practice | not in this build | 0 |
+| Recordings loaded opening Practice | not in this build | 0 |
+| Opening Learning records | not in this build | 253 ms |
+| Server calls opening Learning records | not in this build | 0 |
+| Script time during 10 s of recording | 356 ms | 362 ms |
+| Long tasks during recording | 0 | 0 |
+| Stop to results (600 ms is mocked server time) | 1,070 ms | 1,060 ms |
+| Memory held after record and results | 14.3 MB | 15 MB |
+| Page errors | 0 | 0 |
+<!-- measured:end -->
+
+### A long history: 300 saved sessions
+
+The budgets are set on the 40 session account. This table is there to catch anything that grows with history.
+
+<!-- scale:start -->
+Measured on 20 December 2026 with `SESSIONS=300`, 3 runs each, median. The first open includes building the
+learning profile from all 300 sessions once.
+
+| What | Production (`master`, 556e126) | This branch |
+| --- | --- | --- |
+| Cold load to a usable Home screen | 3,094 ms | 3,123 ms |
+| Script time during load | 751 ms | 993 ms |
+| Memory held on Home | 10.4 MB | 10.8 MB |
+| Switching tabs (mean) | 221 ms | 183 ms |
+| Opening the Practice tab | not in this build | 252 ms |
+| Script time opening Practice | not in this build | 157 ms |
+| Long tasks opening Practice | not in this build | 2 |
+| Opening Learning records | not in this build | 291 ms |
+| Server calls opening Practice / records | not in this build | 0 |
+| Script time during 10 s of recording | 369 ms | 383 ms |
+| Stop to results | 1,076 ms | 1,221 ms |
+| Memory held after record and results | 15.4 MB | 16.1 MB |
+| Page errors | 0 | 0 |
+<!-- scale:end -->
+
+## Budgets
+
+A change fails review if it pushes any of these over the limit on the measurement above.
+
+| What | Budget | Why |
+| --- | --- | --- |
+| JavaScript bundle, gzip | 680 KB | Every extra KB is downloaded and parsed on a phone before anything shows |
+| Cold load to a usable Home screen | 3,800 ms | Slower than this feels broken on mobile data |
+| Script time while sitting idle for 6 s | 20 ms | Anything ticking in the background drains the battery |
+| Switching tabs (mean) | 350 ms | Tabs must feel instant |
+| Opening the Practice tab | 400 ms, script 200 ms | It only reads saved text |
+| Server calls when opening Practice or Learning records | 0 | Nothing is generated until the learner taps |
+| Recordings loaded when opening Practice or Learning records | 0 | Audio loads when Play is pressed |
+| Opening Learning records | 450 ms | Text only |
+| Script time during 10 s of recording | 650 ms | The screen must stay cheap while the mic is on |
+| Long tasks (over 50 ms) during recording | 0 | A long task is a visible stutter |
+| Stop to results (includes 600 ms of mocked server time) | 1,400 ms | The app's own share must stay small |
+| Memory held after record and results | 30 MB | Older phones close tabs that grow |
+
+Request budgets, checked by `scripts/e2e/learning.cjs`:
+
+| Action | Server calls allowed |
+| --- | --- |
+| Open a Paragraph Mastery page | 0 for explanations or translations |
+| Tap the lightbulb on a sentence | 0 when the analysis already explained it in the native language, otherwise 1, then 0 forever (saved) |
+| Tap the languages icon on a sentence | 1 the first time, then 0 forever (saved) |
+| Open a practice target | at most 1 (explanation, saved afterwards), no exercise |
+| Tap "Give me a sentence", "Change sentence", "Make it easier", "Change topic" | 1 each, only on the tap |
+| Tap a word | 1 |
+| Check an answer | 1 (plus 1 transcription when spoken) |
+
+## Rules behind the budgets
+
+1. No AI or network call on start, on tab open, on scroll or on render.
+2. What the AI returns is saved and reused: explanations and translations are stored with the sentence or
+   the target, never asked for twice.
+3. Never translate or explain a list in advance.
+4. Recordings are opened only when Play is pressed, one at a time, and released when the screen closes.
+5. The learning profile is updated when a session is saved (`ingest` in `src/lib/skills.ts`). Screens read
+   it; they do not recompute it. The only full rebuild is once, for an account saved by an older version.
+6. While recording, React state changes at most a few times a second. Meters use `Animated` values.
+7. Lists are capped: a target keeps its latest examples and attempts, not all of them.
+8. Animations are one `Animated` value each and stop when their screen closes.
+
+## The other checks
+
+```bash
+npx tsc --noEmit && npx expo lint && npm test && node scripts/check-i18n.cjs
+node scripts/e2e/learning.cjs /tmp/lango-web     # behaviour of the learning system, AI mocked
+node scripts/e2e/layout.cjs /tmp/lango-web       # 320, 360, 390 px wide in en, ar, fr, es, de
+```
+
+`learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
+that the real models give good sentences or fair marks; that needs the deployed server.
+
+## Not covered by automation
+
+- **Safari on a real iPhone.** No WebKit or iOS device is available to the test machine. Before a release,
+  on an iPhone: open the app from the home screen and from Safari, record 30 s, switch tabs during analysis,
+  open Practice, play a "before" clip, answer one exercise by voice.
+- **Real network conditions** (weak signal, switching between Wi-Fi and mobile data).
+- **Native builds** (iOS and Android apps made with EAS). The measurements are of the web build.
+- **AI provider speed.** Measured separately against the live server when a change touches `api/`.

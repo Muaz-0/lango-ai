@@ -14,6 +14,7 @@ import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
+import { NativePicker } from '@/components/NativePicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { targetName } from '@/lib/target';
 import { useT } from '@/lib/useT';
@@ -28,7 +29,7 @@ export default function Profile() {
   const { profile, patchProfile, resetAll } = useStore();
   const [tour, setTour] = useState(false);
   const st = useStats();
-  const { t } = useT();
+  const { t, lang } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
   const [name, setName] = useState(profile?.name || '');
   const [health, setHealth] = useState<Health | null | undefined>(undefined);
@@ -120,6 +121,18 @@ export default function Profile() {
           </View>
           <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
             <LangSwitch />
+          </View>
+        </View>
+        <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <IconBadge icon="home" color={colors.good} bg={colors.goodSoft} />
+            <View style={[{ flex: 1 }, startSpace(14)]}>
+              <T w="semibold" size={15}>{t('Your native language')}</T>
+              <T size={12} color={colors.inkSoft}>{t('Explanations, translations and practice sentences use this language.')}</T>
+            </View>
+          </View>
+          <View style={{ marginTop: 12 }}>
+            <NativePicker value={profile.native ?? lang} onChange={(l) => patchProfile({ native: l })} />
           </View>
         </View>
         <VoiceSettingRow />

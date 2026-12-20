@@ -21,6 +21,7 @@ import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
 import { Loading } from '@/components/Loading';
+import { AiRetry } from '@/components/AiRetry';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { useT } from '@/lib/useT';
@@ -128,12 +129,7 @@ export default function SessionScreen() {
         </View>
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
-        {a.engine === 'offline' ? (
-          <View style={styles.note}>
-            <Ionicons name="cloud-offline-outline" size={16} color={colors.inkSoft} />
-            <T size={12} color={colors.inkSoft} style={{ flex: 1 }}>{t('Quick on-device check. Connect to the internet for full AI coaching.')}</T>
-          </View>
-        ) : null}
+        {a.engine === 'offline' ? <AiRetry session={s} /> : null}
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />

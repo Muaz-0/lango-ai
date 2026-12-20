@@ -48,7 +48,8 @@ function extractJson(text) {
   return null;
 }
 
-export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low' } = {}) {
+// budgetMs: how long all tries together may take (the server stops every request at 60 seconds).
+export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low', budgetMs = 52000 } = {}) {
   const list = candidates();
   if (!list.length) throw new Error('No AI provider configured');
 
@@ -61,7 +62,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
     let wait = Infinity;
     for (const p of list) {
       // The server stops every request at 60 seconds: never start a call that cannot finish before then.
-      const left = 52000 - (Date.now() - started);
+      const left = budgetMs - (Date.now() - started);
       if (left < 4000) break;
       if (skip.has(p.name)) continue;
       const reasoning = /gpt-oss|qwen3/i.test(p.model);
@@ -102,7 +103,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
         console.error('llm attempt failed:', e?.message);
       }
     }
-    if (!(wait <= 20) || Date.now() - started + wait * 1000 > 48000) break;
+    if (!(wait <= 20) || Date.now() - started + wait * 1000 > budgetMs - 4000) break;
     await new Promise((r) => setTimeout(r, wait * 1000 + 300));
   }
   throw lastErr || new Error('All AI models failed');

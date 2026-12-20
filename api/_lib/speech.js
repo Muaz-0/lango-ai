@@ -132,6 +132,14 @@ const clamp10 = (v) => Math.max(0, Math.min(10, num(v, 7)));
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
+// Which habit a correction belongs to (see HABIT_KEYS in prompts.js). Left out when the model gave nothing usable.
+const HABITS = new Set(['agreement', 'tense', 'article', 'preposition', 'structure', 'expression', 'clarity', 'other']);
+function habit(g) {
+  const category = HABITS.has(g?.category) ? g.category : null;
+  const rule = clean(g?.rule).slice(0, 60);
+  return { ...(category ? { category } : null), ...(rule ? { rule } : null) };
+}
+
 function normalize(j) {
   const s = j.scores || {};
   return {
@@ -145,7 +153,7 @@ function normalize(j) {
     },
     summary: clean(j.summary),
     grammar: arr(j.grammar, 6)
-      .map((g) => ({ quote: clean(g.quote), issue: cap(clean(g.issue)), fix: clean(g.fix), explanation: cap(clean(g.explanation)), time: num(g.time) }))
+      .map((g) => ({ quote: clean(g.quote), issue: cap(clean(g.issue)), fix: clean(g.fix), explanation: cap(clean(g.explanation)), time: num(g.time), ...habit(g) }))
       .filter((g) => g.issue && g.fix),
     vocabulary: arr(j.vocabulary, 4)
       .map((v) => ({ quote: clean(v.quote), better: clean(v.better), explanation: cap(clean(v.explanation)), time: num(v.time) }))

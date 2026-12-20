@@ -6,29 +6,32 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, T, fmtTime, tap } from './ui';
 import { AudioButton } from './AudioButton';
+import { HelpIcons, SentenceHelp, type HelpKind } from './SentenceHelp';
 import { FriendlyError, transcribe } from '@/lib/api';
 import { keepRecording, dropRecording } from '@/lib/audioStore';
 import { ensureAiConsent } from '@/lib/consent';
-import { clue, newMastery, ownEarlierRecording } from '@/lib/mastery';
+import { clue, fixesOf, newMastery, ownEarlierRecording } from '@/lib/mastery';
+import { keyOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
 import { asTarget } from '@/lib/target';
 import { colors, radius, shadow } from '@/lib/theme';
 import { grow } from '@/lib/recorderMeter';
 import { useTake } from '@/lib/useTake';
 import { checkFix } from '@/lib/words';
-import { tr } from '@/lib/i18n';
+import { getNative, tr } from '@/lib/i18n';
 import type { Session } from '@/lib/types';
 
 const MAX_SEC = 20;
 /** A unique file name part for each attempt. */
-const stamp = () => Date.now().toString(36);
+const clock = () => Date.now();
+const stamp = () => clock().toString(36);
 
 /**
  * mode "report": the fix is shown (the analysis page).
  * mode "practice": the fix stays hidden until the learner says it or asks for it as a hint.
  */
 export function CorrectionCard({ session, index, mode, coachVoice }: { session: Session; index: number; mode: 'report' | 'practice'; coachVoice?: React.ReactNode }) {
-  const { mastery, saveMastery, profile, patchProfile } = useStore();
+  const { mastery, saveMastery, profile, patchProfile, recordSkill } = useStore();
   const record = mastery.find((m) => m.sessionId === session.id);
   const base = record?.items[index] ?? newMastery(session).items[index];
   const target = asTarget(session.target);
@@ -36,8 +39,13 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ passed: boolean; heard: string; repeated: boolean } | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [help, setHelp] = useState<HelpKind | null>(null);
+  // Help asked for on a sample (which is never saved) is kept for as long as the card is open.
+  const [extra, setExtra] = useState<{ why?: typeof base.why; tr?: typeof base.tr }>({});
   if (!base) return null;
-  const item = base;
+  const item = { ...base, ...extra };
+  // The coach's own record of this fix: its kind, so the same habit is recognised in later sessions.
+  const g = fixesOf(session)[index];
   const key = `${session.id}-${index}`;
   const showFix = mode === 'report' || item.verified || item.hints >= 2;
   const earlier = ownEarlierRecording(mastery, item.fix, { sessionId: session.id, index });
@@ -57,12 +65,16 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
   async function toggleRecord() {
     if (checking) return;
     if (take.recording) {
-      const t = await take.stop();
-      if (t) check(t.uri);
+      take.stop();
       return;
     }
     setResult(null);
-    if (await take.start()) tap('medium');
+    const ended = take.next();
+    if (!(await take.start())) return;
+    tap('medium');
+    // However the take ends (the stop button, the time limit, leaving the app), what was said is checked.
+    const t = await ended;
+    if (t) check(t.uri);
   }
 
   async function check(uri: string) {
@@ -96,6 +108,9 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
           lastPassed: c.passed,
         };
       });
+      // Saying the fix right counts for its learning target too (as a repeated sentence, not a new one).
+      const skill = keyOf(target, { quote: item.quote, fix: item.fix, category: g?.category, rule: g?.rule });
+      if (skill) recordSkill(skill.id, { id: `fix-${session.id}-${index}-${stamp()}`, at: clock(), via: 'repeat', ok: c.passed, answer: heard, audio: c.passed ? ref : null });
       if (c.passed) {
         tap('success');
         setCelebrate(true);
@@ -119,6 +134,7 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
         </View>
         <T w="semibold" size={15} color={item.verified ? colors.good : colors.grammar} style={{ flex: 1 }}>{item.issue || tr('Grammar')}</T>
         {item.span ? <T size={12} color={colors.inkFaint}>{fmtTime(item.span.start)}</T> : null}
+        <HelpIcons open={help} onToggle={(k) => setHelp((h) => (h === k ? null : k))} canTranslate={getNative() !== target} />
       </View>
 
       <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 10 }}>{tr('YOU SAID')}</T>
@@ -134,6 +150,24 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
         </>
       ) : null}
       {mode === 'report' && item.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{item.explanation}</T> : null}
+      <SentenceHelp
+        key={help || 'none'}
+        open={help}
+        onClose={() => setHelp(null)}
+        target={target}
+        quote={item.quote}
+        fix={item.fix}
+        showFix={showFix}
+        explanation={item.explanation}
+        explainedIn={session.explainedIn}
+        category={g?.category}
+        why={item.why}
+        tr={item.tr}
+        onSave={(patch) => {
+          setExtra((x) => ({ ...x, ...patch }));
+          if (session.source !== 'sample') update((it) => ({ ...it, ...patch }));
+        }}
+      />
 
       {/* Before and after, in the learner's own voice. */}
       <View style={styles.pair}>

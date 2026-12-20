@@ -10,12 +10,35 @@ export type AudioRef = string;
 const DB = 'lango-audio';
 const STORE = 'clips';
 
+// One connection for the whole session; opening a new one for every read leaked connections.
+let opened: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+  if (!opened) {
+    opened = new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => {
+        const d = req.result;
+        // Another tab upgrading or the browser closing it: open afresh next time.
+        d.onversionchange = () => { d.close(); opened = null; };
+        d.onclose = () => { opened = null; };
+        resolve(d);
+      };
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('indexedDB blocked'));
+    }).catch((e) => {
+      opened = null;
+      throw e;
+    });
+  }
+  return opened;
+}
+
+/** Rejects after `ms`, so storage that never answers cannot hold up the app. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('storage timed out')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
 }
 
@@ -45,7 +68,8 @@ export async function keepRecording(uri: string | null | undefined, name: string
     if (Platform.OS === 'web') {
       const blob = await (await fetch(uri)).blob();
       if (!blob.size) return null;
-      await idb('readwrite', (s) => s.put(blob, name));
+      // The result screen waits for this, so give up on storage that hangs (some private modes).
+      await within(idb('readwrite', (s) => s.put(blob, name)), 5000);
       return `idb:${name}`;
     }
     const src = new File(uri);

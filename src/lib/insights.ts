@@ -12,6 +12,9 @@ const label = (s: string) => String(s || '').trim().replace(/\s+/g, ' ').replace
 const key = (s: string) => label(s).toLowerCase();
 const fillerCount = (s: Session) => s.analysis.fillers.reduce((a, f) => a + (f.count || 0), 0);
 
+
+/** Grammar fixes in a session that can be practiced (a quote and its fix). */
+const fixCount = (s: Session) => s.analysis.grammar.filter((g) => g.quote && g.fix).length;
 export type Skill = 'grammar' | 'vocabulary' | 'fluency' | 'clarity';
 const SKILLS: Skill[] = ['grammar', 'vocabulary', 'fluency', 'clarity'];
 
@@ -78,13 +81,14 @@ export function nextPractice(sessions: Session[], mastery: Mastery[]): Rec[] {
     return [{ kind: 'start', title: 'Record your first practice', why: 'Your next steps will come from your own results.', vars: {}, icon: 'mic', route: { pathname: '/practice' } }];
   }
 
-  const open = mastery.find((m) => m.status === 'practicing' && m.items.length && list.some((s) => s.id === m.sessionId));
+  // A journey counts as started once a fix was tried. Only reading an explanation or a translation does not start one.
+  const open = mastery.find((m) => m.status === 'practicing' && m.items.some((i) => i.attempts > 0 || i.verified) && list.some((s) => s.id === m.sessionId));
   if (open) {
     const left = open.items.filter((i) => !i.verified).length;
     out.push({
       kind: 'continue',
       title: left ? 'Finish fixing your last paragraph' : 'Read your paragraph back',
-      why: left ? '{n} fixes are still red.' : 'All fixes are done. Read the whole paragraph to master it.',
+      why: left === 1 ? '1 fix is still red.' : left ? '{n} fixes are still red.' : 'All fixes are done. Read the whole paragraph to master it.',
       vars: { n: left },
       icon: 'trophy-outline',
       route: { pathname: '/master/[id]', params: { id: open.sessionId } },
@@ -95,8 +99,8 @@ export function nextPractice(sessions: Session[], mastery: Mastery[]): Rec[] {
       out.push({
         kind: 'master',
         title: 'Master your latest paragraph',
-        why: 'Practice its {n} fixes with your own voice, then read it all back.',
-        vars: { n: latest.analysis.grammar.filter((g) => g.quote && g.fix).length },
+        why: fixCount(latest) === 1 ? 'Practice its 1 fix with your own voice, then read it all back.' : 'Practice its {n} fixes with your own voice, then read it all back.',
+        vars: { n: fixCount(latest) },
         icon: 'trophy-outline',
         route: { pathname: '/master/[id]', params: { id: latest.id } },
       });

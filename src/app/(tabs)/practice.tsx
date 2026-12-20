@@ -8,12 +8,14 @@ import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
+import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
 import { useStore } from '@/lib/store';
+import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
@@ -36,14 +38,14 @@ const PRESET = {
   web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
 };
 
-type Problem = { message: string; uri?: string; duration?: number; permission?: boolean };
+type Problem = { message: string; uri?: string; duration?: number; permission?: boolean; ref?: string };
 // Whisper heard a different language from the one being practiced.
 type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: string; duration: number };
 
 export default function Practice() {
   const router = useRouter();
-  const { profile, sessions, patchProfile } = useStore();
-  const params = useLocalSearchParams<{ context?: string; idea?: string; ideaMeaning?: string; ideaTarget?: string }>();
+  const { profile, sessions, patchProfile, learning } = useStore();
+  const params = useLocalSearchParams<{ context?: string; idea?: string; ideaMeaning?: string; ideaTarget?: string; focus?: string }>();
   // On phone-sized screens the mic has to fit above the tab bar without scrolling.
   const short = useWindowDimensions().height < 900;
   const [context, setContext] = useState<ContextKey>(profile?.goal || 'casual');
@@ -60,6 +62,9 @@ export default function Practice() {
     setSeenIdea(params.idea);
     setPromptIdx(0);
   }
+  // Arriving from Practice after "I'm confident": a reminder of the target, until it is dismissed or used.
+  const [focusOff, setFocusOff] = useState<string | undefined>(undefined);
+  const focus = params.focus && params.focus !== focusOff ? learning.skills.find((k) => k.id === params.focus) : undefined;
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
@@ -199,8 +204,10 @@ export default function Practice() {
     setMismatch(null);
     setStep('upload');
     const timer = setTimeout(() => setStep('transcribe'), 900);
+    // One id for this take's transcription and analysis, so the server logs line up with an error.
+    const rid = newRequestId();
     try {
-      const res = await transcribe(uri, as, force);
+      const res = await transcribe(uri, as, force, rid);
       clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
@@ -211,21 +218,21 @@ export default function Practice() {
         setStep(null);
         return setMismatch({ heard: res.detected, as, res, uri, duration });
       }
-      await coach(res, duration, as, uri);
+      await coach(res, duration, as, uri, rid);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
-      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
-  async function coach(res: Transcript, duration: number, as: Target, uri?: string) {
+  async function coach(res: Transcript, duration: number, as: Target, uri?: string, rid?: string) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
-    } catch {
+      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, rid, skillId: focus && focus.target === as ? focus.id : undefined });
+    } catch (e) {
       setStep(null);
-      setProblem({ message: 'Something went wrong. Please try again.' });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
@@ -238,7 +245,7 @@ export default function Practice() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
-        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Practice')}</T>
+        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Record')}</T>
         <T size={14} color={colors.inkSoft}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
 
         <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Language to practice')}</T>
@@ -251,16 +258,33 @@ export default function Practice() {
           ))}
         </View>
 
-        <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <T w="semibold" size={12} color={colors.brand}>{t(usePlanned ? "TODAY'S PLAN" : 'NEED AN IDEA?')}</T>
-            <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
-            {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
-          </View>
-          <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
-            <Ionicons name="shuffle" size={20} color={colors.brand} />
-          </Pressable>
-        </Card>
+        {focus ? (
+          // The learning target takes the place of the idea card, so the mic stays where it is.
+          <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: colors.brandSoft }}>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={12} color={colors.brand}>{t('YOUR LEARNING TARGET')}</T>
+              <T w="medium" size={15} style={{ marginTop: 2 }}>
+                {focus.category === 'filler'
+                  ? t('Try to pause silently instead of saying "{target}" in this recording.', { target: skillWords(focus) })
+                  : t('Try using "{target}" naturally in your next recording.', { target: skillWords(focus) })}
+              </T>
+            </View>
+            <Pressable onPress={() => { tap(); setFocusOff(focus.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Close')} style={styles.shuffle}>
+              <Ionicons name="close" size={20} color={colors.brand} />
+            </Pressable>
+          </Card>
+        ) : (
+          <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <T w="semibold" size={12} color={colors.brand}>{t(usePlanned ? "TODAY'S PLAN" : 'NEED AN IDEA?')}</T>
+              <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
+              {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
+            </View>
+            <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
+              <Ionicons name="shuffle" size={20} color={colors.brand} />
+            </Pressable>
+          </Card>
+        )}
 
         <View style={[styles.micArea, short && { paddingVertical: 18 }]}>
           <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
@@ -322,6 +346,7 @@ export default function Practice() {
               <Ionicons name="information-circle" size={22} color={colors.grammar} />
               <T size={14} style={{ flex: 1 }}>{t(problem.message)}</T>
             </View>
+            {problem.ref ? <T size={10} color={colors.inkSoft} style={{ marginTop: 6, opacity: 0.8 }}>{t('Ref')} {problem.ref}</T> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               {problem.uri ? <Chip label={t('Try again')} icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
               {problem.permission && Platform.OS !== 'web' ? <Chip label={t('Open settings')} icon="settings" onPress={() => Linking.openSettings()} /> : null}

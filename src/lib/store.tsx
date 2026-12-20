@@ -1,22 +1,37 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Mastery, Profile, Session } from './types';
+import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
+import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
 import { mistakeTotal } from './analysis';
-import { deviceLang, setCurrentLang, type Lang, isLang } from './i18n';
+import { deviceLang, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
 const KEY = 'lango:v1';
 
-type Data = { profile: Profile | null; sessions: Session[]; lang?: Lang | null; mastery?: Mastery[] };
+type Data = { profile: Profile | null; sessions: Session[]; lang?: Lang | null; mastery?: Mastery[]; learning?: Learning };
 
-type Store = Omit<Data, 'lang' | 'mastery'> & {
+// Saving is asynchronous. These let a screen wait for the latest save and learn whether it worked.
+const io = { asked: 0, ran: 0, last: Promise.resolve(true) as Promise<boolean> };
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
+  /** The learning profile: recurring mistakes and the practice done on them. */
+  learning: Learning;
+  /** Saves one practice answer on its learning target. */
+  recordSkill: (skillId: string, attempt: SkillAttempt) => void;
+  /** The learner says they feel confident about a target. */
+  markConfident: (skillId: string) => void;
+  /** Keeps a target's explanation, so it is asked for only once. */
+  keepWhy: (skillId: string, why: Translated) => void;
+  /** Waits for the latest change to be written, reads it back, and says whether `check` holds on what is really stored. */
+  verifySaved: (check: (d: { mastery: Mastery[]; learning: Learning }) => boolean) => Promise<boolean>;
   /** Correction journeys, one per session, newest first. Mastered ones make up the practice library. */
   mastery: Mastery[];
   /** Creates or changes the journey of a session, always on top of the latest saved state. */
   saveMastery: (sessionId: string, fn: (m: Mastery | undefined) => Mastery | null) => void;
   /** Replaces everything (used when signing in merges data from another device). */
-  replaceData: (d: { profile: Profile | null; sessions: Session[]; mastery: Mastery[] }) => void;
+  replaceData: (d: { profile: Profile | null; sessions: Session[]; mastery: Mastery[]; learning?: Learning }) => void;
   ready: boolean;
   /** The interface language: the saved choice, otherwise the device language. */
   lang: Lang;
@@ -32,11 +47,36 @@ type Store = Omit<Data, 'lang' | 'mastery'> & {
 };
 
 const Ctx = createContext<Store | null>(null);
+const EMPTY: Learning = emptyLearning();
+
+/** Reading old sessions into the learning profile must never stop the account from loading. */
+function safeBuild(sessions: Session[], base: Learning): Learning {
+  try {
+    return buildLearning(sessions, base);
+  } catch {
+    return base;
+  }
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>({ profile: null, sessions: [] });
   const [ready, setReady] = useState(false);
   const [detected] = useState<Lang>(() => deviceLang());
+
+  // Always build on the latest state, so two saves in a row (profile, then a session) never undo each other.
+  const update = useCallback((fn: (d: Data) => Data) => {
+    io.asked++;
+    setData((prev) => {
+      const next = fn(prev);
+      io.ran++;
+      try {
+        io.last = AsyncStorage.setItem(KEY, JSON.stringify(next)).then(() => true, () => false);
+      } catch {
+        io.last = Promise.resolve(false);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     // Some embedded frames block storage. Start fresh instead of getting stuck.
@@ -50,12 +90,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
+        const sessions: Session[] = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+        const had = parsed.learning?.v === 1 && Array.isArray(parsed.learning.skills);
+        const learning: Learning = had ? parsed.learning : emptyLearning();
         setData({
           profile: parsed.profile ?? null,
-          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+          sessions,
           lang: isLang(parsed.lang) ? parsed.lang : null,
           mastery: Array.isArray(parsed.mastery) ? parsed.mastery : [],
+          learning,
         });
+        // People who used Lango before the learning profile existed get it built once from their history.
+        // It runs just after the first screen is shown, so a long history never delays opening the app.
+        if (needsBuild(sessions, learning)) {
+          setTimeout(() => update((d) => {
+            const built = safeBuild(d.sessions, d.learning || EMPTY);
+            return built === d.learning ? d : { ...d, learning: built };
+          }), 60);
+        }
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -63,28 +115,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (Platform.OS !== 'web') return;
     const t = setTimeout(() => setReady(true), 2500);
     return () => clearTimeout(t);
-  }, []);
-
-  // Always build on the latest state, so two saves in a row (profile, then a session) never undo each other.
-  const update = useCallback((fn: (d: Data) => Data) => {
-    setData((prev) => {
-      const next = fn(prev);
-      try {
-        AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-      } catch {}
-      return next;
-    });
-  }, []);
+  }, [update]);
 
   const lang: Lang = data.lang ?? detected;
   // Keep the module-level language in step before children render, so tr() is always right.
   setCurrentLang(lang);
+  setNativeLang(data.profile?.native ?? null);
 
   const value = useMemo<Store>(
     () => ({
       profile: data.profile,
       sessions: data.sessions,
       mastery: data.mastery || [],
+      learning: data.learning || EMPTY,
+      recordSkill: (skillId, attempt) => update((d) => {
+        const before = d.learning || EMPTY;
+        const learning = recordAttempt(before, skillId, attempt);
+        // Older practice recordings make room for new ones; their text stays.
+        droppedAudio(before, learning).forEach((ref) => dropRecording(ref));
+        return learning === before ? d : { ...d, learning };
+      }),
+      markConfident: (skillId) => update((d) => ({ ...d, learning: setConfident(d.learning || EMPTY, skillId) })),
+      keepWhy: (skillId, why) => update((d) => ({ ...d, learning: setWhy(d.learning || EMPTY, skillId, why) })),
+      verifySaved: async (check) => {
+        const want = io.asked;
+        for (let i = 0; i < 40 && io.ran < want; i++) await pause(25);
+        if (!(await io.last)) return false;
+        try {
+          const raw = await AsyncStorage.getItem(KEY);
+          const d = raw ? JSON.parse(raw) : null;
+          return !!d && check({ mastery: Array.isArray(d.mastery) ? d.mastery : [], learning: d.learning?.v === 1 ? d.learning : EMPTY });
+        } catch {
+          return false;
+        }
+      },
       ready,
       lang,
       setLang: (l) => update((d) => ({ ...d, lang: l })),
@@ -97,9 +161,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!next) return { ...d, mastery: list.filter((m) => m.sessionId !== sessionId) };
         return { ...d, mastery: [{ ...next, updatedAt: Date.now() }, ...list.filter((m) => m.sessionId !== sessionId)] };
       }),
-      replaceData: (n) => update((d) => ({ ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery })),
-      addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
-      updateSession: async (id, patch) => update((d) => ({ ...d, sessions: d.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s)) })),
+      replaceData: (n) => update((d) => {
+        // Joined with what this device holds right now, so an answer given while the sync was running is kept.
+        const before = d.learning || EMPTY;
+        const learning = safeBuild(n.sessions, mergeLearning(before, n.learning) ?? EMPTY);
+        droppedAudio(before, learning).forEach((ref) => dropRecording(ref));
+        return { ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery, learning };
+      }),
+      addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300), learning: ingest(d.learning || EMPTY, s) })),
+      updateSession: async (id, patch) => update((d) => {
+        const sessions = d.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s));
+        // A new analysis (the full AI coaching after the on-device check) is read into the profile too.
+        const fresh = patch.analysis ? sessions.find((s) => s.id === id) : undefined;
+        return { ...d, sessions, learning: fresh ? ingest(d.learning || EMPTY, fresh) : d.learning };
+      }),
       removeSession: async (id) => update((d) => {
         const gone = d.sessions.find((s) => s.id === id);
         // The practice library keeps its own copy of the paragraph and needs the original recording.
@@ -110,14 +185,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           m.items.forEach((it) => dropRecording(it.audio));
           return false;
         });
-        return { ...d, sessions: d.sessions.filter((s) => s.id !== id), mastery };
+        // The deleted recording's sentences leave the learning profile too.
+        return { ...d, sessions: d.sessions.filter((s) => s.id !== id), mastery, learning: forgetSession(d.learning || EMPTY, id) };
       }),
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}
         await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {
-          const next = { profile: null, sessions: [], mastery: [], lang: d.lang ?? null };
+          const next = { profile: null, sessions: [], mastery: [], learning: emptyLearning(), lang: d.lang ?? null };
           if (next.lang) AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
           return next;
         });

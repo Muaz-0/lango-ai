@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lango AI · Customer Performance & Coaching Agent</title>
+<style>
+:root{--ink:#1d2130;--muted:#5c6475;--line:#e3e6ec;--bg:#f5f6f9;--card:#fff;--accent:#c2255c;--accent-soft:#fdecf2;--ok:#1b7f4d;--warn:#b4690e;--bad:#c0392b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700}
+.brand b{display:block;font-size:16px;line-height:1.2}
+.brand span{color:var(--muted);font-size:13px}
+.ws{font-size:13px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--ink)}
+.ghost:hover{border-color:var(--accent);color:var(--accent)}
+nav{background:var(--card);border-bottom:1px solid var(--line);padding:0 12px;display:flex;gap:2px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:11px 14px;color:var(--muted);white-space:nowrap;font-weight:600}
+nav button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;max-width:1080px;width:100%;margin:0 auto}
+.panel{flex:1;min-height:0;display:none;flex-direction:column}
+.panel.on{display:flex}
+#log,#viewBody{flex:1;overflow-y:auto;padding:20px}
+.msg{display:flex;margin:0 0 14px}
+.msg.user{justify-content:flex-end}
+.bubble{max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;overflow:hidden}
+.msg.agent .bubble{width:100%}
+.msg.user .bubble{background:var(--accent);border-color:var(--accent);color:#fff;white-space:pre-wrap;max-width:80%;overflow-wrap:anywhere}
+.msg.user .bubble.long{max-height:150px;overflow:hidden;position:relative;cursor:pointer}
+.msg.user .bubble.long::after{content:"Show all";position:absolute;left:0;right:0;bottom:0;padding:26px 18px 8px;background:linear-gradient(transparent,var(--accent) 60%);font-size:13px;font-weight:600}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md h2{font-size:19px;margin:6px 0 6px}.md h3{font-size:16px;margin:18px 0 6px;padding-top:12px;border-top:1px solid var(--line)}.md h4{font-size:15px;margin:14px 0 4px}
+.md p{margin:8px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}.md li{margin:5px 0}
+.md blockquote{margin:8px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.md blockquote p{margin:4px 0}
+.md code{background:#eef0f4;border-radius:5px;padding:1px 6px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:#1d2130;color:#f2f3f7;border-radius:10px;padding:12px 14px;overflow-x:auto}.md pre code{background:none;color:inherit;padding:0}
+.md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.md em{color:var(--muted)}
+.tw{overflow-x:auto;margin:10px 0}
+.md table{border-collapse:collapse;width:100%;font-size:14px}
+.md th,.md td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.md th{background:var(--bg);font-weight:600;white-space:nowrap}
+.chip{display:inline-block;min-width:44px;text-align:center;border-radius:999px;padding:1px 9px;font-weight:700;font-size:13px;color:#fff;white-space:nowrap}
+.s1,.s2{background:var(--bad)}.s3{background:var(--warn)}.s4,.s5{background:var(--ok)}.sn{background:#8a91a0}
+a.ref{color:var(--accent);font-weight:600;text-decoration:underline}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btns button{background:var(--accent-soft);border:1px solid #f3c2d3;color:var(--accent);border-radius:999px;padding:6px 14px;font-weight:600}
+.btns button:hover{background:var(--accent);color:#fff}
+.meta{font-size:12px;color:var(--muted);margin-top:10px}
+#banner,#practiceBar{display:none;margin:12px 20px 0;padding:10px 14px;border-radius:10px;font-size:14px}
+#banner{background:#fff4e5;border:1px solid #f1d3a3}
+#practiceBar{background:var(--accent-soft);border:1px solid #f3c2d3;align-items:center;gap:10px;flex-wrap:wrap}
+#practiceBar span{margin-right:auto}
+#composer{border-top:1px solid var(--line);background:var(--card);padding:12px 20px;display:flex;gap:10px;align-items:flex-end}
+#composer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px;max-height:180px}
+#composer textarea:focus,.field input:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.primary{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:10px 18px;font-weight:600}
+.primary:disabled{opacity:.5;cursor:default}
+.typing{color:var(--muted);font-size:14px;padding:0 4px 14px}
+.empty{background:var(--card);border:1px dashed #cfd4de;border-radius:14px;padding:26px;text-align:center}
+.empty h2{margin:0 0 6px;font-size:20px}.empty p{color:var(--muted);margin:6px auto;max-width:620px}
+.viewHead{display:flex;align-items:center;gap:10px;padding:14px 20px 0}
+.viewHead h1{font-size:18px;margin:0 auto 0 0}
+dialog{border:0;border-radius:16px;padding:0;width:min(720px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,22,30,.45)}
+form.call{padding:22px;display:flex;flex-direction:column;gap:14px}
+form.call h2{margin:0;font-size:19px}
+.field label,.seg legend{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit}
+.field textarea{min-height:190px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row .field{flex:1;min-width:200px}
+.seg{border:0;padding:0;margin:0}.seg div{display:flex;gap:8px}
+.seg input{position:absolute;opacity:0}
+.seg label.opt{border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer;margin:0}
+.seg input:checked+label.opt{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg input:focus-visible+label.opt{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin:0}
+.actions{display:flex;justify-content:flex-end;gap:10px}
+@media(max-width:640px){header{padding:10px 12px}#log,#viewBody{padding:12px}#composer{padding:10px 12px;flex-wrap:wrap}#openForm{flex-basis:100%}.msg.user .bubble{max-width:92%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">L</div><div><b>Lango AI</b><span>Customer Performance &amp; Coaching Agent</span></div></div>
+  <span class="ws" id="ws" title="Records are visible only inside this workspace">Private workspace</span>
+  <button class="ghost" id="newWs" title="Start with an empty workspace. The current one is left as it is.">New workspace</button>
+</header>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" data-tab="chat" aria-selected="true">Coach chat</button>
+  <button role="tab" data-tab="history" data-cmd="history">Call history</button>
+  <button role="tab" data-tab="employees" data-cmd="employees">Employees</button>
+  <button role="tab" data-tab="manager" data-cmd="manager">Manager view</button>
+  <button role="tab" data-tab="tasks" data-cmd="tasks">Follow-up tasks</button>
+  <button role="tab" data-tab="rubrics" data-cmd="rubric">Rubrics</button>
+</nav>
+<main>
+  <section class="panel on" id="chat">
+    <div id="banner"></div>
+    <div id="practiceBar"><span id="practiceText"></span><button class="ghost" data-send="hint">Hint</button><button class="primary" data-send="end">End practice and get feedback</button></div>
+    <div id="log" aria-live="polite"></div>
+    <div id="composer">
+      <button class="ghost" id="openForm">＋ Analyse a call</button>
+      <textarea id="input" rows="1" placeholder="Type a message, or paste a transcript" aria-label="Message"></textarea>
+      <button class="primary" id="send">Send</button>
+    </div>
+  </section>
+  <section class="panel" id="view">
+    <div class="viewHead"><h1 id="viewTitle"></h1><button class="ghost" id="refresh">Refresh</button><button class="ghost" id="backChat">Back to chat</button></div>
+    <div id="viewBody"></div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form class="call" id="callForm" method="dialog">
+    <h2 id="dlgTitle">Analyse a customer call</h2>
+    <fieldset class="seg"><legend>Department (each has its own rubric)</legend>
+      <div><input type="radio" name="dept" id="dSales" value="sales"><label class="opt" for="dSales">Sales</label>
+      <input type="radio" name="dept" id="dService" value="service"><label class="opt" for="dService">Customer Service</label></div>
+    </fieldset>
+    <div class="row">
+      <div class="field"><label for="fEmp">Employee name</label><input id="fEmp" maxlength="60" autocomplete="off" placeholder="Alex Chen"></div>
+      <div class="field"><label for="fCust">Customer name</label><input id="fCust" maxlength="60" autocomplete="off" placeholder="Jordan Lee"></div>
+    </div>
+    <div class="field"><label for="fTx">Call transcript</label>
+      <textarea id="fTx" placeholder="Customer: ...&#10;Employee: ..."></textarea>
+      <p class="hint">One speaker per line, starting with Customer: or Employee: (or their names). Text only. Use fictional or permitted data.</p></div>
+    <p class="err" id="fErr" role="alert"></p>
+    <div class="actions"><button type="button" class="ghost" id="fCancel">Cancel</button><button type="submit" class="primary">Analyse call</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4})$/i;
+let busy = false, currentView = null;
+
+function inline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, (m, c) => '<code>' + c + '</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/\bC-[0-9A-F]{4}\b/g, m => '<a href="#" class="ref" data-view="call ' + m + '">' + m + '</a>');
+  return s;
+}
+function chip(cellHtml){
+  const m = cellHtml.match(/^(?:<strong>)?([1-5])\/5(?:<\/strong>)?$/);
+  if (m) return '<span class="chip s' + m[1] + '">' + m[1] + '/5</span>';
+  if (/^(?:<strong>)?Not scored(?:<\/strong>)?$/.test(cellHtml) || cellHtml === 'n/s') return '<span class="chip sn">' + (cellHtml === 'n/s' ? 'n/s' : 'Not scored') + '</span>';
+  return cellHtml;
+}
+function md(src){
+  const lines = String(src).replace(/\r/g, '').split('\n'); let out = '', i = 0, para = [];
+  const flush = () => { if (para.length){ out += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  while (i < lines.length){
+    const l = lines[i];
+    if (/^```/.test(l)){ flush(); const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++; out += '<pre><code>' + esc(buf.join('\n')) + '</code></pre>'; continue; }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h){ flush(); const n = Math.min(4, h[1].length + 0); out += '<h' + n + '>' + inline(h[2]) + '</h' + n + '>'; i++; continue; }
+    if (/^---+\s*$/.test(l)){ flush(); out += '<hr>'; i++; continue; }
+    if (/^\|/.test(l) && i + 1 < lines.length && /^\|[\s:|-]+\|?\s*$/.test(lines[i + 1])){
+      flush(); let t = '<div class="tw"><table><thead><tr>' + cells(l).map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>'; i += 2;
+      while (i < lines.length && /^\|/.test(lines[i])){ t += '<tr>' + cells(lines[i]).map(c => '<td>' + chip(inline(c)) + '</td>').join('') + '</tr>'; i++; }
+      out += t + '</tbody></table></div>'; continue;
+    }
+    if (/^>/.test(l)){ flush(); const buf = []; while (i < lines.length && /^>/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, '')); out += '<blockquote>' + md(buf.join('\n')) + '</blockquote>'; continue; }
+    const li = l.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+    if (li){ flush(); const ordered = /\d/.test(li[2]); const tag = ordered ? 'ol' : 'ul'; let t = '<' + tag + '>';
+      while (i < lines.length){ const m = lines[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/); if (!m || /\d/.test(m[2]) !== ordered) break; t += '<li>' + inline(m[3]) + '</li>'; i++; }
+      out += t + '</' + tag + '>'; continue; }
+    if (!l.trim()){ flush(); i++; continue; }
+    para.push(l); i++;
+  }
+  flush(); return out;
+}
+
+function buttonsHtml(btns){ return (btns && btns.length) ? '<div class="btns">' + btns.map(b => '<button data-send="' + esc(b.send) + '">' + esc(b.label) + '</button>').join('') + '</div>' : ''; }
+function addAgent(rep, elapsed, where){
+  const el = document.createElement('div'); el.className = 'msg agent';
+  el.innerHTML = '<div class="bubble"><div class="md">' + md(rep.text) + '</div>' + buttonsHtml(rep.buttons) + (elapsed != null ? '<div class="meta">Answered in ' + Number(elapsed).toFixed(1) + ' s</div>' : '') + '</div>';
+  (where || $('#log')).appendChild(el); return el;
+}
+function addUser(text){
+  const el = document.createElement('div'); el.className = 'msg user';
+  const b = document.createElement('div'); b.className = 'bubble' + (text.length > 420 ? ' long' : ''); b.textContent = text;
+  b.addEventListener('click', () => b.classList.remove('long'));
+  el.appendChild(b); $('#log').appendChild(el);
+}
+function scrollEnd(){ const log = $('#log'); log.scrollTop = log.scrollHeight; }
+function emptyState(){
+  $('#log').innerHTML = '<div class="empty" id="empty"><h2>Coach your team from real customer calls</h2>' +
+    '<p>Paste a call transcript. You get a department-specific score with quotes from the call, personal coaching, a follow-up email draft, and a practice customer for the skill that was missed.</p>' +
+    '<p>Text transcripts only. Nothing is sent to customers.</p>' +
+    '<div class="btns" style="justify-content:center"><button data-open-form="1">Analyse a call</button><button data-tab-go="rubrics">See the two rubrics</button><button data-send="help">What can you do?</button></div></div>';
+}
+function setStatus(d){
+  if (d.workspace) $('#ws').textContent = 'Private workspace ' + d.workspace;
+  const p = d.practice; $('#practiceBar').style.display = p ? 'flex' : 'none';
+  if (p) $('#practiceText').innerHTML = 'Practice <b>' + esc(p.id) + '</b> in progress with <b>' + esc(p.customer) + '</b> · ' + esc(p.focus) + '. No feedback until you end it.';
+  $('#input').placeholder = p ? 'Say it to the customer…' : 'Type a message, or paste a transcript';
+  const b = $('#banner');
+  if (d.model_ready === false){ b.style.display = 'block'; b.textContent = 'No model key is set on the server (ASI1_API_KEY). Saved records open, but new calls cannot be analysed.'; } else b.style.display = 'none';
+}
+
+async function send(text){
+  text = String(text || '').trim(); if (!text || busy) return;
+  showTab('chat'); const e = $('#empty'); if (e) e.remove();
+  busy = true; $('#send').disabled = true; addUser(text);
+  const t = document.createElement('div'); t.className = 'typing'; $('#log').appendChild(t); scrollEnd();
+  const t0 = performance.now(); const tick = setInterval(() => { t.textContent = 'Working… ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s'; }, 250);
+  try {
+    const r = await fetch('/api/message', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
+    const d = await r.json(); clearInterval(tick); t.remove();
+    const reps = d.replies || [{text: d.error || 'Something went wrong.', buttons: []}];
+    let first = null; reps.forEach((rep, i) => { const el = addAgent(rep, i === reps.length - 1 ? d.elapsed : null); first = first || el; });
+    setStatus(d); if (first) first.scrollIntoView({block: 'start', behavior: 'smooth'});
+  } catch (err) { clearInterval(tick); t.remove(); addAgent({text: 'The server could not be reached. Please try again.', buttons: []}); }
+  busy = false; $('#send').disabled = false; $('#input').focus();
+}
+
+const TITLES = {history: 'Call history', employees: 'Employees', manager: 'Manager view', tasks: 'Follow-up tasks', rubric: 'Rubrics'};
+function showTab(tab){
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#chat').classList.toggle('on', tab === 'chat'); $('#view').classList.toggle('on', tab !== 'chat');
+}
+async function openView(cmd, tab){
+  currentView = cmd; const key = cmd.split(' ')[0].toLowerCase();
+  showTab(tab || ({call: 'history', employee: 'employees', done: 'tasks', reopen: 'tasks'}[key]) || (key === 'rubric' ? 'rubrics' : key));
+  $('#viewTitle').textContent = key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
+  const body = $('#viewBody'); body.innerHTML = '<div class="typing">Loading…</div>';
+  try {
+    const d = await (await fetch('/api/view?cmd=' + encodeURIComponent(cmd))).json(); body.innerHTML = '';
+    (d.replies || []).forEach(rep => addAgent(rep, null, body)); setStatus(d); body.scrollTop = 0;
+  } catch (err) { body.innerHTML = '<div class="typing">Could not load this page.</div>'; }
+}
+
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-view]'); if (a){ ev.preventDefault(); openView(a.dataset.view); return; }
+  if (ev.target.closest('[data-open-form]')){ openForm(); return; }
+  const g = ev.target.closest('[data-tab-go]'); if (g){ document.querySelector('nav button[data-tab=' + g.dataset.tabGo + ']').click(); return; }
+  const b = ev.target.closest('[data-send]'); if (!b) return;
+  const cmd = b.dataset.send;
+  if (b.closest('#view') && VIEW.test(cmd)) openView(cmd); else send(cmd);
+});
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => b.dataset.cmd ? openView(b.dataset.cmd, b.dataset.tab) : showTab('chat')));
+$('#refresh').addEventListener('click', () => currentView && openView(currentView));
+$('#backChat').addEventListener('click', () => showTab('chat'));
+$('#send').addEventListener('click', () => { const v = $('#input').value; $('#input').value = ''; autosize(); send(v); });
+function autosize(){ const i = $('#input'); i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight) + 'px'; }
+$('#input').addEventListener('input', autosize);
+$('#input').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !$('#input').value.includes('\n')){ ev.preventDefault(); $('#send').click(); } });
+
+function openForm(){ $('#fErr').textContent = ''; $('#dlg').showModal(); }
+$('#openForm').addEventListener('click', openForm);
+$('#fCancel').addEventListener('click', () => $('#dlg').close());
+$('#callForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const dept = (document.querySelector('input[name=dept]:checked') || {}).value, emp = $('#fEmp').value.trim(), cust = $('#fCust').value.trim(), tx = $('#fTx').value.trim();
+  if (!dept) return $('#fErr').textContent = 'Choose Sales or Customer Service, so the right rubric is used.';
+  if (!emp) return $('#fErr').textContent = 'Enter the employee\'s name.';
+  if (tx.split('\n').filter(l => l.trim()).length < 2) return $('#fErr').textContent = 'Paste the transcript with at least two speaker lines.';
+  $('#dlg').close();
+  send('analyze ' + dept + '\nEmployee: ' + emp + (cust ? '\nCustomer: ' + cust : '') + '\nTranscript:\n' + tx);
+  $('#fTx').value = ''; $('#fCust').value = '';
+});
+$('#newWs').addEventListener('click', async () => {
+  if (!confirm('Start a new, empty workspace in this browser? The current workspace is not deleted, but this browser will no longer open it.')) return;
+  await fetch('/api/new-workspace', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}); location.reload();
+});
+
+(async function init(){
+  try {
+    const d = await (await fetch('/api/session')).json(); setStatus(d);
+    if (!d.messages.length) emptyState();
+    d.messages.forEach(m => m.role === 'user' ? addUser(m.text) : addAgent(m, m.elapsed));
+    scrollEnd();
+  } catch (err) { emptyState(); }
+})();
+</script>
+</body>
+</html>

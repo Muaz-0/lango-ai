@@ -1,0 +1,152 @@
+"""Lango AI: Customer Performance & Coaching Agent, as a Fetch.ai uAgent on the Agent Chat Protocol (ASI:One).
+
+Run:  python agent.py          (reads settings from .env; see START_HERE.md)
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+from dotenv import load_dotenv
+from uagents import Agent, Context, Protocol
+from uagents_core.contrib.protocols.chat import (
+    ChatAcknowledgement,
+    ChatMessage,
+    EndSessionContent,
+    MetadataContent,
+    StartSessionContent,
+    TextContent,
+    chat_protocol_spec,
+)
+from uagents_core.contrib.protocols.chat.cards import (
+    CtaAction,
+    DetailCardPayload,
+    create_card_content,
+    extract_card_response,
+)
+
+from coach.llm import ChatClient
+from coach.render import HELP
+from coach.service import CoachService
+from coach.store import Store
+
+load_dotenv()
+ROOT = Path(__file__).parent
+
+AGENT_NAME = os.getenv("AGENT_NAME", "lango-performance-coach")
+SEED = os.getenv("AGENT_SEED_PHRASE", "")
+PORT = int(os.getenv("AGENT_PORT", "8002"))
+DESCRIPTION = ("Customer performance and coaching for Sales and Customer Service teams. Paste a call transcript: "
+               "Lango scores it on a department-specific 10-point rubric with transcript evidence, writes personal "
+               "coaching and a follow-up email draft, tracks recurring weaknesses across calls, runs a realistic "
+               "practice customer for the skill that was missed, and gives managers a team view.")
+
+service = CoachService(Store(os.getenv("COACH_DB_PATH", str(ROOT / "coach.db"))), ChatClient())
+
+agent = Agent(
+    name=AGENT_NAME,
+    seed=SEED or None,
+    port=PORT,
+    mailbox=True,
+    handle_messages_concurrently=True,
+    readme_path=str(ROOT / "README.md"),
+    description=DESCRIPTION,
+    publish_agent_details=True,
+)
+protocol = Protocol(spec=chat_protocol_spec)
+
+# One message per user at a time: messages from the same user are handled in order.
+_user_locks: dict[str, asyncio.Lock] = {}
+
+
+def parse_inbound(msg: ChatMessage) -> tuple[str, dict | None, str | None]:
+    """Returns (text, card selection, special). special is 'start', 'end' or 'cancelled'."""
+    texts, selection, special = [], None, None
+    for item in msg.content:
+        if isinstance(item, TextContent):
+            texts.append(item.text)
+        elif isinstance(item, MetadataContent):
+            resp = extract_card_response(item)
+            if resp is not None:
+                if resp.cancelled:
+                    special = "cancelled"
+                selection = dict(resp.selection or {})
+                if resp.text:
+                    texts.append(resp.text)
+        elif isinstance(item, StartSessionContent):
+            special = special or "start"
+        elif isinstance(item, EndSessionContent):
+            special = special or "end"
+    text = "\n".join(t for t in texts if t).strip()
+    # Some clients send a card press as JSON text.
+    if selection is None and text.startswith("{") and text.endswith("}"):
+        try:
+            data = json.loads(text)
+            if isinstance(data, dict) and ("send" in data or "action" in data):
+                selection, text = data, ""
+        except ValueError:
+            pass
+    return text, selection, special
+
+
+def to_message(r: dict) -> ChatMessage:
+    content: list = [TextContent(text=r["text"])]
+    if r.get("card") and r.get("buttons"):
+        content.append(create_card_content(DetailCardPayload(
+            title=r["card"],
+            ctas=[CtaAction(label=b["label"][:40], selection={"send": b["send"]}, primary=i == 0)
+                  for i, b in enumerate(r["buttons"][:4])])))
+    return ChatMessage(content=content)
+
+
+async def respond(user: str, text: str, selection: dict | None, special: str | None) -> list[dict]:
+    if special == "start" and not text and not selection:
+        return [{"text": HELP, "card": None, "buttons": []}]
+    if special == "cancelled":
+        return [{"text": "No problem. Type your answer instead, or say **help**.", "card": None, "buttons": []}]
+    if not text and not selection:
+        return []
+    lock = _user_locks.setdefault(user, asyncio.Lock())
+    async with lock:
+        return await asyncio.to_thread(service.handle, user, text, selection)
+
+
+@protocol.on_message(ChatMessage)
+async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
+    await ctx.send(sender, ChatAcknowledgement(timestamp=datetime.now(timezone.utc), acknowledged_msg_id=msg.msg_id))
+    text, selection, special = parse_inbound(msg)
+    try:
+        notice = service.working_notice(sender, text) if text and not selection else None
+        if notice:
+            await ctx.send(sender, ChatMessage(content=[TextContent(text=notice)]))
+        replies = await respond(sender, text, selection, special)
+    except Exception:  # never leave the user without an answer; never log their content
+        ctx.logger.exception("Unhandled error while processing a message")
+        replies = [{"text": "Sorry, something went wrong on my side. Please try again.", "card": None, "buttons": []}]
+    for r in replies:
+        await ctx.send(sender, to_message(r))
+
+
+@protocol.on_message(ChatAcknowledgement)
+async def on_ack(ctx: Context, sender: str, msg: ChatAcknowledgement):
+    pass
+
+
+@agent.on_event("startup")
+async def startup(ctx: Context):
+    ctx.logger.info(f"Lango Performance Coach address: {agent.address}")
+    if not service.llm.configured:
+        ctx.logger.warning("ASI1_API_KEY is not set: the agent will answer but cannot analyse calls. See START_HERE.md.")
+    if not SEED:
+        ctx.logger.warning("AGENT_SEED_PHRASE is not set: the address changes every run. See START_HERE.md.")
+
+
+agent.include(protocol, publish_manifest=True)
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    agent.run()

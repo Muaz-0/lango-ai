@@ -122,7 +122,7 @@ def to_message(r: dict) -> ChatMessage:
         content.append(create_card_content(DetailCardPayload(
             title=r["card"],
             ctas=[CtaAction(label=b["label"][:40], selection={"send": b["send"]}, primary=i == 0)
-                  for i, b in enumerate(r["buttons"][:6])])))
+                  for i, b in enumerate(r["buttons"][:4])])))
     return ChatMessage(content=content)
 
 

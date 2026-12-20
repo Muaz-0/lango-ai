@@ -15,7 +15,7 @@ import time
 from . import demo_content
 from . import customers as cust
 from . import demo, intents, render, views
-from .actions import PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
+from .actions import MAX_BUTTONS, PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
 from .analysis import (analyze, build_scenario, customer_reply, difficulty_for, evaluate_practice, practice_hint)
 from .llm import LLM, LLMError
 from .rubrics import criterion, dept_label, parse_department
@@ -107,7 +107,7 @@ class CoachService(JudgeActions):
         last = out[-1]
         if last.get("home") or any(b["send"].lower() in ("menu", "help") for r in out for b in r["buttons"]):
             return out
-        if len(last["buttons"]) >= 5:  # a card holds up to six; keep room so it stays readable
+        if len(last["buttons"]) >= MAX_BUTTONS:  # a card shows four buttons in full
             return out
         return out[:-1] + [{**last, "card": last.get("card") or "What next?",
                             "buttons": [*last["buttons"], {"label": "Menu", "send": "menu"}]}]

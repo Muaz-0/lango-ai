@@ -22,16 +22,60 @@ from .trends import employee_trend
 
 
 # Every line the practice customer says ends with these, so nobody has to remember a command mid-conversation.
-PRACTICE_BUTTONS = (("Hint", "hint"), ("End and get feedback", "end"), ("Quit", "quit"))
+PRACTICE_BUTTONS = (("Hint", "hint"), ("End + feedback", "end"), ("Quit", "quit"))
 YOUR_TURN = "Your turn: say or type your reply"
+
+
+# ASI:One gives every button in a card the same width and cuts off what does not fit: with four buttons about
+# 15 characters show. So a card carries at most four buttons, each labelled in 15 characters or fewer.
+MAX_BUTTONS = 4
+MAX_LABEL = 15
+_SHORT = {
+    "understand my performance": "My performance", "discover my mistakes": "My mistakes",
+    "build my practice plan": "Practice plan", "practice with a customer": "Role-play",
+    "analyze a sample call": "Sample call", "see how it works": "How it works",
+    "create follow-up drafts": "Write drafts", "research all customers": "Research all",
+    "practise my weakness": "Weakest skill", "prepare my customers": "Next week",
+    "end and get feedback": "End + feedback", "end practice and get feedback": "End + feedback",
+    "manage my follow-ups": "Follow-ups", "analyze this sample": "Analyze it", "use the demo calls": "Demo calls",
+    "missed commitments": "Missed promises", "prepare my meeting": "Meeting brief", "start guided demo": "Guided demo",
+    "communication dna": "My DNA", "analyze my calls": "Analyze calls", "show my progress": "My progress",
+    "follow-up drafts": "Drafts", "improvement plan": "Improve plan", "hear my mistakes": "Hear mistakes",
+    "practise again": "Again", "practice again": "Again", "back to the demo": "Back to demo",
+    "what i can do instead": "Alternatives", "analyze my week": "My week",
+}
+
+
+def short_label(label: str) -> str:
+    """A button label that fits: known long labels get a short form, emoji are dropped, "Train me for Jordan"
+    becomes "Train: Jordan", "Mark T-1A2B done" becomes "Done T-1A2B", and anything still too long is cut at a
+    word with an ellipsis."""
+    text = re.sub(r"[^\w\s:+#'’&.,!?()/-]", "", label).strip()
+    low = text.lower()
+    if low in _SHORT:
+        return _SHORT[low]
+    m = re.match(r"^(?:train me for|practi[cs]e with)\s+(.+)$", text, re.I)
+    if m:
+        text = f"Train: {m.group(1)}"
+    m = re.match(r"^mark (t-[0-9a-f]{4}) done$", text, re.I)
+    if m:
+        text = f"Done {m.group(1).upper()}"
+    m = re.match(r"^open (.+)$", text, re.I)
+    if m:
+        text = m.group(1)
+    if len(text) <= MAX_LABEL:
+        return text
+    cut = text[:MAX_LABEL - 1].rsplit(" ", 1)[0].rstrip(":,·-")
+    return (cut or text[:MAX_LABEL - 1]) + "…"
 
 
 def reply(text: str, *buttons: tuple[str, str], card: str | None = None) -> dict:
     """One message. `buttons` are shortcuts for typed commands. Chat clients that support cards (ASI:One) show
     buttons only inside a card, so a message with buttons always gets one ("What next?" unless a title is given).
-    The text always works on its own."""
+    The text always works on its own; the buttons are short so they fit, and what they send is unchanged."""
+    buttons = buttons[:MAX_BUTTONS]
     return {"text": text, "card": card or ("What next?" if buttons else None),
-            "buttons": [{"label": label, "send": send} for label, send in buttons]}
+            "buttons": [{"label": short_label(label), "send": send} for label, send in buttons]}
 
 
 class JudgeActions:
@@ -104,7 +148,7 @@ class JudgeActions:
     # ---------- welcome, demo, guide ----------
 
     def welcome_reply(self, is_demo: bool = True) -> dict:
-        return {**reply(views.welcome(is_demo), *views.SUGGESTIONS, card="Choose where to start"), "home": True}
+        return {**reply(views.welcome(is_demo), *views.WELCOME_BUTTONS, card="Choose where to start"), "home": True}
 
     def act_sample(self) -> list[dict]:
         """A call transcript to copy, so nobody has to guess what to send."""

@@ -40,6 +40,10 @@ SUGGESTIONS = (
     ("✨ See how it works", "See how it works"),
 )
 
+# The four one-tap buttons under the welcome (a card fits four); all six suggestions are listed in the text.
+WELCOME_BUTTONS = (("My mistakes", "What are my most common mistakes?"), ("Role-play", "Train me for my next meeting"),
+                   ("Sample call", "Analyze a sample call"), ("How it works", "See how it works"))
+
 DEMO_LINE = ("🧪 You start in a **demo workspace** with simulated calls, so every suggestion works straight away. "
              "`menu` shows all actions. To use your own calls, paste a transcript: `sample` shows one to copy.")
 

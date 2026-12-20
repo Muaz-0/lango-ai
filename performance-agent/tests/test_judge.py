@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from conftest import SALES_1, SALES_2, said
 
+from coach import actions
 from coach import customers as cust
 from coach import demo, demo_content, insights, research, views
 from coach.analysis import clean_commitments, topic_for
@@ -25,9 +26,12 @@ def test_first_message_gets_the_short_welcome_with_six_suggestions(svc, llm):
                                      "**What I do with you**", "### Try one", "demo workspace")]
     assert order == sorted(order) and len(text) < 1600                  # short enough to read in a few seconds
     sends = [b["send"] for b in out[0]["buttons"]]
-    assert sends == ["Analyze my performance", "What are my most common mistakes?", "Build my practice plan",
-                     "Train me for my next meeting", "Analyze a sample call", "See how it works"]
-    assert all(f"`{x}`" in text for x in sends) and out[0]["card"]      # every button is also a typed command
+    assert sends == ["What are my most common mistakes?", "Train me for my next meeting", "Analyze a sample call",
+                     "See how it works"]                                 # four fit a card in ASI:One
+    assert all(len(b["label"]) <= 15 for b in out[0]["buttons"])
+    for typed in ("Analyze my performance", "What are my most common mistakes?", "Build my practice plan",
+                  "Train me for my next meeting", "Analyze a sample call", "See how it works"):
+        assert f"`{typed}`" in text and out[0]["card"]                   # all six are listed as typed commands
     for word in ("interview", "vocabulary", "English", "pronunciation"):   # nothing the coach cannot deliver
         assert word not in text
     assert "simulated" in text and "`menu`" in text
@@ -470,13 +474,14 @@ def test_a_promise_made_again_is_one_task_and_an_offer_is_not_a_promise(svc, llm
 
 def test_every_answer_can_be_navigated_with_buttons(svc, llm):
     out = svc.handle(J, "hi")
-    assert out[0]["card"] and len(out[0]["buttons"]) == 6
+    assert out[0]["card"] and len(out[0]["buttons"]) == 4
     for ask in ("Analyze my calls", "Show my Communication DNA", "Hear my mistakes", "integrations",
                 "Find my missed commitments", "Reset my demo"):
         out = svc.handle(J, ask)
         assert all(r["card"] for r in out if r["buttons"]), ask                     # ASI:One shows buttons in a card
-        assert out[-1]["buttons"] and any(b["send"] in ("menu", "help") or r.get("home")
-                                          for r in out for b in r["buttons"]) or out[-1].get("home"), ask
+        # a way back to the menu, unless the card is already full with four next steps
+        assert out[-1]["buttons"] and (len(out[-1]["buttons"]) == 4 or out[-1].get("home") or any(
+            b["send"] in ("menu", "help") for r in out for b in r["buttons"])), ask
     out = svc.handle(J, "Train me for Jordan")
     line = out[-1]
     assert line["text"].startswith("**Jordan Lee:**") and line["card"] == "Your turn: say or type your reply"
@@ -561,3 +566,19 @@ def test_people_are_told_they_can_talk_instead_of_typing(svc, llm):
 def test_help_shows_which_version_is_answering(svc, llm):
     svc.handle(J, "hi")
     assert "*Agent version " in said(svc.handle(J, "help")) and "running since" in said(svc.handle(J, "help"))
+
+
+
+def test_every_button_fits_an_asi_one_card(svc, llm):
+    seen = []
+    for msg in ("hi", "menu", "Analyze my calls", "Research Jordan", "Prepare me for Jordan's meeting",
+                "Show my Communication DNA", "Manage my follow-ups", "Create follow-up drafts", "Analyze my week",
+                "tasks", "Train me for Jordan", "Compared with what?", "end", "Reset my demo", "Analyze a sample call"):
+        for r in svc.handle(J, msg):
+            assert len(r["buttons"]) <= 4, msg
+            seen += [b["label"] for b in r["buttons"]]
+    assert seen and all(len(x) <= 15 for x in seen), [x for x in seen if len(x) > 15]
+    assert actions.short_label("Train me for Jordan") == "Train: Jordan"
+    assert actions.short_label("Mark T-1a2b done") == "Done T-1A2B"
+    assert actions.short_label("🎭 Practice with a customer") == "Role-play"
+    assert len(actions.short_label("Research Maximilian Bartholomew")) <= 15

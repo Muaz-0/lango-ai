@@ -14,7 +14,7 @@ import time
 
 from . import customers as cust
 from . import demo, intents, render, views
-from .actions import JudgeActions, reply
+from .actions import PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
 from .analysis import (analyze, build_scenario, customer_reply, difficulty_for, evaluate_practice, practice_hint)
 from .llm import LLM, LLMError
 from .rubrics import criterion, dept_label, parse_department
@@ -94,6 +94,22 @@ class CoachService(JudgeActions):
     # ---------- entry point ----------
 
     def handle(self, user: str, text: str, selection: dict | None = None) -> list[dict]:
+        """Answers one message. Outside a practice, the answer always ends with a way back to the menu."""
+        return self._way_home(user, self._handle(user, text, selection))
+
+    def _way_home(self, user: str, out: list[dict]) -> list[dict]:
+        st = self.store.get_state(self._ws(user))
+        if not out or st.get("practice") or st.get("await"):  # mid-practice, or waiting for an answer to a question
+            return out
+        last = out[-1]
+        if last.get("home") or any(b["send"].lower() in ("menu", "help") for r in out for b in r["buttons"]):
+            return out
+        if len(last["buttons"]) >= 5:  # a card holds up to six; keep room so it stays readable
+            return out
+        return out[:-1] + [{**last, "card": last.get("card") or "What next?",
+                            "buttons": [*last["buttons"], {"label": "Menu", "send": "menu"}]}]
+
+    def _handle(self, user: str, text: str, selection: dict | None = None) -> list[dict]:
         text = (text or "").strip()
         if selection:
             text = self._selection_text(selection) or text
@@ -550,7 +566,8 @@ class CoachService(JudgeActions):
                              f"{', '.join(sorted(others))}, resubmit with exactly that name to keep their calls "
                              f"together.")
         t0 = time.monotonic()
-        analysis = analyze(self.llm, dept, employee, customer, turns, previous)
+        analysis = analyze(self.llm, dept, employee, customer, turns, previous,
+                           cust.earlier_promises(self.store, user, customer))
         elapsed = time.monotonic() - t0
         call = self.store.add_call(user, {
             "department": dept, "employee": employee, "employee_key": key, "customer": customer,
@@ -689,7 +706,7 @@ class CoachService(JudgeActions):
             return self._route(user, st, text)
         name = p["scenario"]["customer_name"]
         low = " ".join(text.lower().split()).strip(" .!`*")
-        buttons = (("Hint", "hint"), ("End practice and get feedback", "end"))
+        buttons = PRACTICE_BUTTONS
         if low in END_WORDS:
             return self._practice_end(user, st, p)
         if low in ("quit", "cancel", "exit", "leave", "abandon", "quit practice"):
@@ -698,7 +715,7 @@ class CoachService(JudgeActions):
             st.pop("practice", None)
             self._save(user, st)
             return [reply(f"Practice {p['id']} was closed without feedback. It stays in the history as "
-                          f"“left without feedback”.")]
+                          f"“left without feedback”.", ("Practise again", "practice again"), ("Menu", "menu"))]
         if low in ("hint", "give me a hint", "help me", "i am stuck", "i'm stuck", "stuck"):
             if len(p["hints"]) >= MAX_HINTS:
                 return [reply(f"💡 *You have used all {MAX_HINTS} hints for this practice. Give it your best reply, "
@@ -721,10 +738,10 @@ class CoachService(JudgeActions):
         answer = customer_reply(self.llm, trial)  # if this fails nothing is saved and the employee can resend
         p["turns"] = trial["turns"] + [{"role": "customer", "text": answer}]
         self.store.save_practice(user, p)
-        out = [reply(f"**{name}:** {answer}")]
+        out = [reply(f"**{name}:** {answer}", *buttons, card=YOUR_TURN)]
         if sum(1 for t in p["turns"] if t["role"] == "employee") >= MAX_PRACTICE_REPLIES:
             out.append(reply(f"*Coach note: this practice has reached {MAX_PRACTICE_REPLIES} replies. Reply `end` "
-                             f"for your feedback.*", ("End practice and get feedback", "end")))
+                             f"for your feedback.*", ("End and get feedback", "end")))
         return out
 
     def _practice_end(self, user: str, st: dict, p: dict) -> list[dict]:

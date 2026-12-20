@@ -20,10 +20,17 @@ from .store import now_iso
 from .trends import employee_trend
 
 
+# Every line the practice customer says ends with these, so nobody has to remember a command mid-conversation.
+PRACTICE_BUTTONS = (("Hint", "hint"), ("End and get feedback", "end"), ("Quit", "quit"))
+YOUR_TURN = "Your turn: type your reply"
+
+
 def reply(text: str, *buttons: tuple[str, str], card: str | None = None) -> dict:
-    """One message. `buttons` are shortcuts for typed commands. `card` asks chat clients that support cards
-    (ASI:One) to show the buttons as a card with this title; the text always works on its own."""
-    return {"text": text, "card": card, "buttons": [{"label": label, "send": send} for label, send in buttons]}
+    """One message. `buttons` are shortcuts for typed commands. Chat clients that support cards (ASI:One) show
+    buttons only inside a card, so a message with buttons always gets one ("What next?" unless a title is given).
+    The text always works on its own."""
+    return {"text": text, "card": card or ("What next?" if buttons else None),
+            "buttons": [{"label": label, "send": send} for label, send in buttons]}
 
 
 class JudgeActions:
@@ -96,7 +103,7 @@ class JudgeActions:
     # ---------- welcome, demo, guide ----------
 
     def welcome_reply(self, is_demo: bool = True) -> dict:
-        return reply(views.welcome(is_demo), *views.SUGGESTIONS, card="Choose where to start")
+        return {**reply(views.welcome(is_demo), *views.SUGGESTIONS, card="Choose where to start"), "home": True}
 
     def act_outside(self, ws: str) -> list[dict]:
         """Requests this coach does not serve (job interviews, general English). Say so, and offer the nearest
@@ -118,7 +125,7 @@ class JudgeActions:
         return reply(views.help_view(is_demo) if full else views.menu(is_demo),
                      ("Analyze my calls", "Analyze my calls"), (f"Research {first}", f"Research {first}"),
                      ("Prepare my meeting", f"Prepare me for {first}'s meeting"),
-                     (f"Train me for {first}", f"Train me for {first}"), card="Try a main action")
+                     (f"Train me for {first}", f"Train me for {first}"), card="Try a main action") | {"home": True}
 
     def _first_name(self, ws: str) -> str:
         nxt = cust.meetings(self.store, ws)
@@ -451,9 +458,9 @@ class JudgeActions:
         st["practice"] = p["id"]
         self._remember(ws, st, customer)
         self.store.set_state(ws, st)
-        return [reply(note + views.train_brief(p, call, customer, meeting, cust.today(), demo.is_demo(ws)),
-                      ("Hint", "hint"), ("End and get feedback", "end")),
-                reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}")]
+        return [reply(note + views.train_brief(p, call, customer, meeting, cust.today(), demo.is_demo(ws))),
+                reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}", *PRACTICE_BUTTONS,
+                      card=YOUR_TURN)]
 
     # ---------- hear my mistakes, DNA ----------
 
@@ -546,7 +553,7 @@ class JudgeActions:
             return [reply("There is no open promise to a customer on record, so there is nothing to follow up. "
                           "A promise is saved when a conversation is analysed and you said you would do something.")]
         items = items[:4]
-        drafts = insights.followup_drafts(self.llm, items, cust.product(self.store, ws))
+        drafts = insights.followup_drafts(self.llm, items, cust.product(self.store, ws), cust.meetings(self.store, ws))
         if not drafts:
             raise LLMError("The model did not return a usable draft. Please try again.")
         out = []

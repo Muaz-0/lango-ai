@@ -62,3 +62,36 @@ address → `Hear my mistakes` → `Research Priya` → `Analyze my calls` → `
   follow-up list can show near-duplicates.
 - A price concession made in a call ("20 percent for a twelve-month commitment") is listed as an open promise.
 - Coaching text sometimes names the employee in the third person.
+
+## Speed, quality and navigation pass
+
+Measured with the real model on a fresh demo workspace, before and after:
+
+| Action | Before | After | Why |
+|---|---|---|---|
+| `Research Jordan` (and the other two customers) | 6.5–8.3 s | instant | the demo's reports are built ahead by the same engine; `Refresh research Jordan` still runs live |
+| `Create follow-up drafts` | 8.4 s | 4.9 s | one request per customer, side by side |
+| `Prepare me for Jordan's meeting` | 3.6 s | 4.4 s | unchanged; now also uses the research report |
+| Ending a practice | 6.0 s | 5.2 s | unchanged (live evaluation of what was typed) |
+
+Quality fixes:
+
+- Coaching text speaks to the user as "you": mentions of the demo employee by name in the analyses fell from 95
+  to 11.
+- A promise made again in a later call is linked to the first one instead of becoming another task. Jordan's open
+  promises went from four (three of them the same cost breakdown) to two, and the overdue one shows it was
+  promised again.
+- Offering a discount is no longer listed as a promise to deliver.
+- Follow-up drafts deliver what was promised, in the first person, with a named next step and time. Totals that
+  follow exactly from the price list (for example $6,408 and $5,767.20 for six sites on Plus) are kept; any other
+  amount is still replaced with a placeholder.
+
+Navigation fixes:
+
+- ASI:One draws buttons only inside a card. Replies that had buttons but no card lost them there; every reply with
+  buttons now has one (cards in the protocol run went from 13 to 21).
+- Every line the practice customer says carries Hint, End and get feedback, and Quit.
+- Every reply outside a practice ends with a Menu button.
+
+Checks: 46 tests pass; the Agent Chat Protocol run passes with the stand-in and with the real model (22 steps, no
+errors).

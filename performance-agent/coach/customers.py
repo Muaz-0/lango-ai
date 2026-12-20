@@ -148,16 +148,33 @@ def save_commitments(store: Store, ws: str, call: dict, next_meeting: dict | Non
     promise. A due date is set only when the speaker gave a time that can be read."""
     made_on = day_of(call["created_at"])
     out = []
-    for c in call["analysis"].get("commitments", []):
+    by_ref = {t.get("ref"): t for t in store.list_tasks(ws) if t.get("kind") == "commitment" and t.get("ref")}
+    for i, c in enumerate(call["analysis"].get("commitments", [])):
         if c["who"] != "employee":
             continue
         said = c["due"] or (c["ev"]["quote"] if _TIME_WORDS.search(c["ev"]["quote"]) else "")
         due = resolve_due(said, made_on, day_of(next_meeting["at"]) if next_meeting else None)
+        first = by_ref.get(c.get("restates"))
+        if first and first["status"] != "done":
+            # The same promise made again: one task, with each time it was repeated. Its first due date stays, so
+            # a promise that slipped still shows as late.
+            again = [*first.get("again", []), {"ev": c["ev"], "made_at": call["created_at"], "call_id": call["id"],
+                                                "due": due.isoformat() if due else None}]
+            by_ref[first["ref"]] = store.update_task(ws, first["id"], {"again": again}) or first
+            continue
         out.append(store.add_task(ws, c["what"], call_id=call["id"], employee=call["employee_key"],
                                   employee_name=call["employee"], when=c["due"], kind="commitment",
                                   extra={"customer": key_of(call["customer"]), "ev": c["ev"],
-                                         "due": due.isoformat() if due else None, "made_at": call["created_at"]}))
+                                         "due": due.isoformat() if due else None, "made_at": call["created_at"],
+                                         "ref": f"{call['id']}#{i}"}))
     return out
+
+
+def earlier_promises(store: Store, ws: str, customer: str) -> list[dict]:
+    """Open promises already made to a customer, as the analysis expects them, so a promise made again is linked."""
+    key = key_of(customer)
+    return [{"ref": t["ref"], "text": t["text"]} for t in store.list_tasks(ws)
+            if t.get("kind") == "commitment" and t.get("customer") == key and t.get("ref") and t["status"] != "done"]
 
 
 def commitments(store: Store, ws: str, customer: dict | None = None) -> list[dict]:

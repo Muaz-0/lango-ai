@@ -183,6 +183,11 @@ def due_text(t: dict, now: date) -> str:
 def promise_line(t: dict, now: date) -> str:
     ev = t.get("ev")
     src = f" You said: {said({**ev, 'call': t.get('call_id'), 'at': t.get('made_at')})}." if ev else ""
+    again = t.get("again") or []
+    if again:
+        last = again[-1]
+        times = "" if len(again) == 1 else f" ({len(again)} times, latest shown)"
+        src += f" Promised again{times}: {said({**last['ev'], 'call': last.get('call_id'), 'at': last['made_at']})}."
     return f"- **{t['id']}** · {due_text(t, now)}: {dot(t['text'])}{src}"
 
 

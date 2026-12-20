@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from . import customers as cust
 from . import prompts
 from .analysis import _list, _s, _text
-from .llm import LLM, ask_json
+from .llm import LLM, LLMError, ask_json
 from .research import history_block, product_block
 from .rubrics import criteria, criterion, dept_label, resolve_key
 from .transcript import find_quote, numbered
@@ -319,42 +320,71 @@ def meeting_brief(llm: LLM, customer: dict, meeting: dict | None, calls: list[di
 
 # ---------- follow-up email drafts (model, then checked) ----------
 
-def followup_drafts(llm: LLM, items: list[dict], product: dict | None) -> list[dict]:
-    """items: [{customer, calls, emails, commitments}]. Returns drafts only for customers that were asked for."""
-    blocks = []
-    for it in items:
+def followup_drafts(llm: LLM, items: list[dict], product: dict | None, meetings: list[dict] | None = None) -> list[dict]:
+    """items: [{customer, calls, emails, commitments}]. One model request per customer, side by side, so each draft
+    gets the model's full attention and three drafts take about as long as one. Returns the drafts that came back."""
+    prices = product_block(product)
+    derived = price_figures(product)
+    system = prompts.DRAFTS_SYSTEM.format(rules=prompts.RULES)
+
+    def one(it: dict) -> dict | None:
         c = it["customer"]
         promises = "\n".join(f"- {t['text']}" + (f" (promised for {t['due']})" if t.get("due") else "")
                              for t in it["commitments"]) or "- none recorded"
-        blocks.append(f"<customer name=\"{c['name']}\">\nOpen commitments by the employee:\n{promises}\n"
-                      f"{history_block(c, it['calls'][-1:], it['emails'][-2:], limit=1600)}\n</customer>")
-    raw = ask_json(llm, prompts.DRAFTS_SYSTEM.format(rules=prompts.RULES),
-                   f"Employee: {items[0]['employee']}\n\n" + "\n".join(blocks) + "\n\n" + product_block(product),
-                   max_tokens=3000, temperature=0.4)
-    wanted = {it["customer"]["key"]: it for it in items}
-    prices = product_block(product)
-    out = []
-    for d in _list(raw.get("drafts"), len(items) + 2):
-        it = wanted.pop(cust.key_of(d.get("customer")), None)
+        meet = next((m for m in meetings or [] if cust.key_of(m.get("customer", "")) == c["key"]), None)
+        when = f"\nNext meeting with this customer: {cust.nice_date(meet['at'])} ({meet['title']}).\n" if meet else ""
+        user = (f"Employee: {it['employee']}\nToday: {cust.nice_date(cust.today().isoformat())}\n\n"
+                f"<customer name=\"{c['name']}\">\nOpen commitments by the employee:\n{promises}\n{when}"
+                f"{history_block(c, it['calls'][-1:], it['emails'][-2:], limit=1600)}\n</customer>\n\n{prices}")
+        try:
+            raw = ask_json(llm, system, user, max_tokens=1600, temperature=0.4)
+        except LLMError:
+            return None  # one customer failing must not lose the others
+        d = next(iter(_list(raw.get("drafts"), 2)), None) or {}
         body = _text(d.get("body"), 1800)
-        if it and body:
-            known = prices + history_block(it["customer"], it["calls"], it["emails"], limit=6000)
-            body, removed = guard_amounts(body, known)
-            out.append({"customer": it["customer"]["key"], "name": it["customer"]["name"],
-                        "to": it["customer"].get("email", ""), "subject": _s(d.get("subject"), 160) or "Follow-up",
-                        "body": body, "covers": [t["id"] for t in it["commitments"]], "amounts_removed": removed})
+        if not body:
+            return None
+        known = prices + history_block(c, it["calls"], it["emails"], limit=6000)
+        body, removed = guard_amounts(body, known, derived)
+        return {"customer": c["key"], "name": c["name"], "to": c.get("email", ""),
+                "subject": _s(d.get("subject"), 160) or "Follow-up", "body": body,
+                "covers": [t["id"] for t in it["commitments"]], "amounts_removed": removed}
+
+    if not items:
+        return []
+    with ThreadPoolExecutor(max_workers=min(4, len(items))) as pool:
+        out = [d for d in pool.map(one, items) if d]
+    if not out:
+        raise LLMError("The model returned no drafts.")
+    return out
+
+
+def price_figures(product: dict | None) -> set[str]:
+    """Totals the price list allows: a price per item, for 1 to 50 items, for one month or a year, with or without a
+    percentage discount the price list states. A draft may carry these; any other amount is replaced."""
+    text = " ".join((product or {}).get("pricing") or [])
+    units = {float(n.replace(",", "")) for n in re.findall(r"[$£€]\s?(\d[\d,]*(?:\.\d+)?)", text)}
+    rates = {0.0} | {float(n) / 100 for n in re.findall(r"(\d+(?:\.\d+)?)\s?%", text)}
+    out = set()
+    for u in units:
+        for n in range(1, 51):
+            for months in (1, 12):
+                for r in rates:
+                    v = round(u * n * months * (1 - r), 2)
+                    out.add(f"{v:.2f}".rstrip("0").rstrip("."))
     return out
 
 
 _MONEY = re.compile(r"(?:[$£€]\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:dollars|usd|euros|pounds)\b)", re.I)
 
 
-def guard_amounts(body: str, known: str) -> tuple[str, int]:
-    """An email to a customer must not carry the model's own arithmetic. A money amount stays only when the same
-    number appears in the price list or in the customer's own conversations and emails; any other amount becomes a
-    placeholder for the employee to fill in. Returns (text, how many were replaced)."""
+def guard_amounts(body: str, known: str, derived: set[str] | None = None) -> tuple[str, int]:
+    """An email to a customer must not carry arithmetic nobody checked. A money amount stays only when the same
+    number appears in the price list or in the customer's own conversations and emails, or is a total the price list
+    gives exactly (`derived`, from price_figures); any other amount becomes a placeholder for the employee to fill
+    in. Returns (text, how many were replaced)."""
     numbers = {n.replace(",", "").rstrip("0").rstrip(".") if "." in n else n.replace(",", "")
-               for n in re.findall(r"\d[\d,]*(?:\.\d+)?", known)}
+               for n in re.findall(r"\d[\d,]*(?:\.\d+)?", known)} | (derived or set())
     removed = 0
 
     def check(m):

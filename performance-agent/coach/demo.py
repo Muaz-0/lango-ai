@@ -63,7 +63,8 @@ def meta(store: Store, ws: str) -> dict | None:
 
 def _touched(store: Store, ws: str) -> bool:
     """True once the judge has done something in this copy that is worth keeping."""
-    return bool(store.list_practices(ws) or store.list_records(ws, "research") or store.list_records(ws, "draft")
+    return bool(store.list_practices(ws) or any(not r.get("seeded") for r in store.list_records(ws, "research"))
+                or store.list_records(ws, "draft")
                 or any(t["status"] == "done" or t.get("kind") not in ("commitment",) for t in store.list_tasks(ws)))
 
 
@@ -115,4 +116,15 @@ def seed(store: Store, ws: str, today: date) -> None:
         cust.save_commitments(store, ws, call, meetings.get(cust.key_of(conv["customer"])))
     for scope, found in (data.get("patterns") or {}).items():
         store.put_record(ws, "patterns", scope, found)
+    # Research reports built by the same engine ahead of time, so "Research Jordan" answers at once. The source
+    # list and its dates come from the customer record, so they always match today's copy.
+    now = cust.datetime.now(cust.timezone.utc).isoformat(timespec="seconds")
+    for key, report in (data.get("research") or {}).items():
+        c = store.get_record(ws, "customer", key)
+        if not c:
+            continue
+        sources = [{k: v for k, v in src.items() if k != "text"} for src in c.get("sources") or []]
+        for src in sources:
+            src["stale"] = bool(src.get("published")) and (today - cust.day_of(src["published"])).days > 365
+        store.put_record(ws, "research", key, {**report, "sources": sources, "created_at": now, "seeded": True})
     store.put_record(ws, "demo", "meta", {"day": today.isoformat(), "analysed_at": data.get("built_at")})

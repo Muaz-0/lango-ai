@@ -111,16 +111,23 @@ def _previous_block(employee: str, previous: list[dict]) -> str:
     return f"\n\nEarlier calls by {employee}, oldest first:\n" + "\n".join(blocks)
 
 
-def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict], previous: list[dict]) -> dict:
+def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict], previous: list[dict],
+            earlier: list[dict] | None = None) -> dict:
     """Scores the call, reviews what happened, writes the coaching and lists the promises made. Four model calls
-    run side by side, and every answer is verified before it is used."""
+    run side by side, and every answer is verified before it is used.
+
+    `earlier`: promises the employee already made to this customer, as [{"ref", "text"}], so a promise made again
+    in this call is linked to the first one instead of being counted twice."""
     block = _call_block(dept, employee, customer, turns)
+    earlier = [e for e in (earlier or []) if e.get("ref") and e.get("text")]
+    known = ("\n\nPromises the employee already made to this customer in earlier conversations:\n"
+             + "\n".join(f"[{e['ref']}] {e['text']}" for e in earlier)) if earlier else ""
     with ThreadPoolExecutor(max_workers=4) as pool:
         f_score = pool.submit(ask_json, llm, prompts.score_system(dept), block, max_tokens=4000, temperature=0.1)
         f_review = pool.submit(ask_json, llm, prompts.review_system(dept), block, max_tokens=4000, temperature=0.2)
         f_coach = pool.submit(ask_json, llm, prompts.coach_system(dept, bool(previous)),
                               block + _previous_block(employee, previous), max_tokens=4500, temperature=0.3)
-        f_commit = pool.submit(ask_json, llm, prompts.COMMITMENTS_SYSTEM.format(rules=prompts.RULES), block,
+        f_commit = pool.submit(ask_json, llm, prompts.COMMITMENTS_SYSTEM.format(rules=prompts.RULES), block + known,
                                max_tokens=2500, temperature=0.1)
         raw_score, raw_coach = f_score.result(), {**f_review.result(), **f_coach.result()}
         try:
@@ -130,7 +137,7 @@ def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict]
     rubric = clean_rubric(dept, raw_score.get("rubric"), turns)
     out = clean_coaching(dept, raw_coach, turns, rubric, previous)
     out["rubric"] = rubric
-    out["commitments"], out["unanswered"] = clean_commitments(raw_commit or {}, turns)
+    out["commitments"], out["unanswered"] = clean_commitments(raw_commit or {}, turns, {e["ref"] for e in earlier})
     out["commitments_checked"] = raw_commit is not None
     scored = [v["score"] for v in rubric.values() if v["score"] is not None]
     out["scored"] = len(scored)
@@ -138,9 +145,15 @@ def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict]
     return out
 
 
-def clean_commitments(raw: dict, turns: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Promises and unanswered questions, each kept only with the transcript line that shows it."""
+# An offer or concession is something said in the conversation, not work to deliver afterwards.
+_OFFER = re.compile(r"^(?:offer|give|apply|extend|honou?r)\b.{0,60}\b(?:discount|percent|% off|price cut|rebate)\b", re.I)
+
+
+def clean_commitments(raw: dict, turns: list[dict], refs: set[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """Promises and unanswered questions, each kept only with the transcript line that shows it. `refs` are the
+    ids of earlier promises; a promise linked to one of them keeps that link as "restates"."""
     commitments, unanswered, by_line = [], [], {}
+    refs = refs or set()
     for it in _list(raw.get("commitments"), 7):
         who = it.get("who") if it.get("who") in ("employee", "customer") else None
         ev = find_quote(it.get("quote"), turns, who)
@@ -149,6 +162,8 @@ def clean_commitments(raw: dict, turns: list[dict]) -> tuple[list[dict], list[di
             continue
         if re.search(r"\blet me\b.{0,40}\b(now|right away)\b", ev["quote"], re.I):
             continue  # something done during the conversation is not a promise for afterwards
+        if who == "employee" and _OFFER.search(what):
+            continue
         same = by_line.get(ev["line"])
         if same:  # two items from one spoken sentence are one promise
             same["what"] = _s(f"{same['what'].rstrip('.')}; {what[0].lower()}{what[1:]}", 240)
@@ -156,7 +171,9 @@ def clean_commitments(raw: dict, turns: list[dict]) -> tuple[list[dict], list[di
             if len(ev["quote"]) > len(same["ev"]["quote"]):
                 same["ev"] = ev
             continue
-        by_line[ev["line"]] = {"who": who, "what": what, "due": _s(it.get("due"), 60), "ev": ev}
+        again = _s(it.get("restates"), 40).strip("[] ")
+        by_line[ev["line"]] = {"who": who, "what": what, "due": _s(it.get("due"), 60), "ev": ev,
+                               **({"restates": again} if who == "employee" and again in refs else {})}
         commitments.append(by_line[ev["line"]])
     for it in _list(raw.get("unanswered"), 6):
         ev = find_quote(it.get("quote"), turns, "customer")

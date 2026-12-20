@@ -174,6 +174,19 @@ class Store:
             rows = self.db.execute(sql + " ORDER BY created_at, rowid", args).fetchall()
         return [json.loads(r["data"]) for r in rows]
 
+    def update_task(self, user: str, task_id: str, fields: dict) -> dict | None:
+        """Changes stored fields of one task (not its id, owner or status)."""
+        with self._lock:
+            row = self.db.execute("SELECT data FROM tasks WHERE user=? AND id=?", (user, task_id.upper())).fetchone()
+            if not row:
+                return None
+            keep = {k: v for k, v in fields.items() if k not in ("id", "status")}
+            rec = {**json.loads(row["data"]), **keep, "updated_at": now_iso()}
+            self.db.execute("UPDATE tasks SET data=?, updated_at=? WHERE user=? AND id=?",
+                            (json.dumps(rec), rec["updated_at"], user, rec["id"]))
+            self.db.commit()
+        return rec
+
     def set_task_status(self, user: str, task_id: str, status: str) -> dict | None:
         with self._lock:
             row = self.db.execute("SELECT data FROM tasks WHERE user=? AND id=?", (user, task_id.upper())).fetchone()

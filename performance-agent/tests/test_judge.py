@@ -7,7 +7,7 @@ from conftest import SALES_1, SALES_2, said
 
 from coach import customers as cust
 from coach import demo, demo_content, insights, research, views
-from coach.analysis import topic_for
+from coach.analysis import clean_commitments, topic_for
 
 J = "judge-1"
 D = demo.workspace(J)
@@ -136,13 +136,13 @@ def test_reset_my_demo_restores_the_demo_and_leaves_own_records_alone(svc, llm):
     svc.handle(J, "demo")
     task = cust.commitments(svc.store, D)[0]
     svc.handle(J, f"done {task['id']}")
-    svc.handle(J, "Research Jordan")
+    svc.handle(J, "Refresh research Jordan")
     svc.handle(J, "Train me for Jordan")
     svc.handle(J, "Compared with what, exactly?")
-    assert svc.store.list_practices(D) and svc.store.get_record(D, "research", "jordan lee")
+    assert svc.store.list_practices(D) and not svc.store.get_record(D, "research", "jordan lee").get("seeded")
     text = said(svc.handle(J, "Reset my demo"))
     assert "Your demo has been reset" in text and "Your own workspace was not touched" in text
-    assert not svc.store.list_practices(D) and not svc.store.get_record(D, "research", "jordan lee")
+    assert not svc.store.list_practices(D) and svc.store.get_record(D, "research", "jordan lee")["seeded"]
     assert all(t["status"] == "open" for t in svc.store.list_tasks(D)) and len(svc.store.list_calls(D)) == 5
     assert svc.store.get_state(D).get("practice") is None and len(svc.store.list_calls(J)) == 1
 
@@ -158,7 +158,11 @@ def test_an_unused_demo_from_an_earlier_day_is_rebuilt_around_today(svc):
 
 def test_research_keeps_only_what_a_source_or_the_customer_really_says(svc, llm):
     svc.handle(J, "hi")
-    text = said(svc.handle(J, "Research Jordan"))
+    # The demo's reports are built ahead by the same engine, so the first look is instant and makes no model call.
+    first = said(svc.handle(J, "Research Jordan"))
+    assert not llm.calls and "Customer Intelligence Report · Jordan Lee" in first and "Demo research" in first
+    # A refresh runs the checks live; everything below is about what those checks keep and drop.
+    text = said(svc.handle(J, "Refresh research Jordan"))
     assert sorted(llm.calls) == ["BUILD THE CUSTOMER STRATEGY", "REPORT VERIFIED FACTS"]
     assert "Customer Intelligence Report · Jordan Lee, Harbour & Vine Cafés" in text
     assert "Demo research" in text and "simulated documents" in text and "No live web search was run" in text
@@ -234,7 +238,7 @@ def test_meeting_brief_uses_records_and_only_real_capabilities(svc, llm):
     assert "### Before you walk in: promises still open" in text and re.search(r"\*\*T-[0-9A-F]{4}\*\*", text)
     assert "**P1 Multi-site reporting**" in text and "P77" not in text and "Invented" not in text
     assert "### Do not repeat" in text and "conversations with Jordan" in text and "Ask before offering." in text
-    assert "no research report yet" in text
+    assert "the research report of" in text                                 # the demo's report is used
     assert "C-2B0" not in text and "Sarah" not in text                      # nothing from another customer
     user = llm.users[-1]
     assert "Sarah" not in user and "Alex Morgan" not in user and "Tallyfern POS" in user
@@ -349,7 +353,7 @@ def test_follow_ups_come_from_real_promises_and_drafts_are_never_sent(svc, llm):
     assert f"{len(late)} overdue" in missed and "You said: “" in missed and not llm.calls
 
     out = said(svc.handle(J, "Create follow-up drafts"))
-    assert llm.calls == ["DRAFT FOLLOW UP EMAILS"] and "Nothing has been sent" in out
+    assert llm.calls == ["DRAFT FOLLOW UP EMAILS"] * 3 and "Nothing has been sent" in out  # one per customer
     drafts = svc.store.list_records(D, "draft")
     assert {d["name"] for d in drafts} == {"Jordan Lee", "Sarah Miller", "Alex Morgan"} and "Nobody Known" not in out
     assert all(d["status"] == "draft" for d in drafts) and "jordan.lee@harbourandvine.example" in out
@@ -366,7 +370,7 @@ def test_week_customers_product_and_integrations_are_counted_not_claimed(svc, ll
     assert "4 conversations this week" in week and "(5 saved in total)" in week and "### Who needs you first" in week
     assert week.index("**Jordan Lee**") < week.index("**Sarah Miller**") and "proposal discussion in 2 days" in week
     nxt = said(svc.handle(J, "Prepare all my customers for next week"))
-    assert "### 1. Jordan Lee" in nxt and "Research: not done yet" in nxt and "`Prepare me for Jordan's meeting`" in nxt
+    assert "### 1. Jordan Lee" in nxt and "Research: report saved" in nxt and "`Prepare me for Jordan's meeting`" in nxt
     assert "## Your customers · 3" in said(svc.handle(J, "customers"))
     prod = said(svc.handle(J, "product"))
     assert "Tallyfern POS" in prod and "**P1 Multi-site reporting**" in prod and "simulated" in prod
@@ -440,3 +444,51 @@ def test_one_spoken_sentence_is_one_promise_and_in_call_actions_are_not_promises
     got, _ = clean_commitments(raw, turns)
     assert len(got) == 1 and got[0]["due"] == "tomorrow" and got[0]["ev"]["line"] == 3
     assert got[0]["what"] == "Check with the warehouse; call the customer back"
+
+
+def test_a_promise_made_again_is_one_task_and_an_offer_is_not_a_promise(svc, llm):
+    svc.handle(J, "hi")
+    jordan = [t for t in cust.commitments(svc.store, D) if t["customer"] == "jordan lee"]
+    first = next(t for t in jordan if t.get("ref") == "C-1A01#0")
+    assert first.get("again") and first["again"][0]["call_id"] == "C-1A02"        # linked, not a second task
+    assert not any(re.search(r"\bdiscount|percent\b", t["text"], re.I) for t in cust.commitments(svc.store, D))
+    brief = said(svc.handle(J, "Find my missed commitments"))
+    assert "Promised again" in brief
+
+    turns = [{"role": "employee", "text": "I'll send the price list tomorrow.", "line": 1},
+             {"role": "employee", "text": "And I could do 20 percent off if you sign now.", "line": 2}]
+    raw = {"commitments": [
+        {"who": "employee", "what": "Send the price list", "due": "tomorrow",
+         "quote": "I'll send the price list tomorrow.", "restates": "C-9#0"},
+        {"who": "employee", "what": "Offer 20 percent off for signing now", "due": "",
+         "quote": "And I could do 20 percent off if you sign now.", "restates": ""}]}
+    kept, _ = clean_commitments(raw, turns, {"C-9#0"})
+    assert [k["what"] for k in kept] == ["Send the price list"] and kept[0]["restates"] == "C-9#0"
+    kept, _ = clean_commitments(raw, turns, set())                              # an unknown link is dropped
+    assert "restates" not in kept[0]
+
+
+def test_every_answer_can_be_navigated_with_buttons(svc, llm):
+    out = svc.handle(J, "hi")
+    assert out[0]["card"] and len(out[0]["buttons"]) == 6
+    for ask in ("Analyze my calls", "Show my Communication DNA", "Hear my mistakes", "integrations",
+                "Find my missed commitments", "Reset my demo"):
+        out = svc.handle(J, ask)
+        assert all(r["card"] for r in out if r["buttons"]), ask                     # ASI:One shows buttons in a card
+        assert out[-1]["buttons"] and any(b["send"] in ("menu", "help") or r.get("home")
+                                          for r in out for b in r["buttons"]) or out[-1].get("home"), ask
+    out = svc.handle(J, "Train me for Jordan")
+    line = out[-1]
+    assert line["text"].startswith("**Jordan Lee:**") and line["card"] == "Your turn: type your reply"
+    assert [b["send"] for b in line["buttons"]] == ["hint", "end", "quit"]
+    out = svc.handle(J, "Compared with what, exactly?")
+    assert [b["send"] for b in out[0]["buttons"]] == ["hint", "end", "quit"] and "menu" not in str(out)
+    out = svc.handle(J, "quit")
+    assert "menu" in [b["send"] for b in out[-1]["buttons"]]
+
+
+def test_a_draft_may_carry_a_total_the_price_list_gives_but_not_a_wrong_one():
+    figures = insights.price_figures(demo_content.PRODUCT)
+    body, removed = insights.guard_amounts("Six sites on Plus: $6,408 a year, or $5,767.20 paid in advance. Not $5,766.80.",
+                                  "", figures)
+    assert "$6,408" in body and "$5,767.20" in body and "[amount: calculate and check]" in body and removed == 1

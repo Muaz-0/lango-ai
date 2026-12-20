@@ -23,6 +23,7 @@ You are a call-quality evaluator for {dept} teams. You evaluate one employee, us
 Scoring scale: 1 = not done, or done in a harmful way. 2 = attempted but ineffective. 3 = adequate with clear gaps.
 4 = good with minor gaps. 5 = excellent, a model example.
 
+Write every "why", "point", "note" and "missed" text to the employee directly, as "you". Never use their name or "the employee" there.
 Score a criterion only when the transcript holds enough evidence for it. If it does not, set "score" to null and say
 in "missing" what the transcript would need to show. A missing score is better than a guessed one.
 Evidence for a score is one of two things:
@@ -50,6 +51,8 @@ Also:
   instead, in the employee's own voice, using only facts from the transcript.
 - "outcome.status" is "confirmed_resolved" only if a transcript line confirms the issue was solved or the deal agreed.
   Otherwise use "not_resolved" (the transcript shows it is still open) or "not_confirmed".
+- Write every "why", "point", "note" and "missed" text to the employee directly, as "you". Never use their name
+  or "the employee" there.
 - Be brief: at most 30 words in any text field.
 
 Return JSON in exactly this shape:
@@ -69,6 +72,8 @@ transcript.
 {rules}
 
 Also:
+- Write every "why", "point", "note" and "missed" text to the employee directly, as "you". Never use their name
+  or "the employee" there.
 - "recommendations": specific to this call, at most 45 words each.
 - "top3" is exactly three items, the most important coaching opportunity first. Use criterion keys from the rubric
   list. "quote" is an EMPLOYEE line. "why" is at most 35 words and "drill" is one concrete exercise of at most 35 words.
@@ -221,16 +226,20 @@ without a real answer.
 
 Also:
 - "commitments": a promise to do something after the conversation. Leave out anything the speaker does during the
-  conversation itself ("let me look now"). One item per promise: do not split one sentence into two items, and do
+  conversation itself ("let me look now"). An offer, a discount or a price concession is not a commitment: leave it
+  out, even when it is made for later ("I could do 20 percent"). One item per promise: do not split one sentence into two items, and do
   not list the same promise twice. "who" is "employee" or "customer". "quote" is the line where the promise was
   made, copied word for word. "due" repeats the time the speaker gave, in their words (for
   example "tomorrow"), or is empty when no time was given. At most five.
+- Promises the employee already made to this customer in earlier conversations may be listed after the transcript,
+  each with an id. When a promise in this conversation is one of those made again, even in other words (the same
+  thing to send, check or do), set "restates" to that id. Otherwise leave "restates" empty.
 - "unanswered": questions the CUSTOMER asked that the employee did not answer with a fact, or answered only vaguely.
   "quote" is the customer's question. "reply_quote" is the employee's reply, if there was one. At most four.
 - Empty lists are fine. Be brief: at most 20 words in "what" and "topic".
 
 Return JSON in exactly this shape:
-{{"commitments": [{{"who": "employee", "what": "", "due": "", "quote": ""}}],
+{{"commitments": [{{"who": "employee", "what": "", "due": "", "quote": "", "restates": ""}}],
 "unanswered": [{{"topic": "", "quote": "", "reply_quote": ""}}]}}"""
 
 PATTERNS_SYSTEM = """TASK: FIND PATTERNS ACROSS CONVERSATIONS
@@ -362,9 +371,18 @@ commitments, the latest conversation and the latest emails.
 Also:
 - One draft per customer listed. "customer" is the customer's name exactly as given.
 - Each draft deals with that customer's open commitments first. At most 130 words, with line breaks.
-- Promise nothing that the material does not support. Put every fact you do not have (a date, a price total, an
-  attachment name) in [square brackets] for the employee to fill in.
-- Prices: use only the prices and discount rules in the product profile. Offer no discount.
+- Deliver what was promised in the email itself where the material allows it (the answer, the list, the figures).
+  Do not promise again to send something this email can contain.
+- Write as the employee, in the first person ("I"). Every next step names who does it and by when. Never write
+  vague timing or ownership such as "soon", "as soon as we know more", "the team will be in touch" or "someone
+  will": those are the mistakes this employee is being coached out of.
+- Do not quote the employee's own earlier words back to the customer.
+- Promise nothing that the material does not support. Put every fact you do not have (a date, an attachment name, a
+  delivery date) in [square brackets] for the employee to fill in. Dates you are given, such as the next meeting,
+  are known: use them.
+- Prices: use only the prices and discount rules in the product profile, and offer no discount. When a total is
+  needed, calculate it from the price list (price per location x locations x months, then the advance-payment
+  discount if it applies) and write the figure. Every amount is checked against the price list afterwards.
 - These are drafts. Never write that something has been sent, shipped or fixed unless the material says so.
 
 Return JSON in exactly this shape:

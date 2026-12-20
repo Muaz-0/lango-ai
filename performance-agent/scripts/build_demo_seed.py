@@ -38,12 +38,18 @@ def attempt(fn, what: str):
     sys.exit(f"{what}: gave up after three attempts. Start the script again to continue.")
 
 
+def offsets() -> set[int]:
+    """Every day offset the demo uses: conversations, emails, the meeting and the sources."""
+    return ({c["days"] for c in content.CONVERSATIONS} | {e["days"] for e in content.EMAILS}
+            | {m["days"] for m in content.MEETINGS} | {s["days"] for v in content.SOURCES.values() for s in v})
+
+
 def write(data: dict) -> None:
     text = json.dumps(data, indent=1, ensure_ascii=False)
-    for conv in content.CONVERSATIONS:  # a date the model repeated becomes a day offset
-        d = today + timedelta(days=conv["days"])
-        text = text.replace(d.isoformat(), f"[[iso:{conv['days']}]]")
-        text = text.replace(cust.nice_date(d.isoformat()), f"[[day:{conv['days']}]]")
+    for n in sorted(offsets(), key=abs, reverse=True):  # a date the model repeated becomes a day offset
+        d = today + timedelta(days=n)
+        text = text.replace(d.isoformat(), f"[[iso:{n}]]")
+        text = text.replace(cust.nice_date(d.isoformat()), f"[[day:{n}]]")
     demo.SEED_FILE.write_text(text + "\n", encoding="utf-8")
 
 
@@ -52,7 +58,7 @@ def main() -> None:
     if not llm.configured:
         sys.exit("ASI1_API_KEY is not set. Nothing was built.")
     force = "--force" in sys.argv
-    data = {"calls": {}, "patterns": {}}
+    data = {"calls": {}, "patterns": {}, "research": {}}
     if demo.SEED_FILE.exists() and not force:
         data = {**data, **demo.load_seed(today)}
     data.update(built_at=today.isoformat(), model=llm.model)
@@ -60,12 +66,18 @@ def main() -> None:
     for conv in sorted(content.CONVERSATIONS, key=lambda c: c["days"]):
         turns = demo.conversation_turns(conv)
         previous = [c for c in done if c["department"] == conv["department"]]
+        # Promises already made to this customer, numbered the way the app numbers them, so a promise made again
+        # is linked to the first one instead of becoming a second task.
+        earlier = [{"ref": f"{c['id']}#{i}", "text": m["what"]} for c in done
+                   if cust.key_of(c["customer"]) == cust.key_of(conv["customer"])
+                   for i, m in enumerate(c["analysis"]["commitments"]) if m["who"] == "employee" and not m.get("restates")]
         if conv["id"] not in data["calls"]:
             t0 = time.monotonic()
             analysis = attempt(lambda: analyze(llm, conv["department"], content.EMPLOYEE["name"], conv["customer"],
-                                               turns, previous), conv["id"])
+                                               turns, previous, earlier), conv["id"])
             data["calls"][conv["id"]] = {"analysis": analysis, "elapsed": round(time.monotonic() - t0, 1)}
-            data["patterns"] = {}  # patterns depend on the analyses
+            data["patterns"] = {}  # patterns and research depend on the analyses
+            data["research"] = {}
             write(data)
             print(f"{conv['id']}: {data['calls'][conv['id']]['elapsed']} s, average {analysis['avg']}, "
                   f"{analysis['scored']} scored, {len(analysis['commitments'])} commitments", flush=True)
@@ -90,6 +102,23 @@ def main() -> None:
         print(f"patterns {scope}: {found['elapsed']} s, {len(found['repeated'])} repeated, "
               f"{len(found['seen_once'])} seen once, {len(found['objections'])} repeated objections", flush=True)
     write(data)
+    # Research reports, made the way the app makes them, from a demo copy seeded with the analyses above.
+    from coach.research import run as research_run  # noqa: E402
+    from coach.store import Store  # noqa: E402
+    import tempfile  # noqa: E402
+    store, ws = Store(str(Path(tempfile.mkdtemp()) / "build.db")), demo.workspace("seed-builder")
+    demo.seed(store, ws, today)
+    for c in content.CUSTOMERS:
+        if c["key"] in data["research"]:
+            print(f"research {c['key']}: kept", flush=True)
+            continue
+        customer = store.get_record(ws, "customer", c["key"])
+        calls = [x for x in store.list_calls(ws) if cust.key_of(x["customer"]) == c["key"]]
+        report = attempt(lambda: research_run(llm, customer, calls, cust.emails_for(store, ws, customer),
+                                              cust.product(store, ws)), f"research {c['key']}")
+        data["research"][c["key"]] = {k: v for k, v in report.items() if k not in ("created_at", "sources")}
+        write(data)
+        print(f"research {c['key']}: {report['elapsed']} s, {len(report['facts'])} facts", flush=True)
     print(f"Wrote {demo.SEED_FILE.name}", flush=True)
 
 

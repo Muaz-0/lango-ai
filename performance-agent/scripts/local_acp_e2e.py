@@ -31,7 +31,7 @@ START = {"start": True}  # the session opens: ASI:One sends this before the user
 STEPS = [
     (START, 1),                                             # welcome and the four main actions, with a card
     ("Analyze my calls", 1),
-    ("Research Jordan", 2),                                 # working notice + the report
+    ("Research Jordan", 1),                                 # the demo report is built ahead: no wait, no notice
     ("Prepare me for Jordan's meeting", 2),
     ("Train me for Jordan", 2),                             # briefing + the customer's first line
     ("Before we talk about price, what does the end of the day cost your managers today?", 1),

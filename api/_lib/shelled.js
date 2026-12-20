@@ -73,12 +73,15 @@ const llmTool = mcp(LLM_URL, () => env('SHELLED_LLM_KEY'));
 
 /** One answer from a Shelled LLM worker. Returns { text, model, ms }. */
 export async function shelledText(prompt, { maxTokens = 500, ms = 25000 } = {}) {
+  const started = Date.now();
   try {
     return await textOnce(prompt, maxTokens, ms);
   } catch (e) {
     // "Worker unavailable. Retry only this task." is worth one more try; a used-up trial is not.
-    if (!/unavailable/i.test(e.message)) throw e;
-    return textOnce(prompt, maxTokens, ms);
+    // The second try only gets the time that is left, so a step never takes more than `ms`.
+    const left = ms - (Date.now() - started);
+    if (!/unavailable/i.test(e.message) || left < 3000) throw e;
+    return textOnce(prompt, maxTokens, left);
   }
 }
 

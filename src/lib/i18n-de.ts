@@ -712,6 +712,11 @@ export const DE: Record<string, string> = {
   "Shelled AI was busy, so the usual coach models made this one.": "Shelled AI war ausgelastet, daher haben die üblichen Coach-Modelle diesen erstellt.",
   "TODAY'S PLAN": "PLAN FÜR HEUTE",
   "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "Dein Coach-Agent liest deine letzten Ergebnisse, wählt einen Schwerpunkt, schreibt eine Aufgabe dafür und prüft sie.",
+  // Singular forms
+  "1 fix is still red.": "1 Korrektur ist noch rot.",
+  "Practice its 1 fix with your own voice, then read it all back.": "Übe ihre Korrektur mit deiner eigenen Stimme und lies dann alles vor.",
+  "Fix this mistake to unlock the full paragraph challenge.": "Behebe diesen Fehler, um die komplette Absatz-Challenge freizuschalten.",
+  "1 fix": "1 Korrektur",
   // Connection errors, full coaching retry, today's plan
   "Get full AI coaching": "Volles KI-Coaching holen",
   "Ref": "Ref.",

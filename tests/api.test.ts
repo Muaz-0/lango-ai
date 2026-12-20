@@ -69,3 +69,33 @@ test('an unsafe request id from outside is replaced', async () => {
   const { rid } = trace(req({}, { 'x-request-id': '<script>alert(1)</script>' }), r, 'x');
   assert.match(rid, /^[a-z0-9]+$/);
 });
+
+test("today's plan falls back to the usual models when Shelled is down, and still runs every step (mocked)", async () => {
+  process.env.SHELLED_LLM_KEY = 'test-shelled';
+  process.env.NEBIUS_API_KEY = 'test-nebius';
+  delete process.env.SHELLED_API_KEY;
+  const realFetch = globalThis.fetch;
+  const answer = (content: object) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }] }), { status: 200 });
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.includes('shelled.ai')) throw new TypeError('fetch failed');
+    const prompt = JSON.parse(String(init?.body)).messages[0].content as string;
+    if (prompt.includes('planning today')) return answer({ focus: 'Past tense', why: 'You used the present for yesterday.', pattern: 'I went' });
+    if (prompt.includes('checking an exercise')) return answer({ ok: true, problems: [] });
+    return answer({ task: 'Tell me about last weekend.', examples: ['I went out.', 'I saw a film.', 'I met Sam.'] });
+  }) as typeof fetch;
+  const { default: handler } = await import('../api/plan.js');
+  const r = res();
+  const t0 = Date.now();
+  capture();
+  try {
+    await handler(req({ target: 'en', lang: 'en', issues: [{ issue: 'Past tense', quote: 'I go', fix: 'I went', sessions: 2 }], sessions: 2 }), r);
+  } finally { release(); globalThis.fetch = realFetch; }
+  assert.equal(r.statusCode, 200, r.body);
+  const out = JSON.parse(r.body);
+  assert.deepEqual(out.steps.map((s: { step: string }) => s.step), ['plan', 'write', 'check']);
+  assert.ok(out.steps.every((s: { engine: string }) => s.engine === 'nebius'), 'says which engine really ran');
+  assert.equal(out.checked, true);
+  assert.ok(Date.now() - t0 < 5000);
+  assert.ok(r.headers['x-request-id']);
+});

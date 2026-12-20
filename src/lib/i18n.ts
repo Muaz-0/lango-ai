@@ -872,6 +872,11 @@ export const AR: Record<string, string> = {
   "Shelled AI was busy, so the usual coach models made this one.": "كان Shelled AI مشغولًا، لذا أعدّ نماذج المدرّب المعتادة هذه الخطة.",
   "TODAY'S PLAN": "خطة اليوم",
   "Your coach agent reads your recent results, picks one thing to work on, writes a task for it, and checks it.": "يقرأ وكيل المدرّب نتائجك الأخيرة، ويختار شيئًا واحدًا للعمل عليه، ويكتب له مهمة ثم يتحقق منها.",
+  // Singular forms
+  "1 fix is still red.": "تصحيح واحد ما زال أحمر.",
+  "Practice its 1 fix with your own voice, then read it all back.": "تدرّب على تصحيحها الواحد بصوتك، ثم اقرأها كلها.",
+  "Fix this mistake to unlock the full paragraph challenge.": "صحّح هذا الخطأ لفتح تحدي الفقرة الكامل.",
+  "1 fix": "تصحيح واحد",
   // Connection errors, full coaching retry, today's plan
   "Get full AI coaching": "احصل على التدريب الكامل بالذكاء الاصطناعي",
   "Ref": "المرجع",

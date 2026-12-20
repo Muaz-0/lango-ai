@@ -103,7 +103,7 @@ function MasterBody() {
             ) : (
               <View style={styles.locked}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.inkSoft} />
-                <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{tr('Fix all {n} mistakes to unlock the full paragraph challenge.', { n: total })}</T>
+                <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{total === 1 ? tr('Fix this mistake to unlock the full paragraph challenge.') : tr('Fix all {n} mistakes to unlock the full paragraph challenge.', { n: total })}</T>
               </View>
             )}
           </>

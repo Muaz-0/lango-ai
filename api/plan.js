@@ -26,11 +26,20 @@ function parse(text) {
   return null;
 }
 
-/** Asks Shelled first; if it fails or answers without JSON, asks the usual models. */
-async function ask(prompt, steps, name) {
+// Vercel stops the function at 60 seconds. The whole plan (up to five steps) has to fit in this.
+const BUDGET_MS = 54000;
+
+/**
+ * Asks Shelled first; if it fails or answers without JSON, asks the usual models. Both only get
+ * the time left before `deadline`, so a slow step cannot make the whole plan fail at 60 seconds.
+ */
+async function ask(prompt, steps, name, deadline) {
   const started = Date.now();
+  const left = () => deadline - Date.now();
+  if (left() < 6000) throw new Error(`plan agent: no time left for ${name}`);
   try {
-    const r = await shelledText(prompt, { maxTokens: 500 });
+    // Leave at least 8 seconds for the fallback models.
+    const r = await shelledText(prompt, { maxTokens: 500, ms: Math.max(3000, Math.min(25000, left() - 8000)) });
     const json = parse(r.text);
     if (!json) throw new Error('shelled: answer was not JSON');
     steps.push({ step: name, engine: 'shelled', model: r.model, ms: Date.now() - started });
@@ -38,7 +47,8 @@ async function ask(prompt, steps, name) {
   } catch (e) {
     console.error('plan agent: shelled step failed', name, e?.message);
   }
-  const r = await chatJSON([{ role: 'user', content: prompt }], { maxTokens: 600, temperature: 0.3 });
+  if (left() < 4000) throw new Error(`plan agent: no time left for ${name}`);
+  const r = await chatJSON([{ role: 'user', content: prompt }], { maxTokens: 600, temperature: 0.3, budgetMs: left() - 1000 });
   steps.push({ step: name, engine: r.provider, model: r.model, ms: Date.now() - started });
   return r.json;
 }
@@ -74,6 +84,7 @@ export default async function handler(req, res) {
   if (!facts) return send(res, 400, { error: 'Practice once first, then your coach can plan from your results.', code: 'no_results' });
   const level = str(b.level, 4);
   const steps = [];
+  const deadline = Date.now() + BUDGET_MS;
 
   try {
     // 1. Planner
@@ -87,7 +98,7 @@ Reply with JSON only, no other text:
 {"focus": "the focus in 2 to 5 words, in ${ui}",
  "why": "one short sentence in ${ui} that points to their own results",
  "pattern": "the correct form or habit to practice, in ${language}, under 12 words"}`,
-      steps, 'plan');
+      steps, 'plan', deadline);
     const focus = str(plan?.focus, 60);
     const why = str(plan?.why, 220);
     const pattern = str(plan?.pattern, 120);
@@ -101,7 +112,7 @@ ${problems ? `A reviewer found these problems in the last version. Fix them:\n${
 Reply with JSON only, no other text:
 {"task": "one question or prompt in ${language} they can answer out loud for about a minute, which naturally needs the focus several times. Under 30 words.",
  ${target !== lang ? `"meaning": "the task translated into ${ui}",\n ` : ''}"examples": ["three short, natural sentences in ${language} that use the focus correctly"]}`,
-      steps, problems ? 'revise' : 'write');
+      steps, problems ? 'revise' : 'write', deadline);
     const review = (d) => ask(
       `You are checking an exercise for a learner of ${language}. Focus: ${pattern}
 Task: ${str(d.task, 300)}
@@ -110,12 +121,13 @@ ${list(d.examples, 3).map((e, i) => `${i + 1}. ${str(e, 200)}`).join('\n')}
 
 Is every example natural, grammatically correct ${language}, and does each one use the focus? Is the task clear?
 Reply with JSON only, no other text: {"ok": true or false, "problems": ["each problem in one short line"]}`,
-      steps, 'check');
+      steps, 'check', deadline);
 
     let draft = await write('');
     let verdict = await review(draft);
     let revised = false;
-    if (verdict?.ok === false && list(verdict.problems, 4).length) {
+    // A revision needs two more steps: only when there is time for both.
+    if (verdict?.ok === false && list(verdict.problems, 4).length && deadline - Date.now() > 20000) {
       draft = await write(list(verdict.problems, 4).map((p) => `- ${str(p, 160)}`).join('\n'));
       verdict = await review(draft);
       revised = true;

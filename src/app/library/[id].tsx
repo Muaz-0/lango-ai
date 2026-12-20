@@ -39,7 +39,7 @@ export default function LibraryItem() {
           <View style={{ flex: 1 }}>
             <T w="bold" size={15}>{mastered ? tr('Mastered {date}', { date: fmtDate(m.completedAt || m.updatedAt) }) : tr('In progress')}</T>
             <T size={13} color={colors.inkSoft}>
-              {tr('{n} fixes', { n: m.items.length })}{m.rounds && m.rounds > 1 ? ` · ${tr('{n} times', { n: m.rounds })}` : ''}{m.final?.live ? ` · ${tr('followed live')}` : ''}
+              {m.items.length === 1 ? tr('1 fix') : tr('{n} fixes', { n: m.items.length })}{m.rounds && m.rounds > 1 ? ` · ${tr('{n} times', { n: m.rounds })}` : ''}{m.final?.live ? ` · ${tr('followed live')}` : ''}
             </T>
           </View>
         </Card>

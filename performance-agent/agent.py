@@ -174,6 +174,34 @@ async def startup(ctx: Context):
 
 agent.include(protocol, publish_manifest=True)
 
+def _only_copy() -> object | None:
+    """Two copies with the same seed share one mailbox, and each message goes to whichever copy takes it first: an
+    old copy left running answers with old behaviour. On this computer a second copy refuses to start. Returns the
+    open lock file (keep it open while running), or None where locking is not available."""
+    try:
+        import fcntl
+    except ImportError:  # Windows: no lock, the startup log still shows the version
+        return None
+    lock = open(ROOT / ".agent.lock", "a+")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.seek(0)
+        other = lock.read().strip() or "unknown"
+        print(f"Another copy of this agent is already running on this computer (process {other}). Two copies would "
+              f"share one mailbox and answer people at random. Stop it first: pkill -f agent.py", flush=True)
+        raise SystemExit(3)
+    lock.seek(0)
+    lock.truncate()
+    lock.write(str(os.getpid()))
+    lock.flush()
+    return lock
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
+    _lock = _only_copy()
+    from coach.version import VERSION
+    logging.getLogger("lango").info(f"Lango Performance Coach version {VERSION}. Only one copy may run with this "
+                                    f"seed phrase, on any computer.")
     agent.run()

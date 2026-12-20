@@ -19,6 +19,11 @@ while true; do
   echo "Agent started at $(date)." | tee -a agent-runs.log
   "${awake[@]}" python agent.py
   code=$?
+  if [ "$code" -eq 3 ]; then
+    echo "Not started: another copy of the agent is already running on this computer. Stop it, then run this again." \
+      | tee -a agent-runs.log
+    exit 3
+  fi
   echo "Agent stopped at $(date) (exit code $code). Restarting in 5 seconds; Ctrl+C to stop for good." \
     | tee -a agent-runs.log
   sleep 5

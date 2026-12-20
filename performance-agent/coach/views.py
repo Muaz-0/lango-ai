@@ -128,7 +128,8 @@ def menu(demo: bool) -> str:
 
 
 def help_view(demo: bool) -> str:
-    return menu(demo) + "\n\n" + FORMAT
+    from .version import STARTED, VERSION
+    return menu(demo) + "\n\n" + FORMAT + f"\n\n*Agent version {VERSION}, running since {STARTED}.*"
 
 
 def guide_line(step: int) -> str:

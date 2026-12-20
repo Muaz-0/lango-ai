@@ -556,3 +556,8 @@ def test_people_are_told_they_can_talk_instead_of_typing(svc, llm):
     brief = svc.handle(J, "Train me for Jordan")
     assert "Answer out loud if you can: tap the microphone" in brief[0]["text"]
     assert brief[-1]["card"] == "Your turn: say or type your reply"
+
+
+def test_help_shows_which_version_is_answering(svc, llm):
+    svc.handle(J, "hi")
+    assert "*Agent version " in said(svc.handle(J, "help")) and "running since" in said(svc.handle(J, "help"))

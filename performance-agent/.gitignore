@@ -8,3 +8,4 @@ __pycache__/
 .pytest_cache/
 private_keys.json
 *.log
+.agent.lock

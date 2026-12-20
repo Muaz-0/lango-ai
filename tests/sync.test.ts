@@ -41,3 +41,15 @@ test('no remote data keeps local as is', () => {
   const local: SyncData = { profile: null, sessions: [s('a', 1)], mastery: [] };
   assert.equal(mergeData(local, null), local);
 });
+
+test('a Learning Loop second attempt survives sign in from either device', () => {
+  const retry = (t: number) => ({ createdAt: t, transcript: `try ${t}` }) as unknown as Session['retry'];
+  const local: SyncData = { profile: null, sessions: [{ ...s('a', 3, 'idb:a'), retry: retry(10) }, s('b', 2)], mastery: [] };
+  const remote: SyncData = { profile: null, sessions: [{ ...s('a', 3), retry: retry(20) }, { ...s('b', 2), retry: retry(5) }], mastery: [] };
+  const out = mergeData(local, remote);
+  const a = out.sessions.find((x) => x.id === 'a')!;
+  const b = out.sessions.find((x) => x.id === 'b')!;
+  assert.equal(a.retry?.createdAt, 20, 'the newer attempt from the other device wins');
+  assert.equal(a.audio, 'idb:a', 'the local recording is still kept');
+  assert.equal(b.retry?.createdAt, 5, 'an attempt made only on the other device is kept');
+});

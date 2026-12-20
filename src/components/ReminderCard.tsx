@@ -1,7 +1,7 @@
 // Practice reminders: pick the days and time. Nothing is scheduled until the learner saves.
 import { useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Card, T, tap } from './ui';
 import { useStore } from '@/lib/store';
 import { calendarFile, cancelReminder, downloadCalendar, reminderSupport, scheduleReminder } from '@/lib/reminders';

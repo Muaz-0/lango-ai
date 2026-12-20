@@ -1,6 +1,6 @@
 // Practice library: every paragraph the learner mastered, plus the ones still in progress.
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, SectionTitle, T, fmtDate, tap } from '@/components/ui';
 import { Loading } from '@/components/Loading';

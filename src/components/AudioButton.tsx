@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from './ui';
 import { colors } from '@/lib/theme';
 import { playClip, useClip } from '@/lib/clips';

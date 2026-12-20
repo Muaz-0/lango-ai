@@ -1,7 +1,7 @@
 // Before and after for a whole paragraph: both full recordings in the learner's own voice,
 // both texts, and every fix with its original and corrected audio.
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, SectionTitle, T, fmtDate } from './ui';
 import { AudioButton } from './AudioButton';
 import { colors, radius } from '@/lib/theme';

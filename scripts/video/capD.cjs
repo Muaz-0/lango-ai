@@ -1,0 +1,42 @@
+// Stage D: practising the top mistake in a new sentence (real AI sentence and real AI check), then progress.
+const { open, until, text, state, tall, S, T, fs, path } = require('./lib.cjs');
+(async () => {
+  fs.rmSync(path.join(S, 'profile'), { recursive: true, force: true });
+  fs.cpSync(path.join(S, 'profile-afterC'), path.join(S, 'profile'), { recursive: true });
+  const { p, ctx, srv, base } = await open({ dsf: 3 });
+  await p.goto(base + '/learn'); await until(p, /Your top mistakes/); await p.waitForTimeout(1200);
+  await p.getByText('Practice', { exact: true }).nth(1).click().catch(async () => { await p.getByText('Practice', { exact: true }).first().click(); });
+  await p.waitForURL(/\/skill/, { timeout: 15000 }).catch(() => {});
+  console.log('  at', p.url().replace(base, ''));
+  await until(p, /Give me a sentence/); await p.waitForTimeout(1200);
+  await tall(p, 'skill-intro', ['Now use it in a new sentence', 'Why this correction']);
+  await p.getByText('Give me a sentence').click();
+  await until(p, /SAY THIS IN YOUR OWN WORDS/i, 45000);
+  await p.waitForTimeout(1500);
+  const ch = state.last['practice:challenge'];
+  console.log('  challenge:', JSON.stringify(ch));
+  await tall(p, 'skill', ['SAY THIS IN YOUR OWN WORDS', 'Record your answer', 'Why this correction']);
+  T.answer = ch.answer; state.which = 'answer';
+  // The round mic button sits to the left of its label.
+  await p.getByText('Record your answer').scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+  const lab = await p.getByText('Record your answer').boundingBox();
+  const mx = lab.x - 42, my = lab.y + lab.height / 2 + 8;
+  await p.touchscreen.tap(mx, my);
+  const on = await until(p, /Listening\.\.\. tap to check/, 8000);
+  console.log('  recording answer:', on);
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: path.join(S, 'shots', 'skill-listening.png') });
+  await p.waitForTimeout(2600);
+  await p.touchscreen.tap(mx, my);
+  const ok = await until(p, /You used it right|Not quite|Try again|Almost/i, 45000);
+  await p.waitForTimeout(2000);
+  console.log('  result seen:', ok, JSON.stringify(state.last['practice:evaluate']));
+  await tall(p, 'skill-right', ['You used it right!', 'WE HEARD', 'Practice more']);
+  const id = decodeURIComponent((p.url().match(/id=([^&]+)/) || [])[1] || '');
+  await p.goto(base + '/progress?id=' + encodeURIComponent(id)); await until(p, /Your progress/); await p.waitForTimeout(1500);
+  await tall(p, 'progress', ['Before and after, in your own voice']);
+  await p.goto(base + '/weekly'); await p.waitForTimeout(2500);
+  await tall(p, 'weekly', []);
+  console.log('page errors:', p.errs.length, p.errs.slice(0, 2), 'api:', state.log.join(' '));
+  await ctx.close(); srv.close();
+})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });

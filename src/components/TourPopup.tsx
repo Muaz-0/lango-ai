@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T, tap } from '@/components/ui';
 import { shareUrl, tourUrl } from '@/lib/share';
+import { TOUR_CAPTIONS, captionAt } from '@/lib/tourCaptions';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { flushSync } from '@/lib/flushSync';
@@ -38,7 +39,7 @@ function video(): VideoModule | null {
   return videoModule;
 }
 
-/** The one minute tour in a popup: play or pause, and a close button in the corner. */
+/** The one minute tour in a popup: play or pause, captions in the app language, and Skip in the corner. */
 export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
   const { width, height } = useWindowDimensions();
@@ -49,10 +50,12 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
   let w = tall ? Math.min(width - 32, 440) : Math.min(width - 64, 960);
   let h = w / ratio;
   // Leave clear space above and below, so the dialog never runs into the page or the notch.
-  const room = Math.min(height - insets.top - insets.bottom - 250, height * 0.62);
+  const room = Math.min(height - insets.top - insets.bottom - 346, height * 0.6);
   if (h > room) { h = room; w = h * ratio; }
+  // On a short phone the tall video gets narrow; the card keeps a readable width around it.
+  const cardW = Math.max(w + 24, Math.min(width - 32, 360));
   const base = shareUrl();
-  const file = tall ? 'lango-demo-vertical' : 'lango-demo';
+  const file = tall ? 'lango-intro-vertical' : 'lango-intro';
   const VideoArea = video() ? PlayerArea : FallbackArea;
   const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -66,17 +69,18 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.frame, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: shown }]} />
-        <Animated.View style={[styles.card, { width: w + 24, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]} accessibilityViewIsModal>
+        <Animated.View style={[styles.card, { width: cardW, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]} accessibilityViewIsModal>
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
-              <T w="bold" size={18}>{t('Lango AI in one minute')}</T>
-              <T size={13} color={colors.inkSoft}>{t('A quick look at everything you can do')}</T>
+              <T w="bold" size={17} numberOfLines={2}>{t('Lango AI in one minute')}</T>
+              {height >= 640 ? <T size={12} color={colors.inkSoft} numberOfLines={2}>{t('How Lango turns your conversations into lessons')}</T> : null}
             </View>
-            <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel={t('Close')}>
-              <Ionicons name="close" size={22} color={colors.ink} />
+            <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel={t('Skip')}>
+              <T w="semibold" size={14}>{t('Skip')}</T>
+              <Ionicons name="close" size={18} color={colors.ink} />
             </Pressable>
           </View>
-          {visible ? <VideoArea uri={`${base}/${file}.mp4`} poster={`${base}/${file}.jpg`} w={w} h={h} /> : null}
+          {visible ? <VideoArea uri={`${base}/${file}.mp4`} poster={`${base}/${file}.jpg`} w={w} h={h} wide={cardW - 24} /> : null}
           <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
             <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
           </Pressable>
@@ -86,20 +90,25 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
   );
 }
 
-function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: number; h: number }) {
+function PlayerArea({ uri, poster, w, h, wide }: { uri: string; poster: string; w: number; h: number; wide: number }) {
   const { t } = useT();
   const { useVideoPlayer, VideoView } = video()!;
   // The player starts empty: the video (several MB) is only fetched once Play is tapped, so opening the
   // popup on first launch never competes with the app itself for a phone's data and processor.
-  const player = useVideoPlayer(null, (p) => { p.loop = false; });
+  const player = useVideoPlayer(null, (p) => { p.loop = false; p.timeUpdateEventInterval = 0.25; });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const [started, setStarted] = useState(false);
   const [ended, setEnded] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Captions: the line being spoken, in the app language. The player reports its time four times a
+  // second, but the page only redraws when the line changes (about twelve times in the whole video).
+  const [cue, setCue] = useState(-1);
+  const [captions, setCaptions] = useState(true);
   useEffect(() => {
-    const sub = player.addListener('playToEnd', () => setEnded(true));
-    return () => sub.remove();
+    const time = player.addListener('timeUpdate', (e) => setCue(captionAt(e.currentTime)));
+    const end = player.addListener('playToEnd', () => { setEnded(true); setCue(-1); });
+    return () => { time.remove(); end.remove(); };
   }, [player]);
 
   const toggle = () => {
@@ -125,7 +134,7 @@ function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: num
   };
 
   return (
-    <View>
+    <View style={{ alignItems: 'center' }}>
       <Pressable onPress={toggle} style={[styles.video, { width: w, height: h }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
         {loaded ? <VideoView player={player} style={{ width: w, height: h }} contentFit="contain" nativeControls={false} pointerEvents="none" /> : null}
         {!started ? <Image source={{ uri: poster }} style={[StyleSheet.absoluteFill, { width: w, height: h }]} resizeMode="contain" /> : null}
@@ -135,14 +144,24 @@ function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: num
           </View>
         ) : null}
       </Pressable>
+      {captions ? (
+        <View style={[styles.caption, { width: wide }]} accessibilityLiveRegion="polite">
+          <T size={13} color={cue >= 0 ? colors.ink : colors.inkFaint} numberOfLines={4} style={{ textAlign: 'center', lineHeight: 18 }}>
+            {cue >= 0 ? t(TOUR_CAPTIONS[cue].body) : started ? '' : t('Captions are on, in your language.')}
+          </T>
+        </View>
+      ) : null}
       <View style={styles.controls}>
         <Pressable onPress={toggle} style={styles.ctrlBtn} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
           <Ionicons name={isPlaying ? 'pause' : ended ? 'refresh' : 'play'} size={18} color={colors.brand} />
           <T w="semibold" size={14} color={colors.brand}>{t(isPlaying ? 'Pause' : ended ? 'Watch again' : 'Play')}</T>
         </Pressable>
-        <Pressable onPress={() => { tap(); player.pause(); player.seekBy(-player.currentTime); setStarted(false); setEnded(false); }} style={styles.ctrlBtn} accessibilityRole="button" accessibilityLabel={t('Stop')}>
+        <Pressable onPress={() => { tap(); player.pause(); player.seekBy(-player.currentTime); setStarted(false); setEnded(false); setCue(-1); }} style={styles.ctrlBtn} accessibilityRole="button" accessibilityLabel={t('Stop')}>
           <Ionicons name="stop" size={16} color={colors.inkSoft} />
           <T w="semibold" size={14} color={colors.inkSoft}>{t('Stop')}</T>
+        </Pressable>
+        <Pressable onPress={() => { tap(); setCaptions((on) => !on); }} style={[styles.ctrlBtn, styles.ccBtn, captions && { backgroundColor: colors.brandSoft }]} accessibilityRole="switch" accessibilityState={{ checked: captions }} accessibilityLabel={t('Captions')}>
+          <Ionicons name="logo-closed-captioning" size={20} color={captions ? colors.brand : colors.inkSoft} />
         </Pressable>
       </View>
     </View>
@@ -150,10 +169,10 @@ function PlayerArea({ uri, poster, w, h }: { uri: string; poster: string; w: num
 }
 
 /** Older app builds have no video player: show the cover and play the tour in the browser. */
-function FallbackArea({ poster, w, h }: { uri: string; poster: string; w: number; h: number }) {
+function FallbackArea({ poster, w, h }: { uri: string; poster: string; w: number; h: number; wide: number }) {
   const { t } = useT();
   return (
-    <Pressable onPress={() => Linking.openURL(tourUrl())} style={[styles.video, { width: w, height: h }]} accessibilityRole="link" accessibilityLabel={t('Play')}>
+    <Pressable onPress={() => Linking.openURL(tourUrl())} style={[styles.video, { width: w, height: h, alignSelf: 'center' }]} accessibilityRole="link" accessibilityLabel={t('Play')}>
       <Image source={{ uri: poster }} style={{ width: w, height: h }} resizeMode="contain" />
       <View style={styles.bigPlay} pointerEvents="none"><Ionicons name="play" size={40} color={colors.white} style={{ marginStart: 4 }} /></View>
     </Pressable>
@@ -165,10 +184,13 @@ const styles = StyleSheet.create({
   backdrop: { backgroundColor: 'rgba(20,22,40,0.78)' },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 12, ...shadow },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 10 },
-  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  close: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.bg },
   video: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#F6F6F9', alignItems: 'center', justifyContent: 'center' },
   bigPlay: { position: 'absolute', width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(236,45,94,0.92)', alignItems: 'center', justifyContent: 'center', ...shadow },
-  controls: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 10 },
+  // Room for four lines, so the buttons below never move while the captions change.
+  caption: { height: 80, paddingHorizontal: 4, paddingTop: 6, alignItems: 'center', justifyContent: 'center' },
+  controls: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 6 },
   ctrlBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.bg },
+  ccBtn: { paddingHorizontal: 12 },
   start: { marginTop: 10, height: 48, borderRadius: radius.md, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 });

@@ -9,6 +9,22 @@
   },
   "rewrites": [
     {
+      "source": "/lango-demo.mp4",
+      "destination": "/lango-intro.mp4"
+    },
+    {
+      "source": "/lango-demo.jpg",
+      "destination": "/lango-intro.jpg"
+    },
+    {
+      "source": "/lango-demo-vertical.mp4",
+      "destination": "/lango-intro-vertical.mp4"
+    },
+    {
+      "source": "/lango-demo-vertical.jpg",
+      "destination": "/lango-intro-vertical.jpg"
+    },
+    {
       "source": "/privacy",
       "destination": "/privacy.html"
     },
@@ -41,7 +57,7 @@
       ]
     },
     {
-      "source": "/(lango-demo|lango-demo-vertical)\\.(mp4|jpg)",
+      "source": "/(lango-demo|lango-demo-vertical|lango-intro|lango-intro-vertical)\\.(mp4|jpg|vtt)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -72,3 +72,6 @@ session. The hook is only a reminder; the workflow applies even if it does not f
 - `src/app/(tabs)/learn.tsx`: the Practice tab. `src/app/(tabs)/practice.tsx` is the Record screen (its URL stays `/practice`).
 - `src/app/skill.tsx`, `src/app/records.tsx`, `src/app/progress.tsx`: one target, the learning records, before and after.
 - `docs/MOBILE_PERFORMANCE.md`: measured baseline, budgets, how to measure.
+- `src/components/TourPopup.tsx`, `src/lib/tourCaptions.ts`, `public/lango-intro*`: the intro video shown once on first
+  launch, with captions in the app language. `scripts/video/` is how the video is made. The video may only show
+  what the app really does: recording starts with a tap and is never described as automatic or always listening.

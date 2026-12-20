@@ -14,6 +14,7 @@ import { setVoiceRate } from '@/lib/voice';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
+import { ConsentHost } from '@/components/ConsentHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -76,6 +77,7 @@ export default function RootLayout() {
         <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
+      <ConsentHost />
       </LangRoot>
     </>
   );

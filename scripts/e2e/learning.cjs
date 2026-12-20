@@ -78,9 +78,21 @@ async function open(browser, seed, width = 390) {
   const p = await ctx.newPage();
   p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message));
-  // The permission question is a browser dialog. Tests can refuse it with p.answer = 'dismiss'.
+  // The permission question is a card inside the page (the browser's own dialogs are not used for it, and any that
+  // appear are counted too). Tests can refuse it with p.answer = 'dismiss'.
   p.dialogs = []; p.answer = 'accept';
   p.on('dialog', (d) => { p.dialogs.push(d.message()); return p.answer === 'accept' ? d.accept() : d.dismiss(); });
+  const card = p.getByText('Before Lango coaches you', { exact: true });
+  (async () => {
+    while (!p.isClosed()) {
+      if (await card.isVisible().catch(() => false)) {
+        p.dialogs.push('in-page consent');
+        await p.getByText(p.answer === 'accept' ? 'I agree' : 'Not now', { exact: true }).last().click().catch(() => {});
+        await p.waitForTimeout(300).catch(() => {});
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  })();
   await p.addInitScript((s) => { if (s && !localStorage.getItem('lango:v1')) localStorage.setItem('lango:v1', JSON.stringify(s)); localStorage.setItem('lango:tourSeen', '1'); }, seed);
   await p.route(/\/api\//, handle);
   return p;

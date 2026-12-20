@@ -14,6 +14,7 @@ import { targetName, varietyLabel } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { ensureAiConsent } from '@/lib/consent';
+import { FriendlyError } from '@/lib/api';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 export default function Write() {
@@ -23,6 +24,9 @@ export default function Write() {
   const [context, setContext] = useState<ContextKey>(initial);
   const [text, setText] = useState('');
   const { step, run } = useRunSession();
+  // What happened to the last tap on "Check", so the button never seems to do nothing.
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ message: string; ref?: string } | null>(null);
   const { t } = useT();
   const words = countWords(text);
   const { target, variety, setPractice } = usePracticeLanguage();
@@ -59,12 +63,35 @@ export default function Write() {
           <Button
             label={words < 5 ? t('Write at least 5 words') : t('Check my {language}', { language: langInText(targetName(target)) })}
             icon="sparkles"
-            disabled={words < 5}
+            disabled={words < 5 || busy}
+            loading={busy}
             onPress={async () => {
-              if (await ensureAiConsent(profile, patchProfile)) run({ transcript: text, context, source: 'text', target, variety });
+              if (busy) return;
+              setBusy(true);
+              setProblem(null);
+              try {
+                if (!(await ensureAiConsent(profile, patchProfile))) {
+                  setProblem({ message: t('Nothing was sent. Lango needs your OK before the AI coach can check your text.') });
+                  return;
+                }
+                await run({ transcript: text, context, source: 'text', target, variety });
+              } catch (e) {
+                setProblem(e instanceof FriendlyError ? { message: e.message, ref: e.ref } : { message: t('Something went wrong. Please try again.') });
+              } finally {
+                setBusy(false);
+              }
             }}
             style={{ marginTop: 16 }}
           />
+          {problem ? (
+            <View style={styles.problem} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Ionicons name="alert-circle" size={18} color={colors.grammar} />
+              <View style={{ flex: 1 }}>
+                <T size={13} color={colors.ink}>{problem.message}</T>
+                {problem.ref ? <T size={11} color={colors.inkFaint} style={{ marginTop: 2 }}>{t('Ref')} {problem.ref}</T> : null}
+              </View>
+            </View>
+          ) : null}
 
           <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 26, marginBottom: 10 }}>{t('Or start from a sample')}</T>
           {samples.map((s) => (
@@ -83,5 +110,6 @@ export default function Write() {
 
 const styles = StyleSheet.create({
   input: { marginTop: 16, minHeight: 180, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, padding: 16, fontSize: 16, lineHeight: 24, fontFamily: fonts.regular, color: colors.ink },
+  problem: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.grammar },
   sample: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: colors.line },
 });

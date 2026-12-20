@@ -1,6 +1,7 @@
 // German interface text, keyed by the English wording. Filled by scripts/translate-ui.cjs and reviewed.
 export const DE: Record<string, string> = {
   "Lango AI": "Lango AI",
+  "Nothing was sent. Lango needs your OK before the AI coach can check your text.": "Es wurde nichts gesendet. Lango braucht dein Okay, bevor der KI-Coach deinen Text prüfen kann.",
   "Back": "Zurück",
   "Cancel": "Abbrechen",
   "Delete": "Löschen",

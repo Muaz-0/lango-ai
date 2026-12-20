@@ -419,6 +419,7 @@ export const AR: Record<string, string> = {
   'To create your feedback, Lango sends your recording or text over a secure connection to Groq, Nebius and Shelled AI, the AI services that power the coach. Lango does not keep it on its servers, and your history stays on this device. You can read the full privacy policy in Profile.':
     'لإعداد ملاحظاتك، يرسل Lango تسجيلك أو نصّك عبر اتصال آمن إلى Groq وNebius وShelled AI، خدمات الذكاء الاصطناعي التي تشغّل المدرّب. لا يحتفظ Lango به على خوادمه، ويبقى سجلّك على هذا الجهاز. يمكنك قراءة سياسة الخصوصية كاملة في صفحة حسابي.',
   'Not now': 'ليس الآن',
+  'Nothing was sent. Lango needs your OK before the AI coach can check your text.': 'لم يُرسل شيء. يحتاج Lango إلى موافقتك قبل أن يتمكن المدرب الذكي من فحص نصك.',
   'I agree': 'أوافق',
 
   // Feedback

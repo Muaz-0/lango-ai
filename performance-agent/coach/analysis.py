@@ -20,7 +20,16 @@ PSYCH_RE = re.compile(
 def _s(v, n: int = 700) -> str:
     if not isinstance(v, (str, int, float)) or isinstance(v, bool):
         return ""
-    return re.sub(r"\s+", " ", str(v)).strip()[:n]
+    return _cut(re.sub(r"\s+", " ", str(v)).strip(), n)
+
+
+def _cut(text: str, n: int) -> str:
+    """Shortens at the end of a sentence where possible, so nothing stops in the middle of a word."""
+    if len(text) <= n:
+        return text
+    head = text[:n]
+    stop = max(head.rfind(". "), head.rfind("? "), head.rfind("! "))
+    return head[:stop + 1] if stop > n * 0.5 else head.rsplit(" ", 1)[0] + "…"
 
 
 def _text(v, n: int = 2500) -> str:
@@ -73,13 +82,15 @@ def _previous_block(employee: str, previous: list[dict]) -> str:
 
 
 def analyze(llm: LLM, dept: str, employee: str, customer: str, turns: list[dict], previous: list[dict]) -> dict:
-    """Scores the call and writes the coaching. Two model calls run side by side; both answers are verified."""
+    """Scores the call, reviews what happened and writes the coaching. Three model calls run side by side, and
+    every answer is verified before it is used."""
     block = _call_block(dept, employee, customer, turns)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        f_score = pool.submit(ask_json, llm, prompts.score_system(dept), block, max_tokens=2200, temperature=0.1)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_score = pool.submit(ask_json, llm, prompts.score_system(dept), block, max_tokens=4000, temperature=0.1)
+        f_review = pool.submit(ask_json, llm, prompts.review_system(dept), block, max_tokens=4000, temperature=0.2)
         f_coach = pool.submit(ask_json, llm, prompts.coach_system(dept, bool(previous)),
-                              block + _previous_block(employee, previous), max_tokens=3200, temperature=0.3)
-        raw_score, raw_coach = f_score.result(), f_coach.result()
+                              block + _previous_block(employee, previous), max_tokens=4500, temperature=0.3)
+        raw_score, raw_coach = f_score.result(), {**f_review.result(), **f_coach.result()}
     rubric = clean_rubric(dept, raw_score.get("rubric"), turns)
     out = clean_coaching(dept, raw_coach, turns, rubric, previous)
     out["rubric"] = rubric
@@ -179,7 +190,7 @@ def clean_coaching(dept: str, raw: dict, turns: list[dict], rubric: dict, previo
         top3.append({"criterion": key, "title": _s(it.get("title"), 120) or c.label,
                      "why": scrub(_s(it.get("why"), 400), full) or rubric[key]["why"],
                      "ev": find_quote(it.get("quote"), turns) or rubric[key]["ev"],
-                     "drill": _s(it.get("drill"), 400) or c.drill})
+                     "drill": _s(it.get("drill"), 600) or c.drill})
     # Fewer than three from the model: fill from the lowest rubric scores.
     for c in sorted(criteria(dept), key=lambda c: (rubric[c.key]["score"] is None, rubric[c.key]["score"] or 9)):
         if len(top3) >= 3:
@@ -249,7 +260,7 @@ def build_scenario(llm: LLM, call: dict, focus: dict, difficulty: int, earlier_t
                if earlier_titles else ""))
     raw = ask_json(llm, prompts.SCENARIO_SYSTEM.format(dept=dept_label(dept), rules=prompts.RULES,
                                                        difficulty=difficulty),
-                   user, max_tokens=1100, temperature=0.7)
+                   user, max_tokens=2500, temperature=0.7)
     name = _s(raw.get("customer_name"), 60) or "Sam Rivera"
     if name.lower() == call["customer"].lower():
         name = "Sam Rivera"
@@ -285,7 +296,7 @@ def customer_reply(llm: LLM, practice: dict) -> str:
     messages = [{"role": "user", "content": "(The call connects.)"}]
     for t in practice["turns"]:
         messages.append({"role": "assistant" if t["role"] == "customer" else "user", "content": t["text"]})
-    reply = llm.complete(_customer_system(practice), messages, max_tokens=220, temperature=0.7)
+    reply = llm.complete(_customer_system(practice), messages, max_tokens=900, temperature=0.7)
     reply = re.sub(r"^\s*(\*\*)?[A-Za-z .'-]{1,40}(\*\*)?:\s*", "", reply.strip()) if re.match(
         r"^\s*(\*\*)?(customer|" + re.escape(practice["scenario"]["customer_name"]) + r")\b[^:]{0,20}:",
         reply.strip(), re.I) else reply.strip()
@@ -300,7 +311,7 @@ def practice_hint(llm: LLM, practice: dict) -> str:
     convo = "\n".join(f"{t['role'].upper()}: {t['text']}" for t in practice["turns"][-8:])
     user = (f"Target skill: {focus['label']}. What went wrong in the real call: {focus['why']}\n"
             f"What good looks like here: {'; '.join(sc['success_criteria'])}\n\nConversation so far:\n{convo}")
-    hint = _s(llm.complete(prompts.HINT_SYSTEM, [{"role": "user", "content": user}], max_tokens=90,
+    hint = _s(llm.complete(prompts.HINT_SYSTEM, [{"role": "user", "content": user}], max_tokens=700,
                            temperature=0.4), 300)
     return hint.strip('"')
 
@@ -319,7 +330,7 @@ def evaluate_practice(llm: LLM, call: dict, practice: dict) -> dict:
             f"<original_call>\n{numbered(call['turns'])}\n</original_call>\n\n"
             f"<practice_conversation>\n{lines}\n</practice_conversation>")
     raw = ask_json(llm, prompts.EVALUATE_SYSTEM.format(dept=dept_label(dept), rules=prompts.RULES), user,
-                   max_tokens=1700, temperature=0.2)
+                   max_tokens=4000, temperature=0.2)
     full = " ".join(t["text"] for t in p_turns)
 
     def pq(q):
@@ -331,7 +342,7 @@ def evaluate_practice(llm: LLM, call: dict, practice: dict) -> dict:
     note = ""
     if len(emp_turns) < 2:
         score, note = None, "The practice had fewer than two employee replies, so no score is given."
-    out = {"focus_score": score, "focus_why": scrub(_s(raw.get("focus_why"), 400), full),
+    out = {"focus_score": score, "focus_why": scrub(_s(raw.get("focus_why"), 700), full),
            "focus_ev": pq(raw.get("focus_quote")), "note": note, "improved": [], "still_weak": [],
            "repeated_mistake": [], "criteria_met": []}
     for it in _list(raw.get("improved"), 5):
@@ -359,5 +370,5 @@ def evaluate_practice(llm: LLM, call: dict, practice: dict) -> dict:
     ne = raw.get("next_exercise") if isinstance(raw.get("next_exercise"), dict) else {}
     c = criterion(dept, focus["criterion"])
     out["next_exercise"] = {"title": _s(ne.get("title"), 120) or f"{focus['label']} drill",
-                            "instructions": _s(ne.get("instructions"), 500) or (c.drill if c else "")}
+                            "instructions": _s(ne.get("instructions"), 800) or (c.drill if c else "")}
     return out

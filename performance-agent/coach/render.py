@@ -43,7 +43,7 @@ def cell(s) -> str:
 def dot(s: str) -> str:
     """Ends a phrase with a full stop when it has no closing punctuation."""
     s = s.strip()
-    return s if not s or s[-1] in ".!?:" else s + "."
+    return s if not s or s.rstrip("'\"’”)")[-1:] in ".!?:" else s + "."
 
 
 def plural(n: int, word: str) -> str:
@@ -79,9 +79,9 @@ def outcome_line(call: dict) -> str:
     oc = call["analysis"]["outcome"]
     thing = "the issue was resolved" if call["department"] == "service" else "a deal or next step was agreed"
     if oc["status"] == "confirmed_resolved":
-        text = f"Confirmed in the transcript. {q(oc['ev'])}"
+        text = f"Confirmed in the transcript: {q(oc['ev'])}."
     elif oc["status"] == "not_resolved":
-        text = f"Still open at the end of the transcript. {q(oc['ev'])}"
+        text = "Still open at the end of the transcript." + (f" {q(oc['ev'])}." if oc["ev"] else "")
     else:
         text = f"Not confirmed. The transcript does not show that {thing}."
     return f"**Outcome:** {text} {oc['note']}".strip()
@@ -92,7 +92,7 @@ def measures_line(m: dict) -> str:
             f"question{'s' if m['employee_questions'] != 1 else ''} in {m['employee_turns']} turns "
             f"({m['employee_open_questions']} open); the customer asked {m['customer_questions']}; the employee "
             f"spoke {m['employee_word_share']}% of the words; {m['acknowledgement_phrases']} acknowledgement or "
-            f"apology phrases; {m['ownership_phrases']} \"I will\" style statements.")
+            f"apology phrases; {m['ownership_phrases']} uses of \"I will\", \"I'll\" or \"let me\".")
 
 
 def rubric_table(call: dict) -> str:
@@ -146,7 +146,8 @@ def comparison(call: dict, trend: dict) -> str:
         scored = row["scored"]
         base = f"- **{row['label']}:** {sc(row['now'])} in this call"
         if kind == "recurring":
-            base += f"; low (2 or under) in {len(row['low_in'])} of {scored} scored calls ({', '.join(row['low_in'])})"
+            base += (f" ({sc(row['before'])} in the call before); low (2 or under) in {len(row['low_in'])} of "
+                     f"{scored} scored calls ({', '.join(row['low_in'])})")
         elif kind in ("improved", "declined"):
             base += f", {sc(row['before'])} in the call before"
         else:
@@ -156,9 +157,9 @@ def comparison(call: dict, trend: dict) -> str:
         if it:
             base += f". {dot(it['note'])}"
             if it.get("ev_now"):
-                base += f" Now: {q(it['ev_now'])}"
+                base += f" Now: {q(it['ev_now'])}."
             if it.get("ev_before"):
-                base += f" Before: {q(it['ev_before'], with_call=True)}"
+                base += f" Before: {q(it['ev_before'], with_call=True)}."
         return base
 
     out.append("**Recurring weaknesses** (low in this call and in an earlier one)")
@@ -294,8 +295,9 @@ def practice_brief(p: dict, call: dict) -> str:
         "",
         f"**Why this practice:** {focus['why']}{said}",
         "",
-        f"**The situation:** you are {p['employee']}. You are speaking with **{sc_['customer_name']}**, "
-        f"{sc_['customer_role']} at {sc_['company']}. {sc_['situation']}",
+        f"**The situation:** you are {p['employee']}. You are speaking with **{sc_['customer_name']}**"
+        + ("" if sc_["customer_name"].split()[0].lower() in sc_["situation"].lower()
+           else f", {sc_['customer_role']} at {sc_['company']}") + f". {sc_['situation']}",
         "",
         "**How it works:** I play the customer and stay in character. There is no feedback, score or correction "
         "during the conversation. Type what you would say. Reply `hint` if you are stuck, and `end` when you are "

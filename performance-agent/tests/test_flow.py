@@ -13,7 +13,7 @@ def call_id(text):
 def test_sales_analysis_is_complete_and_evidence_checked(svc, llm):
     out = svc.handle(U, SALES_1)
     text = said(out)
-    assert len(out) == 3 and llm.calls.count("SCORE THE CALL") == 1 and llm.calls.count("COACH THE EMPLOYEE") == 1
+    assert len(out) == 3 and sorted(llm.calls) == ["COACH THE EMPLOYEE", "REVIEW THE CALL", "SCORE THE CALL"]
     assert "Sales rubric" in text and "Discovery" in text and "Negotiation and pricing" in text
     assert "Ownership and responsibility" not in text                      # no Customer Service criteria
     assert "This sentence is not in the call" not in text                   # invented quote removed
@@ -41,10 +41,10 @@ def test_second_call_builds_a_trend_with_sample_size(svc, llm):
     assert second != first and "call 2 on record for Alex Chen" in text
     assert "Compared with earlier calls · 2 calls on record" in text
     assert "Based on only 2 calls" in text and "early signals" in text
-    assert f"low (2 or under) in 2 of 2 scored calls ({first}, {second})" in text
+    assert f"(1/5 in the call before); low (2 or under) in 2 of 2 scored calls ({first}, {second})" in text
     assert "Pitched again without asking." in text and f"Before: “Absolutely. Our platform has dashboards" in text
     assert f"({first}, Employee, line 2)" in text
-    assert "<previous_call" in llm.users[-1] or "<previous_call" in llm.users[-2]
+    assert "<previous_call" in llm.users[llm.calls.index("COACH THE EMPLOYEE", 3)]
     prof = said(svc.handle(U, "employee alex"))
     assert "Alex Chen · Sales · 2 calls on record" in prof and "Recurring weaknesses:" in prof
     assert first in prof and second in prof
@@ -71,7 +71,8 @@ def test_service_uses_its_own_rubric_and_never_claims_resolution(svc, llm):
         assert label not in text
     assert "does not show that the issue was resolved" in text
     assert "Taking ownership" in text and "Pricing conversation" not in text
-    assert "Customer Service" in llm.systems[0] and "ownership" in llm.users[0] and "pricing" not in llm.users[0]
+    assert all("Customer Service" in x for x in llm.systems) and "ownership" in llm.users[0]
+    assert "pricing" not in llm.users[0] and "discovery" not in llm.users[0]
 
 
 def test_practice_is_personal_in_character_and_linked(svc, llm):

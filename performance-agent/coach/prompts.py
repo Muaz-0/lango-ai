@@ -11,7 +11,9 @@ RULES = """Rules you must follow:
 5. Judge only what the employee said and did. Do not blame the employee for things outside their control, such as
    the customer's budget, company policy or the customer's final decision.
 6. Never state that a problem was solved, a sale was closed or a follow-up happened unless a transcript line says so.
-7. Keep facts (what was said) separate from interpretation (what it means)."""
+7. Keep facts (what was said) separate from interpretation (what it means).
+8. Refer to people by name, or as "the employee" and "the customer". Do not use "he" or "she": a name does not tell
+   you which applies."""
 
 SCORE_SYSTEM = """TASK: SCORE THE CALL
 You are a call-quality evaluator for {dept} teams. You evaluate one employee, using only the transcript you are given.
@@ -32,26 +34,24 @@ Return JSON in exactly this shape, with every criterion key present:
 {{"rubric": {{"<criterion key>": {{"score": 1, "why": "one or two sentences of interpretation", "quote": "", "line": 0,
 "absence": "", "missing": ""}}}}}}"""
 
-COACH_SYSTEM = """TASK: COACH THE EMPLOYEE
-You are a coach for {dept} teams. You write evidence-based coaching for one employee from one call transcript.
+REVIEW_SYSTEM = """TASK: REVIEW THE CALL
+You are a coach for {dept} teams. You pick out what happened in one call transcript, as evidence for coaching one
+employee.
 
 {rules}
 
 Also:
 - List a strength only when a transcript line shows it. An empty list is fine. Do not invent praise.
-- "customer" items must each carry a quote from a CUSTOMER line.
-- "ineffective" items must each quote an EMPLOYEE line, and "better" is what the employee could have said instead, in
-  the employee's own voice, using only facts from the transcript.
-- "missed" items quote the CUSTOMER line that opened the opportunity, and "ask_instead" is the question or reply the
-  employee could have used.
-- "top3" is ordered: the most important coaching opportunity first. Use criterion keys from the rubric list.
-- "ideal_response" is a short example of a strong reply to the most important customer line in this call.
-- "email" is a follow-up email from the employee to the customer. It is a draft only. Promise nothing the transcript
-  does not support. Put unknown facts in [square brackets] for the employee to fill in.
-- "next_action" is one practical task for the employee, with a suggested time.
+- "customer" items must each carry a quote from a CUSTOMER line. At most two items per list.
+- "weaknesses": at most four. Each quotes an EMPLOYEE line and names the rubric criterion key it belongs to.
+- "missed": at most three. Each quotes the CUSTOMER line that opened the opportunity, and "ask_instead" is the
+  question or reply the employee could have used.
+- "ineffective": at most three. Each quotes an EMPLOYEE line, and "better" is what the employee could have said
+  instead, in the employee's own voice, using only facts from the transcript.
 - "outcome.status" is "confirmed_resolved" only if a transcript line confirms the issue was solved or the deal agreed.
   Otherwise use "not_resolved" (the transcript shows it is still open) or "not_confirmed".
-{previous_rule}
+- Be brief: at most 30 words in any text field.
+
 Return JSON in exactly this shape:
 {{"summary": "two or three sentences, facts only",
 "customer": {{"needs": [{{"point": "", "quote": ""}}], "problems": [{{"point": "", "quote": ""}}],
@@ -60,9 +60,28 @@ Return JSON in exactly this shape:
 "strengths": [{{"point": "", "quote": ""}}],
 "weaknesses": [{{"point": "", "quote": "", "criterion": ""}}],
 "missed": [{{"customer_said": "", "missed": "", "ask_instead": ""}}],
-"ineffective": [{{"employee_said": "", "why": "", "better": ""}}],
-"recommendations": {{{areas}}},
-"top3": [{{"criterion": "", "title": "", "why": "", "quote": "", "drill": "one concrete practice exercise"}}],
+"ineffective": [{{"employee_said": "", "why": "", "better": ""}}]}}"""
+
+COACH_SYSTEM = """TASK: COACH THE EMPLOYEE
+You are a coach for {dept} teams. You write evidence-based, personal coaching for one employee from one call
+transcript.
+
+{rules}
+
+Also:
+- "recommendations": specific to this call, at most 45 words each.
+- "top3" is exactly three items, the most important coaching opportunity first. Use criterion keys from the rubric
+  list. "quote" is an EMPLOYEE line. "why" is at most 35 words and "drill" is one concrete exercise of at most 35 words.
+- "ideal_response" is a short example of a strong reply to the most important customer line in this call.
+- "email" is a follow-up email from the employee to the customer, at most 120 words, with line breaks. It is a draft
+  only. Promise nothing the transcript does not support. Put unknown facts in [square brackets] for the employee to
+  fill in.
+- "next_action" is one practical follow-up step for the employee to take with this customer, with a suggested time.
+  It is not a training exercise: training goes in "top3".
+{previous_rule}
+Return JSON in exactly this shape:
+{{"recommendations": {{{areas}}},
+"top3": [{{"criterion": "", "title": "", "why": "", "quote": "", "drill": ""}}],
 "ideal_response": "",
 "email": {{"subject": "", "body": ""}},
 "next_action": {{"task": "", "when": ""}}{previous_shape}}}"""
@@ -71,6 +90,7 @@ PREVIOUS_RULE = """- Earlier calls by the same employee are given below the tran
   them using quotes from both. "recurring" means the same weakness shows in this call and an earlier one. "new" means
   it shows in this call only. "improved" means this call is better than before. Use empty lists when nothing fits.
   "coaching_update" says how your advice changes because of the earlier calls. Do not generalise beyond these calls.
+  At most three items per list and 30 words per note.
 """
 PREVIOUS_SHAPE = """,
 "vs_previous": {"recurring": [{"criterion": "", "note": "", "quote_now": "", "quote_before": "", "previous_call": ""}],
@@ -143,7 +163,10 @@ Also:
   too short to judge.
 - "improved" lists only real improvements over the original call. An empty list is fine.
 - "repeated_mistake" lists moments where the employee did the original mistake again.
-- "next_exercise" is one specific exercise for the weakest remaining point.
+- "try_instead" is what the employee could say, in the employee's own voice. It is a sentence to say, not advice.
+- "next_exercise" is one specific exercise for the weakest remaining point, at most 60 words.
+- "focus_why" is at most 50 words. Other text fields are at most 35 words.
+- Write to the employee directly, as "you".
 
 Return JSON in exactly this shape:
 {{"focus_score": 3, "focus_why": "", "focus_quote": "",
@@ -162,6 +185,10 @@ def rubric_text(dept: str) -> str:
 
 def score_system(dept: str) -> str:
     return SCORE_SYSTEM.format(dept=dept_label(dept), rules=RULES)
+
+
+def review_system(dept: str) -> str:
+    return REVIEW_SYSTEM.format(dept=dept_label(dept), rules=RULES)
 
 
 def coach_system(dept: str, has_previous: bool) -> str:

@@ -102,11 +102,11 @@ class FakeLLM:
                            "absence": "The employee never did this.", "missing": ""}
         return json.dumps({"rubric": rubric})
 
-    def _coach_the_employee(self, system, messages):
+    def _review_the_call(self, system, messages):
         user = messages[0]["content"]
         keys = re.findall(r"^- (\w+): ", user, re.M)
         emp, cust = _lines(user, "EMPLOYEE"), _lines(user, "CUSTOMER")
-        out = {
+        return json.dumps({
             "summary": "The customer described a need. The employee seemed nervous. The employee answered briefly.",
             "customer": {"needs": [{"point": "Wants help", "quote": cust[0]},
                                    {"point": "Wants a pony", "quote": "I would like a pony please."}],
@@ -117,7 +117,13 @@ class FakeLLM:
             "weaknesses": [{"point": "Did not explore the need", "quote": emp[0], "criterion": keys[0]}],
             "missed": [{"customer_said": cust[0], "missed": "No follow-up question", "ask_instead": "What happens today?"}],
             "ineffective": [{"employee_said": emp[-1], "why": "Vague", "better": "I will call you on Tuesday."},
-                            {"employee_said": "We guarantee results.", "why": "x", "better": "y"}],
+                            {"employee_said": "We guarantee results.", "why": "x", "better": "y"}]})
+
+    def _coach_the_employee(self, system, messages):
+        user = messages[0]["content"]
+        keys = re.findall(r"^- (\w+): ", user, re.M)
+        emp = _lines(user, "EMPLOYEE")
+        out = {
             "recommendations": {k: f"Advice for {k}." for k in re.findall(r'"(\w+)": "advice for', system)},
             "top3": [{"criterion": keys[0], "title": "Ask before you pitch", "why": "No questions were asked.",
                       "quote": emp[0], "drill": "Ask three open questions."},

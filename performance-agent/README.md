@@ -13,8 +13,8 @@ app.
 
 ## Demo
 
-- **Try it live on ASI:One:** https://asi1.ai/ai/lango-coach (open it in a new tab: ASI:One and Agentverse pages
-  cannot be shown inside another site).
+- **Try it live on ASI:One:** https://asi1.ai/ai/agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste (open it in a new tab: ASI:One and
+  Agentverse pages cannot be shown inside another site). It is the link behind "Chat with Agent" on Agentverse.
 - **Demo video** (1 min 50 s, recorded with the real ASI:One model, nothing staged): `docs/demo/lango-coach-demo.mp4`
   in the repository. It shows the welcome, `Analyze my calls`, `Research Jordan`, `Prepare me for Jordan's
   meeting`, a practice with Jordan ending in feedback (2/5 in the original call, 3/5 in the practice), and

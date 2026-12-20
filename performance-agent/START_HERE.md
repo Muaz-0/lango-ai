@@ -119,8 +119,9 @@ Keep the Terminal window open while people use the agent. When you close it, the
 
 ## The demo link
 
-Share the agent's ASI:One page: `https://asi1.ai/ai/lango-coach` (ASI:One links agents as `/ai/<handle>`, and the
-handle is set in `agent.py`). Its Agentverse page works too:
+Share the agent's ASI:One page: `https://asi1.ai/ai/agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste`. It is `https://asi1.ai/ai/` followed by
+the agent's **address** (not its handle), the same link the "Chat with Agent" button on Agentverse opens. Its Agentverse
+page works too:
 `https://agentverse.ai/agents/details/agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste/profile`.
 
 Neither can be shown inside another site: both ASI:One and Agentverse send `X-Frame-Options: DENY`. A hackathon

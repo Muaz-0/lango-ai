@@ -137,10 +137,14 @@ async def on_ack(ctx: Context, sender: str, msg: ChatAcknowledgement):
 @agent.on_event("startup")
 async def startup(ctx: Context):
     ctx.logger.info(f"Lango Performance Coach address: {agent.address}")
+    # The page to share. Not the /playground/chat page: that one is the owner's test window and other people cannot
+    # use it. People reach the agent only while this program is running and the mailbox is connected.
+    ctx.logger.info(f"Public page to share: https://agentverse.ai/agents/details/{agent.address}")
     if not service.llm.configured:
         ctx.logger.warning("ASI1_API_KEY is not set: the agent will answer but cannot analyse calls. See START_HERE.md.")
     if not SEED:
-        ctx.logger.warning("AGENT_SEED_PHRASE is not set: the address changes every run. See START_HERE.md.")
+        ctx.logger.warning("AGENT_SEED_PHRASE is not set: this run has a NEW address, so every link you shared before "
+                           "points to an agent that no longer answers. Set it in .env and restart. See START_HERE.md.")
 
 
 agent.include(protocol, publish_manifest=True)

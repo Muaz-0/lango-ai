@@ -535,3 +535,14 @@ def test_naming_a_demo_customer_from_your_own_workspace_goes_back_to_the_demo(sv
     svc.handle(J, "my workspace")
     own = said(svc.handle(J, "Research Jamie"))
     assert "switched you back" not in own and "Jamie Fox" in own    # their own customer stays in their workspace
+
+
+def test_an_asi_one_mention_in_front_of_a_command_is_ignored(svc, llm):
+    svc.handle(J, "hi")
+    me = "@agent1qv4m63uf7ncuwvtmv38ah8f3racegyzklyve0n5mks5uhcxuh6xduydhste"
+    for text, head in ((f"{me} Analyze my calls", "## Your calls and meetings"),
+                       ("@lango-performance-coach employees", "## Employees"),
+                       ("Hey @lango-coach, research Jordan", "## Customer Intelligence Report"),
+                       ("@lango-performance-coach Train me for Jordan", "## Practice")):
+        assert svc.handle(J, text)[0]["text"].startswith(head), text
+    assert svc.working_notice(J, "@lango-coach end") and svc.handle(J, "@lango-coach quit")

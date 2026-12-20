@@ -113,7 +113,7 @@ class CoachService(JudgeActions):
                             "buttons": [*last["buttons"], {"label": "Menu", "send": "menu"}]}]
 
     def _handle(self, user: str, text: str, selection: dict | None = None) -> list[dict]:
-        text = (text or "").strip()
+        text = intents.strip_mentions(text or "").strip()
         if selection:
             text = self._selection_text(selection) or text
         if not text:
@@ -188,7 +188,7 @@ class CoachService(JudgeActions):
 
     def working_notice(self, user: str, text: str) -> str | None:
         """A short 'working on it' line for slow steps, so a chat client is not left silent."""
-        text = (text or "").strip()
+        text = intents.strip_mentions(text or "").strip()
         ws = self._ws(user)
         st = self.store.get_state(ws)
         low = " ".join(text.lower().split()).strip(" .!?`*")

@@ -84,3 +84,29 @@ def is_command(text: str) -> bool:
     line must be short, start with a command word and match an action."""
     line = " ".join((text or "").split())
     return len(line.split()) <= 9 and bool(_VERBS.match(line)) and detect(line) is not None
+
+
+# ASI:One forwards what the person typed, @-mention included: "@lango-performance-coach employees",
+# "@agent1qv4m...ydhste Analyze my calls", "Hey @lango-coach, research Jordan".
+_SELF_MENTION = re.compile(r"(?<![\w.])@(?:agent1[0-9a-z]{20,}|lango[\w.-]*)[,:;!.]?", re.I)
+_LEAD_MENTION = re.compile(r"^\s*(?:@[\w.-]+[,:;]?\s+)+")
+_LEAD_GREETING = re.compile(r"^\s*(?:hey|hi|hello|ok|okay)\s*[,:;!.-]*\s+(?=\S)", re.I)
+
+
+def strip_mentions(text: str) -> str:
+    """The message without @-mentions of this agent (anywhere) or any @-mention at its start. A greeting left in
+    front of a command ("Hey @lango-coach, analyze my calls") goes too. A message that is only a greeting or only a
+    mention keeps its greeting, or becomes "hi"."""
+    raw = text or ""
+    if "@" not in raw:
+        return raw
+    out = _SELF_MENTION.sub(" ", raw)
+    out = _LEAD_MENTION.sub("", out)
+    lines = out.split("\n")
+    lines[0] = " ".join(lines[0].split())
+    out = "\n".join(lines).strip()
+    if not out:
+        return "hi"
+    if "\n" not in out and _LEAD_GREETING.match(out) and _SELF_MENTION.search(raw):
+        out = _LEAD_GREETING.sub("", out, count=1).strip()
+    return out

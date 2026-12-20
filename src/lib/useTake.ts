@@ -2,7 +2,8 @@
 // learner records a correction or reads a paragraph back.
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { useRecorderMeter } from './recorderMeter';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { tr } from './i18n';
@@ -13,7 +14,6 @@ export type Take = { uri: string; duration: number };
 
 export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
@@ -21,13 +21,16 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   const live = useRef(false);
   const resolver = useRef<((t: Take | null) => void) | null>(null);
   useEffect(() => { live.current = recording; }, [recording]);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // Only the halo follows the loudness; the screen redraws once a second while the mic is on.
+  const meter = useRecorderMeter(recorder, recording);
+  const rs = meter.status;
+  const seconds = rs.seconds;
 
   async function start(): Promise<boolean> {
     if (busy.current || live.current) return false;
     busy.current = true;
     setError('');
+    meter.reset();
     stopSpeaking();
     stopClip();
     try {
@@ -55,7 +58,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   async function stop(cancel = false): Promise<Take | null> {
     if (busy.current || !live.current) return null;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await recorder.stop();
     } catch {}
@@ -90,5 +93,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>) {
   /** A promise for the take that ends next (by the stop button, the time limit or leaving the app). */
   const next = () => new Promise<Take | null>((r) => { resolver.current = r; });
 
+  /** Loudness 0..1 as an Animated value: only the halo reads it, so the screen is not redrawn for it. */
+  const level = meter.level;
   return { recording, seconds, level, error, setError, denied, start, stop, next };
 }

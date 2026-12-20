@@ -1,7 +1,7 @@
 // Optional account. Lango works without one; signing up keeps practice history across devices.
 import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useStore } from '@/lib/store';
 import { Button, Card, Header, Screen, T, fmtDate, inputText, tap } from '@/components/ui';

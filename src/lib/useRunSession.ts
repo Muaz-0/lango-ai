@@ -13,7 +13,7 @@ export function useRunSession() {
   const [step, setStep] = useState<Step | null>(null);
 
   const run = useCallback(
-    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null; target?: Target; variety?: Variety; audioUri?: string | null; words?: Word[] }, opts?: { replace?: boolean }) => {
+    async (input: { transcript: string; segments?: Segment[]; context: ContextKey; source: Session['source']; durationSec?: number | null; target?: Target; variety?: Variety; audioUri?: string | null; words?: Word[]; rid?: string }, opts?: { replace?: boolean }) => {
       setStep('analyze');
       try {
         const session = await buildSession(input);

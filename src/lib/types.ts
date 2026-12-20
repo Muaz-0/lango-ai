@@ -54,6 +54,8 @@ export type Session = {
   audio?: string | null;
   /** Every spoken word with its time, so a mistake can be played back exactly. */
   words?: Word[];
+  /** Set when the full AI coaching failed and this session shows the on-device check instead. */
+  aiError?: { message: string; ref?: string } | null;
 };
 
 /** One correction the learner practices with their own voice. */

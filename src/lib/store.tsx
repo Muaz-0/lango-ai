@@ -25,6 +25,8 @@ type Store = Omit<Data, 'lang' | 'mastery'> & {
   /** Changes some profile fields on top of the latest saved profile, so two changes close together never undo each other. */
   patchProfile: (patch: Partial<Profile> | ((p: Profile) => Partial<Profile>)) => void;
   addSession: (s: Session) => Promise<void>;
+  /** Replaces a saved session in place (same id), keeping its spot in the list. */
+  updateSession: (s: Session) => void;
   removeSession: (id: string) => Promise<void>;
   resetAll: () => Promise<void>;
 };
@@ -97,6 +99,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }),
       replaceData: (n) => update((d) => ({ ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery })),
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
+      updateSession: (s) => update((d) => ({ ...d, sessions: d.sessions.map((x) => (x.id === s.id ? s : x)) })),
       removeSession: async (id) => update((d) => {
         const gone = d.sessions.find((s) => s.id === id);
         // The practice library keeps its own copy of the paragraph and needs the original recording.

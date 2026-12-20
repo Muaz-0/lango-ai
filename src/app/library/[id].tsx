@@ -1,6 +1,6 @@
 // One mastered paragraph: both texts, both full recordings, and every fix before and after.
 import { ScrollView, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, T, fmtDate } from '@/components/ui';
 import { Loading } from '@/components/Loading';

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
+import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
@@ -35,7 +37,7 @@ const PRESET = {
   web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
 };
 
-type Problem = { message: string; uri?: string; duration?: number; permission?: boolean };
+type Problem = { message: string; uri?: string; duration?: number; permission?: boolean; ref?: string };
 // Whisper heard a different language from the one being practiced.
 type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: string; duration: number };
 
@@ -72,13 +74,13 @@ export default function Practice() {
   useEffect(() => { recordingRef.current = recording; }, [recording]);
 
   const recorder = useAudioRecorder(PRESET as any);
-  const rs = useAudioRecorderState(recorder, 120);
-  const seconds = Math.floor((rs.durationMillis || 0) / 1000);
-  const level = rs.metering != null ? Math.max(0, Math.min(1, (rs.metering + 55) / 55)) : 0;
+  // The recorder is read a few times a second, but only the halo follows the loudness: the screen itself
+  // redraws once a second, so the page stays smooth on slower phones while the mic is on.
+  const meter = useRecorderMeter(recorder, recording);
+  const rs = meter.status;
+  const seconds = rs.seconds;
   // Loudest moment of this take, to notice a mic that hears nothing (wrong input, muted laptop mic).
-  const peak = useRef(0);
-  if (recording && level > peak.current) peak.current = level;
-  const cannotHear = recording && rs.metering != null && seconds >= 4 && peak.current < 0.15;
+  const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
 
   useEffect(() => {
     if (!hasApi) return;
@@ -146,7 +148,7 @@ export default function Practice() {
     busy.current = true;
     setProblem(null);
     setMismatch(null);
-    peak.current = 0;
+    meter.reset();
     try {
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       stopSpeaking();
@@ -173,7 +175,8 @@ export default function Practice() {
   async function stop(cancel = false) {
     if (busy.current) return;
     busy.current = true;
-    const duration = (rs.durationMillis || 0) / 1000;
+    // The longest length seen, because the recorder reports 0 once the system has ended the take.
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await recorder.stop();
     } catch {}
@@ -198,8 +201,10 @@ export default function Practice() {
     setMismatch(null);
     setStep('upload');
     const timer = setTimeout(() => setStep('transcribe'), 900);
+    // One id for this take's transcription and analysis, so the server logs line up with an error.
+    const rid = newRequestId();
     try {
-      const res = await transcribe(uri, as, force);
+      const res = await transcribe(uri, as, force, rid);
       clearTimeout(timer);
       if (countWords(res.text) < 3) {
         setStep(null);
@@ -210,21 +215,21 @@ export default function Practice() {
         setStep(null);
         return setMismatch({ heard: res.detected, as, res, uri, duration });
       }
-      await coach(res, duration, as, uri);
+      await coach(res, duration, as, uri, rid);
     } catch (e) {
       clearTimeout(timer);
       setStep(null);
-      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
-  async function coach(res: Transcript, duration: number, as: Target, uri?: string) {
+  async function coach(res: Transcript, duration: number, as: Target, uri?: string, rid?: string) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety });
-    } catch {
+      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, rid });
+    } catch (e) {
       setStep(null);
-      setProblem({ message: 'Something went wrong. Please try again.' });
+      setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });
     }
   }
 
@@ -262,7 +267,7 @@ export default function Practice() {
         </Card>
 
         <View style={[styles.micArea, short && { paddingVertical: 18 }]}>
-          <View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? 1 + level * 0.32 : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"
@@ -321,6 +326,7 @@ export default function Practice() {
               <Ionicons name="information-circle" size={22} color={colors.grammar} />
               <T size={14} style={{ flex: 1 }}>{t(problem.message)}</T>
             </View>
+            {problem.ref ? <T size={10} color={colors.inkSoft} style={{ marginTop: 6, opacity: 0.8 }}>{t('Ref')} {problem.ref}</T> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               {problem.uri ? <Chip label={t('Try again')} icon="refresh" onPress={() => process(problem.uri!, problem.duration || 0)} /> : null}
               {problem.permission && Platform.OS !== 'web' ? <Chip label={t('Open settings')} icon="settings" onPress={() => Linking.openSettings()} /> : null}

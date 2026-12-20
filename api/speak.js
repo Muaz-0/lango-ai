@@ -1,7 +1,7 @@
 // Reads a corrected sentence aloud so learners can hear how to say it.
 // The Shelled AI voice speaks every language Lango teaches; Groq's voices back it up for
 // English and Arabic. The app falls back to the device's own voice for the rest.
-import { cors, readBody, send, clean } from './_lib/util.js';
+import { cors, readBody, send, clean, trace } from './_lib/util.js';
 import { synthesizeSpeech, speakable } from './_lib/speech.js';
 import { shelledSpeech } from './_lib/shelled.js';
 
@@ -35,6 +35,7 @@ async function voiceWorks(language) {
 export default async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return send(res, 200, {});
+  trace(req, res, 'speak');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
   try {
     const { text, check, language, coach } = await readBody(req);

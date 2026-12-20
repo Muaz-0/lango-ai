@@ -4,6 +4,7 @@ import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
 import { getLang, tr } from './i18n';
+import { fromResponse, fromThrown, MAX_BODY_BYTES, MESSAGES, newRequestId, refLine, retryable } from './netError';
 
 const ENV_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
 // On the web build the API lives on the same domain. Native builds need the deployed URL.
@@ -14,42 +15,112 @@ export const hasApi = Platform.OS === 'web' || Boolean(ENV_URL);
 export class FriendlyError extends Error {
   /** The server's error code, when it sent one (for example "signed_out"). */
   code?: string;
-  constructor(message: string, code?: string) {
+  /** Request id, endpoint and HTTP status or failure kind, for the small print under an error. */
+  ref?: string;
+  constructor(message: string, code?: string, ref?: string) {
     super(tr(message));
     this.code = code;
+    this.ref = ref;
   }
 }
 
-async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
-  if (!hasApi) throw new FriendlyError('The AI coach is not connected in this build.');
+const online = () => (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : undefined);
+
+/**
+ * Before trying again after a dropped request: wait until the page is on screen (phones stop
+ * network requests for pages in the background) and online, then a short pause.
+ */
+function settle(): Promise<void> {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return new Promise((r) => setTimeout(r, 1200));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done || document.visibilityState !== 'visible') return;
+      done = true;
+      document.removeEventListener('visibilitychange', finish);
+      window.removeEventListener('online', finish);
+      setTimeout(resolve, 800);
+    };
+    document.addEventListener('visibilitychange', finish);
+    window.addEventListener('online', finish);
+    // Online or not, try again once the page is visible: the second answer says what is wrong.
+    setTimeout(finish, online() === false ? 6000 : 400);
+  });
+}
+
+type PostOpts = { retry?: boolean; rid?: string };
+
+async function attempt<T>(path: string, body: string, ms: number, rid: string): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
+  const started = Date.now();
   try {
     const r = await fetch(`${API_BASE}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': rid },
+      body,
       signal: ctrl.signal,
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new FriendlyError(data?.error || 'Something went wrong. Please try again.', typeof data?.code === 'string' ? data.code : undefined);
+    const text = await r.text().catch(() => '');
+    let data: any = {};
+    try { data = text ? JSON.parse(text) : {}; } catch {}
+    console.info(`[lango] ${rid} ${path} ${r.status} ${Date.now() - started}ms`);
+    if (!r.ok) {
+      const f = fromResponse(r.status, data, text.slice(0, 400));
+      throw new FriendlyError(f.message, f.code, refLine(rid, path, f));
+    }
     return data as T;
   } catch (e: any) {
     if (e instanceof FriendlyError) throw e;
-    if (e?.name === 'AbortError') throw new FriendlyError('That took too long. Check your connection and try again.');
-    throw new FriendlyError('No connection to the coach. Check your internet and try again.');
+    const f = fromThrown(e, online());
+    console.info(`[lango] ${rid} ${path} failed: ${f.kind} after ${Date.now() - started}ms`);
+    throw Object.assign(new FriendlyError(f.message, f.code, refLine(rid, path, f)), { retry: retryable(f) });
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Any app endpoint, with the same friendly errors. */
-export const apiPost = <T = unknown>(path: string, body: unknown, ms: number) => post<T>(path, body, ms);
+/**
+ * POSTs JSON to the API. A request that got no answer at all (a dropped mobile connection, a page
+ * the phone put to sleep) is tried once more when `retry` is set; only safe, repeatable requests set it.
+ */
+async function post<T>(path: string, payload: unknown, ms: number, opts: PostOpts = {}): Promise<T> {
+  const rid = opts.rid || newRequestId();
+  if (!hasApi) throw new FriendlyError('The AI coach is not connected in this build.', 'no_api', refLine(rid, path, { kind: 'http' }));
+  const body = JSON.stringify(payload);
+  if (body.length > MAX_BODY_BYTES) {
+    throw new FriendlyError(MESSAGES.tooLarge, 'too_large', `${refLine(rid, path, { kind: 'too_large' })} · ${(body.length / 1e6).toFixed(1)} MB`);
+  }
+  try {
+    return await attempt<T>(path, body, ms, rid);
+  } catch (e: any) {
+    if (!opts.retry || !e?.retry) throw e;
+    await settle();
+    return attempt<T>(path, body, ms, rid);
+  }
+}
+
+/** Any app endpoint, with the same friendly errors. Set retry only for requests that are safe to repeat. */
+export const apiPost = <T = unknown>(path: string, body: unknown, ms: number, opts?: PostOpts) => post<T>(path, body, ms, opts);
 
 export type Health = { ok: boolean; transcription: boolean; analysis: { provider: string; model: string } | null; textCoach: boolean };
 
-export async function getHealth(): Promise<Health | null> {
-  if (!hasApi) return null;
+// Several screens ask whether the server is up. One answer is shared for a minute, so opening
+// Record and Profile does not start a new server function each time. A failed check is never kept.
+let health: { at: number; p: Promise<Health | null> } | null = null;
+const HEALTH_FOR_MS = 60_000;
+
+export function getHealth(): Promise<Health | null> {
+  if (!hasApi) return Promise.resolve(null);
+  if (health && Date.now() - health.at < HEALTH_FOR_MS) return health.p;
+  const p = checkHealth();
+  const entry = { at: Date.now(), p };
+  health = entry;
+  p.then((h) => { if (!h && health === entry) health = null; });
+  return p;
+}
+
+async function checkHealth(): Promise<Health | null> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
@@ -83,14 +154,14 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
 export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null; words?: Word[] };
 
 /** force: transcribe in `language` even when another language is heard. */
-export async function transcribe(uri: string, language: Target = 'en', force = false): Promise<Transcript> {
+export async function transcribe(uri: string, language: Target = 'en', force = false, rid?: string): Promise<Transcript> {
   const payload = await readAudio(uri);
-  return post('/api/transcribe', { ...payload, language, force }, 62000);
+  return post('/api/transcribe', { ...payload, language, force }, 62000, { retry: true, rid });
 }
 
-export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string) {
+export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string, rid?: string) {
   // The coach explains in the app language. Corrections stay in the language being practiced.
-  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang(), target, variety }, 60000);
+  return post<any>('/api/analyze', { transcript, context, segments, source, lang: getLang(), target, variety }, 60000, { retry: true, rid });
 }
 
 /** Sends a feedback message to the Lango team. */
@@ -106,7 +177,7 @@ export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', fe
 /** Asks the server whether it can read this language aloud right now. */
 export async function voiceCheck(language: Target): Promise<boolean> {
   try {
-    const r = await post<{ ok?: boolean }>('/api/speak', { check: language }, 20000);
+    const r = await post<{ ok?: boolean }>('/api/speak', { check: language }, 20000, { retry: true });
     return !!r?.ok;
   } catch {
     return false;
@@ -115,7 +186,7 @@ export async function voiceCheck(language: Target): Promise<boolean> {
 
 /** Spoken version of a sentence (base64 audio), read by the Shelled AI voice. */
 export async function speakRemote(text: string, language: Target = 'en', coach?: string): Promise<{ audio: string; mimeType: string }> {
-  return post('/api/speak', { text, language, coach }, 30000);
+  return post('/api/speak', { text, language, coach }, 30000, { retry: true });
 }
 
 /* Live coach (the Talk tab). */
@@ -140,18 +211,18 @@ export type Wrap = {
 export type Idea = { text: string; meaning: string };
 
 export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
-  return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 58000);
+  return post<LevelResult>('/api/agent', { mode: 'level', ...base, turns }, 58000, { retry: true });
 }
 export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
-  return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000);
+  return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000, { retry: true });
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
-  return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000);
+  return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });
 }
 
 /** Two things the learner could say next, when they are stuck. */
 export function agentHint(base: AgentBase, level: Level, history: ChatLine[]) {
-  return post<{ ideas: Idea[] }>('/api/agent', { mode: 'hint', ...base, level, history }, 30000).then((r) => r.ideas || []);
+  return post<{ ideas: Idea[] }>('/api/agent', { mode: 'hint', ...base, level, history }, 30000, { retry: true }).then((r) => r.ideas || []);
 }
 
 const translations = new Map<string, Promise<string>>();
@@ -160,7 +231,7 @@ export function agentTranslate(text: string, to: string): Promise<string> {
   const key = `${to}:${text}`;
   let job = translations.get(key);
   if (!job) {
-    job = post<{ text: string }>('/api/agent', { mode: 'translate', text, to }, 30000).then((r) => r.text);
+    job = post<{ text: string }>('/api/agent', { mode: 'translate', text, to }, 30000, { retry: true }).then((r) => r.text);
     job.catch(() => translations.delete(key));
     translations.set(key, job);
   }
@@ -186,5 +257,5 @@ export type PracticePlan = {
 
 /** Asks the planning agent for today's practice, from a summary of the learner's own results. */
 export async function planPractice(body: { target: Target; level?: string } & Record<string, unknown>): Promise<PracticePlan> {
-  return post('/api/plan', { ...body, lang: getLang() }, 70000);
+  return post('/api/plan', { ...body, lang: getLang() }, 70000, { retry: true });
 }

@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Platform, useWindowDimensions } from 'react-native';
 import { colors, fonts } from '@/lib/theme';
 import { useStore } from '@/lib/store';

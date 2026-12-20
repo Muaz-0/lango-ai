@@ -1,9 +1,10 @@
 // One grammar correction with the learner's own voice: hear the exact moment of the mistake,
 // record the right version, get it checked, compare before and after, and get hints when stuck.
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { grow } from '@/lib/recorderMeter';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, T, fmtTime, tap } from './ui';
 import { AudioButton } from './AudioButton';
 import { FriendlyError, transcribe } from '@/lib/api';
@@ -170,7 +171,7 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
           accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record the right version')}
         >
           <View>
-            <View style={[styles.halo, { opacity: take.recording ? 1 : 0, transform: [{ scale: 1 + take.level * 0.4 }] }]} />
+            <Animated.View style={[styles.halo, { opacity: take.recording ? 1 : 0, transform: [{ scale: grow(take.level, 0.4) }] }]} />
             <LinearGradient colors={take.recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
               {checking ? <ActivityIndicator color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={24} color={colors.white} />}
             </LinearGradient>

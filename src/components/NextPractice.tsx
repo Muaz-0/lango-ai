@@ -1,7 +1,7 @@
 // "Your next practice": exercises picked from the learner's own results (see insights.ts).
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Card, T, tap } from './ui';
 import { nextPractice, type Rec } from '@/lib/insights';

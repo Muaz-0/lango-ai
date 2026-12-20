@@ -95,7 +95,7 @@ Both entry points use the same code and the same database file, so either one ca
 - `coach/render.py`: the Markdown the user reads.
 - `coach/store.py`: SQLite storage, every query scoped to one workspace.
 - `coach/prompts.py`, `coach/llm.py`: the prompts and the model client (ASI:One, or any OpenAI-compatible endpoint).
-- `docs/`: test notes.
+- `docs/`: test notes. The end-to-end QA report and its screenshots are in `docs/qa/`.
 
 ## Privacy
 

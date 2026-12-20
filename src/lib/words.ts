@@ -63,6 +63,50 @@ export function findSpan(words: Word[], quote: string, from = 0): { start: numbe
   return { start: first.s, end: last.e, index: best.i };
 }
 
+/** A phrase shorter than this is played with the word before and after it. */
+const SHORT_PHRASE_SEC = 1.2;
+/** A neighbouring word further away than this belongs to another breath, so it is left out. */
+const SAME_BREATH_SEC = 0.6;
+/**
+ * Speech-to-text gives the pause after a word to that word, so a word "longer" than this ends in
+ * a pause: what comes after it is another breath, and only its first part is sound.
+ */
+const PAUSE_WORD_SEC = 0.8;
+/**
+ * Margins around the words, in seconds. Word times from speech-to-text run into each other (one
+ * word ends where the next begins) and are right to about a twentieth of a second, so the margins
+ * are just enough not to clip the first and last sound, and too short to play half of a neighbour.
+ * The player fades the sound in and out over these margins (see clips.ts).
+ */
+export const LEAD_SEC = 0.04;
+export const TAIL_SEC = 0.05;
+const ms = (x: number) => Math.round(x * 1000) / 1000;
+const long = (w: Word) => w.e - w.s > PAUSE_WORD_SEC;
+
+/**
+ * The part of a recording to play so a quoted phrase is heard whole, on word boundaries: from its
+ * first word to its last. A very short phrase (a word or two) also takes in the whole word before
+ * and the whole word after when they were said in the same breath, so it is heard in context.
+ * Null when the phrase cannot be found reliably. A phrase said twice plays where it was first said.
+ */
+export function listenSpan(words: Word[], quote: string): { start: number; end: number } | null {
+  const hit = findSpan(words, quote);
+  if (!hit) return null;
+  let first = hit.index;
+  let last = hit.index;
+  while (last + 1 < words.length && words[last].e < hit.end) last++;
+  if (hit.end - hit.start < SHORT_PHRASE_SEC) {
+    // Not across a pause: a word that ends in one closes its sentence.
+    if (first > 0 && !long(words[first - 1]) && words[first].s - words[first - 1].e <= SAME_BREATH_SEC) first--;
+    if (last + 1 < words.length && !long(words[last]) && words[last + 1].s - words[last].e <= SAME_BREATH_SEC) last++;
+  }
+  const start = Math.max(0, words[first].s - LEAD_SEC);
+  // Do not play the silence that follows the last word.
+  const end = Math.min(words[last].e, words[last].s + PAUSE_WORD_SEC) + TAIL_SEC;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  return { start: ms(start), end: ms(end) };
+}
+
 /** Longest common subsequence length, with fuzzy word equality. */
 export function lcs(a: string[], b: string[]): number {
   const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));

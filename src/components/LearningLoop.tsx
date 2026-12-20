@@ -1,11 +1,16 @@
 // Learning Loop card on the results screen: the one fix to practice, and after a second attempt,
 // what each transcript shows. Text in the practiced language uses `content` so Arabic reads right to left.
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Card, SectionTitle, T, tap } from './ui';
 import { ListenButton } from './Voice';
 import { compareAttempts, pickTopFix, type Comparison, type FillerSide } from '@/lib/learningLoop';
+import { pauseClip, playClip, resumeClip, stopClip, useClip } from '@/lib/clips';
+import { audioExists } from '@/lib/audioStore';
+import { clipFor } from '@/lib/skillText';
+import { listenSpan } from '@/lib/words';
 import { colors, radius } from '@/lib/theme';
 import { startBorder, tr } from '@/lib/i18n';
 import type { Target } from '@/lib/target';
@@ -21,7 +26,16 @@ const KIND_LABEL = { vocabulary: 'Vocabulary', filler: 'Filler words' } as const
 const KIND_COLOR = { vocabulary: colors.vocab, filler: colors.filler } as const;
 
 /** What to work on: the original phrase and the correction, or the filler and how often it came up. */
-export function FocusSummary({ focus, s, canSpeak, target }: { focus: RetryFocus; s: Session; canSpeak?: boolean; target: Target }) {
+export function FocusSummary({ focus, s, canSpeak, target, listen, locked }: {
+  focus: RetryFocus;
+  s: Session;
+  canSpeak?: boolean;
+  target: Target;
+  /** Offer the learner's own recording of the original phrase (Practice this fix). */
+  listen?: boolean;
+  /** The microphone is in use, so nothing may play. */
+  locked?: boolean;
+}) {
   const color = KIND_COLOR[focus.kind];
   return (
     <View>
@@ -38,7 +52,7 @@ export function FocusSummary({ focus, s, canSpeak, target }: { focus: RetryFocus
       ) : (
         <>
           <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 10 }}>{tr('YOU SAID')}</T>
-          <T size={15} color={colors.inkSoft} style={styles.strike} content>{focus.before}</T>
+          {listen ? <SaidWithAudio s={s} before={focus.before} locked={locked} /> : <T size={15} color={colors.inkSoft} style={styles.strike} content>{focus.before}</T>}
           <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 8 }}>{tr('TRY SAYING')}</T>
           <View style={styles.fix}>
             <Ionicons name="checkmark" size={16} color={colors.good} />
@@ -49,6 +63,96 @@ export function FocusSummary({ focus, s, canSpeak, target }: { focus: RetryFocus
         </>
       )}
     </View>
+  );
+}
+
+/**
+ * The original phrase with a control that plays it from the learner's own first recording: the
+ * exact words when the recording has word times, otherwise the sentence they were in, otherwise
+ * the whole recording. It is never a computer voice; with no recording it says so and offers nothing to play.
+ */
+function SaidWithAudio({ s, before, locked }: { s: Session; before: string; locked?: boolean }) {
+  const { playing, loading, paused, finished } = useClip();
+  // null until the device has been asked whether the recording is still there.
+  const [found, setFound] = useState<boolean | null>(null);
+  const clip = useMemo(() => clipFor(s, s.words?.length ? listenSpan(s.words, before) : null, before), [s, before]);
+  const id = `said-${s.id}`;
+  // Leaving the screen ends the playback.
+  useEffect(() => () => stopClip(), []);
+  // A recording that was deleted gets the plain message at once, never a play button that does nothing.
+  const audio = clip?.audio;
+  useEffect(() => {
+    let live = true;
+    if (audio) audioExists(audio).then((ok) => { if (live) setFound(ok); });
+    return () => { live = false; };
+  }, [audio]);
+  // The microphone is about to be used or is in use: nothing may keep playing.
+  useEffect(() => {
+    if (locked) stopClip();
+  }, [locked]);
+
+  const on = playing === id;
+  const busy = loading === id;
+  const held = paused === id;
+  const done = finished === id;
+  const play = async () => {
+    if (!clip) return;
+    const ok = await playClip(id, clip.audio, clip.start, clip.end, { restart: true, exact: clip.exact === 'words' });
+    if (!ok) setFound(false);
+  };
+  const press = () => {
+    if (locked) return;
+    tap();
+    if (on) pauseClip();
+    else if (held) resumeClip();
+    else if (busy) stopClip();
+    else play();
+  };
+  const label = on ? tr('Pause') : held ? tr('Resume') : done ? tr('Listen again') : clip?.exact === 'full' ? tr('Hear the full recording') : tr('Listen to what you said');
+  const icon = on ? 'pause' : done ? 'refresh' : 'play';
+  const tint = on ? colors.white : colors.grammar;
+
+  return (
+    <>
+      <View style={[styles.said, on || held ? styles.saidOn : null]}>
+        {on ? <Ionicons name="volume-high" size={16} color={colors.grammar} /> : null}
+        <T size={15} color={on || held ? colors.ink : colors.inkSoft} style={[styles.strike, { flex: 1 }]} content>{before}</T>
+      </View>
+      {clip && found === null ? (
+        <View style={styles.listenRow}><View style={{ minHeight: 40 }} /></View>
+      ) : clip && found ? (
+        <View style={styles.listenRow}>
+          <Pressable
+            onPress={press}
+            disabled={locked}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ disabled: !!locked, busy }}
+            style={({ pressed }) => [styles.listen, { backgroundColor: on ? colors.grammar : colors.grammarSoft, opacity: locked ? 0.45 : pressed ? 0.85 : 1 }]}
+          >
+            {busy ? <ActivityIndicator size="small" color={tint} /> : <Ionicons name={icon} size={16} color={tint} />}
+            <T w="semibold" size={13} color={tint} style={{ flexShrink: 1 }}>{label}</T>
+          </Pressable>
+          {on || held ? (
+            <Pressable
+              onPress={() => { if (!locked) { tap(); play(); } }}
+              disabled={locked}
+              accessibilityRole="button"
+              accessibilityLabel={tr('Play from the start')}
+              hitSlop={6}
+              style={({ pressed }) => [styles.again, { opacity: locked ? 0.45 : pressed ? 0.7 : 1 }]}
+            >
+              <Ionicons name="refresh" size={18} color={colors.grammar} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.noAudio}>
+          <Ionicons name="volume-mute-outline" size={16} color={colors.inkFaint} />
+          <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>{tr('Original audio is unavailable for this recording.')}</T>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -142,6 +246,12 @@ function Row({ label, text, content, good }: { label?: string; text: string; con
 const styles = StyleSheet.create({
   tag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
   strike: { textDecorationLine: 'line-through' },
+  said: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10 },
+  saidOn: { backgroundColor: colors.grammarSoft, paddingVertical: 6, paddingHorizontal: 8, marginTop: 2 },
+  listenRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  listen: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, minHeight: 40, flexShrink: 1 },
+  again: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.grammarSoft },
+  noAudio: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 4, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
   compare: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
   row: { backgroundColor: colors.cardMuted, borderRadius: radius.md, padding: 10 },

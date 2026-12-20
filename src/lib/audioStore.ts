@@ -107,6 +107,22 @@ export async function audioUri(ref: AudioRef | null | undefined): Promise<string
   return null;
 }
 
+/**
+ * Whether a saved recording is still on this device. Only looks it up; the sound itself is not read,
+ * so a screen can decide to show a play button without loading anything.
+ */
+export async function audioExists(ref: AudioRef | null | undefined): Promise<boolean> {
+  if (!ref) return false;
+  try {
+    if (ref.startsWith('idb:')) return (await within(idb<IDBValidKey | undefined>('readonly', (s) => s.getKey(ref.slice(4))), 4000)) !== undefined;
+    if (ref.startsWith('file:')) return new File(ref.slice(5)).exists;
+    return false;
+  } catch {
+    // Storage did not answer: leave the button, and the tap itself reports a missing recording.
+    return true;
+  }
+}
+
 /** The raw audio, for decoding on the web (exact clip playback). */
 export async function audioBlob(ref: AudioRef): Promise<Blob | null> {
   if (!ref.startsWith('idb:')) return null;

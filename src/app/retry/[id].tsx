@@ -1,6 +1,6 @@
 // Learning Loop second attempt: record up to 3 minutes aimed at one better word or one filler, then go
 // back to the results, where the comparison shows. Nothing is saved if the person leaves or something fails.
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -30,6 +30,7 @@ export default function RetryScreen() {
   }, [router, id]);
 
   const r = useRetry(s, focus, backToResults);
+  const [arming, setArming] = useState(false);
 
   if (!s || !focus) {
     return (
@@ -43,6 +44,17 @@ export default function RetryScreen() {
     );
   }
 
+  // From the mic tap until the take is over, the original audio is locked, so it can never play
+  // into the microphone while the browser or phone is still opening it.
+  const startTake = async () => {
+    setArming(true);
+    try {
+      await r.start();
+    } finally {
+      setArming(false);
+    }
+  };
+
   const leave = () => {
     if (r.recording) r.stop(true);
     backToResults();
@@ -53,13 +65,13 @@ export default function RetryScreen() {
       <Header title={t('Practice this fix')} onBack={leave} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} scrollEnabled={!r.recording}>
         <Card>
-          <FocusSummary focus={focus} s={s} target={r.target} />
+          <FocusSummary focus={focus} s={s} target={r.target} listen locked={arming || r.recording || !!r.step} />
         </Card>
 
         <View style={styles.micArea}>
           <Animated.View style={[styles.halo, { transform: [{ scale: r.recording ? grow(r.level, 0.32) : 1 }], opacity: r.recording ? 1 : 0 }]} />
           <Pressable
-            onPress={() => (r.recording ? r.stop() : r.start())}
+            onPress={() => (r.recording ? r.stop() : startTake())}
             accessibilityRole="button"
             accessibilityLabel={t(r.recording ? 'Stop recording' : 'Start recording')}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}

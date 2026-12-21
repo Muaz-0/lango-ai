@@ -140,7 +140,8 @@ const since = (i) => mock.calls.slice(i);
   console.log('\nC. Native language in settings');
   await p.goto(`${URL0}/profile`);
   await until(p, /Your native language/);
-  await p.getByText('العربية', { exact: true }).last().click();
+  // Profile lists the native language (Personal information) before the app language (Privacy and settings).
+  await p.getByText('العربية', { exact: true }).first().click();
   await p.waitForTimeout(700);
   d = await stored(p);
   check('native language is saved in the profile', d.profile.native === 'ar', d.profile.native);
@@ -202,7 +203,8 @@ const since = (i) => mock.calls.slice(i);
   mock.evalStatus = 502;
   await p.getByLabel('Type your sentence').fill('My friends were at the airport');
   await p.getByText('Check my answer', { exact: true }).click();
-  await until(p, /coach is busy|went wrong|try again/i);
+  // "Try again" is already on screen from the miss above, so wait for the error itself.
+  await until(p, /coach is busy|went wrong/i);
   d = await stored(p);
   check('a server failure is shown and nothing is recorded for it', skillOf(d, WAS).attempts.length === 1 && /busy|wrong/i.test(await text(p)), (await text(p)).slice(-300));
   mock.evalStatus = 200;

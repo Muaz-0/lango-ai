@@ -21,9 +21,17 @@ const srv = http.createServer((q, r) => {
 }).listen(PORT);
 
 const jsDir = path.join(ROOT, '_expo/static/js/web');
-const bundle = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(jsDir, f)));
+// The bundle is what index.html loads on start. Chunks loaded later (the French, Spanish and German text,
+// fetched only for someone using that language) are counted apart, so neither number hides the other.
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const files = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js'));
+const onStart = files.filter((f) => html.includes(f));
+const read = (list) => list.map((f) => fs.readFileSync(path.join(jsDir, f)));
+const bundle = read(onStart.length ? onStart : files);
+const later = read(onStart.length ? files.filter((f) => !onStart.includes(f)) : []);
 const bundleBytes = bundle.reduce((a, b) => a + b.length, 0);
 const bundleGzip = bundle.reduce((a, b) => a + zlib.gzipSync(b).length, 0);
+const lazyChunksGzip = later.map((b) => zlib.gzipSync(b).length);
 
 // A varied account, the way real history looks: a few habits come back often and many appear once or twice,
 // so the Practice tab and the Learning records are measured on a full profile. SESSIONS=300 measures a long history.
@@ -121,10 +129,13 @@ async function once() {
     await p.waitForTimeout(1200);
     out.practiceOpenApiCalls = api.length;
     out.practiceOpenAudioLoaded = await p.evaluate(() => document.querySelectorAll('audio').length);
+    // Other tabs (Profile, Home) also link to Learning records and stay mounted behind the Practice tab:
+    // click the one that is on top (a trial click fails on links covered by the Practice tab).
+    const links = await p.getByText('Learning records', { exact: true }).all();
+    let onTop = null;
+    for (const l of links) if (!onTop && await l.click({ trial: true, timeout: 800 }).then(() => true, () => false)) onTop = l;
     m0 = await metrics(); t0 = Date.now();
-    // Home also links to Learning records and stays mounted behind the Practice tab: the Practice tab's
-    // link is the last one in the page.
-    await p.getByText('Learning records', { exact: true }).last().click();
+    await (onTop || links[links.length - 1]).click();
     await shows('Skills I need to practice'); await painted();
     out.recordsOpenMs = Date.now() - t0;
     out.recordsOpenScriptMs = script(m0, await metrics());
@@ -156,7 +167,7 @@ async function once() {
   const runs = [];
   for (let i = 0; i < +RUNS; i++) runs.push(await once());
   const median = (k) => { const v = runs.map((r) => r[k]).filter((x) => typeof x === 'number').sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : undefined; };
-  const out = { runs: +RUNS, bundleBytes, bundleGzipBytes: bundleGzip };
+  const out = { runs: +RUNS, bundleBytes, bundleGzipBytes: bundleGzip, lazyChunksGzipBytes: lazyChunksGzip, startPlusLargestChunkGzipBytes: bundleGzip + Math.max(0, ...lazyChunksGzip) };
   for (const k of Object.keys(runs[0])) out[k] = median(k);
   console.log(JSON.stringify(out));
   srv.close();

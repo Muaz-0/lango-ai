@@ -118,11 +118,14 @@ export function SantaCharacter({ mood, line, lineKey, size = 240, reduced = fals
         const p = Math.min(0.999, Math.max(0, c.at / dur));
         const i = Math.floor(p * text.length);
         target = (openness(text[i] || ' ') + openness(text[i + 1] || ' ')) / 2;
-      } else if (!c && Date.now() - started < 600) {
-        target = 0.1;
+      } else if (!c && Date.now() - started > 30000) {
+        // Nothing has played for half a minute: stop the loop until the next line.
+        raf.current = null;
+        return;
       }
-      cur += (target - cur) * 0.45;
-      mouth.setValue(cur);
+      const nextVal = cur + (target - cur) * 0.45;
+      // Only touch the view when the shape really changes (not while the voice is still loading).
+      if (Math.abs(nextVal - cur) > 0.01) { cur = nextVal; mouth.setValue(cur); }
       raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);

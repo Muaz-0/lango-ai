@@ -86,10 +86,13 @@ export default function Practice() {
   // redraws once a second, so the page stays smooth on slower phones while the mic is on.
   const meter = useRecorderMeter(recorder, recording);
   const rs = meter.status;
-  // A slow breathing pulse on the idle mic says "tap me". Off while recording and with reduced motion.
+  // A slow breathing glow around the idle mic says "tap me" (the button itself stays still, so it is easy to tap). Off while recording and with reduced motion.
   const reduced = useReducedMotion();
   const [breath] = useState(() => new Animated.Value(0));
-  const breathing = !recording && !step && !reduced;
+  // Record stays mounted as a tab, so the pulse runs only while the screen is on view.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+  const breathing = focused && !recording && !step && !reduced;
   useEffect(() => {
     if (!breathing) { breath.setValue(0); return; }
     const loop = Animated.loop(Animated.timing(breath, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }));
@@ -316,8 +319,7 @@ export default function Practice() {
             </T>
           </View>
           <View style={[styles.micArea, short && { paddingVertical: 10 }]}>
-            <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
-            <Animated.View style={{ transform: [{ scale: recording ? 1 : breath.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] }) }] }}>
+            <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : breath.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.92, 1.06, 0.92] }) }], opacity: recording ? 1 : breath.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6, 0] }) }]} />
             <Pressable
               onPress={() => (recording ? stop() : start())}
               accessibilityRole="button"
@@ -330,7 +332,6 @@ export default function Practice() {
                 <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />
               </LinearGradient>
             </Pressable>
-            </Animated.View>
           </View>
           {recording ? (
             <T w="bold" size={32} style={{ fontVariant: ['tabular-nums'], lineHeight: 40 }} accessibilityLabel={t('Recording time {time}', { time: fmtTime(seconds) })}>

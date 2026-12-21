@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { getHealth, Health, hasApi } from '@/lib/api';
 import { confirm, shareText, shareUrl } from '@/lib/share';
@@ -40,7 +40,10 @@ export default function Profile() {
   // Profile is a tab now, so the coach connection is checked only when asked (no network call on tab open).
   const [health, setHealth] = useState<Health | null | undefined | 'idle'>('idle');
   const comm = useMemo(() => commProfile(sessions), [sessions]);
-  const prog = useMemo(() => progressSummary(sessions, learning, statusOf), [sessions, learning]);
+  // "This week" moves on with the day, since Profile stays mounted as a tab.
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => { setNow((p) => (new Date(p).toDateString() === new Date().toDateString() ? p : Date.now())); }, []));
+  const prog = useMemo(() => progressSummary(sessions, learning, statusOf, now), [sessions, learning, now]);
   const b = useMemo(() => board(learning, target), [learning, target]);
 
   if (!profile) return null;

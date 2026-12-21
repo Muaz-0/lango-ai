@@ -2,9 +2,6 @@
 // language being practiced (see target.ts). Text is looked up by its English wording, so anything
 // missing simply shows in English.
 import { Platform } from 'react-native';
-import { DE } from './i18n-de';
-import { ES } from './i18n-es';
-import { FR } from './i18n-fr';
 
 export type Lang = 'en' | 'ar' | 'fr' | 'es' | 'de';
 export const LANGS: Lang[] = ['en', 'ar', 'fr', 'es', 'de'];
@@ -48,8 +45,32 @@ export function deviceLang(): Lang {
 type Vars = Record<string, string | number>;
 const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
 
+// French, Spanish and German load only when they are used, so nobody downloads five languages to read one.
+// Arabic stays in the main bundle. A dictionary that is not loaded yet (or failed to load) shows English.
+type Dict = Record<string, string>;
+const loaded: Partial<Record<Lang, Dict>> = {};
+const pending: Partial<Record<Lang, Promise<void>>> = {};
+export const hasDict = (l: Lang) => l === 'en' || l === 'ar' || !!loaded[l];
+export function loadDict(l: Lang): Promise<void> {
+  if (hasDict(l)) return Promise.resolve();
+  const get: Promise<Dict> = l === 'fr' ? import('./i18n-fr').then((m) => m.FR)
+    : l === 'es' ? import('./i18n-es').then((m) => m.ES)
+    : import('./i18n-de').then((m) => m.DE);
+  return (pending[l] ??= get.then(
+    (d) => { loaded[l] = d; },
+    (e) => { delete pending[l]; throw e; },
+  ));
+}
+
+/** loadDict, but a request that stalls counts as failed after `ms`, so nobody waits on a blank screen. */
+export function loadDictWithin(l: Lang, ms = 4000): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('slow')), ms); });
+  return Promise.race([loadDict(l), late]).finally(() => clearTimeout(timer));
+}
+
 export function translate(lang: Lang, s: string, vars?: Vars) {
-  const dict = lang === 'ar' ? AR : lang === 'fr' ? FR : lang === 'es' ? ES : lang === 'de' ? DE : null;
+  const dict = lang === 'ar' ? AR : loaded[lang] ?? null;
   const out = dict ? dict[s] ?? s : s;
   return fill(out, vars);
 }

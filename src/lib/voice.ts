@@ -143,6 +143,8 @@ export function stopSpeaking() {
   }
   player = null;
   playingKey = null;
+  // A line still downloading must not start playing after someone has stopped (or left the screen).
+  loadingKey = null;
   notify();
 }
 
@@ -169,7 +171,8 @@ export async function speak(key: string, text: string, target: Target = 'en', co
     player = p;
     playingKey = key;
     p.addListener('playbackStatusUpdate', (s) => {
-      if (s.didJustFinish && player === p) stopSpeaking();
+      // A browser that refuses to play (autoplay rules) reports an error and never finishes: treat it as the end.
+      if ((s.didJustFinish || (s as { error?: unknown }).error) && player === p) stopSpeaking();
     });
     p.play();
   } catch {
@@ -237,10 +240,14 @@ const ANY_TAG: Record<Target, string> = { en: 'en-US', ar: 'ar-SA', fr: 'fr-FR',
  * The server voice is tried first; if it cannot be reached, the device's own voice reads the line, in any
  * language, so the conversation never goes silent. Resolves 'silent' only when no voice is available.
  */
-export async function speakAndWait(key: string, text: string, target: Target = 'en', coach?: string): Promise<'spoke' | 'silent'> {
+export async function speakAndWait(key: string, text: string, target: Target = 'en', coach?: string, alive: () => boolean = () => true): Promise<'spoke' | 'silent'> {
+  // Never wait forever: if the end is not reported, stop after a generous guess of the line's length.
+  const limit = Math.max(8000, (text.length / 12) * 1500);
   const finished = () => new Promise<void>((resolve) => {
     if (playingKey !== key && loadingKey !== key) return resolve();
-    const l = () => { if (playingKey !== key && loadingKey !== key) { listeners.delete(l); resolve(); } };
+    const end = () => { listeners.delete(l); clearTimeout(timer); resolve(); };
+    const l = () => { if (playingKey !== key && loadingKey !== key) end(); };
+    const timer = setTimeout(() => { if (playingKey === key) stopSpeaking(); end(); }, limit);
     listeners.add(l);
   });
   if (hasApi) {
@@ -248,7 +255,8 @@ export async function speakAndWait(key: string, text: string, target: Target = '
     if (playingKey === key) { await finished(); return 'spoke'; }
   }
   const speech = deviceSpeech();
-  if (!speech) return 'silent';
+  // Stopped or left while the server voice was loading: say nothing.
+  if (!speech || !alive()) return 'silent';
   stopSpeaking();
   const done = new Promise<void>((resolve) => {
     const end = () => {
@@ -263,6 +271,6 @@ export async function speakAndWait(key: string, text: string, target: Target = '
     notify();
     speech.speak(text, { language: ANY_TAG[target], rate: 0.95 * rate, onDone: end, onStopped: end, onError: end });
   });
-  await done;
+  await Promise.race([done, new Promise<void>((r) => setTimeout(() => { if (deviceKey === key) stopSpeaking(); r(); }, limit))]);
   return 'spoke';
 }

@@ -65,7 +65,12 @@ function useStage(max: number, ms: number, run: boolean, reduced: boolean) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (reduced || !run) return;
-    const id = setInterval(() => setN((v) => (v >= max ? v : v + 1)), ms);
+    let v = 0;
+    const id = setInterval(() => {
+      v += 1;
+      setN(v);
+      if (v >= max) clearInterval(id);
+    }, ms);
     return () => clearInterval(id);
   }, [run, reduced, max, ms]);
   return reduced ? max : n;

@@ -6,7 +6,7 @@
 // When he is done, he puts what he learned in his bag, boards his sleigh and flies off; the Lango logo
 // appears, his notes are saved to the profile, and the three-step introduction follows.
 // Skip is always visible. Skipping saves nothing: no profile is made up, and he can be met later from Profile.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -75,10 +75,19 @@ export default function SantaScreen() {
   const [learned, setLearned] = useState<SantaProfile | null>(null);
   const live = useRef(true);
   const lock = useRef(false);
-  useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
-
   const recorder = useAudioRecorder(PRESET as any);
   const listening = busy === 'listening';
+  // However the screen is left (Skip, back button, browser back), the voice stops and the mic is released.
+  const listeningRef = useRef(false);
+  useEffect(() => { listeningRef.current = listening; }, [listening]);
+  useEffect(() => () => {
+    live.current = false;
+    stopSpeaking();
+    if (listeningRef.current) {
+      recorder.stop().catch(() => {});
+      if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    }
+  }, [recorder]);
   const meter = useRecorderMeter(recorder, listening);
   const seconds = meter.status.seconds;
 
@@ -97,15 +106,18 @@ export default function SantaScreen() {
       const key = keyFor();
       setLine({ text, key });
       setBusy('speaking');
-      await speakAndWait(key, text, target, 'santa');
+      await speakAndWait(key, text, target, 'santa', () => live.current);
     }
     if (live.current) setBusy(null);
   }
 
   /** Sends the conversation so far; Santa answers, or wraps up. */
+  // The turn that failed, so it can be sent again without recording again.
+  const [failed, setFailed] = useState<ChatLine[] | null>(null);
   async function turn(next: ChatLine[]) {
     setBusy('thinking');
     setError('');
+    setFailed(null);
     try {
       const r = await santaTurn(base, next);
       if (!live.current) return;
@@ -119,6 +131,7 @@ export default function SantaScreen() {
     } catch (e) {
       if (!live.current) return;
       setBusy(null);
+      setFailed(next);
       setError(e instanceof FriendlyError ? e.message : t('Santa lost his train of thought. Please try again.'));
     }
   }
@@ -222,14 +235,20 @@ export default function SantaScreen() {
     if (live.current) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
   }
 
+  // Stable callbacks, so a re-render during the flight or the logo never restarts those animations.
+  const toLogo = useCallback(() => setPhase('logo'), []);
+  const saveRef = useRef(save);
+  useEffect(() => { saveRef.current = save; });
+  const onShown = useCallback(() => { setPhase('profile'); saveRef.current(); }, []);
+
   const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? 'speaking' : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
   const santaSize = Math.min(width * 0.62, height * 0.34, 260);
 
   if (phase === 'bag' || phase === 'fly') {
-    return <Goodbye words={words} size={santaSize} reduced={reduced} onFlown={() => setPhase('logo')} phase={phase} setPhase={setPhase} />;
+    return <Goodbye words={words} size={santaSize} reduced={reduced} onFlown={toLogo} phase={phase} setPhase={setPhase} />;
   }
   if (phase === 'logo' || phase === 'profile') {
-    return <LogoReveal reduced={reduced} saved={saved} onShown={() => { if (phase === 'logo') { setPhase('profile'); save(); } }} name={base.name} hasProfile={!!learned} />;
+    return <LogoReveal reduced={reduced} saved={saved} onShown={onShown} name={base.name} hasProfile={!!learned} />;
   }
 
   return (
@@ -273,6 +292,12 @@ export default function SantaScreen() {
           ) : null}
 
           {error ? <T size={13} color="#FFD3DC" style={{ textAlign: 'center', marginTop: 12 }}>{error}</T> : null}
+          {failed && !busy ? (
+            <Pressable onPress={() => turn(failed)} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
+              <Ionicons name="refresh" size={16} color={colors.white} />
+              <T w="semibold" size={14} color={colors.white}>{t('Try again')}</T>
+            </Pressable>
+          ) : null}
 
           <View style={{ marginTop: 18, alignItems: 'center' }}>
             {phase === 'hello' ? (
@@ -352,11 +377,11 @@ function Goodbye({ words, size, reduced, onFlown, phase, setPhase }: { words: st
       Animated.delay(700 * d),
       Animated.timing(pack, { toValue: 1, duration: 1500 * d, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE }),
       Animated.delay(300 * d),
-    ]).start(() => setPhase('fly'));
+    ]).start(({ finished }) => { if (finished) setPhase('fly'); });
   }, [phase, pack, reduced, setPhase]);
   useEffect(() => {
     if (phase !== 'fly') return;
-    Animated.timing(fly, { toValue: 1, duration: reduced ? 400 : 2600, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }).start(onFlown);
+    Animated.timing(fly, { toValue: 1, duration: reduced ? 400 : 2600, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }).start(({ finished }) => { if (finished) onFlown(); });
   }, [phase, fly, reduced, onFlown]);
 
   const bagSize = size * 0.42;
@@ -475,6 +500,7 @@ const styles = StyleSheet.create({
   typeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'stretch' },
   input: { flex: 1, minHeight: 48, maxHeight: 120, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: colors.ink },
   send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  retry: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 9 },
   word: { position: 'absolute', backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, maxWidth: 160 },
   logoRing: { position: 'absolute', width: 150, height: 150, borderRadius: 75, borderWidth: 3, borderColor: 'rgba(255,255,255,0.8)' },
 });

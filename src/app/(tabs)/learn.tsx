@@ -126,13 +126,8 @@ function LoopStrip() {
   const { t } = useT();
   const steps = ['Speak', 'Discover', 'Understand', 'Practice', 'Improve'];
   return (
-    <View style={styles.loop} accessibilityRole="text" accessibilityLabel={steps.map((x) => t(x)).join(', ')}>
-      {steps.map((x, i) => (
-        <View key={x} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-          <T w="semibold" size={11} color={i === 3 ? colors.brand : colors.inkSoft} numberOfLines={1}>{t(x)}</T>
-          {i < steps.length - 1 ? <Ionicons name={dirIcon('chevron-forward')} size={11} color={colors.inkFaint} style={{ marginHorizontal: 2 }} /> : null}
-        </View>
-      ))}
+    <View style={styles.loop}>
+      <T w="semibold" size={11} color={colors.inkSoft} numberOfLines={2}>{steps.map((x) => t(x)).join('  ›  ')}</T>
     </View>
   );
 }

@@ -32,36 +32,42 @@ release (see "Not covered" below).
 ## Baseline
 
 <!-- measured:start -->
-Measured on 21 December 2026, in a Linux container (not a phone), with Chrome 4x CPU slowdown, 3 runs each, median.
+Measured on 21 December 2026 (the `feature/ux-transformation` column later the same day, same method), in a Linux container (not a phone), with Chrome 4x CPU slowdown, 3 runs each, median.
 `master` is c9df5ad. "This branch" is `feature/phase1-connected-redesign` (Phase 1: Record first, new Home,
 notifications).
 
-| What | `master` (c9df5ad) | This branch |
-| --- | --- | --- |
-| JavaScript bundle | 2,360,584 bytes | 2,446,627 bytes |
-| JavaScript bundle, gzip | 659,384 bytes | 683,960 bytes |
-| Cold load to a usable first screen | 3,156 ms | 3,321 ms |
-| Script time during load | 836 ms | 920 ms |
-| Script time while idle for 6 s | 0 ms | 0 ms |
-| Memory held after load | 10 MB | 10.3 MB |
-| Tabs in the tab bar | 6 | 5 |
-| Switching tabs (mean) | 211 ms | 276 ms |
-| Opening the Practice tab | 144 ms | 178 ms |
-| Script time opening Practice | 66 ms | 57 ms |
-| Long tasks opening Practice | 0 | 0 |
-| Server calls opening Practice | 0 | 0 |
-| Recordings loaded opening Practice | 0 | 0 |
-| Opening Learning records | 254 ms | 330 ms |
-| Server calls opening Learning records | 0 | 0 |
-| Script time during 10 s of recording | 331 ms | 572 ms |
-| Long tasks during recording | 0 | 0 |
-| Stop to results (600 ms is mocked server time) | 1,056 ms | 1,157 ms |
-| Memory held after record and results | 15.4 MB | 15.3 MB |
-| Page errors | 0 | 0 |
+| What | `master` (c9df5ad) | This branch | `feature/ux-transformation` |
+| --- | --- | --- | --- |
+| JavaScript bundle | 2,360,584 bytes | 2,446,627 bytes | 2,354,227 bytes on start (+3 language chunks) |
+| JavaScript bundle, gzip | 659,384 bytes | 683,960 bytes | 650,261 bytes on start |
+| Cold load to a usable first screen | 3,156 ms | 3,321 ms | 3,088 ms |
+| Script time during load | 836 ms | 920 ms | 776 ms |
+| Script time while idle for 6 s | 0 ms | 0 ms | 0 ms |
+| Memory held after load | 10 MB | 10.3 MB | 9.3 MB |
+| Tabs in the tab bar | 6 | 5 | 4 |
+| Switching tabs (mean) | 211 ms | 276 ms | 200 ms |
+| Opening the Practice tab | 144 ms | 178 ms | 161 ms |
+| Script time opening Practice | 66 ms | 57 ms | 63 ms |
+| Long tasks opening Practice | 0 | 0 | 0 |
+| Server calls opening Practice | 0 | 0 | 0 |
+| Recordings loaded opening Practice | 0 | 0 | 0 |
+| Opening Learning records | 254 ms | 330 ms | 220 ms |
+| Server calls opening Learning records | 0 | 0 | 0 |
+| Script time during 10 s of recording | 331 ms | 572 ms | 546 ms |
+| Long tasks during recording | 0 | 0 | 0 |
+| Stop to results (600 ms is mocked server time) | 1,056 ms | 1,157 ms | 1,229 ms |
+| Memory held after record and results | 15.4 MB | 15.3 MB | 15.1 MB |
+| Page errors | 0 | 0 | 0 |
 
 The gzip bundle is 683,960 bytes: under 680 KiB (696,320 bytes) but over 680,000 bytes. Most of the growth
 is the translated text of the new screens in five languages. Recording script time rose with the live
 waveform (16 bars following the loudness on the web, no shimmer there), still under the 650 ms budget.
+
+`feature/ux-transformation` (Santa onboarding, three-page intro, Home first, four tabs): French, Spanish and
+German text is now a separate chunk of about 30 KB gzip each (30,450 / 29,710 / 30,511 bytes), fetched only
+by someone using that language. English and Arabic download 650,261 bytes on start; French, Spanish or German
+download that plus one chunk, 680,772 bytes at most: under 680 KiB (696,320 bytes), 772 bytes over 680,000. Without the split this
+branch measured 738,063 bytes gzip, over budget, mostly the translations of the new screens.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

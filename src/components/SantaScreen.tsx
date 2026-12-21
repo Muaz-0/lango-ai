@@ -274,7 +274,7 @@ export default function SantaScreen() {
   // The real size of the screen area (inside the phone frame on a computer, not the browser window).
   const [box, setBox] = useState({ w: width, h: height });
   const [topH, setTopH] = useState(insets.top + 56);
-  const santaSize = use3d ? Math.min(box.h * (box.h < 700 ? 0.36 : 0.44), 400) : Math.min(box.w * 0.62, box.h * 0.34, 260);
+  const santaSize = three !== false ? Math.min(box.h * (box.h < 700 ? 0.36 : 0.44), 400) : Math.min(box.w * 0.62, box.h * 0.34, 260);
   const [drag] = useState(makeDrag);
   const notes = useMemo<Santa3DNote[] | null>(
     () => (phase === 'bag' ? insights.map((x) => ({ label: t(KIND[x.kind].label), text: x.text, color: KIND[x.kind].color })) : null),
@@ -330,7 +330,8 @@ export default function SantaScreen() {
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled" bounces={false}>
-          {use3d ? (
+          {three !== false ? (
+            // Only the 3D Santa is shown where 3D works: no drawn Santa first while it loads.
             // Santa himself is drawn on the canvas behind; this is his place, and where a drag turns him.
             <View style={{ height: santaSize, marginTop: 4, alignItems: 'center', justifyContent: 'flex-end' }} {...drag.pan.panHandlers}>
               {listening ? <Animated.View style={[styles.listenGlow, { transform: [{ scaleX: grow(meter.level, 0.5) }] }]} /> : null}

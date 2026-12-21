@@ -161,6 +161,9 @@ export class SantaWorld {
     // His real size, measured, so the camera can keep all of him (hat and waving hand) in view.
     const size = new THREE.Box3().setFromObject(this.santa);
     this.tall = size.max.y + 0.25; this.midY = this.tall / 2;
+    this.buildChair();
+    this.scene.add(this.chair);
+    this.tall = Math.max(this.tall, new THREE.Box3().setFromObject(this.chair).max.y + 0.15); this.midY = this.tall / 2; // the chair back is the tallest thing
     this.buildSparkles();
     this.camera.position.set(0, 1.55, 7.2);
     this.camera.lookAt(0, 1.25, 0);
@@ -265,6 +268,32 @@ export class SantaWorld {
     // A soft shadow under him
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ map: glowTexture('rgba(0,0,10,0.55)', 'rgba(0,0,10,0)'), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.name = 'shadow'; S.add(sh);
+  }
+
+  /** His armchair: deep green velvet with a tall rounded back, gold piping and wooden feet. */
+  private buildChair() {
+    const green = mat(0x12492f, { roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color(0x6fd39a), sheenRoughness: 0.5 });
+    const gold = mat(0xf5b400, { roughness: 0.25, metalness: 1 });
+    const wood = mat(0x4a2a14, { roughness: 0.6 });
+    const C = this.chair;
+    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, r = 0.12) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d, 4, 4, 4), m); b.position.set(x, y, z);
+      // Soften the corners by pulling the corner points in a little.
+      const p = b.geometry.attributes.position as THREE.BufferAttribute; const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 - r * Math.abs((v.x / (w / 2)) * (v.y / (h / 2)) * (v.z / (d / 2))); p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
+      b.geometry.computeVertexNormals(); C.add(b); return b;
+    };
+    box(2.5, 0.34, 1.7, green, 0, 0.2, -0.2); // seat
+    box(2.5, 2.2, 0.36, green, 0, 1.4, -1.05); // back
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.36, 36, 1, false, Math.PI / 2, Math.PI), green); top.rotation.x = Math.PI / 2; top.position.set(0, 2.5, -1.05); C.add(top);
+    const piping = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.035, 8, 40, Math.PI), gold); piping.position.set(0, 2.5, -0.87); C.add(piping);
+    for (const x of [-1.42, 1.42]) {
+      box(0.36, 0.75, 1.7, green, x, 0.62, -0.2); // arm
+      const roll = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 1.35, 6, 14), green); roll.rotation.x = Math.PI / 2; roll.position.set(x, 1.02, -0.2); C.add(roll);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), gold); cap.position.set(x, 1.02, 0.7); C.add(cap);
+      for (const z of [-1.0, 0.5]) { const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.16, 10), wood); foot.position.set(x * 0.88, 0.02, z); C.add(foot); }
+    }
+    C.position.y = 0.06;
   }
 
   private buildSparkles() {
@@ -405,7 +434,7 @@ export class SantaWorld {
     this.renderer.compile(this.scene, this.camera); // before the clock starts, so the scene does not open with a stall
     this.mode = 'farewell';
     this.t0 = performance.now() / 1000;
-    this.yaw = 0; this.yawVel = 0;
+    this.yaw = 0; this.yawVel = 0; this.chair.rotation.y = 0;
   }
 
   /* ---------------------------------------------------------------- */
@@ -431,6 +460,7 @@ export class SantaWorld {
   private slot = { top: 0, height: 0 };
   private shift = 0; // pixels the picture is moved up, so he stands in his place above the controls
   private dist = 7.2;
+  private chair = new THREE.Group();
   private ratio = 1;
   private slow = 0;
   private envTarget: THREE.WebGLRenderTarget | null = null;
@@ -493,7 +523,7 @@ export class SantaWorld {
     // Entrance: he drops in with a spin and a bounce.
     const inT = still ? 1 : clamp01(t / 1.3);
     const drop = far < 0 ? (1 - ease(inT)) * 5 + (inT >= 1 ? 0 : Math.sin(inT * Math.PI * 3) * 0.12 * (1 - inT)) : 0;
-    const spin = far < 0 ? (1 - ease(inT)) * Math.PI * 4 : 0;
+    const spin = 0; // he lands in his chair, facing you
 
     // Body
     this.torso.position.y = 0.55 + breathe * 0.012 + ha * 0.05;
@@ -536,8 +566,10 @@ export class SantaWorld {
       // Dragging turns him; he swings back to face you.
       this.yawVel *= 0.92; this.yaw = lerp(this.yaw + this.yawVel * 0.2, 0, 1 - Math.exp(-dt * 0.9));
       this.santa.position.set(0, drop, 0);
-      this.santa.rotation.y = this.yaw + spin + Math.sin(t * 0.5) * 0.08 * mo;
-      this.legL.rotation.x = this.legR.rotation.x = 0;
+      this.santa.rotation.y = this.yaw + spin + Math.sin(t * 0.5) * 0.05 * mo;
+      // Sitting: legs out in front, with a little kick when he laughs. The chair turns with him.
+      this.legL.rotation.x = -1.42 - ha * 0.18; this.legR.rotation.x = -1.42 - (P.laugh * 0.18 - ha * 0.18);
+      this.chair.rotation.y = this.yaw; this.chair.scale.setScalar(still ? 1 : Math.max(0.001, ease(clamp01(t / 0.7))));
       this.camera.position.set(0, this.midY + 0.15, this.dist);
       this.camera.lookAt(0, this.midY, 0);
       return;
@@ -557,7 +589,10 @@ export class SantaWorld {
     const aboard = span(T, 9.7, 10.6);
     const pos = new THREE.Vector3().lerpVectors(new THREE.Vector3(0, 0, 0), stand, walk);
     const step = T > 2.9 && T < 4.6 ? Math.sin(T * 9) : 0;
-    this.legL.rotation.x = step * 0.6; this.legR.rotation.x = -step * 0.6;
+    // 1.1-1.8 he gets up from his chair, which then shrinks away
+    const sit = 1 - span(T, 1.1, 1.8);
+    this.legL.rotation.x = step * 0.6 - 1.42 * sit; this.legR.rotation.x = -step * 0.6 - 1.42 * sit;
+    this.chair.scale.setScalar(1 - span(T, 1.7, 2.5)); this.chair.visible = this.chair.scale.x > 0.01;
     let yaw = lerp(0, 1.05, span(T, 1.9, 2.9));
     yaw = lerp(yaw, 0.55, span(T, 4.6, 5.2));
     yaw = lerp(yaw, Math.PI / 2, aboard);

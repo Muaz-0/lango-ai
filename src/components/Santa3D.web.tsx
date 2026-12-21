@@ -34,7 +34,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
     const fail = () => { if (!gone) now.current.onReady(false); };
     const slow = setTimeout(fail, 8000);
     // The 3D code is fetched once the screen is on show and the browser is idle, so it never delays the
-    // first picture. The drawn Santa stands in until then.
+    // first picture. His place stays empty for that moment (the owner asked for no drawn Santa first).
     const idle: (f: () => void) => void = (globalThis as any).requestIdleCallback ? (f) => (globalThis as any).requestIdleCallback(f, { timeout: 1200 }) : (f) => setTimeout(f, 300);
     idle(() => { if (gone) return; import('@/lib/santa3d/world').then(({ SantaWorld }) => {
       clearTimeout(slow);

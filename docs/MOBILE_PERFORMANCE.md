@@ -156,7 +156,7 @@ node scripts/e2e/layout.cjs /tmp/lango-web       # 320, 360, 390 px wide in en, 
 
 3D Santa (same branch, later on 21 December 2026): on the web Santa is drawn with three.js. That code is a
 separate file of 204 KB gzip (`world`), fetched only after the Santa screen is on show and the browser is idle;
-the drawn (2D) Santa stands in until it arrives and stays when a device has no WebGL. The start bundle is
+his place is empty for that moment, and the drawn (2D) Santa is used only when a device has no WebGL. The start bundle is
 unchanged (631,583 gzip). A new user does meet Santa on first launch, so start bundle plus that file is
 836 KB: over the 680 KB figure if the two are added, which is the owner's call (the budget was written for the
 start bundle). Measured with the 3D code in the build: load 3,100 ms, tab switch 164 ms, Practice 143 ms

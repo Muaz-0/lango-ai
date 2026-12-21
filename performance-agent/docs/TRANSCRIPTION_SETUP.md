@@ -18,12 +18,13 @@ GROQ_WHISPER_MODEL=whisper-large-v3-turbo
 
 ## Use it
 
+- ASI:One or Agentverse chat: attach the recording (📎). You get a short result and the PDF report back.
 - Browser workspace: **⬆ File** next to the message box. MP3, WAV, M4A, WebM, OGG or FLAC, up to 25 MB.
-- ASI:One: attach the recording to a message to the agent.
 
-Whisper writes down the words with time stamps but does not say who spoke. Lango therefore returns a **draft
-transcript** with `Speaker ?` on every line. Replace each with `Employee` or `Customer` (or the names), check the
-first line (`analyze sales` or `analyze service`), and send it to be analysed. Lango never guesses the speakers.
+Whisper writes down the words with time stamps but does not say who spoke. Lango asks the model to work out, from
+the content, which lines are the employee's and which the customer's. When it is confident, the call is analysed
+straight away and the reply says that the speakers were worked out by AI. When it is not, Lango sends the transcript
+back with `Speaker ?` on each line for you to label, instead of guessing.
 
-The recording is sent to Groq for transcription and is not stored by Lango; the transcript is kept for 30 minutes
-under a short-lived upload id in the browser workspace, and is saved only if you send it for analysis.
+The recording is sent to Groq for transcription and is not stored by Lango. The transcript and its analysis are
+saved as a call in your own workspace, like a pasted transcript.

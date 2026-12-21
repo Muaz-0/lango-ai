@@ -158,10 +158,11 @@ If the department, the employee's name or the speakers are unclear, Lango asks i
 - Daily brief, meetings, availability, timeline, promises, notes, tasks: **Real**, computed from saved records and the calendar (no model call, instant)
 - Demo customers, conversations, emails, calendar, product, sources: **Simulated** demo data, labelled DEMO DATA — SIMULATED
 - Google Calendar: **Real when connected** (`connect calendar` in your own workspace, see [docs/CALENDAR_SETUP.md](docs/CALENDAR_SETUP.md)). Otherwise: "Google Calendar is not connected." and no meeting is invented
-- Audio recordings: **Real when `GROQ_API_KEY` is set** (Groq Whisper; you label the speakers). Otherwise: "Audio transcription is not configured. You can still analyze pasted transcripts."
+- Call recordings: **Real when `GROQ_API_KEY` is set**. Send the recording in the chat: it is transcribed (Groq Whisper), the model works out who is the employee and who the customer (or asks you when it cannot tell), the call is scored, and the PDF report comes back. Otherwise: "Audio transcription is not configured. You can still analyze pasted transcripts."
 - Transcript files: `.txt` upload in the browser, or a text file attached in chat
 - Research for your own customers: live public pages only when `TAVILY_API_KEY` is set
-- Email (Gmail, Outlook): **Not connected.** Follow-ups are drafts; nothing is ever sent
+- Gmail: **Real when connected** (`connect email`, same Google sign-in as the calendar): read a customer's emails, send a follow-up only after you confirm a preview; verified as sent. The demo has a simulated inbox
+- PDF reports: a Lango-branded call report after every analysis and `send my performance report`, with a picture of page 1 for chats that show images
 - Reminders: a task in Lango's database. No notification is sent
 - Meet, Zoom, phone systems: not connected. `integrations` shows what is connected for your workspace
 
@@ -170,6 +171,8 @@ If the department, the employee's name or the speakers are unclear, Lango asks i
 - **Getting around**: `my day`, `menu`, `help`, `demo`, `start guided demo`, `reset my demo`, `my workspace`
 - **Calendar**: `Show my meetings this week`, `Show my past meetings`, `When am I free tomorrow?`, `Schedule a meeting with Jordan next Tuesday afternoon`, `Move my meeting with Alex to Friday at 2 PM`, `Cancel my meeting with Sarah`, `confirm A-1B2C`, `connect calendar`, `disconnect calendar`, `timezone Europe/London`
 - **Customer memory**: `What happened with Jordan?`, `What did I promise Jordan?`, `What are we waiting for from Jordan?`, `Note for Jordan: …`, `Add a task: …`
+- **Email and reports**: `check my emails with Jordan`, `send the follow-up to Jordan`, `email for Jordan: name@company.com`, `connect email`, `send my performance report`
+- **Short by default**: every main answer is a few lines; `… in full` (or the **Full** button) shows the complete version
 - **Patterns across conversations**: `Analyze my calls`, `Analyze my previous calls with Jordan`, `What mistakes did I make with Sarah?`
 - **Customer Intelligence Report**: `Research Jordan`, `Research all my customers for next week`, `refresh research Jordan`
 - **Meeting brief**: `Prepare me for Jordan's meeting`, `Prepare all my meetings this week`

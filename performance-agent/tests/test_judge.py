@@ -66,7 +66,7 @@ def test_a_first_message_that_means_nothing_gets_the_welcome_not_an_error(svc, l
     out = svc.handle(J, "qwerty asdf")
     assert len(out) == 1 and "Your day ·" in out[0]["text"]
     again = svc.handle(J, "qwerty asdf")
-    assert "I did not understand that" in again[0]["text"] and "`Analyze my calls`" in again[0]["text"]
+    assert "I did not understand that" in again[0]["text"] and "`my day`" in again[0]["text"]
     assert "help" in full(svc, J, "help") and "analyze sales" in full(svc, J, "help")
 
 
@@ -340,7 +340,7 @@ def test_dna_shows_evidence_and_does_not_call_one_example_a_pattern(svc, llm):
             assert r["low"] >= 2
     assert "## Your biggest weaknesses" in full(svc, J, "What are my biggest weaknesses?")
     assert "## Your progress" in full(svc, J, "Show my progress")
-    assert "### Three things to work on, in order" in full(svc, J, "Build my improvement plan")
+    assert "### Three things to work on, in order" in full(svc, J, "Build my improvement plan in full")
     svc.handle(J, SALES_1)                                       # own workspace, one call
     own = full(svc, J, "Show my Communication DNA")
     assert "Recurring weak spots" not in own and "Weak once (one conversation: not a pattern yet)" in own

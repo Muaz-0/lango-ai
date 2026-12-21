@@ -156,7 +156,7 @@ def test_planner_never_schedules_without_a_preview(svc, llm):
 def test_customer_memory_timeline_promises_notes_and_tasks(svc, llm):
     svc.handle(J, "hi")
     t = said(svc.handle(J, "What happened with Jordan?"))
-    for part in ("## Jordan Lee", "Next meeting:", "Open promises:", "### Timeline (newest first)", "C-1A01"):
+    for part in ("## Jordan Lee", "Next meeting:", "Open promises:", "### Timeline (newest first)", "(C-1A0"):
         assert part in t
     assert "Sarah Miller" not in t                                       # only Jordan's records
     p = said(svc.handle(J, "What did I promise Jordan?"))

@@ -966,3 +966,95 @@ def feedback_short(p: dict, task: dict | None) -> str:
     lines.append(f"👉 Next: {ne['title']}" + (f" (saved as {task['id']})" if task else ""))
     lines.append("_A simulated customer is practice, not proof of improvement with real ones._")
     return "\n".join(lines)
+
+
+def dna_short(d: dict, demo: bool, mode: str = "dna") -> str:
+    title = {"dna": "Your Communication DNA", "weak": "Your biggest weaknesses", "progress": "Your progress",
+             "plan": "Your improvement plan"}[mode]
+    lines = [f"## {title}" + (" · 🧪 demo" if demo else ""),
+             f"_{plural(d['n_calls'], 'call')} · {plural(d['n_practices'], 'practice')}_"]
+    weak = [r for r in d["weakest"] if r["key"] != "followup"]
+    if mode == "progress":
+        moved = [r for r in d["rows"] if r.get("first") is not None and r.get("latest") is not None
+                 and r["first"] != r["latest"]]
+        moved.sort(key=lambda r: -abs(r["latest"] - r["first"]))
+        lines += [f"{'📈' if r['latest'] > r['first'] else '📉'} {r['label']}: {r['first']:g} → {r['latest']:g}"
+                  for r in moved[:4]] or ["No skill moved yet between your first and latest call."]
+        return "\n".join(lines)
+    if mode == "plan":
+        lines += [f"{i}. **{r['label']}**: `Practice {r['label'].lower()}` (5 min)" for i, r in enumerate(weak[:3], 1)]
+        late = next((r for r in d["weakest"] if r["key"] == "followup"), None)
+        if late:
+            lines.append(f"⏰ Also: {len(late['overdue'])} promises overdue (`Find my missed commitments`).")
+        return "\n".join(lines or ["No weak spot on record yet."])
+    for r in weak[:3]:
+        w = r.get("worst") or {}
+        lines.append(f"🔧 **{r['label']}** {r['avg']}/5" + (f": “{_cut(w.get('quote'), 80)}”" if w.get("quote") else ""))
+    strong = d["strongest"][:2]
+    if strong:
+        lines.append("✅ Strong: " + ", ".join(r["label"] for r in strong))
+    lines.append("📄 Full report attached.")
+    return "\n".join(lines)
+
+
+def followups_short(groups: list[dict], other: list[dict], now: date, demo: bool) -> str:
+    n = sum(len(g["open"]) for g in groups)
+    late = sum(g["late"] for g in groups)
+    lines = [f"📋 **Follow-ups** · {plural(n, 'open promise')}" + (f" · {late} overdue" if late else "")
+             + (" · 🧪 demo" if demo else "")]
+    for g in groups[:4]:
+        t = g["open"][0]
+        state, d = cust.due_state(t, now)
+        lines.append(f"• **{g['customer']['name']}** ({len(g['open'])}): {_cut(t['text'], 70)}"
+                     + (f" · {d} days late" if state == "overdue" else ""))
+    if other:
+        lines.append(f"• {plural(len(other), 'other task')} (`tasks`)")
+    return "\n".join(lines if n or other else lines + ["Nothing open. 🎉"])
+
+
+def missed_short(late: list[dict], undated: list[dict], unanswered: list[dict], people: dict, now: date,
+                 demo: bool) -> str:
+    lines = [f"⏰ **Overdue promises · {len(late)}**" + (" · 🧪 demo" if demo else "")]
+    for t in late[:4]:
+        who = people.get(t.get("customer") or "", {}).get("name", "")
+        lines.append(f"• {_cut(t['text'], 70)}" + (f" · {who}" if who else "") + f" · {cust.due_state(t, now)[1]} days late")
+    if not late:
+        lines.append("Nothing overdue.")
+    extra = []
+    if undated:
+        extra.append(f"{plural(len(undated), 'promise')} with no date")
+    if unanswered:
+        extra.append(f"{plural(len(unanswered), 'customer question')} never answered")
+    if extra:
+        lines.append("Also: " + " · ".join(extra))
+    return "\n".join(lines)
+
+
+def week_short(w: dict, demo: bool) -> str:
+    calls = w["calls"]
+    avgs = [c["analysis"]["avg"] for c in calls if c["analysis"].get("avg") is not None]
+    lines = [f"🗓 **Your week** · {plural(len(calls), 'call')}" + (f" · average {round(sum(avgs) / len(avgs), 1):g}/5"
+                                                                  if avgs else "") + (" · 🧪 demo" if demo else "")]
+    rep = [s for s in w["spots"] if len(s["low"]) >= 2]
+    if rep:
+        lines.append("🔧 Repeated: " + ", ".join(s["label"] for s in rep[:3]))
+    for who, r in w["improved"][:2]:
+        lines.append(f"📈 {r['label']} ({who}): {r['before']} → {r['now']}")
+    first = w["customers"][:3]
+    if first:
+        lines.append("👥 Needs you first: " + ", ".join(x["customer"]["name"] for x in first))
+    return "\n".join(lines)
+
+
+MENU_SHORT = """## Lango AI · what I can do
+☀️ `my day` · what needs you today
+📅 `Prepare me for my next meeting` · then `Rehearse it`
+🎧 Send a call recording or transcript · get a scored PDF report
+✉️ `check my emails with Jordan` · `send the follow-up to Jordan` (after you confirm)
+📆 `Book a follow-up meeting next week`
+📄 `send my performance report` · 🎙️ tap the microphone to talk"""
+
+
+def menu_short(demo: bool) -> str:
+    return MENU_SHORT + ("\n🧪 Demo data is simulated. `my workspace` for your own." if demo else
+                         "\n`demo` opens a ready-made example.")

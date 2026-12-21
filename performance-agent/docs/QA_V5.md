@@ -6,7 +6,7 @@ available here). The live agent was not started from this machine, so that only 
 
 ## Automated tests
 
-`python -m pytest -q` → **81 passed** (stand-in model, no network). New in V5: `tests/test_v5.py` (18 tests),
+`python -m pytest -q` → **87 passed** (stand-in model, no network). New in V5: `tests/test_v5.py` (18 tests),
 `tests/test_files.py` (5 tests); `tests/test_judge.py` updated for the daily brief, the guided journey and the
 integrations registry.
 

@@ -178,10 +178,10 @@ class JudgeActions:
     def menu_reply(self, ws: str, full: bool = False) -> dict:
         is_demo = demo.is_demo(ws)
         first = self._first_name(ws)
-        return reply(views.help_view(is_demo) if full else views.menu(is_demo),
-                     ("Analyze my calls", "Analyze my calls"), (f"Research {first}", f"Research {first}"),
-                     ("Prepare my meeting", f"Prepare me for {first}'s meeting"),
-                     (f"Train me for {first}", f"Train me for {first}"), card="Try a main action") | {"home": True}
+        return reply(views.help_view(is_demo) if full else views.menu_short(is_demo),
+                     ("My day", "my day"), ("Prepare next", "Prepare me for my next meeting"),
+                     ("Sample call", "Analyze a sample call"), ("My report", "send my performance report"),
+                     card="Try one") | {"home": True}
 
     def _first_name(self, ws: str) -> str:
         nxt = cust.meetings(self.store, ws)
@@ -203,11 +203,8 @@ class JudgeActions:
         self.store.set_state(ws, st)
         steps = "\n".join(f"{n}. `{cmd}`" for n, (_, cmd, _) in enumerate(views.GUIDE, 1))
         return [reply(f"## Guided demo · {len(views.GUIDE)} steps, about 3 minutes\n{demo.LABEL}\n\nYou are Riley "
-                      f"Carter at Tallyfern. In two days you meet Jordan Lee and the owner of Harbour & Vine Cafés. "
-                      f"We look at your day, prepare and rehearse the meeting, find your mistakes, check what was "
-                      f"promised, draft the follow-up, book the next meeting, and see what changed. Every step works "
-                      f"on the same simulated records, so what you do in one step shows up in the next.\n\n"
-                      f"{steps}\n\n{views.guide_line(0)}",
+                      f"Carter. In two days you meet Jordan Lee. Prepare, rehearse, follow up, book the next meeting, "
+                      f"then see what changed.\n\n{views.guide_line(0)}",
                       (views.GUIDE[0][1], views.GUIDE[0][1]), card="Step 1")]
 
     def guide_after(self, ws: str, intent: str, replies: list[dict]) -> list[dict]:
@@ -550,6 +547,8 @@ class JudgeActions:
         moments = insights.mistake_moments(calls, keys) or (insights.mistake_moments(calls) if keys else [])
         self._remember(ws, st, customer)
         first = (customer["name"] if customer else moments[0]["customer"] if moments else calls[-1]["customer"]).split()[0]
+        if not re.search(r"\bfull\b|\ball\b", text, re.I) and len(moments) > 2:
+            moments = moments[:2]
         return [reply(views.moments_view(moments, demo.is_demo(ws), customer),
                       (f"Train me for {first}", f"Train me for {first}"),
                       ("Communication DNA", "Show my Communication DNA"),
@@ -563,7 +562,18 @@ class JudgeActions:
         practices = self.store.list_practices(ws, employee=me["key"])
         mine = [t for t in cust.commitments(self.store, ws) if t.get("employee_key") == me["key"]]
         d = insights.communication_dna(calls, practices, mine, cust.today())
-        return [reply(views.dna_view(d, me["name"], demo.is_demo(ws), intents.dna_mode(text)),
+        mode = intents.dna_mode(text)
+        if not re.search(r"\bfull\b|\bin detail\b", text, re.I):
+            r = reply(views.dna_short(d, demo.is_demo(ws), mode), ("Practise it", "Practice my biggest weakness"),
+                      ("Full profile", "Show my Communication DNA in full"), ("Plan", "Build my improvement plan")
+                      if mode != "plan" else ("My progress", "Show my progress"), card="What next?")
+            if mode in ("dna", "weak"):
+                r["files"] = self.report_files(report.performance_report(me["name"], d, calls, demo.is_demo(ws)),
+                                               "lango-performance-report")
+            else:
+                r["text"] = r["text"].replace("\n📄 Full report attached.", "")
+            return [r]
+        return [reply(views.dna_view(d, me["name"], demo.is_demo(ws), mode),
                       ("Improvement plan", "Build my improvement plan"),
                       ("Practise my weakness", "Practice my biggest weakness"), ("Show my progress", "Show my progress"),
                       ("Hear my mistakes", "Hear my mistakes"), card="What next?")]
@@ -584,15 +594,18 @@ class JudgeActions:
         groups.sort(key=lambda g: (-g["late"], g["meeting"]["at"] if g["meeting"] else "9999"))
         return groups, [t for t in tasks if t.get("kind") != "commitment"]
 
-    def act_followups(self, ws: str, st: dict) -> list[dict]:
+    def act_followups(self, ws: str, st: dict, text: str = "") -> list[dict]:
+        if re.search(r"\bfull\b|\bin detail\b", text, re.I):
+            groups, other = self._followup_groups(ws)
+            return [reply(views.followups_view(groups, other, cust.today(), demo.is_demo(ws)),
+                          ("Write drafts", "Create follow-up drafts"))]
         groups, other = self._followup_groups(ws)
         ids = [t["id"] for g in groups for t in g["open"]][:2]
-        return [reply(views.followups_view(groups, other, cust.today(), demo.is_demo(ws)),
-                      ("Create follow-up drafts", "Create follow-up drafts"),
-                      ("Missed commitments", "Find my missed commitments"),
+        return [reply(views.followups_short(groups, other, cust.today(), demo.is_demo(ws)),
+                      ("Write drafts", "Create follow-up drafts"), ("Full list", "Manage my follow-ups in full"),
                       *[(f"Mark {i} done", f"done {i}") for i in ids], card="What next?")]
 
-    def act_missed(self, ws: str, st: dict) -> list[dict]:
+    def act_missed(self, ws: str, st: dict, full: bool = False) -> list[dict]:
         now = cust.today()
         open_p = [t for t in cust.commitments(self.store, ws) if t["status"] != "done"]
         late = sorted([t for t in open_p if cust.due_state(t, now)[0] == "overdue"], key=lambda t: t["due"])
@@ -600,9 +613,10 @@ class JudgeActions:
         unanswered = [{**u, "customer": c["customer"], "ev": {**u["ev"], "call": c["id"], "at": c["created_at"]}}
                       for c in self._my_calls(ws) for u in c["analysis"].get("unanswered", [])]
         people = {c["key"]: c for c in cust.directory(self.store, ws)}
-        return [reply(views.missed_view(late, undated, unanswered, people, now, demo.is_demo(ws)),
-                      ("Create follow-up drafts", "Create follow-up drafts"),
-                      ("Manage my follow-ups", "Manage my follow-ups"), card="What next?")]
+        view = views.missed_view if full else views.missed_short
+        return [reply(view(late, undated, unanswered, people, now, demo.is_demo(ws)),
+                      ("Write drafts", "Create follow-up drafts"),
+                      *([] if full else [("Full list", "Find my missed commitments in full")]), card="What next?")]
 
     def act_drafts(self, ws: str, st: dict, text: str) -> list[dict]:
         is_demo = demo.is_demo(ws)
@@ -660,7 +674,7 @@ class JudgeActions:
 
     # ---------- week, customers, product, integrations ----------
 
-    def act_week(self, ws: str, st: dict) -> list[dict]:
+    def act_week(self, ws: str, st: dict, text: str = "") -> list[dict]:
         calls = self._my_calls(ws)
         if not calls:
             return self._empty(ws, "a weekly review")
@@ -668,6 +682,10 @@ class JudgeActions:
         now = cust.today()
         w = insights.week_summary(calls, self._trends(calls), self.store.list_tasks(ws),
                                   cust.meetings(self.store, ws), cust.directory(self.store, ws), now)
+        if not re.search(r"\bfull\b|\bin detail\b", text, re.I):
+            return [reply(views.week_short(w, demo.is_demo(ws)), ("My day", "my day"),
+                          ("Full week", "Analyze my week in full"), ("My report", "send my performance report"),
+                          card="What next?")]
         return [reply(views.week_view(w, now, demo.is_demo(ws), me["name"]),
                       ("Prepare my customers", "Prepare all my customers for next week"),
                       ("Follow-up drafts", "Create follow-up drafts"),

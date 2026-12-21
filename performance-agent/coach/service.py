@@ -140,8 +140,7 @@ class CoachService(Workflows, JudgeActions):
                 return self._in_practice(ws, st, text)
             if name == "analyze_sample":  # the built-in sample call, analysed exactly like a pasted one
                 text, hit, name = demo_content.SAMPLE_CALL, None, ""
-            lead = self.act_brief(ws, st, first_time=True) if first_contact and demo.is_demo(ws) else \
-                [self.welcome_reply(demo.is_demo(ws))] if first_contact else []
+            lead = self.act_brief(ws, st, first_time=True) if first_contact else []
             if first_contact and (low in GREETINGS or low in MENU_ASKS or name in ("demo", "brief")):
                 self._set_mode(user, root, "demo")
                 return lead
@@ -312,7 +311,7 @@ class CoachService(Workflows, JudgeActions):
             if steps:
                 return self._run_steps(user, st, [engine.as_command(s) for s in steps], planned=True)
         menu = self.menu_reply(user)
-        return [{**reply("I did not understand that. Here is what I can do.\n\n" + menu["text"].split("\n\n", 1)[1],
+        return [{**reply("I did not understand that. Here is what I can do.\n\n" + menu["text"],
                          *[(b["label"], b["send"]) for b in menu["buttons"]], card=menu["card"]), "unknown": True}]
 
     def _act(self, ws: str, st: dict, name: str, text: str, m=None, guide: bool = True) -> list[dict] | None:
@@ -336,15 +335,15 @@ class CoachService(Workflows, JudgeActions):
         elif name == "dna":
             out = self.act_dna(ws, st, text)
         elif name == "missed":
-            out = self.act_missed(ws, st)
+            out = self.act_missed(ws, st, full=bool(re.search(r"\bfull\b|\bin detail\b", text, re.I)))
         elif name == "followups":
-            out = self.act_followups(ws, st)
+            out = self.act_followups(ws, st, text)
         elif name == "drafts":
             out = self.act_drafts(ws, st, text)
         elif name == "approve":
             out = self.act_approve(ws, m.group(1))
         elif name == "week":
-            out = self.act_week(ws, st)
+            out = self.act_week(ws, st, text)
         elif name == "customers":
             out = self.act_customers(ws, st)
         elif name in ("product", "set_product"):
@@ -730,9 +729,12 @@ class CoachService(Workflows, JudgeActions):
         body = "\n".join(f"[{transcribe.ts(s['start'])}] {'Employee' if w == 'employee' else 'Customer'}: {s['text']}"
                          for s, w in zip(segs, who))
         root = self._mode(user)
+        root["welcomed"] = True
         self._set_mode(user, root, "own")
         st = self.store.get_state(user)
-        st["speakers_note"] = (f"🎧 From a {int(result.get('seconds', 0) // 60)} min recording. Who said what was "
+        secs = int(result.get("seconds") or 0)
+        length = f"{secs // 60} min {secs % 60} s" if secs >= 60 else f"{secs} s"
+        st["speakers_note"] = (f"🎧 From a {length} recording. Who said what was "
                                f"worked out by AI ({raw['confidence']} confidence); quotes are the transcribed words.")
         self._save(user, st)
         text = f"analyze {dept}\nEmployee: {emp}\nCustomer: {cus or 'Customer'}\nTranscript:\n{body}"

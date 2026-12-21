@@ -558,9 +558,9 @@ class Workflows:
                   f"**Questions still open:** {len(questions)}" if questions else ""]
         out = head + [" · ".join(s for s in status if s), ""]
         if concerns:
-            out += ["### What they keep raising"] + [f"- {o['point']}: {views.said(o['ev'])}" if o.get("ev") else
-                                                      f"- {o.get('point', '')}" for o in concerns[:3]] + [""]
-        out += ["### Timeline (newest first)"] + [f"- {cust.nice_date(i[0])} · {i[1]}" for i in items[:12]]
+            out += [f"⚠️ They keep raising: {views._cut(concerns[0]['point'], 100)}", ""]
+        out += ["### Timeline (newest first)"] + [f"- {cust.nice_date(i[0])[:6].strip()} · {views._cut(i[1], 110)}"
+                                                  for i in items[:6]]
         if late:
             out += ["", f"**▶ Next:** deliver “{late[0]['text']}” (overdue). `Create follow-up drafts for {first}`."]
         elif upcoming:
@@ -579,10 +579,10 @@ class Workflows:
         mine = cust.commitments(self.store, ws, customer)
         theirs = cust.customer_promises(self.store, ws, customer)
         out = [f"## Promises with {customer['name']}"] + ([DEMO_TAG] if demo.is_demo(ws) else []) + ["", "### What you promised"]
-        out += [views.promise_line(t, now.date()) for t in mine] or ["- No promise of yours is recorded."]
+        out += [f"- {views._cut(t['text'], 90)} · {views.due_text(t, now.date()).replace('**', '')}" for t in mine[:4]] \
+            or ["- No promise of yours is recorded."]
         out += ["", f"### What {customer['name'].split()[0]} promised (what you are waiting for)"]
-        out += [f"- {p['what']} ({p['call']}, {cust.nice_date(p['at'])}): {views.said({**p['ev'], 'call': p['call'], 'at': p['at']})}"
-                for p in theirs] or ["- Nothing recorded."]
+        out += [f"- {views._cut(p['what'], 90)} ({cust.nice_date(p['at'])})" for p in theirs[:3]] or ["- Nothing recorded."]
         first = customer["name"].split()[0]
         return [reply("\n".join(out), ("Draft follow-up", f"Create follow-up drafts for {first}"),
                       ("Timeline", f"What happened with {first}?"), card="What next?")]

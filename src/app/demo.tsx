@@ -27,7 +27,7 @@ export default function Demo() {
   if (!ready) return <Loading />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Analyzing step="analyze" />
+      <Analyzing step="analyze" sample />
     </View>
   );
 }

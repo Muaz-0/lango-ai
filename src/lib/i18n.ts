@@ -294,6 +294,7 @@ export const AR: Record<string, string> = {
   // Analyzing
   'Uploading your recording': 'جارٍ رفع تسجيلك',
   'Turning speech into text': 'تحويل الكلام إلى نص',
+  'Loading a sample': 'جارٍ تحميل مثال',
   'This usually takes a few seconds': 'يستغرق ذلك عادةً بضع ثوانٍ',
 
   // Result

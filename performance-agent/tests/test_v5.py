@@ -360,3 +360,17 @@ def test_dates_are_understood():
     assert w.day.isoformat() == "2026-12-22" and w.part == "afternoon"
     w = parse("Friday at 2 PM for 45 minutes", now)
     assert w.day.isoformat() == "2026-12-25" and w.at.hour == 14 and w.minutes == 45
+
+
+def test_meeting_prep_uses_the_real_calendar_event(svc, llm, google):
+    _connect(svc, google)
+    from conftest import SALES_1
+    svc.handle(OWN, SALES_1)
+    who = cust.directory(svc.store, OWN)[0]
+    s = cust.now() + timedelta(days=1, hours=2)
+    google.events["ev9"] = {"id": "ev9", "summary": f"Renewal call with {who['name']}", "status": "confirmed",
+                            "start": {"dateTime": _utc(s)}, "end": {"dateTime": _utc(s + timedelta(minutes=30))}}
+    text = said(svc.handle(OWN, "Prepare me for my next meeting"))
+    assert f"Renewal call with {who['name']}" in text
+    brief = said(svc.handle(OWN, "my day"))
+    assert "Renewal call" in brief and "From Google" not in brief and "SIMULATED" not in brief

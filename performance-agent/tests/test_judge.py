@@ -399,18 +399,23 @@ def test_week_customers_product_and_integrations_are_counted_not_claimed(svc, ll
 def test_guided_demo_walks_through_every_main_action(svc, llm):
     svc.handle(J, "hi")
     start = said(svc.handle(J, "start guided demo"))
-    assert "step 1 of 8" in start and "`Analyze my calls`" in start
-    assert "step 2 of 8:** type `Research Jordan`" in said(svc.handle(J, "Analyze my calls"))
-    assert "step 3 of 8" in said(svc.handle(J, "Research Jordan"))
-    assert "step 4 of 8:** type `Train me for Jordan`" in said(svc.handle(J, "Prepare me for Jordan's meeting"))
+    assert "step 1 of 8" in start and "`my day`" in start and "about 3 minutes" in start
+    assert "step 2 of 8:** type `Prepare me for Jordan's meeting`" in said(svc.handle(J, "my day"))
+    assert "step 3 of 8:** type `Train me for Jordan`" in said(svc.handle(J, "Prepare me for Jordan's meeting"))
     assert "Guided demo" not in said(svc.handle(J, "Train me for Jordan"))
     svc.handle(J, "What would Dana need to see to say yes?")
     svc.handle(J, "Then let me send the twelve-month total today.")
-    assert "step 5 of 8:** type `Show my Communication DNA`" in said(svc.handle(J, "end"))
-    assert "step 6 of 8" in said(svc.handle(J, "Show my Communication DNA"))
-    assert "step 7 of 8" in said(svc.handle(J, "Hear my mistakes"))
-    assert "step 8 of 8" in said(svc.handle(J, "Create follow-up drafts"))
-    assert "Guided demo complete" in said(svc.handle(J, "Analyze my week"))
+    assert "step 4 of 8:** type `Analyze my calls`" in said(svc.handle(J, "end"))
+    assert "step 5 of 8" in said(svc.handle(J, "Analyze my calls"))
+    assert "step 6 of 8" in said(svc.handle(J, "What did I promise Jordan?"))
+    assert "step 7 of 8" in said(svc.handle(J, "Create follow-up drafts for Jordan"))
+    pick = svc.handle(J, "Schedule a meeting with Jordan next week")
+    assert "step 8 of 8" in said(pick)
+    slot = next(b["send"] for b in pick[-1]["buttons"] if b["send"].startswith("Schedule a meeting with Jordan Lee on"))
+    pid = re.search(r"\((A-[0-9A-F]{4})\)", said(svc.handle(J, slot))).group(1)
+    assert "Scheduled and verified" in said(svc.handle(J, f"confirm {pid}"))
+    end = said(svc.handle(J, "What happened with Jordan?"))
+    assert "Guided demo complete" in end and "Follow-up with Jordan Lee" in end      # the booked meeting shows up
 
 
 def test_own_calls_get_promises_saved_as_tasks_and_patterns_across_calls(svc, llm):

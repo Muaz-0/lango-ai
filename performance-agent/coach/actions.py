@@ -117,7 +117,7 @@ class JudgeActions:
             return None, [reply("Which customer do you mean?",
                                 *[(c["name"], f"{action} {c['name']}") for c in found[:4]], card="Choose one")]
         if fallback:
-            nxt = cust.meetings(self.store, ws)
+            nxt = self._upcoming_meetings(ws)
             last = cust.get(self.store, ws, st.get("last_customer", ""))
             if re.search(r"\b(this|that|the) (company|customer|client)\b|\bthem\b", text, re.I) and last:
                 return last, None
@@ -201,10 +201,12 @@ class JudgeActions:
         st["guide"] = 0
         self.store.set_state(ws, st)
         steps = "\n".join(f"{n}. `{cmd}`" for n, (_, cmd, _) in enumerate(views.GUIDE, 1))
-        return [reply(f"## Guided demo · {len(views.GUIDE)} steps\n{demo.LABEL}\n\nYou are Riley Carter at Tallyfern. "
-                      f"In two days you meet Jordan Lee and the owner of Harbour & Vine Cafés. We will find what "
-                      f"went wrong so far, research the customer, prepare the meeting, rehearse it, and tidy up "
-                      f"your follow-ups.\n\n{steps}\n\n{views.guide_line(0)}",
+        return [reply(f"## Guided demo · {len(views.GUIDE)} steps, about 3 minutes\n{demo.LABEL}\n\nYou are Riley "
+                      f"Carter at Tallyfern. In two days you meet Jordan Lee and the owner of Harbour & Vine Cafés. "
+                      f"We look at your day, prepare and rehearse the meeting, find your mistakes, check what was "
+                      f"promised, draft the follow-up, book the next meeting, and see what changed. Every step works "
+                      f"on the same simulated records, so what you do in one step shows up in the next.\n\n"
+                      f"{steps}\n\n{views.guide_line(0)}",
                       (views.GUIDE[0][1], views.GUIDE[0][1]), card="Step 1")]
 
     def guide_after(self, ws: str, intent: str, replies: list[dict]) -> list[dict]:
@@ -362,7 +364,7 @@ class JudgeActions:
     def _brief_one(self, ws: str, customer: dict, refresh: bool = False) -> tuple[dict, dict | None, bool]:
         calls = self._my_calls(ws, customer)
         emails = cust.emails_for(self.store, ws, customer)
-        meeting = next(iter(cust.meetings(self.store, ws, customer)), None)
+        meeting = self._meeting_for(ws, customer)
         report = self.store.get_record(ws, "research", customer["key"])
         open_p = [t for t in cust.commitments(self.store, ws, customer) if t["status"] != "done"]
         sig = [[c["id"] for c in calls], (report or {}).get("created_at"), [t["id"] for t in open_p],
@@ -388,11 +390,12 @@ class JudgeActions:
     def act_prepare(self, ws: str, st: dict, text: str) -> list[dict]:
         refresh = bool(re.search(r"\b(refresh|again|redo)\b", text, re.I))
         if re.search(r"\b(all|every|each)\b.*\bmeetings?\b|\bmy meetings\b", text, re.I):
-            soon = [m for m in cust.meetings(self.store, ws) if (cust.day_of(m["at"]) - cust.today()).days <= 7]
+            soon = [m for m in self._upcoming_meetings(ws, 7) if (cust.day_of(m["at"]) - cust.today()).days <= 7]
             people = [c for c in (cust.get(self.store, ws, m["customer"]) for m in soon) if c]
             if not people:
-                return [reply("No meeting in the next seven days is saved in this workspace. I have no access to a "
-                              "calendar, so I only know the meetings saved here.\n\n`Prepare all my customers for "
+                where = ("in your calendar with a customer I know" if self._cal(ws).connected() else
+                         "in this workspace, and Google Calendar is not connected")
+                return [reply(f"I found no meeting in the next seven days {where}.\n\n`Prepare all my customers for "
                               "next week` gives a preparation list for every customer instead.",
                               ("Prepare my customers", "Prepare all my customers for next week"))]
             with ThreadPoolExecutor(max_workers=3) as pool:

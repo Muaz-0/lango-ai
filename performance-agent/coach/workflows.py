@@ -44,6 +44,25 @@ class Workflows:
     def _cal(self, ws: str) -> cal.Provider:
         return cal.provider_for(self.store, ws, self._tz_name(ws))
 
+    def _upcoming_meetings(self, ws: str, days: int = 30) -> list[dict]:
+        """Upcoming meetings with a known customer, as meeting records: the demo's simulated ones, or the events of a
+        connected Google Calendar. Empty when no calendar is connected: nothing is invented."""
+        if demo.is_demo(ws):
+            return cust.meetings(self.store, ws)
+        provider = self._cal(ws)
+        if not provider.connected():
+            return cust.meetings(self.store, ws)
+        try:
+            events = provider.upcoming(cust.now(), days)
+        except cal.CalendarError:
+            return []
+        return [{"id": e.id, "title": e.title, "at": e.start.isoformat(), "end": e.end.isoformat(),
+                 "with": e.attendees, "channel": e.location or "", "agenda": e.agenda, "customer": e.customer,
+                 "source": e.source} for e in events if e.customer]
+
+    def _meeting_for(self, ws: str, customer: dict) -> dict | None:
+        return next((m for m in self._upcoming_meetings(ws) if m["customer"] == customer["key"]), None)
+
     def _open_promises(self, ws: str, key: str | None) -> list[dict]:
         c = cust.get(self.store, ws, key) if key else None
         return [t for t in cust.commitments(self.store, ws, c) if t["status"] != "done"] if c else []
@@ -518,6 +537,10 @@ class Workflows:
                 ev = p.get("evaluation") or {}
                 items.append((p.get("ended_at") or p.get("created_at", ""), f"🎭 Practice ({p['id']})" +
                               (f" · {ev.get('score')}/5" if ev.get("score") else "")))
+        for ref in self.store.list_records(ws, "event_ref"):
+            if ref.get("customer") == key:
+                items.append((ref.get("saved_at", ""), f"📅 Meeting {ref.get('action', 'saved')} through Lango: "
+                              f"{ref.get('title')}, {span(datetime.fromisoformat(ref['start']), datetime.fromisoformat(ref['end']), tz)}"))
         for n in self.store.list_records(ws, "note"):
             if n.get("customer") == key:
                 items.append((n.get("saved_at", ""), f"🗒 Note: {n['text']}"))

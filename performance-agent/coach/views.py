@@ -101,14 +101,14 @@ Use `analyze service` for a Customer Service call. Your calls are saved in your 
 I work from text transcripts. I do not listen to audio, join live meetings, read your inbox or calendar, or send emails: I only save drafts and tasks. `integrations` shows exactly what is and is not connected."""
 
 GUIDE = (
-    ("analyze_calls", "Analyze my calls", "See your repeated mistakes across five simulated conversations."),
-    ("research", "Research Jordan", "Build a Customer Intelligence Report for your next meeting's customer."),
-    ("prepare", "Prepare me for Jordan's meeting", "Get the one-page brief for the proposal discussion."),
-    ("train", "Train me for Jordan", "Rehearse the meeting. I play Jordan. Reply two or three times, then type `end`."),
-    ("dna", "Show my Communication DNA", "See your profile, including the practice you just did."),
-    ("hear", "Hear my mistakes", "Replay the weakest moments, with the exact words and time stamps."),
-    ("drafts", "Create follow-up drafts", "Turn your open promises into email drafts. Nothing is sent."),
-    ("week", "Analyze my week", "See the week in one view and who needs you first."),
+    ("brief", "my day", "Your command center: today's meetings, what is overdue, and the one thing to do next."),
+    ("prepare", "Prepare me for Jordan's meeting", "A one-page brief for the proposal discussion, from Jordan's history."),
+    ("train", "Train me for Jordan", "Rehearse it. I play Jordan. Reply two or three times, then type `end`."),
+    ("analyze_calls", "Analyze my calls", "Your repeated mistakes across five simulated conversations, with quotes."),
+    ("promises", "What did I promise Jordan?", "What you owe Jordan, and what Jordan still owes you."),
+    ("drafts", "Create follow-up drafts for Jordan", "An email draft that keeps those promises. Nothing is sent."),
+    ("schedule", "Schedule a meeting with Jordan next week", "Pick a free slot in the simulated calendar, then confirm."),
+    ("timeline", "What happened with Jordan?", "Everything that changed, on Jordan's timeline."),
 )
 
 

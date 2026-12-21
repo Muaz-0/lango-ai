@@ -17,7 +17,7 @@ const W = 240;
 const H = 300;
 
 /** How open the mouth is for one letter: wide vowels open most, lips closed for m, b and p. */
-function openness(ch: string): number {
+export function openness(ch: string): number {
   const c = ch.toLowerCase();
   if (/[aáàâäoóòôö\u0627]/.test(c)) return 1;
   if (/[eéèêëuúùûü\u0648]/.test(c)) return 0.75;

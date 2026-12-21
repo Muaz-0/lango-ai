@@ -129,6 +129,23 @@ export default function Profile() {
             {profile.santa.goals.length ? <T size={14} style={{ marginTop: 6 }}>{t('Goals')}: {profile.santa.goals.join(', ')}</T> : null}
             {profile.santa.challenges.length ? <T size={14} style={{ marginTop: 4 }}>{t('Challenges')}: {profile.santa.challenges.join(', ')}</T> : null}
             {profile.santa.noticed.map((x, i) => <T key={i} size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>• {x}</T>)}
+            {profile.santa.level ? (
+              <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line }}>
+                <T w="semibold" size={14}>
+                  {profile.santa.level.cefr
+                    ? t('First level estimate: {level}', { level: profile.santa.level.cefr })
+                    : t('Not enough speech yet for a level estimate')}
+                </T>
+                {profile.santa.level.cefr ? (
+                  <T size={12} color={colors.inkSoft} style={{ marginTop: 2 }}>
+                    {t(profile.santa.level.confidence === 'high' ? 'Confidence: high' : profile.santa.level.confidence === 'medium' ? 'Confidence: medium' : 'Confidence: low')}
+                    {' · '}{t('From {n} words in your chat with Santa. A first impression, not an exam.', { n: profile.santa.level.words })}
+                  </T>
+                ) : null}
+                {profile.santa.level.why ? <T size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>{profile.santa.level.why}</T> : null}
+                {profile.santa.pace ? <T size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Speaking pace with Santa: {n} words per minute, pauses included', { n: profile.santa.pace })}</T> : null}
+              </View>
+            ) : null}
             <T size={12} color={colors.inkFaint} style={{ marginTop: 6 }}>{t('From your conversation with Santa. It is what you told him, not a test score.')}</T>
           </Card>
         ) : null}

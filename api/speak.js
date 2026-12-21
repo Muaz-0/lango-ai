@@ -3,7 +3,7 @@
 // English and Arabic. The app falls back to the device's own voice for the rest.
 import { cors, readBody, send, clean, trace } from './_lib/util.js';
 import { synthesizeSpeech, speakable } from './_lib/speech.js';
-import { shelledSpeech } from './_lib/shelled.js';
+import { santaVoice, shelledSpeech } from './_lib/shelled.js';
 
 const LANGS = ['en', 'ar', 'fr', 'es', 'de'];
 const SAMPLE = { en: 'Hello', ar: 'مرحبا', fr: 'Bonjour', es: 'Hola', de: 'Hallo' };
@@ -11,9 +11,9 @@ const ARABIC = /[\u0600-\u06FF]/;
 // Whether a language can be read aloud right now, kept for 10 minutes.
 const checks = new Map();
 
-async function speech(text, language, coach) {
+async function speech(text, language, coach, mood) {
   try {
-    return { ...(await shelledSpeech(text, language, coach)), voice: 'shelled' };
+    return { ...(await shelledSpeech(text, language, coach, mood)), voice: 'shelled' };
   } catch (e) {
     console.error('shelled voice failed', e?.status || '', e?.message);
   }
@@ -38,14 +38,16 @@ export default async function handler(req, res) {
   trace(req, res, 'speak');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
   try {
-    const { text, check, language, coach } = await readBody(req);
+    const { text, check, language, coach, mood, about } = await readBody(req);
+    // Which voice Santa really uses (provider, voice id, model). No audio is made for this.
+    if (about === 'santa') return send(res, 200, santaVoice());
     if (check) return send(res, 200, { ok: LANGS.includes(check) && (await voiceWorks(check)) });
     const say = speakable(clean(String(text || '')), 300);
     if (!say) return send(res, 400, { error: 'Nothing to read aloud.' });
     // Older app versions send no language; Arabic script still tells us.
     const lang = LANGS.includes(language) ? language : ARABIC.test(say) ? 'ar' : 'en';
-    const out = await speech(say, lang, typeof coach === 'string' ? coach : undefined);
-    return send(res, 200, { audio: out.audio.toString('base64'), mimeType: out.mimeType, voice: out.voice, text: say });
+    const out = await speech(say, lang, typeof coach === 'string' ? coach : undefined, typeof mood === 'string' ? mood : undefined);
+    return send(res, 200, { audio: out.audio.toString('base64'), mimeType: out.mimeType, voice: out.voice, model: out.model || null, voiceId: out.voiceId || null, text: say });
   } catch (e) {
     console.error('speak failed', e?.code || e?.message);
     return send(res, 502, { error: 'The voice is busy. Please try again.', code: e?.code || 'unknown' });

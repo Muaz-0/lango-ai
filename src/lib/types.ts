@@ -182,7 +182,13 @@ export type Profile = {
   /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
   reminder?: Reminder | null;
   /** What Santa learned in the onboarding conversation. Missing when it was skipped; nothing is made up then. */
-  santa?: { at: number; goals: string[]; challenges: string[]; noticed: string[]; focus: string } | null;
+  santa?: {
+    at: number; goals: string[]; challenges: string[]; noticed: string[]; focus: string;
+    /** A first, indicative level from the chat with Santa (not an exam). `cefr` null: too little speech. */
+    level?: { cefr: string | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number };
+    /** Words per minute over the answers given by voice, when there were enough of them. Measured, not guessed. */
+    pace?: number;
+  } | null;
   updatedAt?: number;
 };
 

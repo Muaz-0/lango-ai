@@ -26,15 +26,76 @@ function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
-async function audioUri(text: string, target: Target, coach?: string) {
-  const id = `${target}:${coach || ''}:${text}`;
+async function audioUri(text: string, target: Target, coach?: string, mood?: string) {
+  const id = `${target}:${coach || ''}:${mood || ''}:${text}`;
   const hit = cache.get(id);
   if (hit) return hit;
-  const { audio, mimeType } = await speakRemote(text, target, coach);
+  // A line already being fetched (see preloadSpeech) is not asked for twice.
+  const wait = pending.get(id);
+  if (wait) return wait;
+  const job = fetchAudio(id, text, target, coach, mood).finally(() => pending.delete(id));
+  pending.set(id, job);
+  return job;
+}
+const pending = new Map<string, Promise<string>>();
+
+/*
+ * How loud the voice is at each moment of a clip (web only), so a character's mouth can follow the real
+ * sound of the voice: wide on loud vowels and laughs, closed in pauses. One number per 1/50 s, 0..1.
+ * Measured once from the audio that was downloaded anyway; nothing is sent anywhere.
+ */
+const STEP = 0.02;
+const loudness = new Map<string, Float32Array>();
+let decoder: any = null;
+function measureLoudness(uri: string, bytes: Uint8Array) {
+  try {
+    // One shared decoder for every clip. It never plays anything, so it needs no tap and no audio output.
+    const OAC = (globalThis as any).OfflineAudioContext || (globalThis as any).webkitOfflineAudioContext;
+    if (!OAC) return;
+    decoder = decoder || new OAC(1, 1, 22050);
+    const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const done = (buf: AudioBuffer) => {
+      const data = buf.getChannelData(0);
+      const win = Math.max(1, Math.floor(buf.sampleRate * STEP));
+      const out = new Float32Array(Math.ceil(data.length / win));
+      let peak = 0.0001;
+      for (let i = 0; i < out.length; i++) {
+        let sum = 0;
+        const end = Math.min(data.length, (i + 1) * win);
+        for (let j = i * win; j < end; j++) sum += data[j] * data[j];
+        out[i] = Math.sqrt(sum / win);
+        if (out[i] > peak) peak = out[i];
+      }
+      for (let i = 0; i < out.length; i++) out[i] = Math.min(1, (out[i] / peak) * 1.6);
+      loudness.set(uri, out);
+      // Keep only the last few lines: a line of a conversation is not said twice.
+      if (loudness.size > 8) loudness.delete(loudness.keys().next().value as string);
+    };
+    // The callback form works on old Safari too; newer browsers also return a promise, whose failure is ignored.
+    const p = decoder.decodeAudioData(copy, done, () => {});
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+let playingUri: string | null = null;
+/** How loud the voice is right now, 0..1, or null when it cannot be measured (phones, device voice). */
+export function speechLevel(key?: string): number | null {
+  if (!player || !playingKey || !playingUri || (key && key !== playingKey)) return null;
+  const env = loudness.get(playingUri);
+  if (!env) return null;
+  const i = Math.floor((player.currentTime || 0) / STEP);
+  return env[Math.min(env.length - 1, Math.max(0, i))] ?? 0;
+}
+/** Fetches a line's audio ahead of time, so it starts without a pause when its turn comes. Fails silently. */
+export function preloadSpeech(text: string, target: Target = 'en', coach?: string, mood?: string) {
+  if (hasApi) audioUri(text, target, coach, mood).catch(() => {});
+}
+async function fetchAudio(id: string, text: string, target: Target, coach?: string, mood?: string) {
+  const { audio, mimeType } = await speakRemote(text, target, coach, mood);
   let uri: string;
   if (Platform.OS === 'web') {
     const bytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0));
     uri = URL.createObjectURL(new Blob([bytes], { type: mimeType || 'audio/wav' }));
+    if (coach === 'santa') measureLoudness(uri, bytes); // only Santa has a mouth to move
   } else {
     const file = new File(Paths.cache, `lango-voice-${hash(id)}.${/mpeg|mp3/.test(mimeType) ? 'mp3' : 'wav'}`);
     if (!file.exists) file.create();
@@ -149,7 +210,7 @@ export function stopSpeaking() {
 }
 
 /** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. `slow` reads it slower once. */
-export async function speak(key: string, text: string, target: Target = 'en', coach?: string, slow = false) {
+export async function speak(key: string, text: string, target: Target = 'en', coach?: string, slow = false, mood?: string) {
   const r = slow ? Math.min(rate, 0.7) : rate;
   if (playingKey === key || loadingKey === key) {
     loadingKey = null;
@@ -161,7 +222,7 @@ export async function speak(key: string, text: string, target: Target = 'en', co
   loadingKey = key;
   notify();
   try {
-    const uri = await audioUri(text, target, coach);
+    const uri = await audioUri(text, target, coach, mood);
     if (loadingKey !== key) return;
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     const p = createAudioPlayer({ uri });
@@ -169,6 +230,7 @@ export async function speak(key: string, text: string, target: Target = 'en', co
       try { p.shouldCorrectPitch = true; p.setPlaybackRate(r, 'high'); } catch {}
     }
     player = p;
+    playingUri = uri;
     playingKey = key;
     p.addListener('playbackStatusUpdate', (s) => {
       // A browser that refuses to play (autoplay rules) reports an error and never finishes: treat it as the end.
@@ -240,7 +302,7 @@ const ANY_TAG: Record<Target, string> = { en: 'en-US', ar: 'ar-SA', fr: 'fr-FR',
  * The server voice is tried first; if it cannot be reached, the device's own voice reads the line, in any
  * language, so the conversation never goes silent. Resolves 'silent' only when no voice is available.
  */
-export async function speakAndWait(key: string, text: string, target: Target = 'en', coach?: string, alive: () => boolean = () => true): Promise<'spoke' | 'silent'> {
+export async function speakAndWait(key: string, text: string, target: Target = 'en', coach?: string, alive: () => boolean = () => true, mood?: string): Promise<'spoke' | 'silent'> {
   // Never wait forever: if the end is not reported, stop after a generous guess of the line's length.
   const limit = Math.max(8000, (text.length / 12) * 1500);
   const finished = () => new Promise<void>((resolve) => {
@@ -251,7 +313,7 @@ export async function speakAndWait(key: string, text: string, target: Target = '
     listeners.add(l);
   });
   if (hasApi) {
-    await speak(key, text, target, coach);
+    await speak(key, text, target, coach, false, mood);
     if (playingKey === key) { await finished(); return 'spoke'; }
   }
   const speech = deviceSpeech();

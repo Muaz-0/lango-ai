@@ -27,7 +27,7 @@ const END = 12.2;
 const SPARKS = NATIVE ? 16 : 8;
 
 export type Insight = { kind: 'goal' | 'challenge' | 'noticed' | 'focus'; text: string };
-const KIND: Record<Insight['kind'], { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
+export const KIND: Record<Insight['kind'], { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   goal: { label: 'Goal', icon: 'flag', color: '#FFD36E' },
   challenge: { label: 'Challenge', icon: 'barbell', color: '#FF9BB3' },
   noticed: { label: 'Noticed', icon: 'eye', color: '#9FD8FF' },

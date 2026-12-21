@@ -1378,4 +1378,13 @@ export const AR: Record<string, string> = {
   "Don't just see your mistakes. Practice until you improve.": "لا تكتفِ برؤية أخطائك. تدرّب حتى تتحسّن.",
   "Speak more. Learn from your mistakes. Become a more confident communicator.": "تكلّم أكثر. تعلّم من أخطائك. كن متحدثًا أكثر ثقة.",
   "Last week": "الأسبوع الماضي",
+  "First level estimate: {level}": "تقدير أولي للمستوى: {level}",
+  "Not enough speech yet for a level estimate": "لا يوجد كلام كافٍ بعد لتقدير المستوى",
+  "Confidence: high": "درجة الثقة: عالية",
+  "Confidence: medium": "درجة الثقة: متوسطة",
+  "Confidence: low": "درجة الثقة: منخفضة",
+  "From {n} words in your chat with Santa. A first impression, not an exam.": "من {n} كلمة في حديثك مع سانتا. انطباع أولي وليس اختبارًا.",
+  "Speaking pace with Santa: {n} words per minute, pauses included": "سرعة الكلام مع سانتا: {n} كلمة في الدقيقة، مع احتساب فترات الصمت",
+  "Drag to turn Santa around": "اسحب لتدوير سانتا",
+  "Ho! Ho! Hooo! I am Santa Lango.": "هو! هو! هووو! أنا سانتا لانغو.",
 };

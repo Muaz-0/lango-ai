@@ -1190,4 +1190,13 @@ export const DE: Record<string, string> = {
   "Don't just see your mistakes. Practice until you improve.": "Sieh deine Fehler nicht nur an. Übe, bis du besser wirst.",
   "Speak more. Learn from your mistakes. Become a more confident communicator.": "Sprich mehr. Lerne aus deinen Fehlern. Kommuniziere selbstbewusster.",
   "Last week": "Letzte Woche",
+  "First level estimate: {level}": "Erste Einschätzung des Niveaus: {level}",
+  "Not enough speech yet for a level estimate": "Noch nicht genug Gesprochenes für eine Einschätzung des Niveaus",
+  "Confidence: high": "Sicherheit: hoch",
+  "Confidence: medium": "Sicherheit: mittel",
+  "Confidence: low": "Sicherheit: gering",
+  "From {n} words in your chat with Santa. A first impression, not an exam.": "Aus {n} Wörtern in deinem Gespräch mit Santa. Ein erster Eindruck, keine Prüfung.",
+  "Speaking pace with Santa: {n} words per minute, pauses included": "Sprechtempo mit Santa: {n} Wörter pro Minute, Pausen eingerechnet",
+  "Drag to turn Santa around": "Ziehen, um Santa zu drehen",
+  "Ho! Ho! Hooo! I am Santa Lango.": "Ho! Ho! Hooo! Ich bin Santa Lango.",
 };

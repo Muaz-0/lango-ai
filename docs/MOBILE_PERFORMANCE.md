@@ -154,6 +154,18 @@ node scripts/e2e/learning.cjs /tmp/lango-web     # behaviour of the learning sys
 node scripts/e2e/layout.cjs /tmp/lango-web       # 320, 360, 390 px wide in en, ar, fr, es, de
 ```
 
+3D Santa (same branch, later on 21 December 2026): on the web Santa is drawn with three.js. That code is a
+separate file of 204 KB gzip (`world`), fetched only after the Santa screen is on show and the browser is idle;
+the drawn (2D) Santa stands in until it arrives and stays when a device has no WebGL. The start bundle is
+unchanged (631,583 gzip). A new user does meet Santa on first launch, so start bundle plus that file is
+836 KB: over the 680 KB figure if the two are added, which is the owner's call (the budget was written for the
+start bundle). Measured with the 3D code in the build: load 3,100 ms, tab switch 164 ms, Practice 143 ms
+(51 ms script), Records 215 ms, 10 s recording 327 ms script, 0 long tasks, stop to results 1,079 ms, heap
+15.1 MB, 0 calls on open. The 3D scene itself was only run on software rendering in the container (about 50
+frames a second at 390 x 844 with a pixel ratio of 1); its speed on a real phone GPU is **not measured**.
+On start it stalls once for shader preparation (the review measured long tasks of 0.3 to 1.2 s on software
+rendering). It draws at no more than 1.5 device pixels per point and drops to 1 after about 40 slow frames.
+
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.
 

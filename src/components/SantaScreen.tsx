@@ -7,7 +7,7 @@
 // appears, his notes are saved to the profile, and the three-step introduction follows.
 // Skip is always visible. Skipping saves nothing: no profile is made up, and he can be met later from Profile.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -16,12 +16,13 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import Svg, { Path } from 'react-native-svg';
 import { T, tap } from '@/components/ui';
 import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
-import { SantaFarewell, type Insight } from '@/components/SantaFarewell';
+import { KIND, SantaFarewell, type Insight } from '@/components/SantaFarewell';
+import { Santa3D, SANTA_3D, type Santa3DNote, type SantaTurner } from '@/components/Santa3D';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
 import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
-import { speakAndWait, stopSpeaking } from '@/lib/voice';
+import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -34,6 +35,19 @@ const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate:
 
 type Phase = 'hello' | 'talk' | 'bag' | 'logo' | 'profile';
 type Busy = null | 'thinking' | 'speaking' | 'listening' | 'hearing';
+
+/** A horizontal drag on Santa's place turns him. Santa3D hands over the function that turns him once he exists. */
+function makeDrag() {
+  let turn: ((dx: number) => void) | null = null;
+  const turner: SantaTurner = { set: (fn) => { turn = fn; } };
+  let last = 0;
+  const pan = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderGrant: () => { last = 0; },
+    onPanResponderMove: (_, g) => { turn?.(g.dx - last); last = g.dx; },
+  });
+  return { turner, pan };
+}
 
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
@@ -53,6 +67,9 @@ export default function SantaScreen() {
   const [busy, setBusy] = useState<Busy>(null);
   const [history, setHistory] = useState<ChatLine[]>([]);
   const [line, setLine] = useState<{ text: string; key: string } | null>(null);
+  const [laughing, setLaughing] = useState(false);
+  // Seconds and words of the answers given by voice, for a measured speaking pace.
+  const spoken = useRef({ sec: 0, words: 0 });
   const [heard, setHeard] = useState('');
   const [error, setError] = useState('');
   const [typing, setTyping] = useState(false);
@@ -84,16 +101,22 @@ export default function SantaScreen() {
     else router.back();
   };
 
-  /** Santa says each line in turn, with the line shown as a caption. */
-  async function sayLines(lines: string[]) {
-    for (const text of lines) {
+  /** Santa says each line in turn, with the line shown as a caption. The mood shapes how he performs it. */
+  async function sayLines(lines: string[], mood: 'welcome' | 'talk' | 'farewell') {
+    // His voice is performed line by line, which takes a few seconds each: fetch ahead, so he
+    // does not pause between lines.
+    // Two lines ahead is enough for that, and nothing is fetched for lines a Skip would throw away.
+    lines.slice(0, 2).forEach((text) => preloadSpeech(text, target, 'santa', mood));
+    for (const [i, text] of lines.entries()) {
+      if (lines[i + 2]) preloadSpeech(lines[i + 2], target, 'santa', mood);
       if (!live.current) return;
       const key = keyFor();
       setLine({ text, key });
       setBusy('speaking');
-      await speakAndWait(key, text, target, 'santa', () => live.current);
+      setLaughing(/\bho[!,.]?\s+ho/i.test(text));
+      await speakAndWait(key, text, target, 'santa', () => live.current, mood);
     }
-    if (live.current) setBusy(null);
+    if (live.current) { setBusy(null); setLaughing(false); }
   }
 
   /** Sends the conversation so far; Santa answers, or wraps up. */
@@ -108,7 +131,7 @@ export default function SantaScreen() {
       if (!live.current) return;
       const withSanta = [...next, ...r.lines.map((text) => ({ role: 'coach' as const, text }))];
       setHistory(withSanta);
-      await sayLines(r.lines);
+      await sayLines(r.lines, next.length === 0 ? 'welcome' : r.done ? 'farewell' : 'talk');
       if (r.done && live.current) {
         setLearned(r.profile);
         setPhase('bag');
@@ -178,6 +201,8 @@ export default function SantaScreen() {
       const res = await transcribe(uri, target, true);
       if (!live.current) return;
       if (countWords(res.text) < 1) { setBusy(null); setError(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      spoken.current.sec += duration;
+      spoken.current.words += countWords(res.text);
       lock.current = false;
       await answer(res.text);
     } catch (e) {
@@ -213,12 +238,18 @@ export default function SantaScreen() {
     const steps: string[] = [];
     if (learned) {
       patchProfile({
-        santa: { at: Date.now(), goals: learned.goals, challenges: learned.challenges, noticed: learned.noticed, focus: learned.focus },
+        santa: {
+          at: Date.now(), goals: learned.goals, challenges: learned.challenges, noticed: learned.noticed, focus: learned.focus,
+          ...(learned.level ? { level: learned.level } : null),
+          // Pace only from real voice answers, and only with enough of them to mean something.
+          ...(spoken.current.sec >= 20 && spoken.current.words >= 30 ? { pace: Math.round((spoken.current.words / spoken.current.sec) * 60) } : null),
+        },
         ...(learned.goal ? { goal: learned.goal } : null),
       });
       steps.push(t('Saved what Santa learned about you'));
       if (learned.goal) steps.push(t('Your focus: {goal}', { goal: t(CONTEXTS.find((c) => c.key === learned.goal)?.label || 'Casual') }));
     }
+    if (learned?.level) steps.push(learned.level.cefr ? t('First level estimate: {level}', { level: learned.level.cefr }) : t('Not enough speech yet for a level estimate'));
     steps.push(t('Your first session is ready to record'));
     for (const s of steps) {
       await new Promise((r) => setTimeout(r, reduced ? 150 : 650));
@@ -236,9 +267,21 @@ export default function SantaScreen() {
   const onShown = useCallback(() => { setPhase('profile'); saveRef.current(); }, []);
 
   const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? 'speaking' : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
-  const santaSize = Math.min(width * 0.62, height * 0.34, 260);
+  // 3D Santa (web): null while it loads, then true, or false when this device cannot show it.
+  const [three, setThree] = useState<boolean | null>(SANTA_3D ? null : false);
+  const onThree = useCallback((ok: boolean) => setThree(ok), []);
+  const use3d = three === true;
+  // The real size of the screen area (inside the phone frame on a computer, not the browser window).
+  const [box, setBox] = useState({ w: width, h: height });
+  const [topH, setTopH] = useState(insets.top + 56);
+  const santaSize = use3d ? Math.min(box.h * (box.h < 700 ? 0.36 : 0.44), 400) : Math.min(box.w * 0.62, box.h * 0.34, 260);
+  const [drag] = useState(makeDrag);
+  const notes = useMemo<Santa3DNote[] | null>(
+    () => (phase === 'bag' ? insights.map((x) => ({ label: t(KIND[x.kind].label), text: x.text, color: KIND[x.kind].color })) : null),
+    [phase, insights, t],
+  );
 
-  if (phase === 'bag') {
+  if (phase === 'bag' && !three) {
     return <SantaFarewell insights={insights} reduced={reduced} onDone={toLogo} />;
   }
   if (phase === 'logo' || phase === 'profile') {
@@ -247,9 +290,39 @@ export default function SantaScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <LinearGradient colors={['#0F1633', '#1D2B5C', '#2C3E78']} style={{ flex: 1 }}>
-        <Snow reduced={reduced} />
-        <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
+      <LinearGradient
+        colors={['#0F1633', '#1D2B5C', '#2C3E78']}
+        style={{ flex: 1 }}
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1) setBox({ w, h }); }}
+      >
+        {phase === 'bag' || use3d ? null : <Snow reduced={reduced} />}
+        {three !== false ? (
+          <Santa3D
+            key="santa3d"
+            mood={mood}
+            laughing={laughing}
+            line={line?.text}
+            lineKey={line?.key}
+            reduced={reduced}
+            slotTop={topH + 4}
+            slotHeight={santaSize - 20}
+            farewell={notes}
+            turner={drag.turner}
+            onReady={onThree}
+            onFarewellDone={toLogo}
+            captionTop={insets.top + 60}
+          />
+        ) : null}
+        {phase === 'bag' ? (
+          <View style={[styles.top, { paddingTop: insets.top + 10, justifyContent: 'flex-end' }]}>
+            <Pressable onPress={() => { tap(); toLogo(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
+              <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
+              <Ionicons name="play-skip-forward" size={14} color={colors.white} />
+            </Pressable>
+          </View>
+        ) : (
+        <>
+        <View style={[styles.top, { paddingTop: insets.top + 10 }]} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (Math.abs(h - topH) > 1) setTopH(h); }}>
           <T w="semibold" size={14} color="rgba(255,255,255,0.8)">{t('Meet Santa')}</T>
           <Pressable onPress={() => { tap(); leave(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
             <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
@@ -257,15 +330,23 @@ export default function SantaScreen() {
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled" bounces={false}>
-          <View style={{ alignItems: 'center', marginTop: 4 }}>
-            {listening ? <Animated.View style={[styles.listenRing, { width: santaSize, height: santaSize, borderRadius: santaSize / 2, transform: [{ scale: grow(meter.level, 0.18) }] }]} /> : null}
-            <SantaCharacter mood={mood} line={line?.text} lineKey={line?.key} size={santaSize} reduced={reduced} waving={phase === 'hello'} />
-          </View>
+          {use3d ? (
+            // Santa himself is drawn on the canvas behind; this is his place, and where a drag turns him.
+            <View style={{ height: santaSize, marginTop: 4, alignItems: 'center', justifyContent: 'flex-end' }} {...drag.pan.panHandlers}>
+              {listening ? <Animated.View style={[styles.listenGlow, { transform: [{ scaleX: grow(meter.level, 0.5) }] }]} /> : null}
+              {three === true && phase === 'hello' ? <T size={11} color="rgba(255,255,255,0.6)">{t('Drag to turn Santa around')}</T> : null}
+            </View>
+          ) : (
+            <View style={{ alignItems: 'center', marginTop: 4 }}>
+              {listening ? <Animated.View style={[styles.listenRing, { width: santaSize, height: santaSize, borderRadius: santaSize / 2, transform: [{ scale: grow(meter.level, 0.18) }] }]} /> : null}
+              <SantaCharacter mood={mood} line={line?.text} lineKey={line?.key} size={santaSize} reduced={reduced} waving={phase === 'hello'} />
+            </View>
+          )}
 
           <View style={styles.bubble} accessibilityLiveRegion="polite">
             {phase === 'hello' ? (
               <>
-                <T w="bold" size={20} color={colors.ink}>{t('Hey, I am Santa.')}</T>
+                <T w="bold" size={20} color={colors.ink}>{t('Ho! Ho! Hooo! I am Santa Lango.')}</T>
                 <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Before you start, I would love to hear how you talk. It is a short voice conversation: I ask, you answer.')}</T>
               </>
             ) : busy === 'thinking' && !line ? (
@@ -334,6 +415,8 @@ export default function SantaScreen() {
             ) : null}
           </View>
         </ScrollView>
+        </>
+        )}
       </LinearGradient>
     </KeyboardAvoidingView>
   );
@@ -375,7 +458,7 @@ function LogoReveal({ reduced, saved, onShown, name, hasProfile }: { reduced: bo
   }, [v, reduced, onShown]);
   const k = 1.3; // 130 px logo
   const at = (keys: [number, number][]) => v.interpolate({ inputRange: keys.map((x) => x[0]), outputRange: keys.map((x) => x[1]), extrapolate: 'clamp' });
-  const steps = hasProfile ? 3 : 1;
+  const steps = hasProfile ? 4 : 1;
   return (
     <View style={{ flex: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <View style={{ width: 100 * k, height: 100 * k }} accessibilityRole="image" accessibilityLabel="Lango AI">
@@ -415,6 +498,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 6, width: '100%', maxWidth: 640, alignSelf: 'center' },
   skip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8, minHeight: 40 },
   page: { paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1 },
+  listenGlow: { width: 150, height: 6, borderRadius: 3, backgroundColor: 'rgba(140,160,255,0.75)' },
   listenRing: { position: 'absolute', top: '10%', backgroundColor: 'rgba(106,125,235,0.28)' },
   bubble: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, minHeight: 72, justifyContent: 'center' },
   me: { marginTop: 10, alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, padding: 12 },

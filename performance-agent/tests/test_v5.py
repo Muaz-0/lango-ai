@@ -459,3 +459,19 @@ def test_email_is_honest_when_not_connected(svc, llm):
     svc.handle(OWN, "hi")
     svc.handle(OWN, "my workspace")
     assert "Email is not connected." in said(svc.handle(OWN, "check my email"))
+
+
+def test_a_starter_prompt_during_an_old_practice_runs_the_command(svc, llm):
+    from conftest import SALES_1
+    svc.handle(OWN, "hi")
+    svc.handle(OWN, SALES_1)
+    svc.handle(OWN, "practice")
+    assert svc.store.get_state(OWN).get("practice")
+    out = svc.handle(OWN, "@lango-performance-coach Start the guided demo")   # the screenshot's case, not idle
+    assert out[0]["text"].startswith("_Closed your practice with Priya Nair (no feedback)._")
+    assert "## Guided demo" in out[0]["text"] and "I did not understand" not in said(out)
+    assert not svc.store.get_state(OWN).get("practice")
+    svc.handle(OWN, "my workspace")
+    svc.handle(OWN, "practice")
+    assert "Priya Nair:" in said(svc.handle(OWN, "What happens today when a lead comes in?"))   # replies still go to her
+    assert "You are in practice" in said(svc.handle(OWN, "history"))

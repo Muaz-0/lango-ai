@@ -137,7 +137,13 @@ class CoachService(Workflows, JudgeActions):
             hit = intents.detect(text)
             name = hit[0] if hit else ""
             if st.get("practice") and name != "reset_demo":
-                return self._in_practice(ws, st, text)
+                left = self._leave_practice(ws, st, text, hit)
+                if left is None:
+                    return self._in_practice(ws, st, text)
+                out = self._handle(user, text, selection)  # the practice is closed: handle the request normally
+                if out and left:
+                    out[0] = {**out[0], "text": f"_{left}_\n\n" + out[0]["text"]}
+                return out
             if name == "analyze_sample":  # the built-in sample call, analysed exactly like a pasted one
                 text, hit, name = demo_content.SAMPLE_CALL, None, ""
             lead = self.act_brief(ws, st, first_time=True) if first_contact else []
@@ -845,6 +851,34 @@ class CoachService(Workflows, JudgeActions):
         return [reply(views.train_short(p, demo.is_demo(user), call["id"])),
                 reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}", *PRACTICE_BUTTONS, card=YOUR_TURN)]
 
+    # Requests that never belong inside a role-play: they close an open practice and are done straight away.
+    LEAVE_PRACTICE = {"guide", "demo", "own", "brief", "report", "integrations", "connect_calendar", "analyze_sample",
+                      "inbox", "meetings", "schedule", "send_email", "sample", "customers", "week"}
+
+    def _leave_practice(self, ws: str, st: dict, text: str, hit) -> str | None:
+        """Closes the open practice when the message is a new request, or when the practice was left idle for a
+        while. Returns the note to show ("" if nothing was open), or None when the message
+        belongs to the practice."""
+        p = self.store.get_practice(ws, st["practice"])
+        if not p or p["status"] != "active":
+            st.pop("practice", None)
+            self._save(ws, st)
+            return ""
+        low = " ".join(text.lower().split())
+        last = p.get("last_at") or p.get("started_at") or now_iso()
+        idle = (datetime.now(timezone.utc) - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds()
+        name = hit[0] if hit else ""
+        leaving = (idle > PRACTICE_IDLE_SECONDS or name in self.LEAVE_PRACTICE or self._is_intake(text) or (
+            name and name not in ("train", "hear") and intents.is_command(text)
+            and re.search(r"\b(my|me|i|today)\b", low)))
+        if not leaving:
+            return None
+        p["status"], p["ended_at"] = "abandoned", now_iso()
+        self.store.save_practice(ws, p)
+        st.pop("practice", None)
+        self._save(ws, st)
+        return f"Closed your practice with {p['scenario']['customer_name']} (no feedback)."
+
     def _in_practice(self, user: str, st: dict, text: str) -> list[dict]:
         p = self.store.get_practice(user, st["practice"])
         if not p or p["status"] != "active":
@@ -869,24 +903,10 @@ class CoachService(Workflows, JudgeActions):
                               f"or `end` for feedback.*", *buttons)]
             hint = practice_hint(self.llm, p)
             p["hints"].append(hint)
+            p["last_at"] = now_iso()
             self.store.save_practice(user, p)
             return [reply(f"💡 *Hint ({len(p['hints'])} of {MAX_HINTS}, not part of the conversation):* {hint}",
                           *buttons)]
-        last = p.get("last_at") or p.get("started_at") or now_iso()
-        idle = (datetime.now(timezone.utc) - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds()
-        hit = intents.detect(text)
-        leaving = idle > PRACTICE_IDLE_SECONDS or (
-            hit and hit[0] not in ("train", "hear") and intents.is_command(text)
-            and re.search(r"\b(my|me|i|today)\b", low))
-        if leaving:  # a new request, or the practice was left open long ago: close it and do what was asked
-            p["status"], p["ended_at"] = "abandoned", now_iso()
-            self.store.save_practice(user, p)
-            st.pop("practice", None)
-            self._save(user, st)
-            out = self._route(user, st, text)
-            if out:
-                out[0] = {**out[0], "text": f"_Closed your practice with {name} (no feedback)._\n\n" + out[0]["text"]}
-            return out
         if low in ("help", "?", "retry") or low in MENU_WORDS or CALL_RE.match(low) or PRACTICE_RE.match(low) \
                 or intents.is_command(text):
             return [reply(f"*You are in practice {p['id']} with {name}. Say or type what you would say to the customer. "

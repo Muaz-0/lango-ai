@@ -14,7 +14,7 @@ import time
 
 from . import demo_content
 from . import customers as cust
-from . import demo, intents, render, views
+from . import demo, engine, intents, render, views
 from .actions import MAX_BUTTONS, PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
 from .analysis import (analyze, build_scenario, customer_reply, difficulty_for, evaluate_practice, practice_hint)
 from .llm import LLM, LLMError
@@ -23,6 +23,7 @@ from .store import Store, employee_key, now_iso
 from .transcript import (CUSTOMER_LABELS, EMPLOYEE_LABELS, assign_roles, injection_lines, measures, parse_submission,
                          split_turns, transcript_hash)
 from .trends import employee_trend, team_overview
+from .workflows import Workflows
 
 MAX_INPUT = 30000
 MAX_PRACTICE_REPLIES = 12
@@ -35,7 +36,8 @@ PRACTICE_RE = re.compile(r"^practi[cs]e(\s+again)?(?:\s+(?:call\s+)?(c-[0-9a-f]{
                          r"(?:\s+(?:priority\s+)?#?([123]))?$")
 MENU_WORDS = {"history", "calls", "manager", "team", "dashboard", "tasks", "employees", "records", "menu", "demo"}
 # Actions that name a customer: asking for a demo customer from your own workspace switches to the demo.
-CUSTOMER_ACTIONS = {"research", "prepare", "train", "hear", "analyze_calls", "drafts", "followups", "missed", "dna"}
+CUSTOMER_ACTIONS = {"research", "prepare", "train", "hear", "analyze_calls", "drafts", "followups", "missed", "dna",
+                    "timeline", "promises"}
 GREETINGS = {"hi", "hello", "hey", "start", "hi there", "hello there", "good morning", "good afternoon", "begin"}
 MENU_ASKS = {"menu", "?", "what can you do", "commands", "what do you do", "options", "main menu", "show menu",
              "what can you do for me", "who are you", "what is this", "what is lango"}
@@ -44,7 +46,8 @@ END_WORDS = {"end", "end practice", "finish", "done", "stop", "end call", "feedb
 ROOT = "::root"
 OWN_NOTE = ("📁 *This is saved in your own workspace, not in the demo. `demo` takes you back to the demo "
             "workspace.*\n\n")
-READ_ONLY = {"dna", "week", "followups", "missed", "hear", "customers", "product", "integrations", "next_week"}
+READ_ONLY = {"dna", "week", "followups", "missed", "hear", "customers", "product", "integrations", "next_week",
+             "brief", "meetings", "availability", "timeline", "promises"}
 
 
 def _is_name(label: str) -> bool:
@@ -54,7 +57,7 @@ def _is_name(label: str) -> bool:
             and not re.search(r"\d", label) and not low.startswith(("speaker", "person", "caller")))
 
 
-class CoachService(JudgeActions):
+class CoachService(Workflows, JudgeActions):
     def __init__(self, store: Store, llm: LLM):
         self.store, self.llm = store, llm
 
@@ -84,7 +87,7 @@ class CoachService(JudgeActions):
             return [self.menu_reply(ws)]
         root["welcomed"] = True
         self.store.set_state(user + ROOT, root)
-        return [self.welcome_reply(demo.is_demo(ws))]
+        return self.act_brief(ws, self.store.get_state(ws), first_time=True)
 
     @staticmethod
     def _is_intake(text: str) -> bool:
@@ -135,8 +138,9 @@ class CoachService(JudgeActions):
                 return self._in_practice(ws, st, text)
             if name == "analyze_sample":  # the built-in sample call, analysed exactly like a pasted one
                 text, hit, name = demo_content.SAMPLE_CALL, None, ""
-            lead = [self.welcome_reply(True)] if first_contact else []
-            if first_contact and (low in GREETINGS or low in MENU_ASKS or name == "demo"):
+            lead = self.act_brief(ws, st, first_time=True) if first_contact and demo.is_demo(ws) else \
+                [self.welcome_reply(demo.is_demo(ws))] if first_contact else []
+            if first_contact and (low in GREETINGS or low in MENU_ASKS or name in ("demo", "brief")):
                 self._set_mode(user, root, "demo")
                 return lead
             if name in ("demo", "guide", "reset_demo"):
@@ -276,6 +280,12 @@ class CoachService(JudgeActions):
                                   "messages.")]
                 self._save(user, st)
                 return [reply("Nothing was deleted.")]
+            out = self.confirm_proposal(user, st, first)
+            if out is not None:
+                return out
+            parts = engine.split_compound(first, intents.detect)
+            if parts:
+                return self._run_steps(user, st, parts)
             if not PRACTICE_RE.match(low):
                 hit = intents.detect(first)
                 if hit:
@@ -295,14 +305,10 @@ class CoachService(JudgeActions):
         found = self._find_employees(user, text, loose=True)
         if found:
             return self._employee_views(user, found[:2])
-        if single:  # no pattern matched: ask the model which action this sentence means
-            name, who = self._ask_router(user, text)
-            if name == "menu":
-                return [self.menu_reply(user)]
-            if name != "none":
-                out = self._act(user, st, name, text if not who or who.lower() in text.lower() else f"{text} {who}")
-                if out is not None:
-                    return out
+        if single:  # no pattern matched: the model may propose registered actions, which are checked and run here
+            steps = engine.plan(self.llm, self.store, user, text)
+            if steps:
+                return self._run_steps(user, st, [engine.as_command(s) for s in steps], planned=True)
         menu = self.menu_reply(user)
         return [{**reply("I did not understand that. Here is what I can do.\n\n" + menu["text"].split("\n\n", 1)[1],
                          *[(b["label"], b["send"]) for b in menu["buttons"]], card=menu["card"]), "unknown": True}]
@@ -347,6 +353,32 @@ class CoachService(JudgeActions):
             out = self.act_sample()
         elif name == "outside":
             out = self.act_outside(ws)
+        elif name == "brief":
+            out = self.act_brief(ws, st)
+        elif name == "meetings":
+            out = self.act_meetings(ws, st, text)
+        elif name == "availability":
+            out = self.act_availability(ws, st, text)
+        elif name == "schedule":
+            out = self.act_schedule(ws, st, text)
+        elif name == "reschedule":
+            out = self.act_reschedule(ws, st, text)
+        elif name == "cancel_meeting":
+            out = self.act_cancel_meeting(ws, st, text)
+        elif name == "timeline":
+            out = self.act_timeline(ws, st, text)
+        elif name == "promises":
+            out = self.act_promises(ws, st, text)
+        elif name == "note":
+            out = self.act_note(ws, st, text)
+        elif name == "task":
+            out = self.act_task(ws, st, text)
+        elif name == "connect_calendar":
+            out = self.act_connect(ws, st)
+        elif name == "disconnect_calendar":
+            out = self.act_disconnect(ws, st)
+        elif name == "timezone":
+            out = self.act_timezone(ws, st, text)
         else:
             return None
         if slow and guide:
@@ -355,9 +387,44 @@ class CoachService(JudgeActions):
                 self._save(ws, now)
         return self.guide_after(ws, name, out) if guide and name != "train" else out
 
+    def _run_steps(self, ws: str, st: dict, commands: list[str], planned: bool = False) -> list[dict]:
+        """Runs several actions from one message, in order, within the engine's limits, and says what each did.
+        Stops at a step that waits for the person's approval, so nothing later depends on an unconfirmed change."""
+        run, out = engine.Run(), []
+        for i, command in enumerate(commands[:engine.MAX_STEPS]):
+            if run.out_of_time():
+                run.record(command, False, 0, "not started: the time limit for one message was reached")
+                continue
+            st = self.store.get_state(ws)
+            last = cust.get(self.store, ws, st.get("last_customer", ""))
+            command = engine.carry_customer(command, last["name"] if last and i else "")
+            hit = intents.detect(command)
+            t0 = time.monotonic()
+            try:
+                res = self._act(ws, st, hit[0], command, hit[1]) if hit else None
+            except Exception as e:  # one failing step must not hide what the others did
+                res, err = None, str(e)[:160]
+            else:
+                err = "" if res else "I could not do this step"
+            ms = int((time.monotonic() - t0) * 1000)
+            ok = bool(res) and not any(r["text"].startswith("⚠️") for r in res)
+            run.record(command, ok, ms, err or (res[0]["text"].split("\n", 1)[0].strip("#* ")[:90] if res else ""))
+            out += res or []
+            if res and any(r.get("card") == "Needs your approval" for r in res):
+                for rest in commands[i + 1:engine.MAX_STEPS]:
+                    run.record(rest, False, 0, "waiting: confirm the change above first, then ask again")
+                break
+        if len(run.steps) > 1 or planned:
+            self.store.put_record(ws, "action_run", f"R-{int(time.time() * 1000) % 10**10}", {"steps": run.steps,
+                                                                                            "planned": planned})
+            last = out[-1] if out else reply("")
+            out = out[:-1] + [{**last, "text": last["text"] + "\n\n" + run.summary()}] if out else \
+                [reply(run.summary())]
+        return out
+
     def _command(self, user: str, st: dict, first: str, low: str) -> list[dict] | None:
         if low in GREETINGS:
-            return [self.welcome_reply(demo.is_demo(user))]
+            return self.act_brief(user, st)
         if low in MENU_ASKS:
             return [self.menu_reply(user)]
         if low in ("help", "help me", "how does this work", "how do i use this"):

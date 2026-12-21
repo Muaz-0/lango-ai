@@ -151,3 +151,10 @@ def nice(dt: datetime, tz: ZoneInfo, now: datetime | None = None) -> str:
         out += (" (today)" if days == 0 else " (tomorrow)" if days == 1 else f" (in {days} days)" if 1 < days < 15
                 else " (yesterday)" if days == -1 else f" ({-days} days ago)" if days < -1 else "")
     return out
+
+
+def span(start: datetime, end: datetime, tz: ZoneInfo, now: datetime | None = None) -> str:
+    """'Tue 22 Dec, 10:00–10:45 (in 2 days)'."""
+    head = nice(start, tz, now)
+    rel = head[head.index(" ("):] if " (" in head else ""
+    return head[:len(head) - len(rel)] + "–" + end.astimezone(tz).strftime("%H:%M") + rel

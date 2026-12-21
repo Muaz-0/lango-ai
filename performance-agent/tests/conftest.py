@@ -225,6 +225,9 @@ class FakeLLM:
     def _route_the_request(self, system, messages):
         return json.dumps({"intent": "none", "customer": ""})
 
+    def _plan_the_actions(self, system, messages):
+        return json.dumps({"steps": []})
+
     def _design_a_practice_customer(self, system, messages):
         return json.dumps({"title": "Lead follow-up at a clinic group", "customer_name": "Priya Nair",
                            "customer_role": "operations lead", "company": "Northside Clinics",

@@ -102,8 +102,9 @@ def start(store: Store, link_token: str) -> str:
         "state": state, "code_challenge": challenge, "code_challenge_method": "S256"})
 
 
-def finish(store: Store, state: str, code: str, http=httpx) -> str:
+def finish(store: Store, state: str, code: str, http=None) -> str:
     """Google's answer: checks the state, exchanges the code, stores the encrypted tokens. Returns the workspace."""
+    http = http or httpx
     rec = store.get_record(SYSTEM, "state", state or "")
     store.delete_records(SYSTEM, "state", state or "")
     if not rec or rec["exp"] < time.time():
@@ -128,6 +129,11 @@ def finish(store: Store, state: str, code: str, http=httpx) -> str:
     return rec["ws"]
 
 
+def finish_cancelled(store: Store, state: str) -> None:
+    """The person declined on Google's page: forget the pending request."""
+    store.delete_records(SYSTEM, "state", state or "")
+
+
 def _save(store: Store, ws: str, tok: dict, connected: bool = False) -> None:
     old = store.get_record(ws, "oauth", "google") or {}
     secret = {"access_token": tok["access_token"], "expires_at": time.time() + int(tok.get("expires_in", 3600)),
@@ -148,8 +154,9 @@ def _secret(rec: dict | None) -> dict:
             from e
 
 
-def access_token(store: Store, ws: str, http=httpx) -> str:
+def access_token(store: Store, ws: str, http=None) -> str:
     """A valid access token for this workspace, refreshed when it is about to expire."""
+    http = http or httpx
     from .calendar import NotConnectedError
     rec = store.get_record(ws, "oauth", "google")
     if not rec:
@@ -173,8 +180,9 @@ def access_token(store: Store, ws: str, http=httpx) -> str:
     return _secret(store.get_record(ws, "oauth", "google"))["access_token"]
 
 
-def disconnect(store: Store, ws: str, http=httpx) -> bool:
+def disconnect(store: Store, ws: str, http=None) -> bool:
     """Revokes the token at Google (where possible) and deletes it here. Returns whether Google confirmed."""
+    http = http or httpx
     rec = store.get_record(ws, "oauth", "google")
     if not rec:
         return False

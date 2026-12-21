@@ -22,6 +22,7 @@ try:
 except ImportError:  # python-dotenv is optional here
     pass
 
+from coach import oauth
 from coach.llm import ChatClient
 from coach.service import CoachService
 from coach.store import Store
@@ -69,6 +70,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _page(self, title: str, body: str, code: int = 200):
+        """A small plain page for the Google sign-in steps. Text only: nothing from the request is echoed."""
+        html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                f"<title>{title}</title><body style='font-family:system-ui;max-width:34rem;margin:4rem auto;"
+                f"padding:0 1rem;line-height:1.5'><h1 style='font-size:1.4rem'>{title}</h1><p>{body}</p></body>")
+        self._send(code, html.encode(), "text/html; charset=utf-8")
+
     def _json(self, data: dict, code: int = 200, cookie: str | None = None):
         self._send(code, json.dumps(data).encode(), "application/json; charset=utf-8", cookie)
 
@@ -100,6 +108,28 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/view":
             cmd = (parse_qs(url.query).get("cmd") or [""])[0]
             self._json({"replies": service.view(user, cmd), **service.status(user)}, cookie=cookie)
+        elif url.path == "/connect/google":  # the single-use link Lango gave in the chat
+            try:
+                target = oauth.start(service.store, (parse_qs(url.query).get("t") or [""])[0])
+            except oauth.OAuthError as e:
+                return self._page("Link expired", str(e), 400)
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+        elif url.path == "/oauth/google/callback":  # Google sends the person back here
+            q = parse_qs(url.query)
+            if q.get("error"):
+                oauth.finish_cancelled(service.store, (q.get("state") or [""])[0])
+                return self._page("Not connected", "Google Calendar was not connected. Nothing was stored. You can "
+                                  "close this page.", 400)
+            try:
+                oauth.finish(service.store, (q.get("state") or [""])[0], (q.get("code") or [""])[0])
+            except oauth.OAuthError as e:
+                return self._page("Not connected", str(e), 400)
+            self._page("Google Calendar connected", "You can close this page and go back to Lango. Try: "
+                       "<b>Show my meetings this week</b>.")
         elif url.path == "/healthz":
             self._json({"ok": True})
         else:

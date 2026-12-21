@@ -18,6 +18,32 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("own", _P + r"(?:open |use |go to |switch to |show )?my (?:own )?(?:workspace|data)$|"
             r"^(?:exit|leave|quit|close) (?:the |my )?demo(?: workspace)?$"),
     ("approve", r"^approve (?:draft )?(d-[0-9a-f]{4})$"),
+    ("connect_calendar", _P + r"(?:connect|link|add|set up) (?:my |a |the )?(?:google )?calendar\b|"
+                         r"^(?:google )?calendar (?:connect|setup|set up)$"),
+    ("disconnect_calendar", _P + r"(?:disconnect|unlink|remove) (?:my |the )?(?:google )?calendar\b"),
+    ("timezone", r"^(?:set |change |what is |what's )?(?:my )?time ?zone\b"),
+    ("brief", r"^(?:show |open |give me )?(?:my |the |today'?s |daily |business )*(?:day|brief|briefing|overview|"
+              r"business brief|command cent(?:er|re)|today|agenda)$|^what(?:'s| is) (?:on )?(?:for )?(?:my day|today)\b|"
+              r"^what needs (?:my attention|me|attention)\b|^(?:good )?morning brief$|^plan my day$"),
+    ("schedule", _P + r"(?:schedule|book|set up|arrange|organi[sz]e|put|add) (?:a |an |the |another |my )?(?:new )?"
+                 r"(?:follow-?up |next |short |quick |\d+[- ]?min(?:ute)?s? )?(?:meeting|call|demo|session|catch-?up|follow-?up)\b|"
+                 r"^(?:schedule|book) (?:a |an |time |something )?(?:with|for)\b"),
+    ("reschedule", _P + r"(?:reschedule|re-schedule|postpone|push back|push|move|shift)\b.{0,60}\b(?:meeting|call|"
+                   r"demo|event|session)\b|^(?:reschedule|move event)\b"),
+    ("cancel_meeting", _P + r"(?:cancel|call off)\b(?!.*\bc-[0-9a-f]{4}\b).{0,50}\b(?:meeting|call|demo|event|session)\b|"
+                       + _P + r"(?:delete|remove)\b.{0,50}\b(?:meeting|event)\b|"
+                       r"^cancel event\b"),
+    ("availability", r"\bwhen am i (?:free|available)\b|\b(?:free|open|available) (?:slots?|time|times)\b|"
+                     r"\bmy availability\b|\bam i (?:free|available|busy)\b|\bfind (?:me )?(?:a )?(?:free )?(?:time|slot)\b"),
+    ("timeline", r"\bwhat happened with\b|\b(?:history|timeline) (?:with|of|for)\b|^tell me about\b|"
+                 r"\bwhere (?:are we|do we stand|do things stand|things stand) with\b|\bcatch me up on\b|"
+                 r"\b(?:an )?update on\b|\btimeline\b"),
+    ("promises", r"\bwhat did i promise\b.{0,8}\w|\bwhat (?:are|am) (?:we|i) waiting (?:for|on)\b|"
+                 r"\bpromises? (?:to|with|for|from) [A-Z]|\bwhat (?:does|do) .{1,40} owe\b|"
+                 r"\bwhat did (?!i\b).{1,40} promise\b"),
+    ("note", r"^(?:please )?(?:add |save |make |write )?(?:a )?note\b"),
+    ("task", _P + r"(?:add|create|make|save) (?:a |an )?(?:new )?(?:follow-?up )?(?:task|reminder|to-?do)\b|"
+             r"^remind me to\b"),
     ("set_product", r"^product\s*:"),
     ("week", _P + r"(?:analy[sz]e|review|summari[sz]e|show|check) (?:me )?my week\b|^how was my week$|"
              r"^(?:my )?week(?:ly)?(?: review| summary| report)?$"),
@@ -30,6 +56,14 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("train", _P + r"(?:train|coach|rehearse|role-?play|simulate)\b|"
               r"^practi[cs]e (?:with|for|handling|my|a|an|the|on)\b"),
     ("hear", _P + r"(?:hear|listen to|play|replay)\b"),
+    ("meetings", r"^(?:show|list|view|open|check|see|get)?\s*(?:me )?(?:all )?(?:of )?(?:my |our |the )?(?:today'?s |"
+                 r"tomorrow'?s |upcoming |next |past |previous |recent |this week'?s |next week'?s )?"
+                 r"(?:meetings?|calendar|schedule(?! (?:a|an|the|another|my|time|something|with|for)\b)|appointments?|events?)\b|"
+                 r"\bmeetings? (?:today|tomorrow|this week|"
+                 r"next week|this month|with)\b|\bwhat(?:'s| is) (?:on )?my (?:calendar|schedule)\b|"
+                 r"\bdo i have (?:any )?(?:meetings?|calls?)\b|^(?:what|when) is my next (?:meeting|call)\b|"
+                 r"\bmeetings? (?:that )?(?:need|needing) (?:prep|preparation)\b|\bwho am i meeting\b|"
+                 r"\bwhat (?:meetings|calls)\b|\b(?:meetings|calls) do i have\b"),
     ("dna", r"\bcommunication dna\b|^(?:show )?(?:my )?dna$|\bmy (?:biggest |main |top )?(?:weakness(?:es)?|"
             r"strengths?)\b|\bmy progress\b|\b(?:improvement|practice|coaching|training) plan\b|"
             r"\bmy (?:speaking |communication |overall )?performance\b|\bhow am i (?:doing|performing)\b|"
@@ -49,7 +83,8 @@ _RULES: tuple[tuple[str, str], ...] = (
                r"\bwhat (?:transcript|call|text) (?:should|do|can) i (?:send|paste|use)\b|\bhow do i (?:send|paste) a (?:call|transcript)\b"),
 )
 RULES = tuple((name, re.compile(rx, re.I)) for name, rx in _RULES)
-ROUTABLE = {"analyze_calls", "week", "research", "prepare", "train", "hear", "dna", "missed", "followups", "drafts",
+ROUTABLE = {"brief", "meetings", "availability", "schedule", "reschedule", "cancel_meeting", "timeline", "promises",
+            "note", "task", "connect_calendar", "analyze_calls", "week", "research", "prepare", "train", "hear", "dna", "missed", "followups", "drafts",
             "customers", "product", "integrations", "menu"}
 SLOW = {"research": "Researching and checking every statement against its source. This takes about a minute.",
         "prepare": "Building your meeting brief from the customer's history. This takes under a minute.",

@@ -21,6 +21,17 @@ let ctx: AudioContext | null = null;
 let endTimer: ReturnType<typeof setInterval> | null = null;
 let endAt: number | null = null;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
+/** Playback speed the learner chose (see SpeedControl). 1 is normal. */
+let rate = 1;
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25] as const;
+/** Sets the speed for every clip played from now on. Values outside the four choices count as normal. */
+export function setClipRate(r: number | null | undefined) {
+  rate = PLAYBACK_RATES.includes(r as (typeof PLAYBACK_RATES)[number]) ? (r as number) : 1;
+}
+export const clipRate = () => rate;
+/** Short slices cut out as WAV for slower or faster playback on the web, kept for the last few clips. */
+const slices = new Map<string, string>();
+const MAX_SLICES = 4;
 const MAX_DECODED = 3;
 const listeners = new Set<() => void>();
 /**
@@ -132,6 +143,39 @@ function webBuffer(ref: AudioRef): Promise<AudioBuffer | null> {
   return job;
 }
 
+/** 16-bit mono WAV of part of a decoded recording, as an object URL. */
+function wavUrl(buf: AudioBuffer, from: number, to: number): string {
+  const sr = buf.sampleRate;
+  const a = Math.max(0, Math.floor(from * sr));
+  const b = Math.min(buf.length, Math.ceil(to * sr));
+  const n = Math.max(1, b - a);
+  const data = buf.getChannelData(0).subarray(a, a + n);
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, sr, true);
+  out.setUint32(28, sr * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 0x7fff, true);
+  return URL.createObjectURL(new Blob([out.buffer], { type: 'audio/wav' }));
+}
+
+/** A part of a web recording as its own small file, so the browser can change its speed and keep the voice's pitch. */
+async function webSlice(ref: AudioRef, from: number, to: number | null): Promise<string | null> {
+  const key = `${ref}|${from}|${to}`;
+  const hit = slices.get(key);
+  if (hit) return hit;
+  const buf = await webBuffer(ref);
+  if (!buf) return null;
+  const url = wavUrl(buf, from, to ?? buf.duration);
+  slices.set(key, url);
+  while (slices.size > MAX_SLICES) {
+    const first = slices.keys().next().value as string;
+    URL.revokeObjectURL(slices.get(first)!);
+    slices.delete(first);
+  }
+  return url;
+}
+
 /** Small margins so the first and last sound are not clipped. */
 const PAD_BEFORE = 0.2;
 const PAD_AFTER = 0.3;
@@ -155,7 +199,9 @@ export async function playClip(key: string, ref: AudioRef | null | undefined, st
   const from = start != null ? Math.max(0, start - (opts.exact ? 0 : PAD_BEFORE)) : 0;
   const to = end != null ? end + (opts.exact ? 0 : PAD_AFTER) : null;
   try {
-    if (Platform.OS === 'web' && ref.startsWith('idb:')) {
+    // A whole take plays as a file (streamed), never decoded: a long take decodes to well over 100 MB.
+    const whole = from === 0 && to == null;
+    if (Platform.OS === 'web' && ref.startsWith('idb:') && rate === 1 && !whole) {
       const buf = await webBuffer(ref);
       if (loading !== key) return true;
       if (!buf || !ctx) { stopClip(); return false; }
@@ -187,7 +233,10 @@ export async function playClip(key: string, ref: AudioRef | null | undefined, st
       src.start(0, Math.min(from, Math.max(0, buf.duration - 0.05)), length);
       webSource = src;
     } else {
-      const uri = await audioUri(ref);
+      // Web at another speed: a whole take plays as it is; a part is cut out first, because browser
+      // recordings often cannot be seeked. Either way the browser keeps the voice's pitch.
+      const sliced = Platform.OS === 'web' && ref.startsWith('idb:') && (from > 0 || to != null);
+      const uri = sliced ? await webSlice(ref, from, to) : await audioUri(ref);
       if (loading !== key) return true;
       if (!uri) { stopClip(); return false; }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
@@ -198,11 +247,15 @@ export async function playClip(key: string, ref: AudioRef | null | undefined, st
         if (player !== p) return;
         if (s.didJustFinish) endClip();
       });
-      if (from > 0) await p.seekTo(from);
+      // Slower or faster, with the pitch kept natural ('high' pitch correction).
+      if (rate !== 1) { try { p.setPlaybackRate(rate, 'high'); } catch {} }
+      if (from > 0 && !sliced) await p.seekTo(from);
       // Stopped while it was seeking: this player was already put away.
       if (player !== p) return true;
       p.play();
-      endAt = to;
+      // Some players reset the speed when they start, so it is set again once playing.
+      if (rate !== 1) { try { p.setPlaybackRate(rate, 'high'); } catch {} }
+      endAt = sliced ? null : to;
       watchEnd(p);
     }
     playing = key;

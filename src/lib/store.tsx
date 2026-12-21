@@ -1,12 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ownSessions } from './sessionCount';
-import { AppState, Platform } from 'react-native';
+import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
 import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
 import { mistakeTotal } from './analysis';
-import { deviceLang, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
+import { deviceLang, hasDict, loadDictWithin, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
 const KEY = 'lango:v1';
 
@@ -119,6 +119,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [update]);
 
   const lang: Lang = data.lang ?? detected;
+  // French, Spanish and German text loads on demand (see i18n.ts). Until it is here the screens wait,
+  // so nothing flashes in English. If it cannot load (offline), the app shows English instead of waiting.
+  const [, setDictV] = useState(0);
+  const [dictFailed, setDictFailed] = useState<Lang | null>(null);
+  const langAsk = React.useRef(0);
+  const dictOk = hasDict(lang) || dictFailed === lang;
+  useEffect(() => {
+    if (hasDict(lang)) return;
+    let live = true;
+    loadDictWithin(lang).then(() => { if (live) setDictV((v) => v + 1); }, () => { if (live) setDictFailed(lang); });
+    return () => { live = false; };
+  }, [lang]);
   // Keep the module-level language in step before children render, so tr() is always right.
   setCurrentLang(lang);
   setNativeLang(data.profile?.native ?? null);
@@ -152,7 +164,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       ready,
       lang,
-      setLang: (l) => update((d) => ({ ...d, lang: l })),
+      // Load the new language first, so the screens never go blank while switching.
+      // Only the latest tap counts, and a language that cannot load switches to English text without
+      // tearing the screens down.
+      setLang: (l) => {
+        const ask = ++langAsk.current;
+        loadDictWithin(l).then(() => true, () => false).then((ok) => {
+          if (ask !== langAsk.current) return;
+          if (!ok) setDictFailed(l);
+          update((d) => ({ ...d, lang: l }));
+        });
+      },
       saveProfile: async (p) => update((d) => ({ ...d, profile: { ...p, updatedAt: Date.now() } })),
       patchProfile: (patch) => update((d) => (d.profile ? { ...d, profile: { ...d.profile, ...(typeof patch === 'function' ? patch(d.profile) : patch), updatedAt: Date.now() } } : d)),
       saveMastery: (sessionId, fn) => update((d) => {
@@ -203,7 +225,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [data, ready, update, lang],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {dictOk ? children : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator /></View>}
+    </Ctx.Provider>
+  );
 }
 
 export function useStore() {

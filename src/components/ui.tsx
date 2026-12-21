@@ -113,7 +113,8 @@ export function Header({ title, right, onBack }: { title: string; right?: React.
       <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')} style={styles.headerBtn}>
         <Ionicons name={dirIcon('chevron-back')} size={26} color={colors.ink} />
       </Pressable>
-      <T w="semibold" size={17} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</T>
+      {/* A long title (French, German) takes a second line instead of being cut. */}
+      <T w="semibold" size={17} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 22 }}>{title}</T>
       <View style={styles.headerBtn}>{right}</View>
     </View>
   );
@@ -250,6 +251,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 18 },
   btn: { height: 56, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 12, borderWidth: 1.5 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, backgroundColor: colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, backgroundColor: colors.bg },
   headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

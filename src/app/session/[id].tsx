@@ -4,6 +4,8 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AudioButton } from '@/components/AudioButton';
+import { SpeedControl } from '@/components/SpeedControl';
 import { Bar, Button, Card, Collapse, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
@@ -17,6 +19,7 @@ import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { CorrectionCard } from '@/components/CorrectionCard';
 import { Suggestions } from '@/components/Suggestions';
 import { LearningLoopCard } from '@/components/LearningLoop';
+import { StartHere } from '@/components/StartHere';
 import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
@@ -117,6 +120,7 @@ export default function SessionScreen() {
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
+        <StartHere s={s} />
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />
@@ -266,6 +270,16 @@ export default function SessionScreen() {
           </Card>
         ) : null}
 
+        {s.audio ? (
+          <>
+            <SectionTitle>{t('Your recording')}</SectionTitle>
+            <Card>
+              <AudioButton id={`whole-${s.id}`} audio={s.audio} label={t('Play the whole recording')} />
+              <View style={{ marginTop: 14 }}><SpeedControl /></View>
+            </Card>
+          </>
+        ) : null}
+
         <Collapse title={t('Transcript')} icon="document-text-outline" style={{ marginTop: 20 }}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -273,6 +287,7 @@ export default function SessionScreen() {
             <T w="semibold" size={14} color={colors.violet1}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
           </View>
           <Transcript s={s} />
+          {s.audio && s.segments.length > 1 ? <Sentences s={s} /> : null}
         </Card>
         </Collapse>
 
@@ -318,6 +333,27 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
     <View style={{ flex: 1, backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
       <T w="bold" size={24} color={color} style={{ lineHeight: 30 }}>{value}</T>
       <T w="medium" size={12} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
+    </View>
+  );
+}
+
+/** Each sentence with its own play button, from the transcription's sentence times. Opened on a tap. */
+function Sentences({ s }: { s: Session }) {
+  const [open, setOpen] = useState(false);
+  const list = s.segments.filter((g) => g.text.trim() && g.end > g.start).slice(0, 60);
+  if (!list.length) return null;
+  return (
+    <View style={{ marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 10 }}>
+      <Pressable onPress={() => { tap(); setOpen((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.brand} />
+        <T w="semibold" size={13} color={colors.brand}>{tr(open ? 'Hide sentences' : 'Listen sentence by sentence')}</T>
+      </Pressable>
+      {open ? list.map((g, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <AudioButton id={`seg-${s.id}-${i}`} audio={s.audio} start={g.start} end={g.end} label={fmtTime(g.start)} />
+          <T size={13} style={{ flex: 1 }} content>{g.text.trim()}</T>
+        </View>
+      )) : null}
     </View>
   );
 }

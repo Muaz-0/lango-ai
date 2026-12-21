@@ -176,8 +176,8 @@ export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', fe
 }
 
 /** Spoken version of a sentence (base64 audio), read by the Shelled AI voice. */
-export async function speakRemote(text: string, language: Target = 'en', coach?: string): Promise<{ audio: string; mimeType: string }> {
-  return post('/api/speak', { text, language, coach }, 30000, { retry: true });
+export async function speakRemote(text: string, language: Target = 'en', coach?: string, mood?: string): Promise<{ audio: string; mimeType: string; model?: string | null; voiceId?: string | null }> {
+  return post('/api/speak', { text, language, coach, mood }, 30000, { retry: true });
 }
 
 /* Live coach (the Talk tab). */
@@ -209,6 +209,15 @@ export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });
+}
+
+/** A first impression of the level from the words of the chat with Santa. Not an exam. `cefr` is null when too little was said. */
+export type SantaLevel = { cefr: Level | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number };
+export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string; level?: SantaLevel };
+export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null };
+/** One turn of the onboarding conversation with Santa. An empty history starts it. */
+export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string }, history: ChatLine[]) {
+  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history }, 45000, { retry: true });
 }
 
 /** Two things the learner could say next, when they are stuck. */

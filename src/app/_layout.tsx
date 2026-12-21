@@ -11,10 +11,12 @@ import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Ca
 import { StoreProvider, useStore } from '@/lib/store';
 import { hasArabic } from '@/lib/i18n';
 import { setVoiceRate } from '@/lib/voice';
+import { setClipRate } from '@/lib/clips';
 import { colors } from '@/lib/theme';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
 import { ConsentHost } from '@/components/ConsentHost';
+import { NotificationAgent } from '@/components/NotificationAgent';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -37,6 +39,8 @@ function LangRoot({ children }: { children: React.ReactNode }) {
   const needsArabic = lang === 'ar' || profile?.target === 'ar' || profile?.native === 'ar' || hasArabic(profile?.name || '') || sessions.some((s) => s.target === 'ar');
   const slow = profile?.slowVoice === true;
   useEffect(() => { setVoiceRate(slow ? 0.8 : 1); }, [slow]);
+  const playback = profile?.playbackRate;
+  useEffect(() => { setClipRate(playback); }, [playback]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.lang = lang;
@@ -73,11 +77,15 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
         <Stack.Screen name="demo" options={{ animation: 'fade' }} />
+        <Stack.Screen name="intro" options={{ animation: 'fade' }} />
+        <Stack.Screen name="santa" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <ConsentHost />
+      <NotificationAgent />
       </LangRoot>
     </>
   );

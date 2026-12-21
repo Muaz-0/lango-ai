@@ -150,6 +150,7 @@ export const ES: Record<string, string> = {
   "Could not send it right now. Please try again in a minute.": "No se pudo enviar ahora. Por favor, vuelve a intentarlo en un minuto.",
   "Uploading your recording": "Subiendo tu grabación",
   "Turning speech into text": "Convirtiendo el habla en texto",
+  "Loading a sample": "Cargando un ejemplo",
   "This usually takes a few seconds": "Esto suele tardar unos segundos",
   "Analysis": "Análisis",
   "This session is no longer here": "Esta sesión ya no está disponible",

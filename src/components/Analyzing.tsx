@@ -13,7 +13,13 @@ const STEPS: { key: Step; label: string }[] = [
   { key: 'analyze', label: '' },
 ];
 
-export function Analyzing({ step, textOnly, target = 'en' }: { step: Step; textOnly?: boolean; target?: Target }) {
+// A sample has no recording to upload or transcribe, so it shows its own first step instead.
+const SAMPLE_STEPS: { key: Step | 'sample'; label: string }[] = [
+  { key: 'sample', label: 'Loading a sample' },
+  { key: 'analyze', label: '' },
+];
+
+export function Analyzing({ step, textOnly, sample, target = 'en' }: { step: Step; textOnly?: boolean; sample?: boolean; target?: Target }) {
   const [spin] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }));
@@ -21,7 +27,7 @@ export function Analyzing({ step, textOnly, target = 'en' }: { step: Step; textO
     return () => loop.stop();
   }, [spin]);
   const scale = spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.1, 1] });
-  const steps = textOnly ? STEPS.filter((s) => s.key === 'analyze') : STEPS;
+  const steps: { key: Step | 'sample'; label: string }[] = textOnly ? STEPS.filter((s) => s.key === 'analyze') : sample ? SAMPLE_STEPS : STEPS;
   const idx = steps.findIndex((s) => s.key === step);
 
   return (

@@ -70,7 +70,7 @@ export default function Practice() {
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
   const [showSamples, setShowSamples] = useState(() => !sessions.some((s) => s.source !== 'sample'));
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
-  const { step, setStep, run } = useRunSession();
+  const { step, setStep, sample, run } = useRunSession();
   const { t, lang } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
   const busy = useRef(false);
@@ -392,7 +392,7 @@ export default function Practice() {
           </>
         ) : null}
       </ScrollView>
-      {step ? <Analyzing step={step} target={target} /> : null}
+      {step ? <Analyzing step={step} sample={sample} target={target} /> : null}
     </Screen>
   );
 }

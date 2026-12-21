@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Card, Chip, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
+import { Card, Chip, Collapse, IconBadge, Logo, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { getHealth, Health, hasApi } from '@/lib/api';
 import { confirm, shareText, shareUrl } from '@/lib/share';
 import { TourPopup } from '@/components/TourPopup';
@@ -14,9 +14,9 @@ import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
-import { NativePicker } from '@/components/NativePicker';
+import { NativePicker, NATIVE_NAMES } from '@/components/NativePicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { targetName } from '@/lib/target';
+import { targetName, varietyLabel } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { SlowVoiceRow, VoiceSettingRow } from '@/components/Voice';
@@ -90,70 +90,41 @@ export default function Profile() {
           ))}
         </View>
 
-        {TEXT_NUMBER ? (
-          <>
-            <SectionTitle>{t('Text your coach')}</SectionTitle>
-            <Pressable onPress={() => { tap(); openTextCoach(); }} style={[styles.row, { borderWidth: 1.5, borderColor: colors.brandSoft }]}>
-              <IconBadge icon="chatbubbles" color={colors.brand} bg={colors.brandSoft} />
-              <View style={[{ flex: 1 }, startSpace(14)]}>
-                <T w="semibold" size={15}>{t('Coach me over iMessage')}</T>
-                <T size={13} color={colors.inkSoft}>{t('Text {number} any sentence to get it corrected. On iPhone, send a voice note and get a spoken reply.', { number: ltr(prettyNumber()) })}</T>
-              </View>
-              <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.inkFaint} />
-            </Pressable>
-          </>
-        ) : null}
-
         <SectionTitle>{t('Settings')}</SectionTitle>
-        <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <IconBadge icon="mic" color={colors.brand} bg={colors.brandSoft} />
-            <View style={[{ flex: 1 }, startSpace(14)]}>
-              <T w="semibold" size={15}>{t('Language to practice')}</T>
-              <T size={12} color={colors.inkSoft}>{t('The language Lango listens to and corrects.')}</T>
-            </View>
-          </View>
-          <View style={{ marginTop: 12 }}>
-            <TargetPicker target={target} variety={variety} onChange={setPractice} />
-          </View>
-        </View>
-        <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <IconBadge icon="language" color={colors.violet1} bg={colors.vocabSoft} />
-            <View style={[{ flex: 1 }, startSpace(14)]}>
-              <T w="semibold" size={15}>{t('App language')}</T>
-              <T size={12} color={colors.inkSoft}>{t('Menus and tips are shown in this language.')}</T>
-            </View>
-          </View>
-          <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
-            <LangSwitch />
-          </View>
-        </View>
-        <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <IconBadge icon="home" color={colors.good} bg={colors.goodSoft} />
-            <View style={[{ flex: 1 }, startSpace(14)]}>
-              <T w="semibold" size={15}>{t('Your native language')}</T>
-              <T size={12} color={colors.inkSoft}>{t('Explanations, translations and practice sentences use this language.')}</T>
-            </View>
-          </View>
-          <View style={{ marginTop: 12 }}>
-            <NativePicker value={profile.native ?? lang} onChange={(l) => patchProfile({ native: l })} />
-          </View>
-        </View>
+        {/* Each language opens on tap and shows its current choice while closed, so Profile stays short. */}
+        <Collapse title={t('Language to practice')} icon="mic" summary={target === 'ar' ? t(varietyLabel(variety)) : t(targetName(target))} style={{ marginTop: 0 }}>
+          <TargetPicker target={target} variety={variety} onChange={setPractice} />
+        </Collapse>
+        <Collapse title={t('App language')} icon="language" summary={NATIVE_NAMES[lang]}>
+          <LangSwitch />
+        </Collapse>
+        <Collapse title={t('Your native language')} icon="home" summary={NATIVE_NAMES[profile.native ?? lang]} style={{ marginBottom: 10 }}>
+          <T size={12} color={colors.inkSoft} style={{ marginBottom: 8 }}>{t('Explanations, translations and practice sentences use this language.')}</T>
+          <NativePicker value={profile.native ?? lang} onChange={(l) => patchProfile({ native: l })} />
+        </Collapse>
         <VoiceSettingRow />
         <SlowVoiceRow />
 
         <SectionTitle>{t('Your progress')}</SectionTitle>
-        <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
-        <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} sub={t('Your last 7 days next to the week before')} onPress={() => router.push('/weekly')} />
+        <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} onPress={() => router.push('/library')} />
+        <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} onPress={() => router.push('/weekly')} />
         <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />
-        <ReminderCard />
+        <Collapse
+          title={t('Practice reminders')}
+          icon="alarm-outline"
+          summary={profile.reminder ? `${String(profile.reminder.hour).padStart(2, '0')}:${String(profile.reminder.minute).padStart(2, '0')}` : t('Off')}
+          style={{ marginBottom: 10 }}
+        >
+          <ReminderCard bare />
+        </Collapse>
 
         <SectionTitle>{t('More')}</SectionTitle>
-        <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} sub={t('Practice together and keep each other going')} onPress={invite} />
-        <Row icon="play-circle" color={colors.violet1} bg={colors.vocabSoft} title={t('Show the welcome tour')} sub={t('See what Lango can do')} onPress={() => router.push('/welcome')} />
-        <Row icon="videocam" color={colors.brand} bg={colors.brandSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
+        {TEXT_NUMBER ? (
+          <Row icon="chatbubbles" color={colors.brand} bg={colors.brandSoft} title={t('Coach me over iMessage')} sub={ltr(prettyNumber())} onPress={openTextCoach} />
+        ) : null}
+        <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} onPress={invite} />
+        <Row icon="play-circle" color={colors.violet1} bg={colors.vocabSoft} title={t('Show the welcome tour')} onPress={() => router.push('/welcome')} />
+        <Row icon="videocam" color={colors.brand} bg={colors.brandSoft} title={t('Watch the 1 minute tour')} onPress={() => setTour(true)} />
         <Pressable onPress={checkConnection} disabled={!hasApi || checking} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('AI coach')}>
           <IconBadge icon="pulse" color={coachOnline ? colors.good : colors.inkFaint} bg={coachOnline ? colors.goodSoft : colors.cardMuted} />
           <View style={[{ flex: 1 }, startSpace(14)]}>
@@ -164,7 +135,8 @@ export default function Profile() {
           </View>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: checking ? colors.gold : health === undefined ? colors.line : coachOnline ? colors.good : colors.inkFaint }} />
         </Pressable>
-        <Row icon="shield-checkmark" color={colors.vocab} bg={colors.vocabSoft} title={t('Privacy policy')} sub={t('What Lango sends, and what it never keeps')} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
+        <Row icon="chatbox-ellipses" color={colors.brand} bg={colors.brandSoft} title={t('Send feedback')} onPress={() => router.push('/feedback')} />
+        <Row icon="shield-checkmark" color={colors.vocab} bg={colors.vocabSoft} title={t('Privacy policy')} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
         <Row
           icon="trash"
           color={colors.grammar}
@@ -181,13 +153,11 @@ export default function Profile() {
           }}
         />
 
-        <SectionTitle>{t('Help us improve')}</SectionTitle>
-        <Row icon="chatbox-ellipses" color={colors.brand} bg={colors.brandSoft} title={t('Send feedback')} sub={t('Ideas, problems or praise. We read every message.')} onPress={() => router.push('/feedback')} />
 
         <View style={{ alignItems: 'center', marginTop: 30, gap: 6 }}>
           <View style={{ backgroundColor: colors.brand, borderRadius: 14, padding: 8 }}><Logo size={30} /></View>
           <T w="semibold" size={14}>Lango AI</T>
-          <T size={12} color={colors.inkFaint}>{t('Speak smarter. Learn faster. Version {v}', { v: Constants.expoConfig?.version || '1.0.0' })}</T>
+          <T size={12} color={colors.inkFaint}>{t('Version {v}', { v: Constants.expoConfig?.version || '1.0.0' })}</T>
         </View>
       </ScrollView>
       <TourPopup visible={tour} onClose={() => setTour(false)} />
@@ -204,13 +174,13 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Row({ icon, color, bg, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string; title: string; sub: string; onPress: () => void }) {
+function Row({ icon, color, bg, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string; title: string; sub?: string; onPress: () => void }) {
   return (
     <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={title}>
       <IconBadge icon={icon} color={color} bg={bg} />
       <View style={[{ flex: 1 }, startSpace(14)]}>
         <T w="semibold" size={15}>{title}</T>
-        <T size={13} color={colors.inkSoft}>{sub}</T>
+        {sub ? <T size={13} color={colors.inkSoft}>{sub}</T> : null}
       </View>
       <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.inkFaint} />
     </Pressable>

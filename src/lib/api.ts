@@ -175,16 +175,6 @@ export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', fe
   return post<{ ok: boolean }>('/api/report', { reason, feedback, platform: Platform.OS }, 15000);
 }
 
-/** Asks the server whether it can read this language aloud right now. */
-export async function voiceCheck(language: Target): Promise<boolean> {
-  try {
-    const r = await post<{ ok?: boolean }>('/api/speak', { check: language }, 20000, { retry: true });
-    return !!r?.ok;
-  } catch {
-    return false;
-  }
-}
-
 /** Spoken version of a sentence (base64 audio), read by the Shelled AI voice. */
 export async function speakRemote(text: string, language: Target = 'en', coach?: string): Promise<{ audio: string; mimeType: string }> {
   return post('/api/speak', { text, language, coach }, 30000, { retry: true });

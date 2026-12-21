@@ -68,7 +68,6 @@ export default function Welcome() {
             <Logo size={64} />
             <View style={{ flex: 1 }}>
               <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
-              <T size={14} color="rgba(255,255,255,0.92)">{t('Speak smarter. Learn faster.')}</T>
             </View>
           </View>
           <T w="bold" size={26} color={colors.white} style={{ marginTop: 34, lineHeight: 34 }}>

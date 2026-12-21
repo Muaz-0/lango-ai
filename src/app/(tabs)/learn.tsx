@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Button, Screen, SectionTitle, T, tap } from '@/components/ui';
+import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -29,6 +29,8 @@ export default function Learn() {
 
   const open = (s: Skill, queue: Skill[] = []) => router.push({ pathname: '/skill', params: { id: s.id, ...(queue.length ? { queue: queue.map((q) => q.id).join('|') } : null) } });
   const why = b.next ? whyNext(b.next, now) : null;
+  // The suggestion is left out when today's weak spots already include it, so nothing shows twice.
+  const nextIsNew = Boolean(b.next && !b.today.some((s) => s.id === b.next!.id));
 
   return (
     <Screen>
@@ -70,7 +72,7 @@ export default function Learn() {
               </Pressable>
             ) : null}
 
-            {b.next && why ? (
+            {b.next && why && nextIsNew ? (
               <>
                 <SectionTitle>{t('Suggested next practice')}</SectionTitle>
                 <Pressable onPress={() => { tap(); open(b.next!); }} style={({ pressed }) => [styles.next, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button">
@@ -91,26 +93,22 @@ export default function Learn() {
               </>
             ) : null}
 
+            {/* Progress lists open on tap: the mistakes to work on stay at the top without a long scroll. */}
             {b.improving.length ? (
-              <>
-                <SectionTitle>{t('Improving skills')}</SectionTitle>
+              <Collapse title={t('Improving skills')} icon="trending-up" summary={String(b.improving.length)} style={{ marginTop: 20 }}>
                 {b.improving.slice(0, 6).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => open(s)} />)}
-              </>
+              </Collapse>
             ) : null}
 
             {b.mastered.length ? (
-              <>
-                <SectionTitle>{t('Mastered skills')}</SectionTitle>
+              <Collapse title={t('Mastered skills')} icon="ribbon-outline" summary={String(b.mastered.length)}>
                 {b.mastered.slice(0, 6).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => open(s)} />)}
-              </>
+              </Collapse>
             ) : null}
 
             <Pressable onPress={() => { tap(); router.push('/records'); }} style={({ pressed }) => [styles.records, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
               <Ionicons name="ribbon" size={20} color={colors.gold} />
-              <View style={{ flex: 1 }}>
-                <T w="semibold" size={15}>{t('Learning records')}</T>
-                <T size={13} color={colors.inkSoft}>{t('Everything you practiced, and how you sounded before and after')}</T>
-              </View>
+              <T w="semibold" size={15} style={{ flex: 1 }}>{t('Learning records')}</T>
               <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
             </Pressable>
           </>

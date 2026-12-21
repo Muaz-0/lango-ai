@@ -69,10 +69,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Logo size={58} />
-          <View>
-            <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
-            <T size={15} color="rgba(255,255,255,0.9)">{t('Speak smarter. Learn faster.')}</T>
-          </View>
+          <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
         </View>
         <T w="bold" size={compact ? 30 : 36} color={colors.white} style={{ marginTop: compact ? 16 : 26, lineHeight: compact ? 38 : 46 }}>
           {t('Turn daily conversations into fluency.')}
@@ -98,7 +95,6 @@ export function WebShell({ children }: { children: React.ReactNode }) {
               <Ionicons name="play-circle" size={18} color={colors.brand} />
               <T w="semibold" size={14} color={colors.brand}>{t('See a sample analysis now')}</T>
             </Pressable>
-            <T size={13} color="rgba(255,255,255,0.85)">{t('No signup and nothing to install. On a phone, use Add to Home Screen to keep it like an app.')}</T>
             <Pressable onPress={() => Linking.openURL(ANDROID_URL)} style={({ hovered }: any) => [styles.android, hovered && { backgroundColor: '#fff' }]} accessibilityRole="link">
               <Ionicons name="logo-android" size={18} color={colors.brand} />
               <T w="semibold" size={14} color={colors.brand}>{t('Android app (APK)')}</T>

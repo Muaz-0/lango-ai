@@ -922,4 +922,6 @@ export const ES: Record<string, string> = {
   "Too many requests right now. Please wait a few minutes and try again.": "Demasiadas solicitudes ahora mismo. Espera unos minutos y vuelve a intentarlo.",
   "The request was not valid JSON.": "La solicitud no era válida.",
   "The request is too large.": "La solicitud es demasiado grande.",
+  "Version {v}": "Versión {v}",
+  "Options": "Opciones",
 };

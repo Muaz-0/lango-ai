@@ -20,11 +20,11 @@ export type HelpKind = 'why' | 'tr';
 export function HelpIcons({ open, onToggle, canTranslate }: { open: HelpKind | null; onToggle: (k: HelpKind) => void; canTranslate: boolean }) {
   return (
     <View style={styles.icons}>
-      <Pressable onPress={() => { tap(); onToggle('why'); }} hitSlop={8} style={[styles.icon, open === 'why' && { backgroundColor: colors.goldSoft }]} accessibilityRole="button" accessibilityLabel={tr('Why this correction')} accessibilityState={{ expanded: open === 'why' }}>
+      <Pressable onPress={() => { tap(); onToggle('why'); }} hitSlop={8} style={[styles.icon, open === 'why' && { backgroundColor: colors.goldSoft }]} accessibilityRole="button" accessibilityLabel={tr('Why this correction')} aria-expanded={open === 'why'}>
         <Ionicons name={open === 'why' ? 'bulb' : 'bulb-outline'} size={17} color={colors.gold} />
       </Pressable>
       {canTranslate ? (
-        <Pressable onPress={() => { tap(); onToggle('tr'); }} hitSlop={8} style={[styles.icon, open === 'tr' && { backgroundColor: colors.vocabSoft }]} accessibilityRole="button" accessibilityLabel={tr('Translate this sentence')} accessibilityState={{ expanded: open === 'tr' }}>
+        <Pressable onPress={() => { tap(); onToggle('tr'); }} hitSlop={8} style={[styles.icon, open === 'tr' && { backgroundColor: colors.vocabSoft }]} accessibilityRole="button" accessibilityLabel={tr('Translate this sentence')} aria-expanded={open === 'tr'}>
           <Ionicons name="language" size={17} color={colors.vocab} />
         </Pressable>
       ) : null}

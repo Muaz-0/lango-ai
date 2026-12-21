@@ -131,7 +131,8 @@ const since = (i) => mock.calls.slice(i);
   check('Practice tab opens from the tab bar', /learn$/.test(p.url()), p.url());
   await shot(p, '1-practice-tab');
   check('shows the top mistake with its real count', /was → were/.test(t) && /Heard 3 times in 2 recordings/.test(t), t.slice(0, 400));
-  check('shows today\'s weak spots and a suggested next practice', /Practice today's weak spots/.test(t) && /Suggested next practice/.test(t));
+  // The suggestion only shows when it is not already one of today's weak spots (here it is: was → were).
+  check('shows today\'s weak spots, without repeating them as a suggestion', /Practice today's weak spots/.test(t) && !/Suggested next practice/.test(t));
   check('no mastered or improving section is invented', !/Mastered skills/.test(t) && !/Improving skills/.test(t));
   check('opening Practice sends nothing to the server', since(mark).length === 0, since(mark));
   check('opening Practice loads no recording', (await p.evaluate(() => document.querySelectorAll('audio').length)) === 0);
@@ -139,6 +140,8 @@ const since = (i) => mock.calls.slice(i);
   console.log('\nC. Native language in settings');
   await p.goto(`${URL0}/profile`);
   await until(p, /Your native language/);
+  // The language settings open on tap (Profile keeps them folded).
+  await p.getByRole('button', { name: /^Your native language/ }).click();
   await p.getByText('العربية', { exact: true }).last().click();
   await p.waitForTimeout(700);
   d = await stored(p);
@@ -201,7 +204,8 @@ const since = (i) => mock.calls.slice(i);
   mock.evalStatus = 502;
   await p.getByLabel('Type your sentence').fill('My friends were at the airport');
   await p.getByText('Check my answer', { exact: true }).click();
-  await until(p, /coach is busy|went wrong|try again/i);
+  // "Try again" is already on screen from the miss above, so wait for the error itself.
+  await until(p, /coach is busy|went wrong/i);
   d = await stored(p);
   check('a server failure is shown and nothing is recorded for it', skillOf(d, WAS).attempts.length === 1 && /busy|wrong/i.test(await text(p)), (await text(p)).slice(-300));
   mock.evalStatus = 200;

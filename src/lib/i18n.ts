@@ -1089,4 +1089,6 @@ export const AR: Record<string, string> = {
   'Too many requests right now. Please wait a few minutes and try again.': 'طلبات كثيرة جدًا الآن. انتظر بضع دقائق ثم حاول مرة أخرى.',
   'The request was not valid JSON.': 'لم يكن الطلب بصيغة صحيحة.',
   'The request is too large.': 'الطلب كبير جدًا.',
+  'Version {v}': 'الإصدار {v}',
+  'Options': 'الخيارات',
 };

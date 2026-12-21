@@ -55,7 +55,7 @@ class ChatClient:
     """OpenAI-compatible chat completions. Settings come from the environment at start-up."""
 
     def __init__(self, api_key: str | None = None, model: str | None = None, base_url: str | None = None,
-                 timeout: float = 90.0):
+                 timeout: float = 60.0):
         self.api_key = api_key if api_key is not None else (os.getenv("LLM_API_KEY") or os.getenv("ASI1_API_KEY", ""))
         self.model = model or os.getenv("LLM_MODEL") or os.getenv("ASI1_MODEL", "asi1")
         self.base_url = (base_url or os.getenv("LLM_BASE_URL") or os.getenv("ASI1_BASE_URL",

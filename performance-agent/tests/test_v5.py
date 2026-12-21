@@ -207,7 +207,30 @@ class FakeGoogle:
 
     def __init__(self):
         self.events, self.calls, self.revoked = {}, [], []
+        self.mail = {"m0": {"id": "m0", "from": "kim@acme.example", "subject": "Question about pricing",
+                            "labelIds": ["INBOX"], "body": "Can you send the price list?"}}
         self.refresh_ok = True
+
+    def gmail(self, method, path, params, body):
+        import base64 as b64
+        from email import message_from_bytes
+        self.calls.append(("gmail", method, path))
+        if path == "/messages" and method == "GET":
+            hits = [m for m in self.mail.values() if params["q"].split(":")[-1].split(" ")[0].strip('"') in str(m)]
+            return _Resp(200, {"messages": [{"id": m["id"]} for m in hits]})
+        if path == "/messages/send":
+            msg = message_from_bytes(b64.urlsafe_b64decode(body["raw"]))
+            mid = f"m{len(self.mail) + 1}"
+            self.mail[mid] = {"id": mid, "to": msg["To"], "subject": msg["Subject"], "labelIds": ["SENT"],
+                              "body": msg.get_payload()}
+            return _Resp(200, {"id": mid, "threadId": "t1", "labelIds": ["SENT"]})
+        m = self.mail.get(path.rsplit("/", 1)[1])
+        if not m:
+            return _Resp(404, {})
+        return _Resp(200, {"id": m["id"], "labelIds": m["labelIds"], "snippet": m.get("body", "")[:50],
+                           "payload": {"headers": [{"name": "From", "value": m.get("from", "me")},
+                                                   {"name": "Subject", "value": m["subject"]},
+                                                   {"name": "Date", "value": "Mon, 21 Dec 2026 10:00:00 +0000"}]}})
 
     def post(self, url, data=None, timeout=None, **kw):
         if url == oauth.TOKEN_URL:
@@ -224,6 +247,8 @@ class FakeGoogle:
 
     def request(self, method, url, headers=None, params=None, json=None, timeout=None):
         assert headers["Authorization"].startswith("Bearer at-")
+        if "gmail.googleapis.com" in url:
+            return self.gmail(method, url.split("/users/me", 1)[1], params or {}, json)
         path = url.split("/calendar/v3", 1)[1]
         self.calls.append((method, path, dict(params or {})))
         if path == "/freeBusy":
@@ -270,6 +295,8 @@ def google(monkeypatch):
     fake = FakeGoogle()
     monkeypatch.setattr(oauth, "httpx", fake)
     monkeypatch.setattr(cal, "httpx", fake)
+    from coach import mail
+    monkeypatch.setattr(mail, "httpx", fake)
     return fake
 
 
@@ -371,7 +398,7 @@ def test_meeting_prep_uses_the_real_calendar_event(svc, llm, google):
     google.events["ev9"] = {"id": "ev9", "summary": f"Renewal call with {who['name']}", "status": "confirmed",
                             "start": {"dateTime": _utc(s)}, "end": {"dateTime": _utc(s + timedelta(minutes=30))}}
     text = said(svc.handle(OWN, "Prepare me for my next meeting"))
-    assert f"Renewal call with {who['name']}" in text
+    assert text.startswith(f"**Prep · {who['name']}** · tomorrow") and "Renewal call" in text
     brief = said(svc.handle(OWN, "my day"))
     assert "Renewal call" in brief and "From Google" not in brief and "SIMULATED" not in brief
 
@@ -380,10 +407,55 @@ def test_every_starter_prompt_does_real_work(svc, llm):
     import agent
     assert len(agent.STARTER_PROMPTS) <= 5 and all(p.startswith("@lango-performance-coach ") for p in agent.STARTER_PROMPTS)
     assert not any(n in p for p in agent.STARTER_PROMPTS for n in ("Jordan", "Sarah", "Alex"))   # no demo names
-    heads = {"What needs my attention today?": "## Your day", "Prepare me for my next meeting": "## Meeting brief",
-             "Book a follow-up meeting next week": "With which customer?", "Analyze a sample call": "## Call C-",
+    heads = {"What needs my attention today?": "Your day ·", "Prepare me for my next meeting": "**Prep · ",
+             "Book a follow-up meeting next week": "With which customer?", "Analyze a sample call": "📞 **Jamie Fox",
              "Start the guided demo": "## Guided demo"}
     for p in agent.STARTER_PROMPTS:
         out = svc.handle(J, p)
         want = heads[p.split(" ", 1)[1]]
         assert any(want in r["text"] for r in out), p
+
+
+def test_a_clear_request_closes_an_open_practice_instead_of_being_trapped(svc, llm):
+    svc.handle(J, "hi")
+    svc.handle(J, "Train me for Jordan")
+    assert svc.store.get_state(D).get("practice")
+    out = svc.handle(J, "@lango-performance-coach Prepare me for my next meeting")
+    assert out[0]["text"].startswith("_Closed your practice with Jordan Lee (no feedback)._")
+    assert "**Prep · Sarah Miller**" in out[0]["text"] and not svc.store.get_state(D).get("practice")
+    svc.handle(J, "Train me for Jordan")
+    p = svc.store.get_state(D)["practice"]
+    rec = svc.store.get_practice(D, p)
+    rec["started_at"] = "2026-01-01T00:00:00+00:00"                     # left open for a long time
+    svc.store.save_practice(D, rec)
+    assert "Closed your practice" in said(svc.handle(J, "What happened with Jordan?"))
+
+
+def test_gmail_read_and_send_only_after_confirmation(svc, llm, google):
+    _connect(svc, google)
+    from conftest import SALES_1
+    svc.handle(OWN, SALES_1)
+    who = cust.directory(svc.store, OWN)[0]
+    first = who["name"].split()[0]
+    assert "Gmail**: connected" in said(svc.handle(OWN, "integrations"))
+    svc.handle(OWN, f"Create follow-up drafts for {first}")
+    ask = said(svc.handle(OWN, f"send the follow-up to {first}"))
+    assert f"email for {first}:" in ask                                  # no address yet: asks, sends nothing
+    svc.handle(OWN, f"email for {first}: kim@acme.example")
+    inbox = said(svc.handle(OWN, f"check my emails with {first}"))
+    assert "Question about pricing" in inbox
+    out = svc.handle(OWN, f"send the follow-up to {first}")
+    pid = _confirm(out)
+    assert "kim@acme.example" in out[-1]["text"] and not any(m.get("labelIds") == ["SENT"] for m in google.mail.values())
+    done = said(svc.handle(OWN, f"confirm {pid}"))
+    assert "Sent to kim@acme.example" in done and "verified in Gmail" in done
+    sent = [m for m in google.mail.values() if m["labelIds"] == ["SENT"]]
+    assert len(sent) == 1 and sent[0]["to"] == "kim@acme.example"
+    assert "Nothing is waiting" in said(svc.handle(OWN, f"confirm {pid}")) and len(
+        [m for m in google.mail.values() if m["labelIds"] == ["SENT"]]) == 1   # never sent twice
+
+
+def test_email_is_honest_when_not_connected(svc, llm):
+    svc.handle(OWN, "hi")
+    svc.handle(OWN, "my workspace")
+    assert "Email is not connected." in said(svc.handle(OWN, "check my email"))

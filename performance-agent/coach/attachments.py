@@ -39,18 +39,19 @@ def download_with(identity):
     return download
 
 
-def read(resource_ids: list[str], download) -> tuple[str, dict | None]:
-    """(transcript text to handle, or "") and (a reply to send instead, or None)."""
-    def say(text: str) -> tuple[str, dict]:
-        return "", {"text": text, "card": None, "buttons": []}
+def read(resource_ids: list[str], download) -> tuple[str, dict | None, dict | None]:
+    """(transcript text to handle, or ""), (a reply to send instead, or None) and (a transcribed recording to
+    analyse, or None)."""
+    def say(text: str) -> tuple[str, dict, None]:
+        return "", {"text": text, "card": None, "buttons": []}, None
 
     if not resource_ids:
-        return "", None
+        return "", None, None
     try:
         mime, data = download(resource_ids[0])
     except Exception:
         return say("📎 I received a file but could not open it from chat storage. Paste the transcript as text "
-                   "instead, or upload it in the browser workspace.")
+                   "instead, or try again in a minute.")
     mime = mime.split(";")[0].strip().lower()
     if mime.startswith("text/") or mime in ("application/json",):
         try:
@@ -59,14 +60,24 @@ def read(resource_ids: list[str], download) -> tuple[str, dict | None]:
             return say("📎 That text file is not UTF-8, so I cannot read it. Paste the transcript instead.")
         if len(text) > MAX_TEXT:
             return say(f"📎 That transcript is {len(text):,} characters. The limit is {MAX_TEXT:,}.")
-        return text, None
+        return text, None, None
     if mime in transcribe.TYPES:
         if not transcribe.configured():
             return say("🎧 " + transcribe.NOT_CONFIGURED)
         try:
-            result = transcribe.transcribe(data, mime)
+            return "", None, transcribe.transcribe(data, mime)
         except transcribe.TranscriptionError as e:
             return say(f"🎧 {e}")
-        return say(f"🎧 Transcribed {int(result['seconds'] // 60)} min {int(result['seconds'] % 60)} s of audio.\n\n"
-                   f"{transcribe.LABEL_NOTE}\n\n```\n{transcribe.draft_transcript(result)[:MAX_TEXT - 500]}\n```")
-    return say(f"📎 I can read text transcripts and (when configured) audio recordings, not {mime or 'this file type'}.")
+    return say(f"📎 I can read call recordings and text transcripts, not {mime or 'this file type'}.")
+
+
+def uploader(identity):
+    """Sends a file to a chat partner: stores it in Agentverse storage under the agent's identity, lets only that
+    recipient read it, and returns (asset id, uri) for a ResourceContent."""
+    store = AgentStorage(identity=identity, storage_url=STORAGE_URL)
+
+    def upload(name: str, mime: str, data: bytes, recipient: str) -> tuple[str, str]:
+        asset_id = store.create_asset(name=name, content=data, mime_type=mime, lifetime_hours=24 * 7)
+        store.set_permissions(asset_id=asset_id, agent_address=recipient, read=True, write=False)
+        return asset_id, f"agent-storage://{STORAGE_URL}/{asset_id}"
+    return upload

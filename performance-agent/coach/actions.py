@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import demo_content
 from . import customers as cust
-from . import demo, insights, integrations, intents, research, views
+from . import demo, insights, integrations, intents, report, research, views
 from .analysis import build_scenario, difficulty_for, persona_scenario, topic_for
 from .llm import LLMError, ask_json
 from . import prompts
@@ -276,6 +276,13 @@ class JudgeActions:
         promises = cust.commitments(self.store, ws, customer)
         self._remember(ws, st, customer)
         first = customer["name"].split()[0] if customer else self._first_name(ws)
+        if not re.search(r"\bfull\b|\bin detail\b|\bdetails?\b", text, re.I):
+            return [reply(views.calls_short(calls, patterns, insights.weak_spots(calls), demo.is_demo(ws), customer),
+                          ("Practise #1", "Practice my biggest weakness"),
+                          ("Full analysis", "Analyze my calls in full" if not customer
+                           else f"Analyze my calls with {first} in full"),
+                          ("My report", "send my performance report"), ("Hear mistakes", "Hear my mistakes"),
+                          card="What next?")]
         return [reply(views.calls_view(calls, patterns, insights.weak_spots(calls), promises, now, demo.is_demo(ws),
                                        customer, period, me["name"], note.strip(), first),
                       (f"Train me for {first}", f"Train me for {first}"), ("Hear my mistakes", "Hear my mistakes"),
@@ -346,6 +353,10 @@ class JudgeActions:
         self._remember(ws, st, customer)
         product = cust.product(self.store, ws) or {}
         first = customer["name"].split()[0]
+        if not re.search(r"\bfull\b", text, re.I):
+            return [reply(views.research_short(report, customer, demo.is_demo(ws)),
+                          ("Prepare", f"Prepare me for {first}'s meeting"), ("Full research", f"full research {first}"),
+                          ("Rehearse", f"Train me for {first}"), card="What next?")]
         return [reply(views.research_view(report, customer, cust.commitments(self.store, ws, customer),
                                           cust.customer_promises(self.store, ws, customer), cust.today(),
                                           product.get("name", ""), saved),
@@ -377,8 +388,14 @@ class JudgeActions:
                                        cust.product(self.store, ws))
         return self.store.put_record(ws, "brief", customer["key"], {**brief, "sig": sig}), meeting, False
 
-    def _brief_reply(self, ws: str, customer: dict, brief: dict, meeting: dict | None, saved: bool) -> dict:
+    def _brief_reply(self, ws: str, customer: dict, brief: dict, meeting: dict | None, saved: bool,
+                     full: bool = False) -> dict:
         first = customer["name"].split()[0]
+        if not full:
+            return reply(views.brief_short(brief, customer, meeting, cust.commitments(self.store, ws, customer),
+                                           cust.today(), demo.is_demo(ws)),
+                         ("Rehearse it", f"Train me for {first}"), ("Full brief", f"full brief {first}"),
+                         ("Draft follow-up", f"Create follow-up drafts for {first}"), card="Ready?")
         return reply(views.brief_view(brief, customer, meeting, cust.commitments(self.store, ws, customer),
                                       self.store.get_record(ws, "research", customer["key"]),
                                       len(self._my_calls(ws, customer)),
@@ -410,7 +427,7 @@ class JudgeActions:
                           f"guesswork. Save a conversation with them first.")]
         brief, meeting, saved = self._brief_one(ws, customer, refresh)
         self._remember(ws, st, customer)
-        return [self._brief_reply(ws, customer, brief, meeting, saved)]
+        return [self._brief_reply(ws, customer, brief, meeting, saved, full=bool(re.search(r"\bfull\b", text, re.I)))]
 
     def act_next_week(self, ws: str, st: dict) -> list[dict]:
         now = cust.today()
@@ -517,7 +534,7 @@ class JudgeActions:
         st["practice"] = p["id"]
         self._remember(ws, st, customer)
         self.store.set_state(ws, st)
-        return [reply(note + views.train_brief(p, call, customer, meeting, cust.today(), demo.is_demo(ws))),
+        return [reply(note + views.train_short(p, demo.is_demo(ws))),
                 reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}", *PRACTICE_BUTTONS,
                       card=YOUR_TURN)]
 
@@ -623,7 +640,7 @@ class JudgeActions:
             rec_id = f"D-{uuid.uuid4().hex[:4].upper()}"
             out.append(self.store.put_record(ws, "draft", rec_id, {**d, "status": "draft", "created_at": now_iso()}))
         return [reply(views.drafts_view(out, is_demo, skipped=skipped),
-                      (f"Approve {out[0]['id']}", f"approve {out[0]['id']}"), ("Analyze my week", "Analyze my week"),
+                      ("Send it", f"send {out[0]['id']}"), (f"Approve {out[0]['id']}", f"approve {out[0]['id']}"),
                       ("Manage my follow-ups", "Manage my follow-ups"), card="What next?")]
 
     def act_approve(self, ws: str, draft_id: str) -> list[dict]:
@@ -631,11 +648,15 @@ class JudgeActions:
         if not d:
             return [reply(f"There is no draft {draft_id.upper()} in this workspace. `drafts` lists them.")]
         self.store.put_record(ws, "draft", d["id"], {**d, "status": "approved", "approved_at": now_iso()})
+        from . import mail
+        if mail.provider_for(self.store, ws).connected():
+            return [reply(f"Draft **{d['id']}** to {d['name']} is approved. ✉️ **It has not been sent yet.**",
+                          ("Send it", f"send {d['id']}"), ("Show drafts", "drafts"))]
         return [reply(f"Draft **{d['id']}** to {d['name']} is marked as approved by you.\n\n✉️ **It has not been "
-                      f"sent.** I am not connected to an email account, so nothing has left Lango. Copy the text "
+                      f"sent.** Email is not connected, so nothing has left Lango. Copy the text "
                       f"into your own email, send it, then mark the promises it covers as done"
                       + (f" (`done {d['covers'][0]}`)" if d.get("covers") else "") + ".",
-                      ("Show drafts", "drafts"), ("Manage my follow-ups", "Manage my follow-ups"))]
+                      ("Connect email", "connect email"), ("Show drafts", "drafts"))]
 
     # ---------- week, customers, product, integrations ----------
 
@@ -677,6 +698,25 @@ class JudgeActions:
             return [reply("Saved your product information. I will only use what you wrote.\n\n"
                           + views.product_view(cust.product(self.store, ws), False))]
         return [reply(views.product_view(cust.product(self.store, ws), demo.is_demo(ws)))]
+
+    def act_report(self, ws: str, st: dict) -> list[dict]:
+        """The performance report as a PDF in Lango's colours, built from the saved scores and quotes."""
+        me = self._me(ws)
+        calls = self._my_calls(ws)
+        if not calls:
+            return self._empty(ws, "a performance report")
+        practices = self.store.list_practices(ws, employee=me["key"])
+        mine = [t for t in cust.commitments(self.store, ws) if t.get("employee_key") == me["key"]]
+        d = insights.communication_dna(calls, practices, mine, cust.today())
+        pdf = report.performance_report(me["name"], d, calls, demo.is_demo(ws))
+        weak = d["weakest"][0]["label"] if d["weakest"] else ""
+        avgs = [c["analysis"]["avg"] for c in calls if c["analysis"].get("avg") is not None]
+        text = (f"📄 **Your performance report** · {len(calls)} calls · average "
+                f"{round(sum(avgs) / len(avgs), 1) if avgs else 'n/a'}/5"
+                + (f"\n🎯 Work on first: **{weak}**." if weak else "") + "\nThe full report is attached.")
+        return [{**reply(text, ("Practise it", "Practice my biggest weakness"), ("Hear mistakes", "Hear my mistakes"),
+                         card="What next?"),
+                 "files": self.report_files(pdf, "lango-performance-report")}]
 
     def act_integrations(self, ws: str = "") -> list[dict]:
         rows = integrations.status(self.llm, self.store, ws)

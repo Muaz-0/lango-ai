@@ -18,9 +18,16 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("own", _P + r"(?:open |use |go to |switch to |show )?my (?:own )?(?:workspace|data)$|"
             r"^(?:exit|leave|quit|close) (?:the |my )?demo(?: workspace)?$"),
     ("approve", r"^approve (?:draft )?(d-[0-9a-f]{4})$"),
-    ("connect_calendar", _P + r"(?:connect|link|add|set up) (?:my |a |the )?(?:google )?calendar\b|"
+    ("set_email", r"^(?:the )?e-?mail (?:for|of) .{1,40}?:?\s*[\w.+-]+@[\w-]+(?:\.[\w-]+)+$|"
+                  r"^.{1,40}'s e-?mail (?:is|:)\s*[\w.+-]+@[\w-]+(?:\.[\w-]+)+$"),
+    ("send_email", r"^(?:send|email)\s+(?:draft\s+)?d-[0-9a-f]{4}$|^send (?:the |my |a )?(?:follow-?up|e-?mail|draft)"
+                   r"(?: e-?mail| draft)?(?: to [\w .'-]{1,40})?$"),
+    ("inbox", r"\b(?:check|show|read|open|see)\b.{0,20}\b(?:e-?mails?|inbox|mail|gmail)\b|^(?:my )?(?:inbox|e-?mails)$|"
+              r"\bwhat did .{1,40} (?:e-?mail|write to) me\b|\be-?mails? (?:from|with) [A-Za-z]"),
+    ("connect_calendar", _P + r"(?:connect|link|add|set up) (?:my |a |the )?(?:google|gmail|e-?mail|mail|inbox)\b|"
+                         + _P + r"(?:connect|link|add|set up) (?:my |a |the )?(?:google )?calendar\b|"
                          r"^(?:google )?calendar (?:connect|setup|set up)$"),
-    ("disconnect_calendar", _P + r"(?:disconnect|unlink|remove) (?:my |the )?(?:google )?calendar\b"),
+    ("disconnect_calendar", _P + r"(?:disconnect|unlink|remove) (?:my |the )?(?:google|gmail|e-?mail|calendar)\b"),
     ("timezone", r"^(?:set |change |what is |what's )?(?:my )?time ?zone\b"),
     ("brief", r"^(?:show |open |give me )?(?:my |the |today'?s |daily |business )*(?:day|brief|briefing|overview|"
               r"business brief|command cent(?:er|re)|today|agenda)$|^what(?:'s| is) (?:on )?(?:for )?(?:my day|today)\b|"
@@ -47,12 +54,14 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("set_product", r"^product\s*:"),
     ("week", _P + r"(?:analy[sz]e|review|summari[sz]e|show|check) (?:me )?my week\b|^how was my week$|"
              r"^(?:my )?week(?:ly)?(?: review| summary| report)?$"),
-    ("research", _P + r"(?:refresh |redo |rerun |update |run )?research\b|\bwhat does .{1,60} need\b|"
+    ("research", _P + r"(?:refresh |redo |rerun |update |run |full |show (?:the )?full )?research\b|\bwhat does .{1,60} need\b|"
                  r"\bhow (?:can|could|does|would) (?:our|my|the) product help\b|\bstrategy for\b|"
                  r"\b(?:customer )?intelligence report\b|\bcustomer intelligence\b"),
+    ("report", _P + r"(?:send |give |make |create |get |show |download )?(?:me )?(?:my |a |the )?(?:full )?"
+               r"(?:performance |progress |coaching )?(?:report|pdf)$|\bperformance report\b|\b(?:as |in )?a pdf\b"),
     ("next_week", _P + r"(?:prepare|prep|get) (?:me )?(?:for )?(?:all )?(?:of )?my customers\b|"
                   r"\bcustomers for next week$"),
-    ("prepare", _P + r"(?:prepare|prep|brief)\b|\bmeeting brief\b"),
+    ("prepare", _P + r"(?:prepare|prep|brief)\b|\bmeeting brief\b|^full brief\b"),
     ("train", _P + r"(?:train|coach|rehearse|role-?play|simulate)\b|"
               r"^practi[cs]e (?:with|for|handling|my|a|an|the|on)\b"),
     ("hear", _P + r"(?:hear|listen to|play|replay)\b"),
@@ -83,7 +92,7 @@ _RULES: tuple[tuple[str, str], ...] = (
                r"\bwhat (?:transcript|call|text) (?:should|do|can) i (?:send|paste|use)\b|\bhow do i (?:send|paste) a (?:call|transcript)\b"),
 )
 RULES = tuple((name, re.compile(rx, re.I)) for name, rx in _RULES)
-ROUTABLE = {"brief", "meetings", "availability", "schedule", "reschedule", "cancel_meeting", "timeline", "promises",
+ROUTABLE = {"inbox", "send_email", "report", "brief", "meetings", "availability", "schedule", "reschedule", "cancel_meeting", "timeline", "promises",
             "note", "task", "connect_calendar", "analyze_calls", "week", "research", "prepare", "train", "hear", "dna", "missed", "followups", "drafts",
             "customers", "product", "integrations", "menu"}
 SLOW = {"research": "Researching and checking every statement against its source. This takes about a minute.",

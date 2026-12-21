@@ -731,10 +731,10 @@ def missed_view(late: list[dict], undated: list[dict], unanswered: list[dict], p
 
 def drafts_view(drafts: list[dict], demo: bool, fresh: bool = True, skipped: list[str] | None = None) -> str:
     out = [f"## Follow-up drafts · {len(drafts)} {'saved' if fresh else 'on file'}"] + tag(demo)
-    out.append("✉️ **Nothing has been sent.** I have no access to an email account. These are drafts saved in "
-               "Lango for you to check, change and send yourself.")
+    out.append("✉️ **Nothing is sent** until you say `send D-XXXX` and confirm the preview.")
     for d in drafts:
-        state = {"draft": "draft, not approved", "approved": "approved by you, **not sent**"}[d["status"]]
+        state = {"draft": "draft, not approved", "approved": "approved by you, **not sent**",
+                 "sent": f"✅ sent to {d.get('sent_to', '')}"}.get(d["status"], d["status"])
         out += ["", f"### {d['id']} · {d['name']} ({state})", f"**To:** {d['name']}" + (f" <{d['to']}>" if d["to"] else ""),
                 f"**Subject:** {d['subject']}", ""]
         out += ["> " + line if line.strip() else ">" for line in d["body"].split("\n")]
@@ -827,3 +827,142 @@ def integrations_view(rows: list[dict]) -> str:
         out.append(f"- {r['icon']} **{r['name']}**: {r['state']}\n  {r['note']}")
     out += ["", "The demo needs none of these: it runs on simulated data."]
     return "\n".join(out)
+
+
+# ---------- short replies (chat): the essentials in a few lines; the full version is one tap away ----------
+
+def _cut(text, n: int) -> str:
+    text = " ".join(str(text or "").split()).strip("“”\"")
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+
+
+def when_short(iso: str, now: date) -> str:
+    from datetime import datetime
+    dt = datetime.fromisoformat(iso)
+    d = (dt.date() - now).days
+    day_s = "today" if d == 0 else "tomorrow" if d == 1 else f"{dt.strftime('%a')} {dt.day} {dt.strftime('%b')}"
+    return f"{day_s} {dt.strftime('%H:%M')}"
+
+
+def brief_short(b: dict, customer: dict, meeting: dict | None, promises: list[dict], now: date, demo: bool) -> str:
+    head = f"**Prep · {customer['name']}**"
+    if meeting:
+        head += f" · {when_short(meeting['at'], now)} · {meeting['title'].replace(' with ' + customer['name'], '')}"
+    lines = [head + (" · 🧪 demo" if demo else "")]
+    if b.get("goal"):
+        lines.append(f"🎯 {_cut(b['goal'], 150)}")
+    if b.get("opening"):
+        lines.append(f"1️⃣ Open: “{_cut(b['opening'], 160)}”")
+    if b.get("questions"):
+        lines.append(f"2️⃣ Ask: “{_cut(b['questions'][0], 150)}”")
+    if b.get("avoid"):
+        a = b["avoid"][0]
+        lines.append(f"3️⃣ Avoid: {a['label'].lower()} (weak in {a['low']} of {a['scored']} calls with them)")
+    late = sorted([t for t in promises if t["status"] != "done"], key=lambda t: cust.due_state(t, now)[0] != "overdue")
+    if late:
+        t = late[0]
+        state, n = cust.due_state(t, now)
+        lines.append(f"⏰ You still owe: {_cut(t['text'], 90)}" + (f" ({n} days late)" if state == "overdue" else ""))
+    return "\n".join(lines)
+
+
+OUTCOME_SHORT = {"confirmed_resolved": "resolved", "agreed_next_step": "next step agreed", "not_resolved": "not resolved",
+                 "unclear": "outcome unclear"}
+
+
+def analysis_short(call: dict, new_promises: int, repeated: int, speakers_note: str = "") -> str:
+    a = call["analysis"]
+    out = (a.get("outcome") or {}).get("status")
+    lines = [f"📞 **{call['customer']} · {sc(a['avg'])}** · {dept_label(call['department'])} call with "
+             f"{call['employee']} · {OUTCOME_SHORT.get(out, 'outcome unclear')} · {call['id']}"]
+    if speakers_note:
+        lines.append(f"_{speakers_note}_")
+    lines += [f"⚠️ {f}" for f in call.get("flags") or []]
+    if a.get("avg") is None:
+        lines.append("No criterion could be scored: the transcript does not show enough of the conversation.")
+    if a.get("strengths"):
+        lines.append(f"✅ {_cut(a['strengths'][0]['point'], 120)}")
+    if a.get("top3"):
+        lines.append("**Fix first:**")
+        lines += [f"{i}. {t['title']}" + (f": {_cut(t.get('drill'), 100)}" if t.get("drill") else "")
+                  for i, t in enumerate(a["top3"][:3], 1)]
+    if a.get("ideal"):
+        lines.append(f"💬 Try: “{_cut(a['ideal'], 170)}”")
+    saved = [f"{plural(new_promises, 'promise')} saved as tasks"] if new_promises else []
+    if repeated:
+        saved.append(f"{plural(repeated, 'repeated promise')} linked")
+    lines.append("📄 Full report attached." + (f" {' · '.join(saved)}." if saved else ""))
+    return "\n".join(lines)
+
+
+def calls_short(calls: list[dict], patterns: dict | None, spots: list[dict], demo: bool,
+                customer: dict | None = None) -> str:
+    avgs = [c["analysis"]["avg"] for c in calls if c["analysis"].get("avg") is not None]
+    avg = f"{round(sum(avgs) / len(avgs), 1):g}/5" if avgs else "n/a"
+    lines = [f"📊 **{plural(len(calls), 'call')}" + (f" with {customer['name']}" if customer else "")
+             + f" · average {avg}**" + (" · 🧪 demo" if demo else "")]
+    if patterns and patterns.get("headline"):
+        lines.append(f"💡 {_cut(patterns['headline'], 160)}")
+    if len(calls) < 2:
+        lines.append("One call is not a pattern yet. Biggest fix:")
+        lines += [f"{i}. {t['title']}" for i, t in enumerate(calls[0]["analysis"].get("top3", [])[:3], 1)]
+        return "\n".join(lines)
+    rep = (patterns or {}).get("repeated") or []
+    if rep:
+        lines.append("**Repeated mistakes:**")
+        for i, r in enumerate(rep[:3], 1):
+            k = len({e["call"] for e in r["evs"]})
+            lines.append(f"{i}. {r['title']} ({k} calls)" + (f"\n   Try: “{_cut(r['fix'], 110)}”" if r.get("fix") else ""))
+    elif spots:
+        lines.append("**Weakest skills:**")
+        lines += [f"{i}. {s['label']} (low in {len(s['low'])} of {s['scored']})" for i, s in enumerate(spots[:3], 1)]
+    return "\n".join(lines)
+
+
+def research_short(r: dict, customer: dict, demo: bool) -> str:
+    lines = [f"🔎 **{customer['name']}**" + (f" · {r['company']}" if r.get("company") else "")
+             + (" · 🧪 simulated sources" if demo or r.get("mode") == "simulated" else "")]
+    needs = r.get("stated_needs") or []
+    if needs:
+        lines.append(f"🗣 Needs: {_cut('; '.join(n['text'] for n in needs[:2]), 150)}")
+    objs = r.get("objections") or []
+    if objs:
+        lines.append(f"⚠️ Pushback: {_cut(objs[0]['text'], 120)}")
+    fit = r.get("product_fit") or []
+    if fit:
+        lines.append(f"✅ Show: {fit[0]['cap_name']} ({_cut(fit[0]['why'], 110)})")
+    if r.get("questions"):
+        lines.append(f"❓ Ask: “{_cut(r['questions'][0], 130)}”")
+    if r.get("next_action"):
+        lines.append(f"👉 {_cut(r['next_action'], 160)}")
+    return "\n".join(lines)
+
+
+def train_short(p: dict, demo: bool, call_id: str = "") -> str:
+    sc_, focus = p["scenario"], p["focus"]
+    name = sc_["customer_name"]
+    why = _cut(focus["why"], 150) + (f" (based on call {call_id})" if call_id else "")
+    return "\n".join([
+        f"🎭 **Rehearsal with {name}** · {focus['label'].lower()} · attempt {p.get('attempt', 1)} · difficulty "
+        f"{p.get('difficulty', 1)} of 3" + (" · 🧪 demo" if demo else ""),
+        f"Why: {why}",
+        f"Stays on: {_cut(sc_.get('themes', focus['label']), 100)}",
+        f"I play {name.split()[0]} (a simulation). Answer as you would on the call; 🎙️ works. "
+        "`hint` if stuck · `end` for feedback."])
+
+
+def feedback_short(p: dict, task: dict | None) -> str:
+    ev, focus = p["evaluation"], p["focus"]
+    lines = [f"🎯 **{focus['label']}: {sc(focus.get('score'))} → {sc(ev['focus_score'])}** · practice {p['id']}"]
+    if ev.get("note") and ev["focus_score"] is None:
+        lines.append(_cut(ev["note"], 140))
+    if ev["improved"]:
+        it = ev["improved"][0]
+        lines.append(f"✅ {_cut(it['point'], 90)}" + (f": “{_cut(it['ev'].get('quote'), 90)}”" if it.get("ev") else ""))
+    if ev["still_weak"]:
+        it = ev["still_weak"][0]
+        lines.append(f"🔧 {_cut(it['point'], 90)}" + (f" Try: “{_cut(it['try'], 110)}”" if it.get("try") else ""))
+    ne = ev["next_exercise"]
+    lines.append(f"👉 Next: {ne['title']}" + (f" (saved as {task['id']})" if task else ""))
+    lines.append("_A simulated customer is practice, not proof of improvement with real ones._")
+    return "\n".join(lines)

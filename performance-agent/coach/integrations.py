@@ -49,11 +49,23 @@ def status(llm, store=None, ws: str = "") -> list[dict]:
          "note": "Live public pages, each with its address and date." if search.configured else
                  "Missing: TAVILY_API_KEY. Until then the demo uses simulated sources and your own customers get "
                  "no public facts."},
-        {"name": "Email (Gmail, Outlook)", "icon": "⚪", "state": "not connected",
-         "note": "I do not read or send email. Follow-ups are drafts for you to copy and send yourself."},
+        _mail_row(store, ws),
         {"name": "Reminders", "icon": "✅", "state": "Lango tasks only",
          "note": "Tasks with due dates inside Lango. No notifications are sent anywhere."},
         {"name": "Meet, Zoom, phone systems", "icon": "⚪", "state": "not connected",
          "note": "I do not join or record meetings or calls. Send the transcript or recording afterwards."},
     ]
     return rows
+
+
+def _mail_row(store, ws: str) -> dict:
+    if ws and demo.is_demo(ws):
+        return {"name": "Email", "icon": "🧪", "state": "simulated inbox (demo)",
+                "note": "Read a customer's emails and send a follow-up after you confirm; sends are simulated."}
+    if store is not None and ws and oauth.has(store, ws, "mail"):
+        return {"name": "Gmail", "icon": "✅", "state": "connected",
+                "note": "Reads emails with your customers. Sends a follow-up only after you confirm a preview."}
+    missing = oauth.missing_config()
+    return {"name": "Gmail", "icon": "⚪", "state": "not connected",
+            "note": "Email is not connected. " + (f"Missing configuration: {', '.join(missing)}." if missing else
+                                                  "Say `connect email`.") + " Follow-ups stay drafts until then."}

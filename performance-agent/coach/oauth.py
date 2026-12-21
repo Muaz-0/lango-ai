@@ -28,7 +28,10 @@ from .store import Store
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
-SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy"]
+CAL_SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy"]
+# Read mail to and from customers; write drafts and send them (sending only after the person confirms).
+MAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"]
+SCOPES = CAL_SCOPES + MAIL_SCOPES
 LINK_TTL = 15 * 60
 STATE_TTL = 10 * 60
 SYSTEM = "_oauth"  # records that belong to no workspace: connect links and OAuth states
@@ -67,8 +70,15 @@ def _fernet():
         raise OAuthError("LANGO_TOKEN_KEY is not a valid key. Create one with: python scripts/new_token_key.py") from e
 
 
+def has(store: Store, ws: str, service: str) -> bool:
+    """Whether this workspace granted every scope one service needs ("calendar" or "mail")."""
+    rec = store.get_record(ws, "oauth", "google")
+    need = CAL_SCOPES if service == "calendar" else MAIL_SCOPES
+    return bool(rec) and set(need) <= set((rec.get("scope") or "").split())
+
+
 def is_connected(store: Store, ws: str) -> bool:
-    return store.get_record(ws, "oauth", "google") is not None
+    return has(store, ws, "calendar")
 
 
 def connection(store: Store, ws: str) -> dict | None:
@@ -122,9 +132,9 @@ def finish(store: Store, state: str, code: str, http=None) -> str:
         raise OAuthError(f"Google refused the connection (HTTP {r.status_code}).")
     tok = r.json()
     granted = set((tok.get("scope") or "").split())
-    if not set(SCOPES) <= granted:
-        raise OAuthError("Google Calendar access was not fully granted (calendar events and availability are both "
-                         "needed). Start again and allow both.")
+    if not (set(CAL_SCOPES) <= granted or set(MAIL_SCOPES) <= granted):
+        raise OAuthError("Neither calendar nor email access was fully granted. Start again and allow calendar "
+                         "(events and availability) or Gmail (read, drafts and send), or both.")
     _save(store, rec["ws"], tok, connected=True)
     return rec["ws"]
 

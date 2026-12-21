@@ -225,6 +225,11 @@ class FakeLLM:
     def _route_the_request(self, system, messages):
         return json.dumps({"intent": "none", "customer": ""})
 
+    def _label_the_speakers(self, system, messages):
+        n = len(re.findall(r"^\d+\. ", messages[0]["content"], re.M))
+        return json.dumps({"department": "sales", "employee_name": "Riley", "customer_name": "Kim",
+                           "confidence": "high", "speakers": ["employee" if i % 2 == 0 else "customer" for i in range(n)]})
+
     def _plan_the_actions(self, system, messages):
         return json.dumps({"steps": []})
 
@@ -282,3 +287,12 @@ def svc(tmp_path, llm):
 
 def said(replies) -> str:
     return "\n\n".join(r["text"] for r in replies)
+
+
+def full(svc, user, message_or_out) -> str:
+    """What a person sees when they also tap the "Full …" button of a short reply (full analysis, full brief, full
+    research, full feedback). Replies without one are returned as they are."""
+    out = svc.handle(user, message_or_out) if isinstance(message_or_out, str) else message_or_out
+    text = said(out)
+    sends = [b["send"] for r in out for b in r.get("buttons", []) if b["label"].startswith("Full ")]
+    return text + "".join("\n\n" + said(svc.handle(user, s)) for s in sends)

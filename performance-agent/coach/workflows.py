@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 
 from . import calendar as cal
 from . import customers as cust
-from . import demo, oauth, views
+from . import demo, mail, oauth, views
 from .actions import reply
 from .render import plural
 from .when import nice, parse, span, zone
@@ -126,58 +126,54 @@ class Workflows:
                       and not self.store.get_record(ws, "brief", e.customer)]
 
         me = self._me(ws)
-        out = []
-        if first_time:
-            out += ["**Lango** · your AI partner for customer conversations. Here is what needs you today.", ""]
-        out.append(f"## Your day · {now.astimezone(tz).strftime('%a')} {local_today.day} {local_today.strftime('%b')}")
+        day = f"{now.astimezone(tz).strftime('%a')} {local_today.day} {local_today.strftime('%b')}"
+        out = [f"☀️ **Your day · {day}**"]
         if is_demo:
-            out.append(f"{DEMO_TAG} · You are **{me['name']}**, {me['role'].lower()} at {me['company']}. "
-                       f"`my workspace` switches to your own records.")
+            out.append(f"🧪 DEMO DATA — SIMULATED · you are {me['name']} at {me['company']}")
         if problem:
-            out += ["", problem]
-        out += ["", "### Today's meetings"]
-        out += [self._event_line(ws, e, tz, now, with_day=False) for e in today_ev] or ["- None today."]
-        if later:
-            out += ["", "### Coming up"] + [self._event_line(ws, e, tz, now) for e in later]
-        out += ["", "### Needs attention"]
+            out.append(problem.split(". I show")[0] + ".")
+        for e in today_ev[:3]:
+            out.append(self._short_event(ws, e, tz, now, "today"))
+        for e in later[:2]:
+            out.append(self._short_event(ws, e, tz, now))
+        if not today_ev and not later and not problem:
+            out.append("📅 No meetings in the next 7 days.")
         att = []
-        for t in overdue[:2]:
-            who = cust.get(self.store, ws, t.get("customer", ""))
-            att.append(f"- **{t['id']}** {t['text']}" + (f" ({who['name']})" if who else "")
-                       + f": {views.due_text(t, now.date())}")
-        if len(overdue) > 2:
-            att.append(f"- …and {len(overdue) - 2} more overdue (`Find my missed commitments`)")
+        if overdue:
+            att.append(f"⏰ {plural(len(overdue), 'promise')} overdue")
         if due_today:
-            att.append(f"- 🟡 {plural(len(due_today), 'promise')} due today")
+            att.append(f"{len(due_today)} due today")
         if drafts:
-            att.append(f"- ✉️ {plural(len(drafts), 'draft')} waiting for your approval (`drafts`)")
+            att.append(f"✉️ {plural(len(drafts), 'draft')} to approve")
         if unanswered:
-            att.append(f"- ❓ {plural(unanswered, 'customer question')} left without a real answer in recent calls")
-        if needs_prep:
-            att.append(f"- 📋 {plural(len(needs_prep), 'meeting')} in the next 3 days with no brief yet")
-        out += att or ["- Nothing overdue."]
-        if calls:
-            out += ["", "### Recent calls"]
-            for c in calls[:2]:
-                a = c["analysis"]
-                issue = a["top3"][0]["title"] if a.get("top3") else ""
-                out.append(f"- **{c['id']}** · {cust.nice_date(c['created_at'])} · {c['customer']} · "
-                           f"average {a['avg'] if a.get('avg') is not None else 'n/a'}/5"
-                           + (f" · main issue: {issue}" if issue else ""))
+            att.append(f"❓ {plural(unanswered, 'open question')}")
+        if att:
+            out.append(" · ".join(att))
         rec, rec_button = self._recommendation(ws, events, overdue, needs_prep, calls, now, tz)
-        out += ["", f"**▶ Do this next:** {rec}"]
-        out += ["", "Also: `What happened with Jordan?` · `Schedule a meeting with Alex next week` · "
-                    "`Practise my biggest weakness` · `start guided demo`" if is_demo else
-                "Also: `connect calendar` · `Analyze a sample call` · `Practise my biggest weakness` · `demo`"]
-        out += ["", views.MENTION_TIP + " " + views.VOICE_TIP.split(":** ", 1)[0].replace("🎙️ **", "🎙️ ") + ": tap the microphone. I receive your words as text."]
-        buttons = [rec_button, ("Meetings", "Show my meetings this week"), ("Follow-ups", "Manage my follow-ups"),
-                   ("Analyze a call", "Analyze a sample call")]
+        out.append(f"👉 {rec}")
+        if first_time:
+            out.append(f"_Tip: start messages with `{views.MENTION_TIP.split('`')[1]}` · send a call recording or "
+                       "transcript any time · tap 🎙️ to talk._")
+        who_next = rec_button[1].split("for ", 1)[-1].split("'")[0] if rec_button[1].startswith("Prepare me for ") else ""
+        buttons = [rec_button, ("Rehearse", f"Train me for {who_next}") if who_next else None,
+                   ("My report", "send my performance report") if calls else ("Sample call", "Analyze a sample call"),
+                   ("Guided demo", "start guided demo") if is_demo else ("Meetings", "Show my meetings this week")]
         seen, uniq = set(), []
         for b in buttons:
             if b and b[1] not in seen:
                 seen.add(b[1])
                 uniq.append(b)
         return [{**reply("\n".join(out), *uniq[:4], card="Your day"), "home": True}]
+
+    def _short_event(self, ws: str, e: cal.Event, tz, now: datetime, day: str = "") -> str:
+        who = cust.get(self.store, ws, e.customer) if e.customer else None
+        when = f"{day or e.start.astimezone(tz).strftime('%a')} {_clock(e.start, tz)}"
+        bits = [f"📅 **{when}** {who['name'] if who else e.title}"]
+        if who:
+            bits.append(e.title.replace(f" with {who['name']}", ""))
+            if e.end > now and not self.store.get_record(ws, "brief", who["key"]):
+                bits.append("needs prep")
+        return " · ".join(bits)
 
     def _recommendation(self, ws, events, overdue, needs_prep, calls, now, tz):
         """One next step, always backed by a record: a meeting, a promise or saved scores."""
@@ -187,19 +183,18 @@ class Workflows:
             if late:
                 who = cust.get(self.store, ws, e.customer)
                 t = late[0]
-                return (f"Your {e.title.lower()} with {who['name']} is {nice(e.start, tz, now).split('(')[-1].rstrip(')')}"
-                        f", and they are still waiting for: “{t['text']}” ({_late(t)}). Prepare now.", ("Prepare next", f"Prepare me for {who['name'].split()[0]}'s meeting"))
+                return (f"{who['name'].split()[0]} is still waiting for “{t['text']}” ({_late(t)}). Prepare before "
+                        f"the meeting.", ("Prepare now", f"Prepare me for {who['name'].split()[0]}'s meeting"))
         if overdue:
             t = overdue[0]
             who = cust.get(self.store, ws, t.get("customer", ""))
             name = who["name"] if who else "a customer"
-            return (f"You promised {name}: “{t['text']}” ({_late(t)}). "
-                    f"Draft the follow-up.", ("Draft follow-up", f"Create follow-up drafts for {name.split()[0]}"))
+            return (f"You promised {name}: “{t['text']}” ({_late(t)}). Send the follow-up.", ("Draft follow-up", f"Create follow-up drafts for {name.split()[0]}"))
         if needs_prep:
             e = needs_prep[0]
             who = cust.get(self.store, ws, e.customer)
             return (f"Prepare for {e.title} with {who['name']} ({nice(e.start, tz, now)}).",
-                    ("Prepare next", f"Prepare me for {who['name'].split()[0]}'s meeting"))
+                    ("Prepare now", f"Prepare me for {who['name'].split()[0]}'s meeting"))
         if len(calls) >= 2:
             return ("Practise the skill that came out weakest in your saved calls.",
                     ("Practise", "Practise my biggest weakness"))
@@ -461,6 +456,8 @@ class Workflows:
                               (" Google confirmed the access was revoked." if revoked else
                                " Google did not confirm revoking it; you can remove Lango's access in your Google "
                                "account settings."))]
+            if p["kind"] == "send_email":
+                return self._send_now(ws, p)
             if p["kind"] == "schedule":
                 d = p["args"]["event"]
                 draft = cal.Event(**{**d, "start": datetime.fromisoformat(d["start"]), "end": datetime.fromisoformat(d["end"])})
@@ -631,30 +628,107 @@ class Workflows:
 
     def act_connect(self, ws: str, st: dict) -> list[dict]:
         if demo.is_demo(ws):
-            return [reply("The demo uses a simulated calendar, so nothing is connected here. To use your real Google "
-                          "Calendar, switch to your own workspace with `my workspace`, then say `connect calendar`.",
+            return [reply("The demo uses a simulated calendar and inbox, so nothing is connected here. For your real "
+                          "Google Calendar and Gmail: `my workspace`, then `connect google`.",
                           ("My workspace", "my workspace"))]
-        if oauth.is_connected(self.store, ws):
+        if oauth.is_connected(self.store, ws) and oauth.has(self.store, ws, "mail"):
             info = oauth.connection(self.store, ws) or {}
-            return [reply(f"Google Calendar is already connected (since {info.get('connected_at')}).",
+            return [reply(f"Google Calendar and Gmail are connected (since {info.get('connected_at')}).",
                           ("Meetings", "Show my meetings this week"), ("Disconnect", "disconnect calendar"))]
         try:
             link = oauth.connect_link(self.store, ws)
         except oauth.OAuthError as e:
             return [reply(f"📅 {e}\n\nThe steps are in `docs/CALENDAR_SETUP.md` (a Google Cloud OAuth client, its "
                           "redirect address, and an encryption key for stored tokens).")]
-        return [reply("📅 **Connect Google Calendar**\n\n"
-                      f"Open this link in your browser to sign in with Google: {link}\n\n"
-                      "It works once and expires in 15 minutes. Lango asks only to read and change calendar events "
-                      "and to see when you are busy. Your token is encrypted and used only for this workspace. "
-                      "Nothing is changed in your calendar without your confirmation.")]
+        return [reply("🔗 **Connect Google (Calendar and Gmail)**\n"
+                      f"Sign in here: {link}\n"
+                      "Works once, for 15 minutes. You choose what to allow. Nothing is booked, changed or sent "
+                      "without your confirmation.")]
 
     def act_disconnect(self, ws: str, st: dict) -> list[dict]:
-        if not oauth.is_connected(self.store, ws):
-            return [reply("Google Calendar is not connected in this workspace.")]
-        return self._propose(ws, st, "disconnect", {}, ["## Confirm: disconnect Google Calendar",
+        if not oauth.connection(self.store, ws):
+            return [reply("Google is not connected in this workspace.")]
+        return self._propose(ws, st, "disconnect", {}, ["## Confirm: disconnect Google (Calendar and Gmail)",
                                                          "Lango will revoke its access at Google and delete the "
                                                          "stored token. Your calendar itself is not changed."])
+
+    # ---------- email ----------
+
+    def act_inbox(self, ws: str, st: dict, text: str) -> list[dict]:
+        box = mail.provider_for(self.store, ws)
+        if not box.connected():
+            return [reply("✉️ Email is not connected. Say `connect email` to connect Gmail (read, drafts, and "
+                          "sending only after you confirm).", ("Connect email", "connect email"))]
+        found = cust.find(self.store, ws, text)
+        who = found[0] if len(found) == 1 else None
+        query = (who.get("email") or who["name"]) if who else ("" if box.simulated else "in:inbox")
+        if who and not box.simulated:
+            query = f"from:{who['email']} OR to:{who['email']}" if who.get("email") else f'"{who["name"]}"'
+        try:
+            msgs = box.search(query if not box.simulated or who else "", limit=5)
+        except mail.MailError as e:
+            return [reply(f"⚠️ {e}")]
+        head = f"✉️ **{'Emails with ' + who['name'] if who else 'Latest emails'}**" + (" · 🧪 simulated" if box.simulated else "")
+        lines = [head] + [f"• {views.when_short(m['date'], cust.today()) if re.match(r'^\d{4}-', m['date'] or '') else m['date'][:16]}"
+                          f" · {m['from'][:40]} · {m['subject'][:70]}" for m in msgs] or [head, "No emails found."]
+        if who:
+            self._remember(ws, st, who)
+        first = who["name"].split()[0] if who else ""
+        return [reply("\n".join(lines), *([("Draft reply", f"Create follow-up drafts for {first}"),
+                                            ("Timeline", f"What happened with {first}?")] if who else []))]
+
+    def act_set_email(self, ws: str, st: dict, text: str) -> list[dict]:
+        m = re.search(r"([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", text)
+        found = cust.find(self.store, ws, text.replace(m.group(1), "") if m else text)
+        if not m or len(found) != 1:
+            return [reply("Say it like this: `email for Jordan: jordan@example.com`.")]
+        c = found[0]
+        rec = self.store.get_record(ws, "customer", c["key"]) or {k: v for k, v in c.items() if k != "derived"}
+        self.store.put_record(ws, "customer", c["key"], {**rec, "email": m.group(1)})
+        return [reply(f"Saved: {c['name']} · {m.group(1)}.", ("Draft follow-up", f"Create follow-up drafts for {c['name'].split()[0]}"))]
+
+    def act_send(self, ws: str, st: dict, text: str) -> list[dict]:
+        box = mail.provider_for(self.store, ws)
+        if not box.connected():
+            return [reply("✉️ Email is not connected, so I cannot send. Say `connect email`, or copy the draft and "
+                          "send it yourself.", ("Connect email", "connect email"))]
+        m = re.search(r"\b(d-[0-9a-f]{4})\b", text, re.I)
+        drafts = [d for d in self.store.list_records(ws, "draft") if d.get("status") in ("draft", "approved")]
+        if m:
+            d = self.store.get_record(ws, "draft", m.group(1).upper())
+        else:
+            found = cust.find(self.store, ws, text)
+            mine = [d for d in drafts if found and d.get("customer") == found[0]["key"]] if len(found) == 1 else drafts
+            d = mine[-1] if mine else None
+        if not d:
+            return [reply("There is no follow-up draft to send yet.", ("Write drafts", "Create follow-up drafts"))]
+        if d.get("status") == "sent":
+            return [reply(f"Draft {d['id']} was already sent ({d.get('sent_at', '')[:16]}). Nothing was sent again.")]
+        c = cust.get(self.store, ws, d.get("customer", "")) or {}
+        to = d.get("to") or c.get("email") or ""
+        if not mail.valid_address(to):
+            first = (c.get("name") or d.get("name", "them")).split()[0]
+            return [reply(f"I need {first}'s email address first: `email for {first}: name@company.com`.")]
+        return self._propose(ws, st, "send_email", {"draft_id": d["id"], "to": to},
+                             [f"## Confirm: send email" + (" · 🧪 simulated" if box.simulated else ""),
+                              f"**To:** {to}  \n**Subject:** {d.get('subject', '')}", "",
+                              views._cut(d.get("body", ""), 420)])
+
+    def _send_now(self, ws: str, p: dict) -> list[dict]:
+        box = mail.provider_for(self.store, ws)
+        d = self.store.get_record(ws, "draft", p["args"]["draft_id"])
+        if not d or d.get("status") == "sent":
+            return [reply("That draft was already sent or no longer exists. Nothing was sent.")]
+        try:
+            sent = box.send(p["args"]["to"], d.get("subject", ""), d.get("body", ""))
+        except mail.MailError as e:
+            return [reply(f"⚠️ Not sent: {e}")]
+        self.store.put_record(ws, "draft", d["id"], {**d, "status": "sent", "sent_at": cust.now().isoformat(),
+                                                     "message_id": sent["id"], "sent_to": sent["to"]})
+        covers = d.get("covers") or []
+        return [reply(("🧪 Simulated: " if box.simulated else "") + f"✅ **Sent to {sent['to']}** and verified in "
+                      f"{box.name}." + (f" Mark the promise as kept? `done {covers[0]}`" if covers else ""),
+                      *([("Mark kept", f"done {covers[0]}")] if covers else []), ("My day", "my day"))]
 
     def act_timezone(self, ws: str, st: dict, text: str) -> list[dict]:
         m = re.search(r"([A-Za-z]+/[A-Za-z_]+(?:/[A-Za-z_]+)?|UTC)\b", text)

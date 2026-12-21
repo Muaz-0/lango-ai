@@ -64,9 +64,13 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "analyze my calls {customer_with}"),
     Tool("dna", "Strengths, weaknesses, progress and practice plan.", phrase="my biggest weakness"),
     Tool("week", "Weekly review.", phrase="analyze my week"),
+    Tool("report", "The employee's performance report as a PDF.", phrase="send my performance report"),
     Tool("customers", "List customers.", phrase="customers"),
     Tool("integrations", "What is connected.", phrase="integrations"),
-    Tool("connect_calendar", "Start connecting Google Calendar.", phrase="connect calendar"),
+    Tool("inbox", "Recent emails, optionally with one customer.", READ, ("customer",), (), "check my emails {customer_with}"),
+    Tool("send_email", "Propose sending the latest follow-up draft to a customer (previewed, needs confirmation).",
+         EXTERNAL, ("customer",), (), "send the follow-up to {customer}"),
+    Tool("connect_calendar", "Start connecting Google Calendar and Gmail.", phrase="connect google"),
 )}
 
 

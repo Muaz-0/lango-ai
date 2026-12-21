@@ -56,6 +56,9 @@ a.ref{color:var(--accent);font-weight:600;text-decoration:underline}
 #banner{background:#fff4e5;border:1px solid #f1d3a3}
 #practiceBar{background:var(--accent-soft);border:1px solid #f3c2d3;align-items:center;gap:10px;flex-wrap:wrap}
 #practiceBar span{margin-right:auto}
+.files{margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.files img{max-width:min(100%,420px);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.filebtn{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:7px 14px;text-decoration:none;font-weight:600}
 #composer{border-top:1px solid var(--line);background:var(--card);padding:12px 20px;display:flex;gap:10px;align-items:flex-end}
 #composer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px;max-height:180px}
 #composer textarea:focus,.field input:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
@@ -188,9 +191,15 @@ function md(src){
 }
 
 function buttonsHtml(btns){ return (btns && btns.length) ? '<div class="btns">' + btns.map(b => '<button data-send="' + esc(b.send) + '">' + esc(b.label) + '</button>').join('') + '</div>' : ''; }
+function filesHtml(files){
+  if (!files || !files.length) return '';
+  return '<div class="files">' + files.map(f => /^image\//.test(f.mime)
+    ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener"><img src="' + esc(f.url) + '" alt="Report preview" loading="lazy"></a>'
+    : '<a class="filebtn" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 Open the PDF report</a>').join('') + '</div>';
+}
 function addAgent(rep, elapsed, where){
   const el = document.createElement('div'); el.className = 'msg agent';
-  el.innerHTML = '<div class="bubble"><div class="md">' + md(rep.text) + '</div>' + buttonsHtml(rep.buttons) + (elapsed != null ? '<div class="meta">Answered in ' + Number(elapsed).toFixed(1) + ' s</div>' : '') + '</div>';
+  el.innerHTML = '<div class="bubble"><div class="md">' + md(rep.text) + '</div>' + filesHtml(rep.files) + buttonsHtml(rep.buttons) + (elapsed != null ? '<div class="meta">Answered in ' + Number(elapsed).toFixed(1) + ' s</div>' : '') + '</div>';
   (where || $('#log')).appendChild(el); return el;
 }
 function addUser(text){
@@ -265,14 +274,15 @@ $('#file').addEventListener('change', async () => {
   const f = $('#file').files[0]; $('#file').value = ''; if (!f || busy) return;
   showTab('chat'); const e = $('#empty'); if (e) e.remove();
   const audio = !/\.txt$/i.test(f.name) && !(f.type || '').startsWith('text/');
-  const t = document.createElement('div'); t.className = 'typing'; t.textContent = audio ? 'Transcribing the recording… this can take a minute.' : 'Reading the file…'; $('#log').appendChild(t); scrollEnd();
+  const t = document.createElement('div'); t.className = 'typing'; t.textContent = audio ? 'Listening to the call and scoring it… about a minute.' : 'Reading the file…'; $('#log').appendChild(t); scrollEnd();
   busy = true; $('#send').disabled = true;
   try {
     const type = f.type || (audio ? 'audio/mpeg' : 'text/plain');
     const r = await fetch('/api/upload', {method: 'POST', headers: {'Content-Type': type}, body: f});
     const d = await r.json(); t.remove();
     if (!r.ok){ addAgent({text: '⚠️ ' + (d.error || 'The file could not be used.'), buttons: []}); }
-    else { addAgent({text: (audio ? '🎧 ' : '📄 ') + d.note + (audio ? ' (' + d.seconds + ' s of audio, transcribed in ' + d.took + ' s)' : '') + ' It is in the message box below: check it, then press Send.', buttons: []});
+    else if (d.replies) { d.replies.forEach((rep, i) => addAgent(rep, i === d.replies.length - 1 ? d.took : null)); scrollEnd(); }
+    else { addAgent({text: '📄 ' + d.note + ' It is in the message box below: check it, then press Send.', buttons: []});
            $('#input').value = d.text; autosize(); $('#input').focus(); }
   } catch (err) { t.remove(); addAgent({text: 'The server could not be reached. Please try again.', buttons: []}); }
   busy = false; $('#send').disabled = false;

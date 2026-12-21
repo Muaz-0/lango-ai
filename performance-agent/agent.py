@@ -10,6 +10,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 from dotenv import load_dotenv
 from uagents import Agent, Context, Protocol
@@ -19,6 +20,7 @@ from uagents_core.contrib.protocols.chat import (
     EndSessionContent,
     MetadataContent,
     StartSessionContent,
+    Resource,
     ResourceContent,
     TextContent,
     chat_protocol_spec,
@@ -126,8 +128,23 @@ def parse_inbound(msg: ChatMessage) -> tuple[str, dict | None, str | None]:
     return text, selection, special
 
 
-def to_message(r: dict) -> ChatMessage:
-    content: list = [TextContent(text=r["text"])]
+def file_contents(r: dict, sender: str, upload) -> tuple[list, list[str]]:
+    """ResourceContent for each file of a reply (a report PDF and its picture), and the names that could not be
+    sent. Runs in a thread: the storage client is blocking."""
+    out, failed = [], []
+    for f in r.get("files") or []:
+        try:
+            asset_id, uri = upload(f["name"], f["mime"], f["data"], sender)
+            out.append(ResourceContent(resource_id=UUID(asset_id), resource=Resource(
+                uri=uri, metadata={"mime_type": f["mime"], "role": "report", "name": f["name"]})))
+        except Exception:  # the text still arrives; say plainly that the file did not
+            logging.getLogger("lango").exception("Could not attach %s", f["name"])
+            failed.append(f["name"])
+    return out, failed
+
+
+def to_message(r: dict, files: list | None = None) -> ChatMessage:
+    content: list = [TextContent(text=r["text"])] + list(files or [])
     if r.get("card") and r.get("buttons"):
         content.append(create_card_content(DetailCardPayload(
             title=r["card"],
@@ -179,9 +196,27 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     text, selection, special = parse_inbound(msg)
     files = resource_ids(msg)
     if files:  # a transcript or recording sent as a file
-        file_text, answer = await asyncio.to_thread(attachments.read, files, attachments.download_with(agent._identity))
+        file_text, answer, audio = await asyncio.to_thread(attachments.read, files,
+                                                           attachments.download_with(agent._identity))
         if answer:
             await ctx.send(sender, to_message(answer))
+            return
+        if audio:  # a call recording: analyse it and send the report back
+            await ctx.send(sender, ChatMessage(content=[TextContent(text="🎧 Got your recording. Listening and "
+                                                                         "scoring it now, about a minute.")]))
+            typed = text
+            lock = _user_locks.setdefault(sender, asyncio.Lock())
+
+            async def work():
+                async with lock:
+                    return await asyncio.to_thread(service.analyze_recording, sender, audio, typed)
+            try:
+                replies = await answer_with_status(ctx, sender, work())
+            except Exception:
+                ctx.logger.exception("Recording analysis failed")
+                replies = [{"text": "Sorry, the recording could not be analysed. Please try again.", "card": None,
+                            "buttons": []}]
+            await send_replies(ctx, sender, replies)
             return
         text = f"{text}\n{file_text}".strip() if text and not file_text.startswith(text) else file_text
     try:
@@ -192,8 +227,18 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     except Exception:  # never leave the user without an answer; never log their content
         ctx.logger.exception("Unhandled error while processing a message")
         replies = [{"text": "Sorry, something went wrong on my side. Please try again.", "card": None, "buttons": []}]
+    await send_replies(ctx, sender, replies)
+
+
+async def send_replies(ctx: Context, sender: str, replies: list[dict]) -> None:
     for r in replies:
-        await ctx.send(sender, to_message(r))
+        files, failed = [], []
+        if r.get("files"):
+            files, failed = await asyncio.to_thread(file_contents, r, sender, attachments.uploader(agent._identity))
+            if failed and not files:
+                r = {**r, "text": r["text"] + "\n\n⚠️ The report file could not be attached here. Try again in a "
+                                              "minute, or open the browser workspace."}
+        await ctx.send(sender, to_message(r, files))
 
 
 @protocol.on_message(ChatAcknowledgement)

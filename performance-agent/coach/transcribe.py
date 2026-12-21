@@ -68,13 +68,13 @@ def transcribe(data: bytes, mime: str, http=None) -> dict:
             "seconds": float(body.get("duration") or (segs[-1]["end"] if segs else 0)), "model": MODEL}
 
 
-def _ts(sec: float) -> str:
+def ts(sec: float) -> str:
     return f"{int(sec // 60):02d}:{int(sec % 60):02d}"
 
 
 def draft_transcript(result: dict, department: str = "sales") -> str:
     """A transcript in Lango's format with `Speaker ?` on every line, for the person to label."""
-    lines = [f"[{_ts(s['start'])}] Speaker ?: {s['text']}" for s in result["segments"]] or \
+    lines = [f"[{ts(s['start'])}] Speaker ?: {s['text']}" for s in result["segments"]] or \
         [f"Speaker ?: {result['text']}"]
     return f"analyze {department}\nTranscript:\n" + "\n".join(lines)
 

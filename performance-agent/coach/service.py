@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import re
 import time
+from datetime import datetime, timezone
 
 from . import demo_content
 from . import customers as cust
-from . import demo, engine, intents, render, views
+from . import demo, engine, intents, prompts, render, report, transcribe, views
 from .actions import MAX_BUTTONS, PRACTICE_BUTTONS, YOUR_TURN, JudgeActions, reply
 from .analysis import (analyze, build_scenario, customer_reply, difficulty_for, evaluate_practice, practice_hint)
-from .llm import LLM, LLMError
+from .llm import LLM, LLMError, ask_json
 from .rubrics import criterion, dept_label, parse_department
 from .store import Store, employee_key, now_iso
 from .transcript import (CUSTOMER_LABELS, EMPLOYEE_LABELS, assign_roles, injection_lines, measures, parse_submission,
@@ -28,6 +29,7 @@ from .workflows import Workflows
 MAX_INPUT = 30000
 MAX_PRACTICE_REPLIES = 12
 MAX_HINTS = 3
+PRACTICE_IDLE_SECONDS = 20 * 60  # a practice left this long is closed by the next message
 START_RE = re.compile(r"^(?:please\s+)?(?:(?:analy[sz]e|new call)\b.{0,40}|"
                       r"(?:sales|customer[\s-]*service|customer[\s-]*support|service|support)"
                       r"(?:\s+(?:call|transcript))?)\s*[:.]?$", re.I)
@@ -47,7 +49,7 @@ ROOT = "::root"
 OWN_NOTE = ("📁 *This is saved in your own workspace, not in the demo. `demo` takes you back to the demo "
             "workspace.*\n\n")
 READ_ONLY = {"dna", "week", "followups", "missed", "hear", "customers", "product", "integrations", "next_week",
-             "brief", "meetings", "availability", "timeline", "promises"}
+             "brief", "meetings", "availability", "timeline", "promises", "inbox", "report"}
 
 
 def _is_name(label: str) -> bool:
@@ -355,6 +357,14 @@ class CoachService(Workflows, JudgeActions):
             out = self.act_outside(ws)
         elif name == "brief":
             out = self.act_brief(ws, st)
+        elif name == "inbox":
+            out = self.act_inbox(ws, st, text)
+        elif name == "send_email":
+            out = self.act_send(ws, st, text)
+        elif name == "set_email":
+            out = self.act_set_email(ws, st, text)
+        elif name == "report":
+            out = self.act_report(ws, st)
         elif name == "meetings":
             out = self.act_meetings(ws, st, text)
         elif name == "availability":
@@ -674,34 +684,59 @@ class CoachService(Workflows, JudgeActions):
         self._save(user, st)
         trend = employee_trend(previous + [call], dept)
         tasks = self.store.list_tasks(user, call_id=call["id"])
-        return [reply(render.analysis_part(call, len(previous) + 1)),
-                reply(render.coaching_part(call, trend)),
-                reply(render.followup_part(call, tasks, []) + "\n\n" + self._what_changed(user, call, new_promises),
-                      ("Practise #1", f"practice {call['id']} 1"),
-                      ("Draft follow-up", f"Create follow-up drafts for {customer}"),
-                      ("Schedule next", f"Schedule a meeting with {customer} next week")
-                      if self._cal(user).connected() else ("Timeline", f"What happened with {customer}?"),
-                      ("Analyze my calls", "Analyze my calls"), card="What next?")]
+        del trend, tasks  # the full analysis stays one tap away: `call C-1A2B`
+        mine = [c for c in analysis.get("commitments", []) if c["who"] == "employee"]
+        note = pend.get("speakers_note") or st.pop("speakers_note", "")
+        self._save(user, st)
+        r = reply(views.analysis_short(call, len(new_promises), len(mine) - len(new_promises), note),
+                  ("Practise #1", f"practice {call['id']} 1"), ("Full analysis", f"call {call['id']}"),
+                  ("Draft follow-up", f"Create follow-up drafts for {customer}"),
+                  ("Schedule next", f"Schedule a meeting with {customer} next week")
+                  if self._cal(user).connected() else ("Timeline", f"What happened with {customer}?"), card="What next?")
+        pdf = report.call_report(call, demo.is_demo(user), note)
+        return [{**r, "files": self.report_files(pdf, f"lango-call-{call['id']}")}]
 
-    def _what_changed(self, ws: str, call: dict, new_promises: list[dict]) -> str:
-        """The after-call loop: what this conversation added to the customer's record, in counts that can be checked."""
-        a = call["analysis"]
-        mine = [c for c in a.get("commitments", []) if c["who"] == "employee"]
-        theirs = [c for c in a.get("commitments", []) if c["who"] == "customer"]
-        repeated = len(mine) - len(new_promises)
-        lines = ["### What changed in your records",
-                 f"- {render.plural(len(new_promises), 'new promise')} saved as follow-up tasks"
-                 + (f"; {render.plural(repeated, 'promise')} you had already made, linked instead of duplicated"
-                    if repeated > 0 else ""),
-                 f"- {render.plural(len(theirs), 'promise')} from {call['customer']} recorded (what you are waiting for)",
-                 f"- {render.plural(len(a.get('unanswered') or []), 'customer question')} left without a real answer",
-                 f"- Added to {call['customer']}'s timeline: `What happened with {call['customer']}?`"]
-        if self._cal(ws).connected():
-            lines.append(f"- Next: book the follow-up meeting (`Schedule a meeting with {call['customer']} next week`).")
-        else:
-            lines.append("- Google Calendar is not connected, so I cannot book the next meeting for you yet "
-                         "(`connect calendar`).")
-        return "\n".join(lines)
+    @staticmethod
+    def report_files(pdf: bytes, name: str) -> list[dict]:
+        """The PDF, and a picture of its first page for chat apps that show images but not PDFs."""
+        files = [{"name": f"{name}.pdf", "mime": "application/pdf", "data": pdf}]
+        png = report.preview_png(pdf)
+        return ([{"name": f"{name}.png", "mime": "image/png", "data": png}] if png else []) + files
+
+    def analyze_recording(self, user: str, result: dict, typed: str = "") -> list[dict]:
+        """A call recording, already transcribed: the model says who is the employee and who the customer, then the
+        call is analysed like a pasted transcript, in the sender's own workspace. If the speakers cannot be told
+        apart, the transcript comes back for the person to label instead of being guessed."""
+        segs = result.get("segments") or [{"start": 0.0, "text": result.get("text", "")}]
+        lines = "\n".join(f"{i}. [{transcribe.ts(s['start'])}] {s['text']}" for i, s in enumerate(segs, 1))
+        try:
+            raw = ask_json(self.llm, prompts.LABEL_SYSTEM, f"<recording>\n{lines[:28000]}\n</recording>",
+                           max_tokens=1500, temperature=0.0)
+        except LLMError:
+            raw = {}
+        who = raw.get("speakers") if isinstance(raw.get("speakers"), list) else []
+        ok = (len(who) == len(segs) and set(who) <= {"employee", "customer"} and len(set(who)) == 2
+              and raw.get("confidence") in ("high", "medium"))
+        if not ok:
+            return [reply("🎧 I transcribed the recording but could not tell reliably who is speaking. Label each "
+                          "`Speaker ?` line as `Employee` or `Customer`, then send it:\n\n```\n"
+                          + transcribe.draft_transcript(result)[:20000] + "\n```")]
+        dept = "service" if re.search(r"\bservice|support\b", typed, re.I) else \
+            ("service" if raw.get("department") == "service" else "sales")
+        emp = re.sub(r"[^\w .'-]", "", str(raw.get("employee_name") or ""))[:40].strip()
+        cus = re.sub(r"[^\w .'-]", "", str(raw.get("customer_name") or ""))[:40].strip()
+        me = (self._me(user) or {}).get("name") if not demo.is_demo(user) else None
+        emp = emp or me or "Me"
+        body = "\n".join(f"[{transcribe.ts(s['start'])}] {'Employee' if w == 'employee' else 'Customer'}: {s['text']}"
+                         for s, w in zip(segs, who))
+        root = self._mode(user)
+        self._set_mode(user, root, "own")
+        st = self.store.get_state(user)
+        st["speakers_note"] = (f"🎧 From a {int(result.get('seconds', 0) // 60)} min recording. Who said what was "
+                               f"worked out by AI ({raw['confidence']} confidence); quotes are the transcribed words.")
+        self._save(user, st)
+        text = f"analyze {dept}\nEmployee: {emp}\nCustomer: {cus or 'Customer'}\nTranscript:\n{body}"
+        return self.handle(user, text)
 
     # ---------- records ----------
 
@@ -805,8 +840,8 @@ class CoachService(Workflows, JudgeActions):
         st.pop("retry", None)
         st["practice"] = p["id"]
         self._save(user, st)
-        return [reply(render.practice_brief(p, call)),
-                reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}")]
+        return [reply(views.train_short(p, demo.is_demo(user), call["id"])),
+                reply(f"**{scenario['customer_name']}:** {scenario['opening_line']}", *PRACTICE_BUTTONS, card=YOUR_TURN)]
 
     def _in_practice(self, user: str, st: dict, text: str) -> list[dict]:
         p = self.store.get_practice(user, st["practice"])
@@ -835,6 +870,21 @@ class CoachService(Workflows, JudgeActions):
             self.store.save_practice(user, p)
             return [reply(f"💡 *Hint ({len(p['hints'])} of {MAX_HINTS}, not part of the conversation):* {hint}",
                           *buttons)]
+        last = p.get("last_at") or p.get("started_at") or now_iso()
+        idle = (datetime.now(timezone.utc) - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds()
+        hit = intents.detect(text)
+        leaving = idle > PRACTICE_IDLE_SECONDS or (
+            hit and hit[0] not in ("train", "hear") and intents.is_command(text)
+            and re.search(r"\b(my|me|i|today)\b", low))
+        if leaving:  # a new request, or the practice was left open long ago: close it and do what was asked
+            p["status"], p["ended_at"] = "abandoned", now_iso()
+            self.store.save_practice(user, p)
+            st.pop("practice", None)
+            self._save(user, st)
+            out = self._route(user, st, text)
+            if out:
+                out[0] = {**out[0], "text": f"_Closed your practice with {name} (no feedback)._\n\n" + out[0]["text"]}
+            return out
         if low in ("help", "?", "retry") or low in MENU_WORDS or CALL_RE.match(low) or PRACTICE_RE.match(low) \
                 or intents.is_command(text):
             return [reply(f"*You are in practice {p['id']} with {name}. Say or type what you would say to the customer. "
@@ -847,6 +897,7 @@ class CoachService(Workflows, JudgeActions):
         trial = {**p, "turns": p["turns"] + [{"role": "employee", "text": said}]}
         answer = customer_reply(self.llm, trial)  # if this fails nothing is saved and the employee can resend
         p["turns"] = trial["turns"] + [{"role": "customer", "text": answer}]
+        p["last_at"] = now_iso()
         self.store.save_practice(user, p)
         out = [reply(f"**{name}:** {answer}", *buttons, card=YOUR_TURN)]
         if sum(1 for t in p["turns"] if t["role"] == "employee") >= MAX_PRACTICE_REPLIES:
@@ -870,10 +921,7 @@ class CoachService(Workflows, JudgeActions):
         st.pop("practice", None)
         st["last_call"] = call["id"]
         self._save(user, st)
-        extra = ("\n\nYour Communication DNA now includes this practice: `Show my Communication DNA`. A practice "
-                 "score is what you did with a simulated customer, not proof of improvement with real ones.")
-        out = [reply(render.practice_feedback(p, call, task) + extra,
-                     ("Communication DNA", "Show my Communication DNA"), ("Practise again", "practice again"),
-                     ("Hear my mistakes", "Hear my mistakes"), ("Call record", f"call {call['id']}"),
+        out = [reply(views.feedback_short(p, task), ("Practise again", "practice again"),
+                     ("Full feedback", f"practice {p['id']}"), ("My report", "send my performance report"),
                      card="What next?")]
         return self.guide_after(user, "train", out)

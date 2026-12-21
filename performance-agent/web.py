@@ -6,6 +6,7 @@ own sign-in before exposing it to the internet.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import secrets
@@ -117,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                         **service.status(user)}, cookie=cookie)
         elif url.path == "/api/view":
             cmd = (parse_qs(url.query).get("cmd") or [""])[0]
-            self._json({"replies": service.view(user, cmd), **service.status(user)}, cookie=cookie)
+            self._json({"replies": web_replies(user, service.view(user, cmd)), **service.status(user)}, cookie=cookie)
         elif url.path == "/connect/google":  # the single-use link Lango gave in the chat
             try:
                 target = oauth.start(service.store, (parse_qs(url.query).get("t") or [""])[0])
@@ -140,6 +141,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._page("Not connected", str(e), 400)
             self._page("Google Calendar connected", "You can close this page and go back to Lango. Try: "
                        "<b>Show my meetings this week</b>.")
+        elif url.path.startswith("/api/file/"):
+            f = service.store.get_record(user, "file", url.path.rsplit("/", 1)[1][:16])
+            if not f or f["exp"] < time.time():
+                return self._json({"error": "That file has expired."}, 404, cookie)
+            self.send_response(200)
+            data = base64.b64decode(f["data"])
+            self.send_header("Content-Type", f["mime"])
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'inline; filename="{f["name"]}"')
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
         elif url.path.startswith("/api/upload/"):
             up = service.store.get_record(user, "upload", url.path.rsplit("/", 1)[1][:16])
             if not up or up["exp"] < time.time():
@@ -171,8 +185,10 @@ class Handler(BaseHTTPRequestHandler):
                     replies = [{"text": "Sorry, something went wrong on my side. Please try again.", "card": None,
                                 "buttons": []}]
                 elapsed = round(time.monotonic() - started, 1)
+                replies = web_replies(user, replies)
                 for i, r in enumerate(replies):
                     service.store.add_message(user, "agent", {"text": r["text"], "buttons": r["buttons"],
+                                                              "files": r.get("files", []),
                                                               "elapsed": elapsed if i == len(replies) - 1 else None})
             self._json({"replies": replies, "elapsed": elapsed, **service.status(user)}, cookie=cookie)
         elif url.path == "/api/new-workspace":
@@ -184,6 +200,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 UPLOAD_TTL = 30 * 60
+FILE_TTL = 7 * 24 * 3600
+
+
+def web_replies(user: str, replies: list[dict]) -> list[dict]:
+    """Report files are kept for this browser for a week and replaced by links the page can show."""
+    out = []
+    for r in replies:
+        files = []
+        for f in r.get("files") or []:
+            fid = "F-" + secrets.token_hex(6).upper()
+            service.store.put_record(user, "file", fid, {"name": f["name"], "mime": f["mime"], "exp": time.time() + FILE_TTL,
+                                                         "data": base64.b64encode(f["data"]).decode()})
+            files.append({"name": f["name"], "mime": f["mime"], "url": f"/api/file/{fid}"})
+        out.append({**{k: v for k, v in r.items() if k != "files"}, **({"files": files} if files else {})})
+    return out
 
 
 def _upload_reply(user: str, mime: str, data: bytes) -> tuple[dict, int]:
@@ -211,8 +242,12 @@ def _upload_reply(user: str, mime: str, data: bytes) -> tuple[dict, int]:
             result = transcribe.transcribe(data, mime)
         except transcribe.TranscriptionError as e:
             return {"error": str(e)}, 502
-        up.update(status="ready", kind="audio", text=transcribe.draft_transcript(result), note=transcribe.LABEL_NOTE,
-                  seconds=round(result["seconds"]), took=round(time.monotonic() - started, 1))
+        replies = web_replies(user, service.analyze_recording(user, result))
+        for r in replies:
+            service.store.add_message(user, "agent", {"text": r["text"], "buttons": r["buttons"],
+                                                      "files": r.get("files", []), "elapsed": None})
+        up.update(status="analysed", kind="audio", replies=replies, seconds=round(result["seconds"]),
+                  took=round(time.monotonic() - started, 1))
     service.store.put_record(user, "upload", up["id"], up)
     return {k: v for k, v in up.items() if k != "exp"}, 200
 

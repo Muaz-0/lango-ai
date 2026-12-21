@@ -35,7 +35,7 @@ def mark(s, tx, ty, fg, hole_id):
     </mask>
     <g fill="{fg}" mask="url(#{hole_id})">
       <rect x="10" y="4" width="27" height="88" rx="13.5"/>
-      <path d="M40 92 L46 80 L52 92 Z"/>
+      <path d="M46 80 L60 84 L41 97 Z"/>
       <rect x="41" y="50" width="54" height="38" rx="19"/>
     </g>
   </g>'''

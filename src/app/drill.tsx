@@ -3,15 +3,16 @@ import { ActivityIndicator, Animated, AppState, Linking, Platform, Pressable, Sc
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
+import { RecordingPresets } from 'expo-audio';
+import { useMic } from '@/lib/useMic';
+import { grow } from '@/lib/recorderMeter';
 import { Button, Card, Header, Screen, T, fmtTime, tap } from '@/components/ui';
 import { ListenButton } from '@/components/Voice';
 import { FriendlyError, transcribe } from '@/lib/api';
 import { ensureAiConsent } from '@/lib/consent';
 import { ownSessions, useStore } from '@/lib/store';
 import { Loading } from '@/components/Loading';
-import { stopSpeaking, useVoiceReady } from '@/lib/voice';
+import { useVoiceReady } from '@/lib/voice';
 import { asTarget, targetName, type Target } from '@/lib/target';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
@@ -182,15 +183,12 @@ function Speak({ id, text, target }: { id: string; text: string; target: Target 
 /** Tap to say the fix, tap again to check it. */
 function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target; onHeard: (text: string) => void; onError: (s: string) => void; ensureConsent: () => Promise<boolean> }) {
   const { t } = useT();
-  const recorder = useAudioRecorder(PRESET as any);
-  const [recording, setRecording] = useState(false);
+  // Start and stop are shared with every other recording screen (src/lib/useMic.ts).
+  const mic = useMic(PRESET);
+  const { meter, recording, starting, stopping } = mic;
   const [checking, setChecking] = useState(false);
   const [denied, setDenied] = useState(false);
-  const busy = useRef(false);
-  const recordingNow = useRef(false);
-  useEffect(() => { recordingNow.current = recording; }, [recording]);
   // Only the halo follows the loudness; the button redraws once a second while recording.
-  const meter = useRecorderMeter(recorder, recording);
   const seconds = meter.status.seconds;
 
   useEffect(() => {
@@ -200,50 +198,32 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingNow.current) stop(true);
+      if (st !== 'active' && mic.live()) stop(true);
     });
     return () => { sub.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function start() {
-    if (busy.current) return;
-    busy.current = true;
     onError('');
-    stopSpeaking();
-    meter.reset();
-    try {
-      if (!(await ensureConsent())) return;
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setDenied(true);
-        onError(t('Lango needs microphone access to hear you practice.'));
-        return;
-      }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setRecording(true);
-      tap('medium');
-    } catch {
+    const r = await mic.start(ensureConsent);
+    if (r === 'recording') tap('medium');
+    else if (r === 'denied') {
+      setDenied(true);
+      onError(t('Lango needs microphone access to hear you practice.'));
+    } else if (r === 'failed') {
       onError(t(Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.'));
-    } finally {
-      busy.current = false;
     }
   }
 
   async function stop(cancel = false) {
-    if (busy.current) return;
-    busy.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
+    const done = await mic.stop();
+    if (!done) return;
+    const { uri, duration } = done;
+    if (cancel || !uri) return;
+    if (duration < 1) return onError(t('That was very short. Hold on a moment longer next time.'));
+    setChecking(true);
     try {
-      await recorder.stop();
-      setRecording(false);
-      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-      const uri = recorder.uri;
-      if (cancel || !uri) return;
-      if (duration < 1) return onError(t('That was very short. Hold on a moment longer next time.'));
-      setChecking(true);
       const res = await transcribe(uri, target, true);
       if (!res.text.trim()) return onError(t('We could not hear enough speech. Try again a little closer to the mic.'));
       onHeard(res.text.trim());
@@ -251,7 +231,6 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
       onError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
     } finally {
       setChecking(false);
-      busy.current = false;
     }
   }
 
@@ -261,18 +240,18 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
         <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(meter.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
         <Pressable
           onPress={() => (recording ? stop() : start())}
-          disabled={checking}
+          disabled={checking || starting || stopping}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking ? 0.6 : 1 })}
           accessibilityRole="button"
           accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
         >
-          <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-            {checking ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={36} color={colors.white} />}
+          <LinearGradient colors={recording || stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            {checking || starting || stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={36} color={colors.white} />}
           </LinearGradient>
         </Pressable>
       </View>
       <T size={13} color={colors.inkSoft} style={{ marginTop: 10, textAlign: 'center' }}>
-        {checking ? t('Checking...') : recording ? `${fmtTime(seconds)}  ${t('Tap to check')}` : t('Tap the mic and say the right version')}
+        {checking ? t('Checking...') : stopping ? t('Saving…') : starting ? t('Starting…') : recording ? `${fmtTime(seconds)}  ${t('Tap to check')}` : t('Tap the mic and say the right version')}
       </T>
       {denied && Platform.OS !== 'web' ? (
         <Pressable onPress={() => Linking.openSettings()} style={{ marginTop: 8, padding: 6 }} accessibilityRole="button">

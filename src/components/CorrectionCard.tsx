@@ -49,7 +49,11 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
   const key = `${session.id}-${index}`;
   const showFix = mode === 'report' || item.verified || item.hints >= 2;
   const earlier = ownEarlierRecording(mastery, item.fix, { sessionId: session.id, index });
-  const noAudioNote = session.source === 'text'
+  // A sample is someone else's example, never the learner's own recording.
+  const sample = session.source === 'sample';
+  const noAudioNote = sample
+    ? tr('This is a sample, so there is no recording of it.')
+    : session.source === 'text'
     ? tr('You typed this one, so there is no recording of it.')
     : !session.audio
       ? tr('This session was recorded before Lango kept recordings.')
@@ -169,7 +173,8 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
         }}
       />
 
-      {/* Before and after, in the learner's own voice. */}
+      {/* Before and after, in the learner's own voice. Samples have no voice of the learner's to play. */}
+      {sample ? null : (
       <View style={styles.pair}>
         <View style={styles.side}>
           <T w="semibold" size={11} color={colors.grammar}>{tr('BEFORE')}</T>
@@ -194,26 +199,27 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
           />
         </View>
       </View>
+      )}
 
       {/* Record the correct version. */}
       <View style={styles.recordRow}>
         <Pressable
           onPress={toggleRecord}
-          disabled={checking}
+          disabled={checking || take.starting || take.stopping}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking ? 0.6 : 1 })}
           accessibilityRole="button"
           accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record the right version')}
         >
           <View>
             <Animated.View style={[styles.halo, { opacity: take.recording ? 1 : 0, transform: [{ scale: grow(take.level, 0.4) }] }]} />
-            <LinearGradient colors={take.recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-              {checking ? <ActivityIndicator color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={24} color={colors.white} />}
+            <LinearGradient colors={take.recording || take.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              {checking || take.starting || take.stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={24} color={colors.white} />}
             </LinearGradient>
           </View>
         </Pressable>
         <View style={{ flex: 1 }}>
           <T w="semibold" size={14}>
-            {checking ? tr('Checking...') : take.recording ? tr('Listening... tap to check') : item.verified ? tr('Say it again any time') : tr('Record the right version')}
+            {checking ? tr('Checking...') : take.stopping ? tr('Saving…') : take.starting ? tr('Starting…') : take.recording ? tr('Listening... tap to check') : item.verified ? tr('Say it again any time') : tr('Record the right version')}
           </T>
           <T size={12} color={colors.inkSoft}>
             {take.recording ? `${fmtTime(take.seconds)} / ${fmtTime(MAX_SEC)}` : showFix ? tr('Say the green version out loud.') : tr('Say the sentence the right way, from memory.')}

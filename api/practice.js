@@ -4,9 +4,10 @@
 //   evaluate:  was the answer right in meaning, and was the target applied? Other correct answers are accepted
 //   explain:   why one correction was made, in the learner's native language (for sessions analysed before this existed)
 // Nothing here is stored on the server. Logs carry the step, languages and provider only, never the text.
-import { cors, readBody, send, trace } from './_lib/util.js';
+import { cors, readBody, sendBad, send, trace } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
+import { overLimit } from './_lib/rateLimit.js';
 
 const LANGS = ['en', 'ar', 'fr', 'es', 'de'];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -147,13 +148,16 @@ Reply with JSON only: {"why": "...", "kind": "grammar" | "vocabulary" | "natural
 }
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   const { info } = trace(req, res, 'practice');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  if (await overLimit(req, res, 'practice')) return;
 
   try {
-    const body = (await readBody(req).catch(() => ({}))) || {};
+    const bodyRaw = await readBody(req).catch((e) => e);
+    if (sendBad(res, bodyRaw)) return;
+    const body = (bodyRaw instanceof Error ? null : bodyRaw) || {};
     const p = setup(body);
     info.mode = cut(body.mode, 12);
     info.target = p.target;

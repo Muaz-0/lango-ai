@@ -5,11 +5,36 @@ export function env(name) {
   return (process.env[name] || '').replace(/[\s\uFEFF]+/g, '');
 }
 
-export function cors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+// Browsers may call the API only from Lango's own pages: the page's own host (production and every
+// Vercel preview serve the app and the API together), the live site, the deployment Vercel names in its
+// environment, and a local dev server. The phone apps send no Origin header at all (CORS is a browser
+// rule), so they are never affected. More sites can be added with ALLOWED_ORIGINS (comma separated).
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+export function originAllowed(origin, host = '') {
+  if (!origin) return true;
+  if (LOCAL_ORIGIN.test(origin)) return true;
+  let h = '';
+  try { h = new URL(origin).host; } catch { return false; }
+  if (!origin.startsWith('https://') && !LOCAL_ORIGIN.test(origin)) return false;
+  const own = ['lango-ai-alpha.vercel.app', host, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
+  const extra = (process.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+  return own.some((o) => o && o === h) || extra.includes(origin);
+}
+
+/**
+ * CORS headers for the caller's origin. Returns false for a browser page on another site, which the
+ * handler then refuses with 403 (the browser would block the answer anyway; this also stops the work).
+ */
+export function cors(res, req) {
+  const origin = String(req?.headers?.origin || '');
+  res.setHeader('Vary', 'Origin');
+  if (origin && !originAllowed(origin, String(req?.headers?.host || ''))) return false;
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Request-Id');
   res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
+  return true;
 }
 
 /**
@@ -26,15 +51,43 @@ export function trace(req, res, route) {
   return { rid, info };
 }
 
+/** A request body that is not valid JSON, or too large: the caller's mistake, answered with 400 or 413. */
+export class BadRequest extends Error {
+  constructor(message, status = 400, code = 'bad_json') {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+const BODY_MAX = 6 * 1024 * 1024;
+const badJson = () => new BadRequest('The request was not valid JSON.');
+
 export async function readBody(req) {
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') {
-    try { return JSON.parse(req.body); } catch { return {}; }
+  // On Vercel, req.body is parsed on first use and throws when the JSON is broken.
+  let body;
+  try { body = req.body; } catch { throw badJson(); }
+  if (body && typeof body === 'object') return body;
+  if (typeof body === 'string') {
+    if (!body.trim()) return {};
+    try { return JSON.parse(body); } catch { throw badJson(); }
   }
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > BODY_MAX) throw new BadRequest('The request is too large.', 413, 'too_large');
+    chunks.push(c);
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
-  try { return raw ? JSON.parse(raw) : {}; } catch { return {}; }
+  if (!raw.trim()) return {};
+  try { return JSON.parse(raw); } catch { throw badJson(); }
+}
+
+/** Answers a BadRequest from readBody with its own status. Returns false for any other error. */
+export function sendBad(res, e) {
+  if (!(e instanceof BadRequest)) return false;
+  send(res, e.status, { error: e.message, code: e.code });
+  return true;
 }
 
 export function send(res, status, data) {

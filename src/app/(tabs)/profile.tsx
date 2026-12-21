@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -34,7 +34,13 @@ export default function Profile() {
   const [name, setName] = useState(profile?.name || '');
   const [health, setHealth] = useState<Health | null | undefined>(undefined);
 
-  useEffect(() => { getHealth().then(setHealth); }, []);
+  // The connection is checked when the learner taps the row, never just because Profile opened.
+  const [checking, setChecking] = useState(false);
+  const checkConnection = () => {
+    if (checking) return;
+    setChecking(true);
+    getHealth().then(setHealth).finally(() => setChecking(false));
+  };
 
   if (!profile) return null;
   const initial = (profile.name || 'L').trim().charAt(0).toUpperCase();
@@ -148,16 +154,16 @@ export default function Profile() {
         <Row icon="gift" color={colors.good} bg={colors.goodSoft} title={t('Invite a friend')} sub={t('Practice together and keep each other going')} onPress={invite} />
         <Row icon="play-circle" color={colors.violet1} bg={colors.vocabSoft} title={t('Show the welcome tour')} sub={t('See what Lango can do')} onPress={() => router.push('/welcome')} />
         <Row icon="videocam" color={colors.brand} bg={colors.brandSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
-        <View style={styles.row}>
+        <Pressable onPress={checkConnection} disabled={!hasApi || checking} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('AI coach')}>
           <IconBadge icon="pulse" color={coachOnline ? colors.good : colors.inkFaint} bg={coachOnline ? colors.goodSoft : colors.cardMuted} />
           <View style={[{ flex: 1 }, startSpace(14)]}>
             <T w="semibold" size={15}>{t('AI coach')}</T>
             <T size={13} color={colors.inkSoft}>
-              {t(health === undefined ? 'Checking connection...' : coachOnline ? 'Online and ready' : hasApi ? 'Offline right now. Quick checks still work.' : 'Not connected in this build. Quick checks still work.')}
+              {t(!hasApi ? 'Not connected in this build. Quick checks still work.' : checking ? 'Checking connection...' : health === undefined ? 'Tap to check the connection' : coachOnline ? 'Online and ready' : 'Offline right now. Quick checks still work.')}
             </T>
           </View>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: health === undefined ? colors.gold : coachOnline ? colors.good : colors.inkFaint }} />
-        </View>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: checking ? colors.gold : health === undefined ? colors.line : coachOnline ? colors.good : colors.inkFaint }} />
+        </Pressable>
         <Row icon="shield-checkmark" color={colors.vocab} bg={colors.vocabSoft} title={t('Privacy policy')} sub={t('What Lango sends, and what it never keeps')} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
         <Row
           icon="trash"

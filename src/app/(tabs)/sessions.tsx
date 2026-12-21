@@ -1,13 +1,14 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { langInText, startSpace } from '@/lib/i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Screen, T, fmtDate, fmtTime } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { targetName, varietyLabel } from '@/lib/target';
 import { mistakeTotal } from '@/lib/analysis';
-import { confirm } from '@/lib/share';
+import { countSessions, isSample } from '@/lib/sessionCount';
 import { colors, CONTEXTS, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
@@ -17,16 +18,52 @@ export default function Sessions() {
   const { t } = useT();
   const { target } = usePracticeLanguage();
 
+  // Deleting also removes the session's recordings, so it cannot be undone afterwards. Instead the
+  // row is hidden for a few seconds with an Undo button, and only then deleted for good.
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<string | null>(null);
+  // The latest delete function, so commit() stays the same function and its cleanups run only on leave.
+  const removeRef = useRef(removeSession);
+  useEffect(() => { removeRef.current = removeSession; }, [removeSession]);
+  const commit = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const id = pending.current;
+    pending.current = null;
+    setPendingId(null);
+    if (id) removeRef.current(id);
+  }, []);
+  const remove = (id: string) => {
+    commit();
+    pending.current = id;
+    setPendingId(id);
+    timer.current = setTimeout(commit, 5000);
+  };
+  const undo = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+    setPendingId(null);
+  };
+  // Leaving the tab (or closing the app screen) finishes a delete that is waiting.
+  useFocusEffect(useCallback(() => () => commit(), [commit]));
+  useEffect(() => () => commit(), [commit]);
+
+  const shown = useMemo(() => (pendingId ? sessions.filter((s) => s.id !== pendingId) : sessions), [sessions, pendingId]);
+  const count = useMemo(() => countSessions(shown), [shown]);
+
   return (
     <Screen>
       <FlatList
-        data={sessions}
+        data={shown}
         keyExtractor={(s) => s.id}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40, flexGrow: 1 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: pendingId ? 100 : 40, flexGrow: 1 }}
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
             <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Sessions')}</T>
-            <T size={14} color={colors.inkSoft}>{sessions.length ? t(sessions.length === 1 ? '{n} practice session. Long press to delete.' : '{n} practice sessions. Long press to delete.', { n: sessions.length }) : t('Your practice history will show up here.')}</T>
+            <T size={14} color={colors.inkSoft}>{count.own ? t(count.own === 1 ? '{n} practice session' : '{n} practice sessions', { n: count.own }) : t('Your practice history will show up here.')}</T>
+            {count.samples ? <T size={12} color={colors.inkFaint} style={{ marginTop: 2 }}>{t('Samples you opened are listed too, but they are not counted.')}</T> : null}
           </View>
         }
         ListEmptyComponent={
@@ -43,7 +80,8 @@ export default function Sessions() {
           return (
             <Pressable
               onPress={() => router.push(`/session/${s.id}`)}
-              onLongPress={async () => { if (await confirm('Delete this session?', 'This removes it from your history.')) removeSession(s.id); }}
+              onLongPress={() => remove(s.id)}
+              accessibilityHint={t('Long press to delete')}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]}
             >
               <View style={styles.score}>
@@ -53,18 +91,30 @@ export default function Sessions() {
                 <T w="medium" size={15} numberOfLines={2} content>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
+                  {isSample(s) ? <View style={styles.sampleTag}><T w="semibold" size={11} color={colors.violet1}>{t('Sample')}</T></View> : null}
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {s.target && s.target !== 'en' ? `${t(s.target === 'ar' ? varietyLabel(s.variety) : targetName(s.target))} · ` : ''}{ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
                   <Mini n={m.grammar} label={t('grammar')} color={colors.grammar} bg={colors.grammarSoft} />
                   {s.source === 'voice' || s.source === 'talk' ? <Mini n={m.pronunciation} label={t('pron.')} color={colors.pron} bg={colors.pronSoft} /> : null}
                 </View>
               </View>
+              <Pressable onPress={() => remove(s.id)} hitSlop={6} style={styles.trash} accessibilityRole="button" accessibilityLabel={t('Delete session')}>
+                <Ionicons name="trash-outline" size={20} color={colors.inkFaint} />
+              </Pressable>
             </Pressable>
           );
         }}
       />
+      {pendingId ? (
+        <View style={styles.undoBar} accessibilityLiveRegion="polite">
+          <T size={14} color={colors.white} style={{ flex: 1 }}>{t('Session deleted')}</T>
+          <Pressable onPress={undo} hitSlop={8} style={styles.undoBtn} accessibilityRole="button" accessibilityLabel={t('Undo')}>
+            <T w="bold" size={14} color={colors.white}>{t('Undo')}</T>
+          </Pressable>
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -80,5 +130,9 @@ function Mini({ n, label, color, bg }: { n: number; label: string; color: string
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, marginBottom: 12, ...shadow },
   score: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  trash: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginEnd: -8 },
+  sampleTag: { backgroundColor: 'rgba(106,125,235,0.12)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  undoBar: { position: 'absolute', left: 16, right: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.ink, borderRadius: radius.md, paddingStart: 16, paddingEnd: 8, minHeight: 52, ...shadow },
+  undoBtn: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
 });

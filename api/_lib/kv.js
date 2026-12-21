@@ -63,3 +63,33 @@ export async function kvSet(key, value, { onlyNew = false } = {}) {
   fs.writeFileSync(LOCAL, JSON.stringify(all));
   return true;
 }
+
+// Counters for rate limits. In memory when there is no store (local runs and tests); with Upstash, one
+// counter per key that expires by itself at the end of its window.
+const counters = new Map();
+
+/** Adds one to a counter that lasts `windowSec` seconds and returns the new count. */
+export async function kvHit(key, windowSec) {
+  if (url() && token()) {
+    const r = await fetch(`${url()}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([['SET', key, '0', 'EX', String(windowSec), 'NX'], ['INCR', key]]),
+      // A slow counter must not slow every request: after 800 ms the request goes through uncounted.
+      signal: AbortSignal.timeout(800),
+    });
+    const j = await r.json().catch(() => null);
+    const n = Array.isArray(j) ? Number(j[1]?.result) : NaN;
+    if (!r.ok || !Number.isFinite(n)) throw new Error(`kv ${r.status}`);
+    return n;
+  }
+  const now = Date.now();
+  const c = counters.get(key);
+  if (!c || c.until <= now) {
+    if (counters.size > 5000) for (const [k, v] of counters) if (v.until <= now) counters.delete(k);
+    counters.set(key, { n: 1, until: now + windowSec * 1000 });
+    return 1;
+  }
+  c.n++;
+  return c.n;
+}

@@ -1,6 +1,7 @@
 // Feedback from the app, emailed to the team. The address lives only in the FEEDBACK_EMAIL
 // setting on the server, never in the app or this public repo.
-import { cors, env, readBody, send } from './_lib/util.js';
+import { cors, env, readBody, sendBad, send } from './_lib/util.js';
+import { overLimit } from './_lib/rateLimit.js';
 
 const KINDS = { idea: 'Idea', problem: 'Problem', praise: 'Praise', rating: 'Rating' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -17,11 +18,14 @@ function limited(ip) {
 const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000B-\u001F]/g, '').trim().slice(0, n);
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  if (await overLimit(req, res, 'feedback')) return;
 
-  const b = (await readBody(req).catch(() => ({}))) || {};
+  const bRaw = await readBody(req).catch((e) => e);
+  if (sendBad(res, bRaw)) return;
+  const b = (bRaw instanceof Error ? null : bRaw) || {};
   const message = cut(b.message, 2000);
   // A star rating (1 to 5) may come without a note; everything else needs a few words.
   const rating = Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : 0;

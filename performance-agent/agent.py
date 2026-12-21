@@ -57,8 +57,10 @@ BANNER_URL = "https://raw.githubusercontent.com/Muaz-0/lango-ai/2ca13a5207356317
 # In ASI:One a message without an @mention goes to ASI:One's own assistant, so each prompt carries the mention; the agent
 # removes it before reading the message.
 MENTION = "@lango-performance-coach"
-STARTER_PROMPTS = [f"{MENTION} {p}" for p in ("my day", "Prepare me for my next meeting", "Analyze a sample call",
-                                              "What happened with Jordan?", "Schedule a meeting with Jordan next week")]
+# General requests a newcomer understands without knowing the demo's customers; each one leads to the next step.
+STARTER_PROMPTS = [f"{MENTION} {p}" for p in ("What needs my attention today?", "Prepare me for my next meeting",
+                                              "Book a follow-up meeting next week", "Analyze a sample call",
+                                              "Start the guided demo")]
 
 agent = Agent(
     name=AGENT_NAME,

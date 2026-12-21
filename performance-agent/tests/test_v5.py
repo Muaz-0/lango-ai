@@ -374,3 +374,16 @@ def test_meeting_prep_uses_the_real_calendar_event(svc, llm, google):
     assert f"Renewal call with {who['name']}" in text
     brief = said(svc.handle(OWN, "my day"))
     assert "Renewal call" in brief and "From Google" not in brief and "SIMULATED" not in brief
+
+
+def test_every_starter_prompt_does_real_work(svc, llm):
+    import agent
+    assert len(agent.STARTER_PROMPTS) <= 5 and all(p.startswith("@lango-performance-coach ") for p in agent.STARTER_PROMPTS)
+    assert not any(n in p for p in agent.STARTER_PROMPTS for n in ("Jordan", "Sarah", "Alex"))   # no demo names
+    heads = {"What needs my attention today?": "## Your day", "Prepare me for my next meeting": "## Meeting brief",
+             "Book a follow-up meeting next week": "With which customer?", "Analyze a sample call": "## Call C-",
+             "Start the guided demo": "## Guided demo"}
+    for p in agent.STARTER_PROMPTS:
+        out = svc.handle(J, p)
+        want = heads[p.split(" ", 1)[1]]
+        assert any(want in r["text"] for r in out), p

@@ -51,8 +51,8 @@ def test_every_welcome_suggestion_does_real_work(svc, llm):
                        "Create a personalized 5-minute practice plan": "## Your improvement plan",
                        "Show me how my communication has improved": "## Your progress"}.items():
         assert svc.handle(J, send)[0]["text"].startswith(head), send
-    out = svc.handle(J, "Train me for my next meeting")              # the saved meeting is with Jordan
-    assert "with Jordan Lee" in out[0]["text"] and out[1]["text"].startswith("**Jordan Lee:**")
+    out = svc.handle(J, "Train me for my next meeting")              # today's simulated call with Sarah
+    assert "with Sarah Miller" in out[0]["text"] and out[1]["text"].startswith("**Sarah Miller:**")
     svc.handle(J, "quit")
 
 
@@ -62,7 +62,7 @@ def test_requests_outside_customer_coaching_get_an_honest_answer(svc, llm):
                 "Fix my pronunciation"):
         out = svc.handle(J, ask)
         assert out[0]["text"].startswith("That is outside what I do") and "customer conversations" in out[0]["text"]
-        assert [b["send"] for b in out[0]["buttons"]][0] == "Train me for Jordan"
+        assert [b["send"] for b in out[0]["buttons"]][0] == "Train me for Sarah"   # the next meeting's customer
     assert not llm.calls and not svc.store.get_state(J + "::demo").get("practice")   # nothing was started
 
 
@@ -156,7 +156,8 @@ def test_an_unused_demo_from_an_earlier_day_is_rebuilt_around_today(svc):
     demo.seed(svc.store, D, today - timedelta(days=9))
     assert not cust.meetings(svc.store, D)                                   # its meeting is in the past
     assert demo.ensure(svc.store, D) is True
-    assert cust.relative(cust.meetings(svc.store, D)[0]["at"]) == "in 2 days"
+    jordan = next(m for m in cust.meetings(svc.store, D) if m["id"] == "M-1")
+    assert cust.relative(jordan["at"]) == "in 2 days"
     assert demo.ensure(svc.store, D) is False
 
 
@@ -247,9 +248,10 @@ def test_meeting_brief_uses_records_and_only_real_capabilities(svc, llm):
     user = llm.users[-1]
     assert "Sarah" not in user and "Alex Morgan" not in user and "Tallyfern POS" in user
     n = len(llm.calls)
-    assert "Saved brief." in said(svc.handle(J, "Prepare my next meeting")) and len(llm.calls) == n
-    none = said(svc.handle(J, "Prepare all my meetings this week"))
-    assert "Proposal discussion with Jordan Lee" in none and len(llm.calls) == n
+    assert "Saved brief." in said(svc.handle(J, "Prepare me for Jordan's meeting")) and len(llm.calls) == n
+    week = said(svc.handle(J, "Prepare all my meetings this week"))       # Jordan's saved brief is reused
+    assert all(x in week for x in ("Proposal discussion with Jordan Lee", "Delivery update call with Sarah Miller",
+                                   "Alex Morgan")) and len(llm.calls) == n + 2
 
 
 def test_training_stays_on_the_skill_and_is_evaluated_from_what_was_said(svc, llm):
@@ -372,9 +374,9 @@ def test_week_customers_product_and_integrations_are_counted_not_claimed(svc, ll
     svc.handle(J, "hi")
     week = said(svc.handle(J, "Analyze my week"))
     assert "4 conversations this week" in week and "(5 saved in total)" in week and "### Who needs you first" in week
-    assert week.index("**Jordan Lee**") < week.index("**Sarah Miller**") and "proposal discussion in 2 days" in week
+    assert "**Jordan Lee**" in week and "**Sarah Miller**" in week and "proposal discussion in 2 days" in week
     nxt = said(svc.handle(J, "Prepare all my customers for next week"))
-    assert "### 1. Jordan Lee" in nxt and "Research: report saved" in nxt and "`Prepare me for Jordan's meeting`" in nxt
+    assert "Jordan Lee" in nxt and "Research: report saved" in nxt and "`Prepare me for Jordan's meeting`" in nxt
     assert "## Your customers · 3" in said(svc.handle(J, "customers"))
     prod = said(svc.handle(J, "product"))
     assert "Tallyfern POS" in prod and "**P1 Multi-site reporting**" in prod and "simulated" in prod

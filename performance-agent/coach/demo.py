@@ -101,9 +101,13 @@ def seed(store: Store, ws: str, today: date) -> None:
                                                 "at": _at(today, e["days"], "16:00")})
     meetings = {}
     for mt in content.MEETINGS:
-        rec = {**{k: v for k, v in mt.items() if k != "days"}, "demo": True, "at": _at(today, mt["days"], mt["time"])}
+        at = _at(today, mt["days"], mt["time"])
+        end = (datetime.fromisoformat(at) + timedelta(minutes=mt.get("minutes", 45))).isoformat()
+        rec = {**{k: v for k, v in mt.items() if k != "days"}, "demo": True, "at": at, "end": end,
+               "status": "confirmed"}
         store.put_record(ws, "meeting", mt["id"], rec)
-        meetings.setdefault(mt["customer"], rec)
+        if mt["days"] >= 0:
+            meetings.setdefault(mt["customer"], rec)
     for conv in sorted(content.CONVERSATIONS, key=lambda c: c["days"]):
         turns = conversation_turns(conv)
         saved = analyses[conv["id"]]

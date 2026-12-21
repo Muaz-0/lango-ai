@@ -274,12 +274,33 @@ EMAILS = [
              "before we book the demo. Any morning next week would suit us.\n\nAlex"},
 ]
 
+# The simulated calendar: past meetings (linked to the conversation recorded in them) and upcoming ones. Times are in
+# UTC; "days" is relative to the day the demo copy is made. Labelled simulated wherever it is shown.
+SIM = "Demo calendar entry (simulated). No real calendar is connected."
 MEETINGS = [
-    {"id": "M-1", "customer": "jordan lee", "title": "Proposal discussion", "days": 2, "time": "10:00",
+    {"id": "M-P1", "customer": "jordan lee", "title": "Discovery call", "days": -12, "time": "10:30", "minutes": 30,
+     "channel": "Phone", "with": ["Jordan Lee"], "call_id": "C-1A01",
+     "agenda": "First call: Jordan's end-of-day reconciliation problem and how Tallyfern compares with QuickTill.",
+     "source": SIM},
+    {"id": "M-P2", "customer": "jordan lee", "title": "Pricing follow-up", "days": -5, "time": "14:00", "minutes": 30,
+     "channel": "Video meeting", "with": ["Jordan Lee"], "call_id": "C-1A02",
+     "agenda": "Jordan's questions on price, reporting and the Ledgerly sync.", "source": SIM},
+    {"id": "M-P3", "customer": "alex morgan", "title": "Intro meeting: technical questions", "days": -3,
+     "time": "15:30", "minutes": 45, "channel": "Video meeting", "with": ["Alex Morgan"], "call_id": "C-3C01",
+     "agenda": "Offline payments, StockRoot ERP sync and single sign-on for nine garden centres.", "source": SIM},
+    {"id": "M-0", "customer": "sarah miller", "title": "Delivery update call", "days": 0, "time": "16:00",
+     "minutes": 20, "channel": "Phone", "with": ["Sarah Miller"],
+     "agenda": "Give Sarah a dispatch date for order TF-48213 and agree a fallback before her market stall opens.",
+     "source": SIM},
+    {"id": "M-1", "customer": "jordan lee", "title": "Proposal discussion", "days": 2, "time": "10:00", "minutes": 45,
      "channel": "Video meeting", "with": ["Jordan Lee", "Dana Vine (owner, final decision)"],
      "agenda": "Twelve-month cost for six sites, comparison with QuickTill, and whether the reporting saves the "
                "café managers time.",
-     "source": "Demo calendar entry (simulated). No real calendar is connected."},
+     "source": SIM},
+    {"id": "M-2", "customer": "alex morgan", "title": "Tailored demo: offline payments and StockRoot", "days": 5,
+     "time": "11:00", "minutes": 60, "channel": "Video meeting", "with": ["Alex Morgan"],
+     "agenda": "Show offline card payments and the stock API with garden-centre examples, as Alex asked.",
+     "source": SIM},
 ]
 
 # "Public sources" for the demo companies. They are simulated: the .example addresses are reserved and never

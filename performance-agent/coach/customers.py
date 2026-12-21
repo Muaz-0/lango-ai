@@ -3,6 +3,7 @@
 Everything here is read from saved records. Nothing is looked up outside the workspace."""
 from __future__ import annotations
 
+import os
 import re
 from datetime import date, datetime, timedelta, timezone
 
@@ -17,8 +18,17 @@ def key_of(name: str) -> str:
     return " ".join(str(name or "").lower().split())
 
 
+def now() -> datetime:
+    """The current time (UTC). LANGO_NOW (ISO, e.g. 2026-12-20T09:00:00+00:00) pins it, for tests and rehearsals."""
+    pinned = os.getenv("LANGO_NOW", "").strip()
+    if pinned:
+        t = datetime.fromisoformat(pinned)
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc)
+
+
 def today() -> date:
-    return datetime.now(timezone.utc).date()
+    return now().date()
 
 
 def day_of(iso: str) -> date:
@@ -106,7 +116,7 @@ def meetings(store: Store, ws: str, customer: dict | None = None, upcoming: bool
     """Calendar entries saved in the workspace. No external calendar is read."""
     now = today()
     out = [m for m in store.list_records(ws, "meeting")
-           if (customer is None or m.get("customer") == customer["key"])
+           if m.get("status") != "cancelled" and (customer is None or m.get("customer") == customer["key"])
            and ((day_of(m["at"]) >= now) if upcoming else (day_of(m["at"]) < now))]
     return sorted(out, key=lambda m: m["at"])
 

@@ -259,6 +259,14 @@ class FakeLLM:
             "next_exercise": {"title": "Close with a date", "instructions": "End three practice calls with a date."}})
 
 
+@pytest.fixture(autouse=True)
+def fixed_morning(monkeypatch):
+    """Every test runs at 09:00 UTC today, so 'the next meeting' never depends on the hour the tests run."""
+    from datetime import datetime, timezone
+    monkeypatch.setenv("LANGO_NOW", datetime.now(timezone.utc).replace(hour=9, minute=0, second=0,
+                                                                       microsecond=0).isoformat())
+
+
 @pytest.fixture
 def llm():
     return FakeLLM()

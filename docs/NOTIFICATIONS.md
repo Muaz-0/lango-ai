@@ -31,7 +31,10 @@ Google credentials. Push delivery needs the credentials below and is a separate,
 ## Choices and storage
 
 Choices live on the existing profile (`profile.notify`, all fields optional so older data still loads) and
-travel with account sync. Scheduled notification ids are device-only and are never synced (`syncMerge.ts`).
+travel with account sync. The ids of the reports scheduled on a device are kept in that device's storage
+only (`lango:notify-scheduled`), with what they were scheduled for, so nothing is rescheduled when nothing
+changed and a sync can never bring back old ids (which would leave a duplicate report that cannot be cancelled).
+Time and quiet-hours steppers save once, 600 ms after the last tap.
 
 - Categories: daily report, weekly report, practice reminders (the existing reminder card), achievements.
 - Report time (default 20:00) and quiet hours (default 22:00 to 08:00). A time inside quiet hours moves to the

@@ -12,7 +12,7 @@ export type NotifyData = { type?: string; skillId?: string; sessionId?: string; 
 /** What the app knows exists right now, so a notification never opens something that was deleted. */
 export type Exists = { skill: (id: string) => boolean; session: (id: string) => boolean };
 
-export const DEFAULT_PREFS: Required<Omit<NotifyPrefs, 'scheduled'>> = {
+export const DEFAULT_PREFS: Required<NotifyPrefs> = {
   daily: false,
   weekly: false,
   practice: false,

@@ -104,15 +104,18 @@ export type Win = Line & { icon: 'trophy' | 'trending-down' | 'sparkles' | 'chat
  */
 export function todaysWin(sessions: Session[], l: Learning, fillersPer100: { now: number | null; before: number | null }, now: number): Win {
   const today = dayStart(now);
+  const tomorrow = today + 36 * 60 * 60 * 1000;
+  // Up to the end of the day, so something done after `now` was taken still counts.
+  const end = dayStart(tomorrow);
   const mastered = l.skills.filter((s) => s.masteredAt && s.masteredAt >= today);
   if (mastered.length) return { icon: 'trophy', text: 'You mastered one of your recurring mistakes today. That is real progress.' };
-  const rightToday = attemptsBetween(l, today, now + 1).filter((a) => a.ok && a.via !== 'recording');
-  const words = own(sessions).filter((s) => s.createdAt >= today).reduce((a, s) => a + s.wordCount, 0);
+  const rightToday = attemptsBetween(l, today, end).filter((a) => a.ok && a.via !== 'recording');
+  const words = own(sessions).filter((s) => s.createdAt >= today && s.createdAt < end).reduce((a, s) => a + s.wordCount, 0);
   if (words > 0) return { icon: 'chatbubbles', text: words === 1 ? '1 word spoken today. Great start!' : '{n} words spoken today. Great work!', vars: { n: words } };
   if (rightToday.length) return { icon: 'sparkles', text: 'You practiced {n} of your own mistakes right today.', vars: { n: new Set(rightToday.map((a) => a.skill.id)).size } };
   const { now: f, before: fb } = fillersPer100;
   if (f != null && fb != null && f < fb) return { icon: 'trending-down', text: 'Fewer filler words this week: {now} per 100 words, down from {before}.', vars: { now: f, before: fb } };
-  const week = attemptsBetween(l, now - 7 * DAY, now + 1).filter((a) => a.ok && a.via !== 'recording');
+  const week = attemptsBetween(l, now - 7 * DAY, end).filter((a) => a.ok && a.via !== 'recording');
   const fixed = new Set(week.map((a) => a.skill.id)).size;
   if (fixed) return { icon: 'sparkles', text: fixed === 1 ? 'You practiced 1 expression right this week.' : 'You practiced {n} expressions right this week.', vars: { n: fixed } };
   if (own(sessions).length) return { icon: 'mic', text: 'Welcome back. One short recording today keeps your progress moving.', welcome: true };

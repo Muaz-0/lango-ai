@@ -95,13 +95,14 @@ async function once() {
   out.heapMB = await heap();
 
   // Tab switching: every tab twice, time from tap to painted.
-  const names = (await p.getByRole('tab').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
+  // Icon fonts put a private-use glyph in a tab's text: leave it out of the name.
+  const names = (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/[\uE000-\uF8FF]/g, '').trim()).filter(Boolean);
   out.tabs = names.length;
   const times = [];
   for (let round = 0; round < 2; round++) for (const name of [...names, names[0]]) {
     t0 = Date.now();
     await p.getByRole('tab', { name, exact: true }).click();
-    await p.waitForFunction((x) => { const el = [...document.querySelectorAll('[role=tab]')].find((e) => e.innerText.trim() === x); return el && el.getAttribute('aria-selected') === 'true'; }, name, { polling: 'raf' });
+    await p.waitForFunction((x) => { const el = [...document.querySelectorAll('[role=tab]')].find((e) => e.innerText.replace(/[\uE000-\uF8FF]/g, '').trim() === x); return el && el.getAttribute('aria-selected') === 'true'; }, name, { polling: 'raf' });
     await painted();
     times.push(Date.now() - t0);
   }
@@ -121,7 +122,9 @@ async function once() {
     out.practiceOpenApiCalls = api.length;
     out.practiceOpenAudioLoaded = await p.evaluate(() => document.querySelectorAll('audio').length);
     m0 = await metrics(); t0 = Date.now();
-    await p.getByText('Learning records', { exact: true }).first().click();
+    // Home also links to Learning records and stays mounted behind the Practice tab: the Practice tab's
+    // link is the last one in the page.
+    await p.getByText('Learning records', { exact: true }).last().click();
     await shows('Skills I need to practice'); await painted();
     out.recordsOpenMs = Date.now() - t0;
     out.recordsOpenScriptMs = script(m0, await metrics());
@@ -157,4 +160,4 @@ async function once() {
   for (const k of Object.keys(runs[0])) out[k] = median(k);
   console.log(JSON.stringify(out));
   srv.close();
-})().catch((e) => { console.error('measure crashed:', e.message.split('\n')[0]); srv.close(); process.exit(1); });
+})().catch((e) => { console.error('measure crashed:', e.message.split('\n').slice(0, 4).join(' | ')); srv.close(); process.exit(1); });

@@ -26,6 +26,8 @@ function limited(key, max = 20) {
   const list = (hits.get(key) || []).filter((t) => now - t < 10 * 60 * 1000);
   list.push(now);
   hits.set(key, list);
+  // Forget addresses that have been quiet, so the map does not grow for the life of the instance.
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 10 * 60 * 1000) hits.delete(k);
   return list.length > max;
 }
 
@@ -117,16 +119,19 @@ export default async function handler(req, res) {
         if (body.data && typeof body.data === 'object') extra.data = body.data;
         messages = tokens.map((t) => message(t, kind, extra));
       } else {
-        for (const id of await kvSetMembers(INDEX)) {
-          const rec = await kvGet(devKey(id));
-          if (rec && validToken(rec.token) && dueWeekly(rec, now)) { messages.push(message(rec.token, 'weekly')); due.push({ id, rec }); }
+        // Read in parallel batches, so many devices fit in the function's time limit.
+        for (const ids of chunks(await kvSetMembers(INDEX), 25)) {
+          const recs = await Promise.all(ids.map((id) => kvGet(devKey(id)).catch(() => null)));
+          recs.forEach((rec, i) => {
+            if (rec && validToken(rec.token) && dueWeekly(rec, now)) { messages.push(message(rec.token, 'weekly')); due.push({ id: ids[i], rec }); }
+          });
         }
       }
       info.count = messages.length;
       // Switched off: say what would have happened, send nothing.
       if (!enabled) return send(res, 200, { ok: true, dryRun: true, count: messages.length });
       const out = await deliver(messages);
-      for (const { id, rec } of due) await kvSet(devKey(id), { ...rec, lastWeekly: localTime(now, rec.tzOffset).date }).catch(() => {});
+      for (const batch of chunks(due, 25)) await Promise.all(batch.map(({ id, rec }) => kvSet(devKey(id), { ...rec, lastWeekly: localTime(now, rec.tzOffset).date }).catch(() => {})));
       return send(res, 200, { ok: true, dryRun: false, count: messages.length, ...out });
     }
 

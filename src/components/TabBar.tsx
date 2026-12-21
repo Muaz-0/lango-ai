@@ -28,7 +28,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const focusedName = state.routes[state.index]?.name;
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.bar} accessibilityRole="tablist">
+      <View style={styles.bar} role="tablist">
         {routes.map((route) => {
           const { options } = descriptors[route.key];
           const label = typeof options.title === 'string' ? options.title : route.name;
@@ -59,7 +59,9 @@ function Item({ name, label, focused, small, onPress }: { name: string; label: s
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="tab"
+      role="tab"
+      // aria-selected reaches browsers and screen readers on every platform; accessibilityState alone did not on the web.
+      aria-selected={focused}
       accessibilityState={{ selected: focused }}
       accessibilityLabel={label}
       style={({ pressed }) => [styles.item, { opacity: pressed ? 0.75 : 1 }]}

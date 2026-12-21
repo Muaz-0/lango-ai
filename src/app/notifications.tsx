@@ -1,7 +1,7 @@
 // Notification choices: daily report, weekly report, practice reminders and achievements, the time they
 // arrive and quiet hours. Everything starts off. Permission is asked only when the learner turns a
 // category on, after this screen has said what they get. Saying no keeps the rest of Lango working.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
@@ -10,7 +10,6 @@ import { ReminderCard, Stepper } from '@/components/ReminderCard';
 import { useStore } from '@/lib/store';
 import { askPermission, openSystemSettings, permission, PUSH_ENABLED, registerPush, unregisterPush, type Permission } from '@/lib/notifications';
 import { deliveryTime, prefsOf } from '@/lib/notify';
-import { useAccount } from '@/lib/account';
 import { colors, radius, space } from '@/lib/theme';
 import { ltr, tr } from '@/lib/i18n';
 import type { NotifyPrefs } from '@/lib/types';
@@ -25,10 +24,12 @@ const ROWS: { key: Key; icon: keyof typeof Ionicons.glyphMap; title: string; sub
 
 export default function Notifications() {
   const { profile, patchProfile } = useStore();
-  const { account } = useAccount();
   const [perm, setPerm] = useState<Permission | null>(null);
   const [msg, setMsg] = useState('');
-  const q = prefsOf(profile?.notify);
+  // Steppers change a draft; it is saved once, shortly after the last tap (or when the screen closes),
+  // so tapping +/- ten times is one write, one reschedule and at most one server call.
+  const [draft, setDraft] = useState<Partial<NotifyPrefs>>({});
+  const q = prefsOf({ ...profile?.notify, ...draft });
   const web = Platform.OS === 'web';
 
   // Read again whenever the screen opens or the app comes back (the learner may have changed system settings).
@@ -45,16 +46,27 @@ export default function Notifications() {
     patchProfile((p) => ({ notify: { ...p.notify, ...patch } }));
     if (PUSH_ENABLED) {
       const any = next.daily || next.weekly || next.achievements || !!profile?.reminder;
-      (any ? registerPush(next, account?.token) : unregisterPush()).catch(() => {});
+      (any ? registerPush(next) : unregisterPush()).catch(() => {});
     }
   };
+  const step = (patch: Partial<NotifyPrefs>) => setDraft((d) => ({ ...d, ...patch }));
+  const pending = useRef<Partial<NotifyPrefs>>({});
+  const saveRef = useRef(save);
+  useEffect(() => { pending.current = draft; saveRef.current = save; });
+  useEffect(() => {
+    if (!Object.keys(draft).length) return;
+    const t = setTimeout(() => { saveRef.current(draft); setDraft({}); }, 600);
+    return () => clearTimeout(t);
+  }, [draft]);
+  // Leaving the screen within the wait still saves the last change.
+  useEffect(() => () => { if (Object.keys(pending.current).length) saveRef.current(pending.current); }, []);
 
   async function toggle(key: Key, on: boolean) {
     setMsg('');
-    if (!on) return save({ [key]: false });
+    if (!on) return save({ ...draft, [key]: false });
     const p = perm === 'granted' ? 'granted' : await askPermission();
     setPerm(p);
-    if (p === 'granted') save({ [key]: true });
+    if (p === 'granted') save({ ...draft, [key]: true });
     else if (p === 'denied') setMsg(tr('Notifications are turned off for Lango in your phone settings. Everything else keeps working.'));
     else setMsg(tr('This device cannot show notifications from Lango.'));
   }
@@ -109,15 +121,15 @@ export default function Notifications() {
             <Card>
               <T size={13} color={colors.inkSoft}>{tr('Reports arrive at')}</T>
               <View style={styles.time}>
-                <Stepper label={tr('Hour')} value={pad(q.hour)} onMinus={() => save({ hour: (q.hour + 23) % 24 })} onPlus={() => save({ hour: (q.hour + 1) % 24 })} />
+                <Stepper label={tr('Hour')} value={pad(q.hour)} onMinus={() => step({ hour: (q.hour + 23) % 24 })} onPlus={() => step({ hour: (q.hour + 1) % 24 })} />
                 <T w="bold" size={22}>:</T>
-                <Stepper label={tr('Minute')} value={pad(q.minute)} onMinus={() => save({ minute: (q.minute + 45) % 60 })} onPlus={() => save({ minute: (q.minute + 15) % 60 })} />
+                <Stepper label={tr('Minute')} value={pad(q.minute)} onMinus={() => step({ minute: (q.minute + 45) % 60 })} onPlus={() => step({ minute: (q.minute + 15) % 60 })} />
               </View>
               <T size={13} color={colors.inkSoft} style={{ marginTop: 16 }}>{tr('Quiet hours (nothing arrives)')}</T>
               <View style={styles.time}>
-                <Stepper label={tr('From')} value={pad(q.quietStart)} onMinus={() => save({ quietStart: (q.quietStart + 23) % 24 })} onPlus={() => save({ quietStart: (q.quietStart + 1) % 24 })} />
+                <Stepper label={tr('From')} value={pad(q.quietStart)} onMinus={() => step({ quietStart: (q.quietStart + 23) % 24 })} onPlus={() => step({ quietStart: (q.quietStart + 1) % 24 })} />
                 <T w="bold" size={16} color={colors.inkSoft}>–</T>
-                <Stepper label={tr('To')} value={pad(q.quietEnd)} onMinus={() => save({ quietEnd: (q.quietEnd + 23) % 24 })} onPlus={() => save({ quietEnd: (q.quietEnd + 1) % 24 })} />
+                <Stepper label={tr('To')} value={pad(q.quietEnd)} onMinus={() => step({ quietEnd: (q.quietEnd + 23) % 24 })} onPlus={() => step({ quietEnd: (q.quietEnd + 1) % 24 })} />
               </View>
               {moved ? <T size={12} color={colors.inkSoft} style={{ marginTop: 10 }}>{tr('That time is inside your quiet hours, so reports arrive at {time} instead.', { time: ltr(`${pad(when.hour)}:${pad(when.minute)}`) })}</T> : null}
             </Card>

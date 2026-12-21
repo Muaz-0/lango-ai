@@ -199,7 +199,9 @@ export async function playClip(key: string, ref: AudioRef | null | undefined, st
   const from = start != null ? Math.max(0, start - (opts.exact ? 0 : PAD_BEFORE)) : 0;
   const to = end != null ? end + (opts.exact ? 0 : PAD_AFTER) : null;
   try {
-    if (Platform.OS === 'web' && ref.startsWith('idb:') && rate === 1) {
+    // A whole take plays as a file (streamed), never decoded: a long take decodes to well over 100 MB.
+    const whole = from === 0 && to == null;
+    if (Platform.OS === 'web' && ref.startsWith('idb:') && rate === 1 && !whole) {
       const buf = await webBuffer(ref);
       if (loading !== key) return true;
       if (!buf || !ctx) { stopClip(); return false; }

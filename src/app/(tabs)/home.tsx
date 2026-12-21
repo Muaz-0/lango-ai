@@ -17,7 +17,7 @@ import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
 import { weekly } from '@/lib/insights';
-import { biggestImprovement, dayDetail, todaysWin, topAreas, weekDays, type Trend } from '@/lib/home';
+import { biggestImprovement, dayDetail, dayStart, todaysWin, topAreas, weekDays, type Trend } from '@/lib/home';
 import { skillTitle } from '@/lib/skillText';
 import { targetName } from '@/lib/target';
 import { colors, radius, shadow, space } from '@/lib/theme';
@@ -43,7 +43,8 @@ export default function Home() {
   const { t } = useT();
   // "Now" moves on each time Home is opened, so today and this week are always current.
   const [now, setNow] = useState(() => Date.now());
-  useFocusEffect(useCallback(() => { setNow(Date.now()); }, []));
+  // Only a new day changes it, so switching back to Home does not recompute everything.
+  useFocusEffect(useCallback(() => { setNow((p) => (dayStart(p) === dayStart(Date.now()) ? p : Date.now())); }, []));
 
   const sessions = useMemo(() => ownSessions(all), [all]);
   const week = useMemo(() => weekly(all, mastery, now), [all, mastery, now]);

@@ -21,6 +21,8 @@ import type { NotifyPrefs } from './types';
 /** Push delivery from the server. Off by default; switching it on is a release step (docs/NOTIFICATIONS.md). */
 export const PUSH_ENABLED = process.env.EXPO_PUBLIC_PUSH_NOTIFICATIONS_ENABLED === 'true';
 const TOKEN_KEY = 'lango:push-token';
+/** The report notifications scheduled on this device and what they were scheduled for. Device-only, never synced. */
+const SCHEDULED_KEY = 'lango:notify-scheduled';
 const CHANNEL = 'reports';
 
 export type Permission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
@@ -53,14 +55,35 @@ export async function askPermission(): Promise<Permission> {
 
 export const openSystemSettings = () => Linking.openSettings().catch(() => {});
 
+type Scheduled = { ids: string[]; sig: string };
+async function readScheduled(): Promise<Scheduled> {
+  try {
+    const raw = await AsyncStorage.getItem(SCHEDULED_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && Array.isArray(v.ids) ? { ids: v.ids, sig: String(v.sig || '') } : { ids: [], sig: '' };
+  } catch {
+    return { ids: [], sig: '' };
+  }
+}
+
 /**
- * Replaces this device's scheduled reports: today's daily report (only when something was spoken today,
- * with today's real numbers) and the coming Sunday's weekly report. Returns the new ids to save.
+ * Keeps this device's scheduled reports in step: today's daily report (only when something was spoken
+ * today, with today's real numbers) and the coming Sunday's weekly report. Does nothing when the choices,
+ * the day and today's numbers are the same as last time, so opening the app does not reschedule.
  */
-export async function scheduleReports(prefs: NotifyPrefs | undefined, today: { words: number; sessions: number }, now = Date.now()): Promise<string[]> {
+export async function refreshReports(prefs: NotifyPrefs | undefined, today: { day: number; words: number; sessions: number }, now = Date.now()): Promise<void> {
   const n = notifications();
-  if (!n) return [];
-  await cancelReports(prefs);
+  if (!n) return;
+  const q = prefsOf(prefs);
+  const sig = JSON.stringify([q, today]);
+  const old = await readScheduled();
+  if (old.sig === sig) return;
+  const ids = await scheduleReports(n, q, today, old.ids, now);
+  await AsyncStorage.setItem(SCHEDULED_KEY, JSON.stringify({ ids, sig })).catch(() => {});
+}
+
+async function scheduleReports(n: NonNullable<ReturnType<typeof notifications>>, prefs: NotifyPrefs, today: { words: number; sessions: number }, old: string[], now: number): Promise<string[]> {
+  await Promise.all(old.map((id) => n.cancelScheduledNotificationAsync(id).catch(() => {})));
   const q = prefsOf(prefs);
   if (!q.daily && !q.weekly) return [];
   if ((await permission()) !== 'granted') return [];
@@ -90,11 +113,6 @@ export async function scheduleReports(prefs: NotifyPrefs | undefined, today: { w
   }
 }
 
-export async function cancelReports(prefs: NotifyPrefs | undefined) {
-  const n = notifications();
-  if (!n || !prefs?.scheduled?.length) return;
-  await Promise.all(prefs.scheduled.map((id) => n.cancelScheduledNotificationAsync(id).catch(() => {})));
-}
 
 /** A milestone the learner really reached (for example a mistake mastered). Shown once, right away. */
 export async function notifyAchievement(prefs: NotifyPrefs | undefined, title: string, body: string, skillId?: string) {
@@ -112,7 +130,7 @@ export type PushResult = { status: 'disabled' | 'unsupported' | 'denied' | 'regi
  * Gets this device's Expo push token and tells the server, only when push delivery is switched on for
  * this build and permission is granted. The token is kept so a changed token is sent again.
  */
-export async function registerPush(prefs: NotifyPrefs | undefined, accountToken?: string | null): Promise<PushResult> {
+export async function registerPush(prefs: NotifyPrefs | undefined): Promise<PushResult> {
   if (!PUSH_ENABLED) return { status: 'disabled' };
   const n = notifications();
   if (!n || !hasApi) return { status: 'unsupported' };
@@ -120,7 +138,7 @@ export async function registerPush(prefs: NotifyPrefs | undefined, accountToken?
   try {
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     const { data: token } = await n.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    await sendToken(token, prefs, accountToken);
+    await sendToken(token, prefs);
     return { status: 'registered' };
   } catch (e) {
     console.warn('push registration failed', e);
@@ -128,7 +146,7 @@ export async function registerPush(prefs: NotifyPrefs | undefined, accountToken?
   }
 }
 
-async function sendToken(token: string, prefs: NotifyPrefs | undefined, accountToken?: string | null) {
+async function sendToken(token: string, prefs: NotifyPrefs | undefined) {
   const q = prefsOf(prefs);
   await apiPost('/api/push', {
     action: 'register',
@@ -136,7 +154,6 @@ async function sendToken(token: string, prefs: NotifyPrefs | undefined, accountT
     platform: Platform.OS,
     tzOffset: new Date().getTimezoneOffset(),
     prefs: { daily: q.daily, weekly: q.weekly, practice: q.practice, achievements: q.achievements, hour: q.hour, minute: q.minute, quietStart: q.quietStart, quietEnd: q.quietEnd },
-    account: accountToken || undefined,
   }, 15000);
   await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -89,11 +89,15 @@ export default function Practice() {
   // A mic that hears nothing (wrong input, muted laptop mic) after a few seconds.
   const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
 
-  useEffect(() => {
-    if (!hasApi) return;
-    // Only switch the mic off when the server says voice is down, not when the check itself fails.
+  // Record is the landing screen, so nothing is fetched when it opens. The first tap on the mic asks the
+  // server whether voice coaching is up (in the background, so recording starts at once). Only a server that
+  // says voice is down switches the mic off, not a check that itself fails.
+  const checked = useRef(false);
+  const checkVoice = () => {
+    if (!hasApi || checked.current) return;
+    checked.current = true;
     getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
-  }, []);
+  };
 
   // Leaving the app while recording. App builds with background recording (and browsers) keep
   // listening; older app builds lose the mic, so the take ends there and what was said is kept.
@@ -154,6 +158,7 @@ export default function Practice() {
   async function start() {
     if (busy.current) return;
     busy.current = true;
+    checkVoice();
     setProblem(null);
     setMismatch(null);
     meter.reset();
@@ -246,7 +251,7 @@ export default function Practice() {
     coach(m.res, m.duration, heard, m.uri);
   }
 
-  const recent = ownSessions(sessions).slice(0, 3);
+  const recent = useMemo(() => ownSessions(sessions).slice(0, 3), [sessions]);
   const ctxLabel = t(CONTEXTS.find((c) => c.key === context)?.label || 'Casual');
   const state = step ? 'processing' : recording ? 'recording' : 'ready';
 
@@ -305,8 +310,9 @@ export default function Practice() {
               onPress={() => (recording ? stop() : start())}
               accessibilityRole="button"
               accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
-              disabled={voiceReady === false}
-              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
+              // A take that is already running can always be stopped.
+              disabled={voiceReady === false && !recording}
+              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false && !recording ? 0.4 : 1 })}
             >
               <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
                 <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />

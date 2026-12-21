@@ -21,6 +21,8 @@ async function redis(cmd) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(cmd),
+    // A store that does not answer must not hold a function until its time limit.
+    signal: AbortSignal.timeout(10000),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(`kv ${r.status} ${j.error || ''}`);

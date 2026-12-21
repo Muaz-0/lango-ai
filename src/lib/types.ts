@@ -145,8 +145,6 @@ export type NotifyPrefs = {
   minute?: number;
   quietStart?: number;
   quietEnd?: number;
-  /** Ids of the report notifications scheduled on this device, so they can be replaced or cancelled. */
-  scheduled?: string[];
 };
 
 export type Reminder = { hour: number; minute: number; days: number[]; ids: string[]; createdAt: number };

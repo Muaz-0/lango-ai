@@ -32,30 +32,36 @@ release (see "Not covered" below).
 ## Baseline
 
 <!-- measured:start -->
-Measured on 20 December 2026, in a Linux container (not a phone), 5 runs each, median.
+Measured on 21 December 2026, in a Linux container (not a phone), with Chrome 4x CPU slowdown, 3 runs each, median.
+`master` is c9df5ad. "This branch" is `feature/phase1-connected-redesign` (Phase 1: Record first, new Home,
+notifications).
 
-| What | Production (`master`, 556e126) | This branch |
+| What | `master` (c9df5ad) | This branch |
 | --- | --- | --- |
-| JavaScript bundle | 2,160,840 bytes | 2,336,552 bytes |
-| JavaScript bundle, gzip | 601,136 bytes | 652,806 bytes |
-| Cold load to a usable Home screen | 3,095 ms | 3,111 ms |
-| Script time during load | 768 ms | 780 ms |
+| JavaScript bundle | 2,360,584 bytes | 2,446,627 bytes |
+| JavaScript bundle, gzip | 659,384 bytes | 683,960 bytes |
+| Cold load to a usable first screen | 3,156 ms | 3,321 ms |
+| Script time during load | 836 ms | 920 ms |
 | Script time while idle for 6 s | 0 ms | 0 ms |
-| Memory held on Home | 9.4 MB | 9.7 MB |
-| Tabs in the tab bar | 5 | 6 |
-| Switching tabs (mean) | 222 ms | 225 ms |
-| Opening the Practice tab | not in this build | 143 ms |
-| Script time opening Practice | not in this build | 66 ms |
-| Long tasks opening Practice | not in this build | 0 |
-| Server calls opening Practice | not in this build | 0 |
-| Recordings loaded opening Practice | not in this build | 0 |
-| Opening Learning records | not in this build | 253 ms |
-| Server calls opening Learning records | not in this build | 0 |
-| Script time during 10 s of recording | 356 ms | 362 ms |
+| Memory held after load | 10 MB | 10.3 MB |
+| Tabs in the tab bar | 6 | 5 |
+| Switching tabs (mean) | 211 ms | 276 ms |
+| Opening the Practice tab | 144 ms | 178 ms |
+| Script time opening Practice | 66 ms | 57 ms |
+| Long tasks opening Practice | 0 | 0 |
+| Server calls opening Practice | 0 | 0 |
+| Recordings loaded opening Practice | 0 | 0 |
+| Opening Learning records | 254 ms | 330 ms |
+| Server calls opening Learning records | 0 | 0 |
+| Script time during 10 s of recording | 331 ms | 572 ms |
 | Long tasks during recording | 0 | 0 |
-| Stop to results (600 ms is mocked server time) | 1,070 ms | 1,060 ms |
-| Memory held after record and results | 14.3 MB | 15 MB |
+| Stop to results (600 ms is mocked server time) | 1,056 ms | 1,157 ms |
+| Memory held after record and results | 15.4 MB | 15.3 MB |
 | Page errors | 0 | 0 |
+
+The gzip bundle is 683,960 bytes: under 680 KiB (696,320 bytes) but over 680,000 bytes. Most of the growth
+is the translated text of the new screens in five languages. Recording script time rose with the live
+waveform (16 bars following the loudness on the web, no shimmer there), still under the 650 ms budget.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

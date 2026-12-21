@@ -486,7 +486,8 @@ def research_batch_view(rows: list[tuple[dict, dict | None, str]], demo: bool) -
 def brief_view(b: dict, customer: dict, meeting: dict | None, promises: list[dict], research: dict | None,
                n_calls: int, n_emails: int, now: date, demo: bool, saved: bool = False) -> str:
     first = customer["name"].split()[0]
-    title = f"{meeting['title']} with {customer['name']}" if meeting else f"Next conversation with {customer['name']}"
+    title = (meeting["title"] if customer["name"] in meeting["title"] else f"{meeting['title']} with {customer['name']}") \
+        if meeting else f"Next conversation with {customer['name']}"
     out = [f"## Meeting brief · {title}"] + tag(demo)
     if meeting:
         out += [f"**When:** {cust.nice_date(meeting['at'])}, {meeting['at'][11:16]} UTC "

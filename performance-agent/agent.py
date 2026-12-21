@@ -42,9 +42,9 @@ ROOT = Path(__file__).parent
 AGENT_NAME = os.getenv("AGENT_NAME", "lango-performance-coach")
 SEED = os.getenv("AGENT_SEED_PHRASE", "")
 PORT = int(os.getenv("AGENT_PORT", "8002"))
-DESCRIPTION = ("Lango coaches Sales and Customer Service teams. It analyzes customer-call transcripts, scores employee "
-               "skills with transcript evidence, identifies coaching priorities, creates realistic roleplay, and helps "
-               "managers track team performance.")
+DESCRIPTION = ("Business performance assistant for Sales and Customer Service. Starts with your day, prepares and "
+               "rehearses your next meeting, analyzes calls with quoted evidence, remembers each customer, drafts "
+               "follow-ups, and books or moves meetings only after you confirm. Demo data is labelled simulated.")
 
 service = CoachService(Store(os.getenv("COACH_DB_PATH", str(ROOT / "coach.db"))), ChatClient())
 
@@ -57,8 +57,8 @@ BANNER_URL = "https://raw.githubusercontent.com/Muaz-0/lango-ai/2ca13a5207356317
 # In ASI:One a message without an @mention goes to ASI:One's own assistant, so each prompt carries the mention; the agent
 # removes it before reading the message.
 MENTION = "@lango-performance-coach"
-STARTER_PROMPTS = [f"{MENTION} {p}" for p in ("Analyze my calls", "Analyze a sample call", "Research Jordan",
-                                              "Prepare me for Jordan's meeting", "Train me for Jordan")]
+STARTER_PROMPTS = [f"{MENTION} {p}" for p in ("my day", "Prepare me for my next meeting", "Analyze a sample call",
+                                              "What happened with Jordan?", "Schedule a meeting with Jordan next week")]
 
 agent = Agent(
     name=AGENT_NAME,

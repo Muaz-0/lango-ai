@@ -6,10 +6,13 @@
 ![tag:customer-service](https://img.shields.io/badge/customer--service-3D8BD3)
 ![tag:coaching](https://img.shields.io/badge/coaching-3D8BD3)
 
-**Lango understands your customers, learns from your conversations, researches before your meetings, identifies your
-mistakes, trains you to improve, and helps you perform with confidence.** Built for Sales and Customer Service
-people. It is a Fetch.ai uAgent that speaks the Agent Chat Protocol (ASI:One), and it also runs as a local browser
-app.
+**Lango is a business performance assistant for Sales and Customer Service people.** It opens with your day
+(meetings, overdue promises, the one thing to do next), prepares and rehearses your next meeting, analyses your
+calls, remembers every customer, drafts follow-ups, and books, moves or cancels meetings after you confirm a preview.
+It is a Fetch.ai uAgent that speaks the Agent Chat Protocol (ASI:One), and it also runs as a local browser app.
+
+**In one minute:** send `@lango-performance-coach hi` on ASI:One. You get your day in a simulated demo company.
+Then `start guided demo` walks through prepare → practise → analyse → promises → follow-up → schedule → what changed.
 
 ## Demo
 
@@ -27,17 +30,30 @@ agent says it is still working after 20 seconds.
 
   [![Lango Performance Coach demo](https://raw.githubusercontent.com/Muaz-0/lango-ai/b0dd17aac7a86a64b2d9da119ebdf804d2d3c663/performance-agent/docs/demo/lango-coach-demo.gif)](https://github.com/Muaz-0/lango-ai/blob/b0dd17aac7a86a64b2d9da119ebdf804d2d3c663/performance-agent/docs/demo/lango-coach-demo.mp4)
 
-- **The 60-second path** (each with the @mention): say `hi`, then `Analyze my calls`, `Research Jordan`, `Train me for Jordan`, reply twice
-  as you would on the call, `end`, and finally `Analyze a sample call`.
+- **The 60-second path** (each with the @mention): `hi`, `Prepare me for Jordan's meeting`, `Train me for Jordan`
+  (reply twice, then `end`), `What did I promise Jordan?`, `Schedule a meeting with Jordan next week` (pick a slot,
+  then confirm), `What happened with Jordan?`.
+- The video was recorded before the daily brief and the calendar actions were added; everything it shows still works.
 
 ## Try it in one minute
 
-Say `hi`. Lango introduces itself, shows what it can help with, and offers six one-click suggestions (also typed
-commands): `Analyze my performance`, `What are my most common mistakes?`, `Build my practice plan`,
-`Train me for my next meeting`, `Analyze a sample call` and `See how it works`. You start in a **demo workspace** with
-simulated data, so every suggestion works without connecting any account.
+Say `hi`. The first answer is **your day**: today's meetings, the next ones (with open promises and whether a brief
+exists), what needs attention (overdue promises, drafts, unanswered customer questions), recent calls, and one
+recommended next step backed by a record. Four buttons do the obvious next things. You start in a **demo workspace**
+labelled DEMO DATA — SIMULATED, so everything works without connecting any account.
 
-The chat is empty until you send the first message: an agent cannot write first. Any first message gets the welcome.
+Things to say (natural language works; these are examples):
+
+- `Show my meetings this week` · `When am I free tomorrow?`
+- `Schedule a meeting with Jordan next Tuesday afternoon` · `Move my meeting with Alex to Friday at 2 PM` ·
+  `Cancel my meeting with Sarah`: each shows a preview, changes nothing until you confirm, then reads the result
+  back from the calendar.
+- `Prepare me for my next meeting` · `Train me for Jordan`
+- `What happened with Jordan?` · `What did I promise Jordan?` · `What are we waiting for from Jordan?`
+- `Note for Jordan: prefers calls after 2 PM` · `Add a task: send Alex the StockRoot guide by Friday`
+- Two things at once: `Prepare me for Sarah and tell me what she's still waiting on`
+
+The chat is empty until you send the first message: an agent cannot write first. Any first message gets your day.
 
 🎙️ **You can talk instead of typing.** Tap the microphone in the ASI:One message box and say your message; the agent
 receives your words as text. It is especially useful in a practice: answer the simulated customer out loud, as you
@@ -79,8 +95,10 @@ The main actions, by name:
 More actions: `Analyze my week`, `Hear my mistakes`, `Show my Communication DNA`, `Find my missed commitments`,
 `Manage my follow-ups`, `Create follow-up drafts`, `Prepare all my customers for next week`.
 
-`start guided demo` walks through all of it in eight steps. `reset my demo` starts again. `menu` shows the list at
-any time.
+`start guided demo` walks through it in eight steps (about three minutes): your day, the meeting brief, a practice,
+your repeated mistakes, the promises on both sides, a follow-up draft, booking the next meeting in the simulated
+calendar, and the customer's timeline with everything that changed. `reset my demo` starts again. `menu` shows the
+list at any time.
 
 ### The demo workspace
 
@@ -92,8 +110,9 @@ Tallyfern (a made-up point-of-sale company), with three customers:
 - **Sarah Miller**, Customer Service: a delayed order, three contacts, no clear next step.
 - **Alex Morgan**, Sales: technical questions, wants a tailored demo.
 
-It holds five time-stamped conversations, eight emails, one upcoming meeting, a product profile, and the promises
-Riley made. Each chat sender gets a private copy. Demo records never mix with your own.
+It holds five time-stamped conversations, eight emails, a simulated calendar (three past and three upcoming meetings,
+one of them today), a product profile, and the promises Riley made. Scheduling, moving and cancelling work on the
+simulated calendar after your confirmation and change only your copy. Each chat sender gets a private copy. Demo records never mix with your own.
 
 The scores for the five demo conversations were **produced by Lango's real analysis engine** and saved
 (`coach/demo_seed.json`, rebuilt with `scripts/build_demo_seed.py`), so the demo opens instantly. Research, meeting
@@ -133,20 +152,24 @@ If the department, the employee's name or the speakers are unclear, Lango asks i
 - **Nothing is sent.** Follow-ups are saved as drafts and tasks. `approve D-XXXX` marks a draft as approved and
   says plainly that it was not sent.
 
-## What is real, simulated, or not built
+## What is real, simulated, or not connected
 
-- Call analysis, scoring, coaching, practice, evaluation: Real, with the ASI:One model
-- Demo customers, conversations, emails, meeting, product, sources: Simulated demo data, labelled as such
-- Research in the demo: Real report from **simulated** sources. No web search is run
-- Research for your own customers: Live public pages only when `TAVILY_API_KEY` is set. Otherwise the report says no public research was done and contains no company facts
-- Hear my mistakes: Shows the exact words and time stamps. **No audio playback.** If you add `Recording: https://...` to a transcript, it links to that address at the right second
-- Audio upload and transcription: Not built
-- Gmail, Google Calendar, Google Meet, Zoom, phone systems: Not connected. `integrations` shows what each would need
-- Reminders: A task in Lango's database. No notification is sent
+- Call analysis, scoring, coaching, practice, evaluation, meeting briefs, the action planner: **Real**, with the ASI:One model
+- Daily brief, meetings, availability, timeline, promises, notes, tasks: **Real**, computed from saved records and the calendar (no model call, instant)
+- Demo customers, conversations, emails, calendar, product, sources: **Simulated** demo data, labelled DEMO DATA — SIMULATED
+- Google Calendar: **Real when connected** (`connect calendar` in your own workspace, see [docs/CALENDAR_SETUP.md](docs/CALENDAR_SETUP.md)). Otherwise: "Google Calendar is not connected." and no meeting is invented
+- Audio recordings: **Real when `GROQ_API_KEY` is set** (Groq Whisper; you label the speakers). Otherwise: "Audio transcription is not configured. You can still analyze pasted transcripts."
+- Transcript files: `.txt` upload in the browser, or a text file attached in chat
+- Research for your own customers: live public pages only when `TAVILY_API_KEY` is set
+- Email (Gmail, Outlook): **Not connected.** Follow-ups are drafts; nothing is ever sent
+- Reminders: a task in Lango's database. No notification is sent
+- Meet, Zoom, phone systems: not connected. `integrations` shows what is connected for your workspace
 
 ## All commands
 
-- **Getting around**: `menu`, `help`, `demo`, `start guided demo`, `reset my demo`, `my workspace`
+- **Getting around**: `my day`, `menu`, `help`, `demo`, `start guided demo`, `reset my demo`, `my workspace`
+- **Calendar**: `Show my meetings this week`, `Show my past meetings`, `When am I free tomorrow?`, `Schedule a meeting with Jordan next Tuesday afternoon`, `Move my meeting with Alex to Friday at 2 PM`, `Cancel my meeting with Sarah`, `confirm A-1B2C`, `connect calendar`, `disconnect calendar`, `timezone Europe/London`
+- **Customer memory**: `What happened with Jordan?`, `What did I promise Jordan?`, `What are we waiting for from Jordan?`, `Note for Jordan: …`, `Add a task: …`
 - **Patterns across conversations**: `Analyze my calls`, `Analyze my previous calls with Jordan`, `What mistakes did I make with Sarah?`
 - **Customer Intelligence Report**: `Research Jordan`, `Research all my customers for next week`, `refresh research Jordan`
 - **Meeting brief**: `Prepare me for Jordan's meeting`, `Prepare all my meetings this week`
@@ -178,6 +201,10 @@ Both entry points use the same code and the same database file.
 - `agent.py`: the uAgent with the Chat Protocol handlers and ASI:One cards.
 - `web.py`, `webui/index.html`: the browser app (Python standard library server, one HTML file).
 - `coach/service.py`: workspaces, what each message means and which step comes next.
+- `coach/engine.py`: the action registry, the planner (the model may only propose registered tools) and multi-step runs.
+- `coach/workflows.py`: the daily brief, meetings with preview → confirm → verify, timeline, promises, notes, tasks.
+- `coach/calendar.py`, `coach/oauth.py`, `coach/when.py`: calendar adapters (demo, Google, not connected), Google sign-in with encrypted tokens, dates and times.
+- `coach/transcribe.py`, `coach/attachments.py`: audio transcription (optional) and files sent in chat.
 - `coach/actions.py`, `coach/intents.py`: the main actions and how a sentence is matched to one.
 - `coach/analysis.py`: call analysis, practice customers, evaluation, and the checks applied to every model answer.
 - `coach/insights.py`: patterns across conversations, Communication DNA, weak moments, meeting brief, drafts, week.
@@ -189,7 +216,7 @@ Both entry points use the same code and the same database file.
 - `coach/render.py`, `coach/views.py`: the Markdown the user reads.
 - `coach/store.py`: SQLite storage, every query scoped to one workspace.
 - `coach/prompts.py`, `coach/llm.py`: the prompts and the model client (ASI:One, or any OpenAI-compatible endpoint).
-- `docs/`: test notes and the QA reports.
+- `docs/`: [architecture](docs/ARCHITECTURE.md), [calendar setup](docs/CALENDAR_SETUP.md), [transcription setup](docs/TRANSCRIPTION_SETUP.md), [V5 QA report](docs/QA_V5.md), earlier test notes.
 
 ## Privacy
 

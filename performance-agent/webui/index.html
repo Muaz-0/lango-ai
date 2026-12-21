@@ -12,7 +12,7 @@ body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans
 button{font:inherit;cursor:pointer}
 header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
-.logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#F4477A,#D61F52);color:#fff;display:grid;place-items:center;font-weight:700}
 .brand b{display:block;font-size:16px;line-height:1.2}
 .brand span{color:var(--muted);font-size:13px}
 .ws{font-size:13px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
@@ -87,7 +87,7 @@ form.call h2{margin:0;font-size:19px}
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo">L</div><div><b>Lango AI</b><span>Your AI Coach for Every Customer Conversation</span></div></div>
+  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 100 100" width="24" height="24"><mask id="lgd" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><circle cx="56" cy="69" r="4.2"/><circle cx="68" cy="69" r="4.2"/><circle cx="80" cy="69" r="4.2"/></mask><g fill="#fff" mask="url(#lgd)"><rect x="10" y="4" width="27" height="88" rx="13.5"/><path d="M40 92 L46 80 L52 92 Z"/><rect x="41" y="50" width="54" height="38" rx="19"/></g></svg></div><div><b>Lango AI</b><span>Your AI Coach for Every Customer Conversation</span></div></div>
   <span class="ws" id="ws" title="Records are visible only inside this workspace">Private workspace</span>
   <button class="ghost" id="newWs" title="Start with an empty workspace. The current one is left as it is.">New workspace</button>
 </header>

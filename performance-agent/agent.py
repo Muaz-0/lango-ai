@@ -46,9 +46,11 @@ DESCRIPTION = ("Lango coaches Sales and Customer Service teams. It analyzes cust
 
 service = CoachService(Store(os.getenv("COACH_DB_PATH", str(ROOT / "coach.db"))), ChatClient())
 
-# Shown on the agent's Agentverse profile and in ASI:One. The picture is the Lango logo served by the Lango web app.
+# Shown on the agent's Agentverse profile and in ASI:One.
 HANDLE = os.getenv("AGENT_HANDLE", "lango-coach")
-AVATAR_URL = "https://lango-ai-alpha.vercel.app/icon-512.png"
+# The picture and banner come from the logo kit in docs/brand/, served by GitHub at a fixed commit.
+AVATAR_URL = "https://raw.githubusercontent.com/Muaz-0/lango-ai/e8712aee1329b5787111350ed4161e974f2c76b5/performance-agent/docs/brand/lango-ai-icon-1024.png"
+BANNER_URL = "https://raw.githubusercontent.com/Muaz-0/lango-ai/e8712aee1329b5787111350ed4161e974f2c76b5/performance-agent/docs/brand/lango-ai-banner.png"
 # Suggested first messages that Agentverse and ASI:One show as one-tap prompts in the chat (Agentverse allows five).
 STARTER_PROMPTS = ["Analyze my calls", "Analyze a sample call", "Research Jordan", "Prepare me for Jordan's meeting",
                    "Train me for Jordan"]
@@ -62,6 +64,7 @@ agent = Agent(
     readme_path=str(ROOT / "README.md"),
     handle=HANDLE,
     avatar_url=AVATAR_URL,
+    banner_url=BANNER_URL,
     description=DESCRIPTION,
     publish_agent_details=True,
 )

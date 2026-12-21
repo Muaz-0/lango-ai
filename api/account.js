@@ -7,8 +7,9 @@
 // POST { action: 'push', token, data }                   -> { ok, updatedAt }
 // POST { action: 'delete', token }                       -> { ok } (removes the account and its data)
 import crypto from 'node:crypto';
-import { cors, env, readBody, send } from './_lib/util.js';
+import { cors, env, readBody, sendBad, send } from './_lib/util.js';
 import { kvDel, kvGet, kvReady, kvSet } from './_lib/kv.js';
+import { overLimit } from './_lib/rateLimit.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_DATA = 900 * 1024;
@@ -54,12 +55,15 @@ function verify(token) {
 }
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  if (await overLimit(req, res, 'account')) return;
   if (!kvReady() || !secret()) return send(res, 503, { error: 'Accounts are not available yet. Lango keeps working on this device.', code: 'not_configured' });
 
-  const b = (await readBody(req).catch(() => ({}))) || {};
+  const bRaw = await readBody(req).catch((e) => e);
+  if (sendBad(res, bRaw)) return;
+  const b = (bRaw instanceof Error ? null : bRaw) || {};
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
 
   try {

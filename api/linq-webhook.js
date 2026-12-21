@@ -161,7 +161,7 @@ async function handle(evt) {
 }
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method !== 'POST') return send(res, 200, { ok: true, service: 'lango-text-coach' });
   if (!env('LINQ_API_TOKEN')) return send(res, 503, { error: 'Linq is not configured' });
 

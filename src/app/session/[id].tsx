@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,7 +7,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
-import { speak, stopSpeaking, useVoiceReady } from '@/lib/voice';
+import { stopSpeaking, useVoiceReady } from '@/lib/voice';
+import { scoreLabel, wasSpoken } from '@/lib/scoreLabel';
 import { fillerSpans, mistakeTotal } from '@/lib/analysis';
 import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
@@ -48,22 +49,10 @@ export default function SessionScreen() {
   const voiceReady = useVoiceReady(target);
   const canSpeak = voice.on && voiceReady;
   const improved = s?.analysis?.improved || '';
-  // Read the better version aloud once when fresh results open, if the voice coach is on.
-  useEffect(() => {
-    if (fresh && voice.on && improved && target === 'en') speak(`improved-${id}`, improved);
-    return () => stopSpeaking();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  // Other languages are read aloud once we know their voice works.
-  const spokeLate = useRef(false);
-  useEffect(() => {
-    if (fresh && target !== 'en' && voiceReady && voice.on && improved && !spokeLate.current) {
-      spokeLate.current = true;
-      speak(`improved-${id}`, improved, target);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceReady]);
+  const spoken = wasSpoken(s?.source || '');
+  // Nothing is read aloud by itself: the better version plays only when its listen button is tapped,
+  // so opening results never starts a network request for a voice.
+  useEffect(() => () => stopSpeaking(), [id]);
 
   useEffect(() => {
     if (fresh && s) tap('success');
@@ -118,7 +107,7 @@ export default function SessionScreen() {
               <View style={[styles.level, stacked && { alignSelf: 'center' }]}><T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('Level {level}', { level: a.level })}</T></View>
             ) : null}
             <T w="bold" size={20} color={colors.white} style={{ marginTop: 8, lineHeight: 26, textAlign: stacked ? 'center' : undefined }}>
-              {t(a.overall >= 8.5 ? 'Excellent work' : a.overall >= 7 ? 'Nice job' : a.overall >= 5.5 ? 'Good progress' : 'Great start')}
+              {t(scoreLabel(a.overall))}
             </T>
             <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4, textAlign: stacked ? 'center' : undefined }}>
               {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
@@ -134,13 +123,14 @@ export default function SessionScreen() {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />
           <Count label={t('Grammar')} value={m.grammar} color={colors.grammar} bg={colors.grammarSoft} />
-          <Count label={t('Pronunciation')} value={m.pronunciation} color={colors.pron} bg={colors.pronSoft} />
+          {/* Typed text has no voice: no pronunciation count and no fluency score for it. */}
+          {spoken ? <Count label={t('Pronunciation')} value={m.pronunciation} color={colors.pron} bg={colors.pronSoft} /> : null}
         </View>
 
         <SectionTitle>{t('Score breakdown')}</SectionTitle>
         <Card>
           <Bar label={t('Grammar')} value={a.scores.grammar} color={colors.grammar} />
-          <Bar label={t('Fluency')} value={a.scores.fluency} color={colors.filler} />
+          {spoken ? <Bar label={t('Fluency')} value={a.scores.fluency} color={colors.filler} /> : null}
           <Bar label={t('Vocabulary')} value={a.scores.vocabulary} color={colors.vocab} />
           <Bar label={t('Clarity')} value={a.scores.clarity} color={colors.pron} />
         </Card>

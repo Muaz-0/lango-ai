@@ -32,6 +32,8 @@ Language of your feedback: the learner reads the app in Arabic.
  */
 export const HABIT_KEYS = `"category": "agreement" | "tense" | "article" | "preposition" | "structure" | "expression" | "clarity" | "other", "rule": "the general rule in 2 to 5 English words"`;
 const HABIT_RULES = `
+Rules for "strengths":
+- Only things the learner really did well in this text. Never list a filler word (um, uh, like, you know, euh, eh, äh, يعني and the like) as a strength, never praise using fillers, and never praise anything you also list in "grammar", "vocabulary" or "pronunciation". If nothing stands out, give fewer strengths.
 Rules for "category" and "rule" (always in English, whatever the other fields use):
 - category: agreement (subject and verb, gender, number), tense (verb tense or form), article, preposition, structure (word order, missing or extra words), expression (an unnatural phrase), clarity, or other.
 - rule: name the general rule, not this sentence, and word it the same way every time the same kind of mistake appears. Examples: "was/were with plural subject", "past simple", "a/an before a noun", "preposition after good".`;

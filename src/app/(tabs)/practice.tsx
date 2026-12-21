@@ -1,30 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
+import { RecordingPresets } from 'expo-audio';
+import { grow } from '@/lib/recorderMeter';
+import { useMic } from '@/lib/useMic';
 import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Analyzing } from '@/components/Analyzing';
+import { LanguageMismatch } from '@/components/LanguageMismatch';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
 import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
+import { varietyLabel, type Target } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
 import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
-import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
 import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
-import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
+import { dirIcon, ltr, tr } from '@/lib/i18n';
 
 // Browsers keep the mic in the background; phones need an app build with the recording service.
 const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
@@ -65,7 +66,6 @@ export default function Practice() {
   // Arriving from Practice after "I'm confident": a reminder of the target, until it is dismissed or used.
   const [focusOff, setFocusOff] = useState<string | undefined>(undefined);
   const focus = params.focus && params.focus !== focusOff ? learning.skills.find((k) => k.id === params.focus) : undefined;
-  const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
   const [showSamples, setShowSamples] = useState(() => !sessions.some((s) => s.source !== 'sample'));
@@ -73,24 +73,15 @@ export default function Practice() {
   const { step, setStep, run } = useRunSession();
   const { t, lang } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
-  const busy = useRef(false);
-  const recordingRef = useRef(false);
-  useEffect(() => { recordingRef.current = recording; }, [recording]);
-
-  const recorder = useAudioRecorder(PRESET as any);
-  // The recorder is read a few times a second, but only the halo follows the loudness: the screen itself
-  // redraws once a second, so the page stays smooth on slower phones while the mic is on.
-  const meter = useRecorderMeter(recorder, recording);
+  // Start and stop are shared with every other recording screen (src/lib/useMic.ts). Only the halo follows
+  // the loudness: the screen itself redraws once a second, so the page stays smooth on slower phones.
+  const mic = useMic(PRESET, { background: BACKGROUND_OK });
+  const { recorder, meter, recording, starting, stopping } = mic;
   const rs = meter.status;
   const seconds = rs.seconds;
   // A mic that hears nothing (wrong input, muted laptop mic) after a few seconds.
   const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
 
-  useEffect(() => {
-    if (!hasApi) return;
-    // Only switch the mic off when the server says voice is down, not when the check itself fails.
-    getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
-  }, []);
 
   // Leaving the app while recording. App builds with background recording (and browsers) keep
   // listening; older app builds lose the mic, so the take ends there and what was said is kept.
@@ -106,7 +97,7 @@ export default function Practice() {
         process(p.uri, p.duration);
         return;
       }
-      if (!recordingRef.current) return;
+      if (!mic.live()) return;
       if (st !== 'active') {
         if (BACKGROUND_OK) away.current = true;
         else {
@@ -130,7 +121,8 @@ export default function Practice() {
 
   // Switching to another tab cancels the take, so the mic never keeps listening out of sight.
   useFocusEffect(useCallback(() => () => {
-    if (recordingRef.current) stop(true);
+    mic.cancel();
+    if (mic.live()) stop(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
@@ -149,51 +141,46 @@ export default function Practice() {
   const sampleList = samplesFor(target);
 
   async function start() {
-    if (busy.current) return;
-    busy.current = true;
     setProblem(null);
     setMismatch(null);
-    meter.reset();
-    try {
-      if (!(await ensureAiConsent(profile, patchProfile))) return;
-      stopSpeaking();
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
-        return;
-      }
-      // Builds with the background recording service keep the mic on when the screen locks.
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, ...(BACKGROUND_OK && Platform.OS !== 'web' ? { allowsBackgroundRecording: true } : null) });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+    // No request when the screen opens: whether voice coaching is up is asked on the first tap
+    // (shared for a minute, see getHealth) without holding up the recording. Only a server that says
+    // transcription is down turns the mic off for the next take, never a check that merely failed.
+    if (hasApi) getHealth().then((h) => { if (h && !h.transcription) setVoiceReady(false); });
+    const r = await mic.start(() => ensureAiConsent(profile, patchProfile));
+    if (r === 'recording') {
       setAwayNote('');
       away.current = false;
-      setRecording(true);
       tap('medium');
-    } catch {
+    } else if (r === 'denied') {
+      setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
+    } else if (r === 'failed') {
       setProblem({ message: Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.' });
-    } finally {
-      busy.current = false;
     }
   }
 
   async function stop(cancel = false) {
-    if (busy.current) return;
-    busy.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
-    try {
-      await recorder.stop();
-    } catch {}
-    setRecording(false);
-    setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-    busy.current = false;
-    if (cancel) return;
-    tap('medium');
-    const uri = recorder.uri;
-    if (!uri) return setProblem({ message: 'The recording did not save. Please try again.' });
-    if (duration < MIN_SEC) return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
+    if (!mic.live()) return;
+    // The screen answers the tap in this frame: the mic shows "Saving" and, for a take long enough to
+    // coach, the Analyzing screen appears before the recorder has finished the file.
+    const est = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
+    const coachIt = !cancel && est >= MIN_SEC && (Platform.OS === 'web' || AppState.currentState === 'active');
+    if (coachIt) setStep('upload');
+    if (!cancel) tap('medium');
+    const done = await mic.stop();
+    if (!done || cancel) return;
+    const { uri, duration } = done;
+    if (!uri) {
+      setStep(null);
+      return setProblem({ message: 'The recording did not save. Please try again.' });
+    }
+    if (duration < MIN_SEC) {
+      setStep(null);
+      return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
+    }
     // Phones pause network access in the background, so wait until Lango is open again.
     if (Platform.OS !== 'web' && AppState.currentState !== 'active') {
+      setStep(null);
       pending.current = { uri, duration };
       return;
     }
@@ -293,18 +280,20 @@ export default function Practice() {
             onPress={() => (recording ? stop() : start())}
             accessibilityRole="button"
             accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
-            disabled={voiceReady === false}
-            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
+            accessibilityState={{ busy: starting || stopping }}
+            // "Voice is offline" may arrive after a take started: it blocks the next take, never this stop.
+            disabled={(voiceReady === false && !recording) || starting || stopping}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false && !recording ? 0.4 : 1 })}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
-              <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />
+            <LinearGradient colors={recording || stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
+              {starting || stopping ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />}
             </LinearGradient>
           </Pressable>
           <T w="bold" size={30} style={{ marginTop: 22, fontVariant: ['tabular-nums'] }}>
             {recording ? fmtTime(seconds) : '0:00'}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
+            {stopping ? t('Saving…') : starting ? t('Starting…') : t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
             <>
@@ -323,22 +312,12 @@ export default function Practice() {
         </View>
 
         {mismatch ? (
-          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-              <Ionicons name="language" size={22} color={colors.grammar} />
-              <T size={14} style={{ flex: 1 }}>
-                {isTarget(mismatch.heard)
-                  ? t('That sounded like {heard}, but you are practicing {language}.', { heard: langInText(targetName(mismatch.heard)), language: langInText(targetName(mismatch.as)) })
-                  : t('That did not sound like {language}. Check the language to practice above, then try again.', { language: langInText(targetName(mismatch.as)) })}
-              </T>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-              {isTarget(mismatch.heard) ? (
-                <Chip label={t('Practice {language}', { language: langInText(targetName(mismatch.heard)) })} icon="swap-horizontal" active onPress={() => switchTo(mismatch.heard as Target, mismatch)} />
-              ) : null}
-              <Chip label={t('Keep {language}', { language: langInText(targetName(mismatch.as)) })} icon="checkmark" onPress={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)} />
-            </View>
-          </Card>
+          <LanguageMismatch
+            heard={mismatch.heard}
+            as={mismatch.as}
+            onSwitch={(heard) => switchTo(heard, mismatch)}
+            onKeep={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)}
+          />
         ) : null}
 
         {problem ? (

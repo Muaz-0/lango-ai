@@ -2,10 +2,8 @@
 // learner records a correction or reads a paragraph back.
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { useRecorderMeter } from './recorderMeter';
-import { stopSpeaking } from './voice';
-import { stopClip } from './clips';
+import { RecordingPresets } from 'expo-audio';
+import { useMic } from './useMic';
 import { tr } from './i18n';
 import { LONG_BPS } from './recordingLimit';
 
@@ -17,60 +15,31 @@ const LONG_PRESET = { ...PRESET, web: { mimeType: 'audio/webm', bitsPerSecond: L
 export type Take = { uri: string; duration: number };
 
 export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, long = false) {
-  const recorder = useAudioRecorder((long ? LONG_PRESET : PRESET) as any);
-  const [recording, setRecording] = useState(false);
-  // Only the halo follows the loudness (an Animated value); the card redraws once a second while recording.
-  const meter = useRecorderMeter(recorder, recording);
+  const mic = useMic(long ? LONG_PRESET : PRESET);
+  const { recording, meter } = mic;
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
-  const busy = useRef(false);
-  const live = useRef(false);
   const resolver = useRef<((t: Take | null) => void) | null>(null);
-  useEffect(() => { live.current = recording; }, [recording]);
   const seconds = meter.status.seconds;
   const level = meter.level;
 
   async function start(): Promise<boolean> {
-    if (busy.current || live.current) return false;
-    busy.current = true;
     setError('');
-    stopSpeaking();
-    stopClip();
-    try {
-      if (!(await ensureConsent())) return false;
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setDenied(true);
-        setError(tr('Lango needs microphone access to hear you practice.'));
-        return false;
-      }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      meter.reset();
-      recorder.record();
-      setRecording(true);
-      return true;
-    } catch {
+    const r = await mic.start(ensureConsent);
+    if (r === 'denied') {
+      setDenied(true);
+      setError(tr('Lango needs microphone access to hear you practice.'));
+    } else if (r === 'failed') {
       setError(tr(Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.'));
-      return false;
-    } finally {
-      busy.current = false;
     }
+    return r === 'recording';
   }
 
   /** Ends the take. Resolves with the file, or null when cancelled or too short. */
   async function stop(cancel = false): Promise<Take | null> {
-    if (busy.current || !live.current) return null;
-    busy.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
-    try {
-      await recorder.stop();
-    } catch {}
-    setRecording(false);
-    live.current = false;
-    if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-    busy.current = false;
-    const uri = recorder.uri;
+    const done = await mic.stop();
+    if (!done) return null;
+    const { uri, duration } = done;
     const take = !cancel && uri && duration >= 0.6 ? { uri, duration } : null;
     if (!cancel && uri && duration < 0.6) setError(tr('That was very short. Hold on a moment longer next time.'));
     resolver.current?.(take);
@@ -88,7 +57,7 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
   // Leaving the app ends a short take but keeps what was recorded so far.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && live.current) stop();
+      if (st !== 'active' && mic.live()) stop();
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,5 +66,5 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
   /** A promise for the take that ends next (by the stop button, the time limit or leaving the app). */
   const next = () => new Promise<Take | null>((r) => { resolver.current = r; });
 
-  return { recording, seconds, level, error, setError, denied, start, stop, next };
+  return { recording, starting: mic.starting, stopping: mic.stopping, seconds, level, error, setError, denied, start, stop, next };
 }

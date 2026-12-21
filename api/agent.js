@@ -4,9 +4,10 @@
 //   wrap:  a short summary at the end of a conversation
 //   translate: one message into another language, so the learner can follow along
 //   hint:  two things the learner could say next, when they are stuck
-import { cors, readBody, send, trace } from './_lib/util.js';
+import { cors, readBody, sendBad, send, trace } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
+import { overLimit } from './_lib/rateLimit.js';
 
 const TARGETS = ['en', 'ar', 'fr', 'es', 'de'];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -125,13 +126,16 @@ function fixesFor(json, said) {
 const list = (v, n, len = 160) => (Array.isArray(v) ? v : []).map((x) => plain(x, len)).filter(Boolean).slice(0, n);
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   trace(req, res, 'agent');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  if (await overLimit(req, res, 'agent')) return;
 
   try {
-    const body = (await readBody(req).catch(() => ({}))) || {};
+    const bodyRaw = await readBody(req).catch((e) => e);
+    if (sendBad(res, bodyRaw)) return;
+    const body = (bodyRaw instanceof Error ? null : bodyRaw) || {};
     const p = people(body);
     const level = LEVELS.includes(body.level) ? body.level : 'B1';
     const history = (Array.isArray(body.history) ? body.history : [])

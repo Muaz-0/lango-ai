@@ -135,25 +135,29 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
   // Without live recognition: record the whole paragraph, then check it with the transcription service.
   async function toggleRecordedTake() {
     if (take.recording) {
-      const t = await take.stop();
-      if (!t) return;
-      setPhase('checking');
-      try {
-        const res = await transcribe(t.uri, target, true);
-        const st = trackLive(plan, res.text, initialLive(plan), true);
-        setState(st);
-        const audio = await keepRecording(t.uri, `paragraph-${session.id}-${now().toString(36)}`);
-        finish(st, res.text, audio, false);
-      } catch (e) {
-        setError(e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
-      } finally {
-        setPhase('idle');
-      }
+      take.stop();
       return;
     }
     setError('');
     setState(initialLive(plan));
-    if (await take.start()) tap('medium');
+    const ended = take.next();
+    if (!(await take.start())) return;
+    tap('medium');
+    // However the take ends (the stop button, the time limit, leaving the app), what was read is checked.
+    const t = await ended;
+    if (!t?.uri) return;
+    setPhase('checking');
+    try {
+      const res = await transcribe(t.uri, target, true);
+      const st = trackLive(plan, res.text, initialLive(plan), true);
+      setState(st);
+      const audio = await keepRecording(t.uri, `paragraph-${session.id}-${now().toString(36)}`);
+      finish(st, res.text, audio, false);
+    } catch (e) {
+      setError(e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
+    } finally {
+      setPhase('idle');
+    }
   }
 
   function finish(st: LiveState, transcript: string, audio: string | null, live: boolean) {
@@ -207,17 +211,17 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
       <View style={{ alignItems: 'center', marginTop: 18 }}>
         <Pressable
           onPress={() => (support.live ? (phase === 'live' ? stopLiveTake() : startLiveTake()) : toggleRecordedTake())}
-          disabled={phase === 'checking'}
+          disabled={phase === 'checking' || take.starting || take.stopping}
           accessibilityRole="button"
           accessibilityLabel={recordingNow ? tr('Stop reading') : tr('Start reading')}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: phase === 'checking' ? 0.6 : 1 })}
         >
-          <LinearGradient colors={recordingNow ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-            {phase === 'checking' ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recordingNow ? 'stop' : 'mic'} size={34} color={colors.white} />}
+          <LinearGradient colors={recordingNow || take.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+            {phase === 'checking' || take.starting || take.stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recordingNow ? 'stop' : 'mic'} size={34} color={colors.white} />}
           </LinearGradient>
         </Pressable>
         <T size={13} color={colors.inkSoft} style={{ marginTop: 10, textAlign: 'center' }}>
-          {phase === 'checking' ? tr('Checking...') : recordingNow ? tr('Read to the end, then tap to finish') : tr('Tap the mic and read the whole paragraph, with every fix')}
+          {phase === 'checking' ? tr('Checking...') : take.stopping ? tr('Saving…') : take.starting ? tr('Starting…') : recordingNow ? tr('Read to the end, then tap to finish') : tr('Tap the mic and read the whole paragraph, with every fix')}
         </T>
         {needsPermission && Platform.OS !== 'web' ? (
           <Pressable onPress={() => Linking.openSettings()} style={{ marginTop: 6 }} accessibilityRole="button">

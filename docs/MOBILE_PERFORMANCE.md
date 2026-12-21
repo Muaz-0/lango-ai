@@ -68,6 +68,13 @@ German text is now a separate chunk of about 30 KB gzip each (30,450 / 29,710 / 
 by someone using that language. English and Arabic download 650,261 bytes on start; French, Spanish or German
 download that plus one chunk, 680,772 bytes at most: under 680 KiB (696,320 bytes), 772 bytes over 680,000. Without the split this
 branch measured 738,063 bytes gzip, over budget, mostly the translations of the new screens.
+Re-measured the same day after the cinematic Santa farewell and the four-page intro were added (3 runs): the
+Santa screen and the intro are now separate chunks loaded only when those screens open (13,804 and 18,268
+bytes gzip). Start bundle 630,512 bytes gzip; with the largest language chunk 661,623. Cold load 3,150 ms,
+tab switch 229 ms, Practice 174 ms, Learning records 271 ms, 10 s of recording 476 ms script, stop to
+results 1,061 ms, 0 server calls on open, 0 page errors. The table above is the earlier run of this branch.
+The farewell scene itself (12 s, about 50 moving views) has no measurement in `measure.cjs` yet; on the web
+it animates from JavaScript and should be watched on a real mid-range phone.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

@@ -199,7 +199,7 @@ export default function Profile() {
           <Guide icon="albums" title={t('Records')} text={t('Every session with its recording, transcript and corrections, so you can go back to any mistake.')} />
           <Guide icon="trending-up" title={t('Progress')} text={t('A mistake counts as mastered only after you get it right several times, on different days.')} last />
         </Card>
-        <Row icon="book" color={colors.brand} bg={colors.brandSoft} title={t('How Lango works in 3 steps')} sub={t('Record, understand, practice. The short introduction.')} onPress={() => router.push('/intro')} />
+        <Row icon="book" color={colors.brand} bg={colors.brandSoft} title={t('How Lango works')} sub={t('Live Coach, weekly report, lessons and growth, in four short pages.')} onPress={() => router.push('/intro')} />
         <Row icon="videocam" color={colors.violet1} bg={colors.vocabSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
 
         {/* 7. Privacy and settings */}

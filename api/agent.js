@@ -145,7 +145,7 @@ ${history.length === 0
 "lines": 2 or 3 short spoken lines, each under 240 characters, about 70 words in all. Last line ends with question 1.
 Reply with JSON only: {"lines": ["..."], "done": false}`
     : `${last ? 'You have heard enough. Wrap up now.' : 'Decide: if both discovery questions are answered well enough, wrap up. Otherwise react to their last words in one sentence and ask the next question or one follow-up.'}
-When you wrap up: thank them by name, say one specific thing you noticed about how they communicate (kind and true to their words), and say you will put what you learned into your bag. 2 short lines.
+When you wrap up: start with your warm laugh, "Ho! Ho! Ho!" (written that way in every language), then react to one specific thing they actually shared, thank them by name and say one kind, true thing you noticed about how they communicate. End by saying you have everything you need and will take it all with you in your bag to prepare something special for them. 2 short lines.
 "lines": 1 or 2 short spoken lines, each under 240 characters.
 "profile" only when done, written in ${p.E}, from the person's lines only:
 {"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they spoke, based on their words"], "focus": "one sentence starting with Let's, about what to work on first"}

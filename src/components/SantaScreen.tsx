@@ -1,0 +1,432 @@
+// Meeting Santa: the first conversation. Santa introduces Lango, listens, and asks two discovery
+// questions (what the person wants to communicate better, and what feels hard), with follow-ups only
+// when needed. Every line he says comes from the live coach (api/agent.js, step "santa"), so he reacts
+// to what was really said and remembers the conversation. His voice is the app's coach voice (or the
+// device's own voice when that cannot be reached), and his mouth follows it.
+// When he is done, he puts what he learned in his bag, boards his sleigh and flies off; the Lango logo
+// appears, his notes are saved to the profile, and the three-step introduction follows.
+// Skip is always visible. Skipping saves nothing: no profile is made up, and he can be met later from Profile.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import Svg, { Path } from 'react-native-svg';
+import { T, tap } from '@/components/ui';
+import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
+import { SantaFarewell, type Insight } from '@/components/SantaFarewell';
+import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
+import { grow, useRecorderMeter } from '@/lib/recorderMeter';
+import { ensureAiConsent } from '@/lib/consent';
+import { countWords } from '@/lib/analysis';
+import { speakAndWait, stopSpeaking } from '@/lib/voice';
+import { useStore } from '@/lib/store';
+import { usePracticeLanguage } from '@/lib/usePractice';
+import { useReducedMotion } from '@/lib/useReducedMotion';
+import { useT } from '@/lib/useT';
+import { colors, CONTEXTS, radius } from '@/lib/theme';
+
+const NATIVE = Platform.OS !== 'web';
+const MAX_SEC = 60;
+const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
+
+type Phase = 'hello' | 'talk' | 'bag' | 'logo' | 'profile';
+type Busy = null | 'thinking' | 'speaking' | 'listening' | 'hearing';
+
+let seq = 0;
+const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
+
+export default function SantaScreen() {
+  const router = useRouter();
+  const { first } = useLocalSearchParams<{ first?: string }>();
+  const isFirst = first === '1';
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const { t, lang } = useT();
+  const { profile, patchProfile } = useStore();
+  const { target, variety } = usePracticeLanguage();
+  const reduced = useReducedMotion();
+
+  const [phase, setPhase] = useState<Phase>('hello');
+  const [busy, setBusy] = useState<Busy>(null);
+  const [history, setHistory] = useState<ChatLine[]>([]);
+  const [line, setLine] = useState<{ text: string; key: string } | null>(null);
+  const [heard, setHeard] = useState('');
+  const [error, setError] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [learned, setLearned] = useState<SantaProfile | null>(null);
+  const live = useRef(true);
+  const lock = useRef(false);
+  const recorder = useAudioRecorder(PRESET as any);
+  const listening = busy === 'listening';
+  // However the screen is left (Skip, back button, browser back), the voice stops and the mic is released.
+  const listeningRef = useRef(false);
+  useEffect(() => { listeningRef.current = listening; }, [listening]);
+  useEffect(() => () => {
+    live.current = false;
+    stopSpeaking();
+    if (listeningRef.current) {
+      recorder.stop().catch(() => {});
+      if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    }
+  }, [recorder]);
+  const meter = useRecorderMeter(recorder, listening);
+  const seconds = meter.status.seconds;
+
+  const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0] };
+  const leave = () => {
+    stopSpeaking();
+    if (listening) recorder.stop().catch(() => {});
+    if (isFirst || !router.canGoBack()) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
+    else router.back();
+  };
+
+  /** Santa says each line in turn, with the line shown as a caption. */
+  async function sayLines(lines: string[]) {
+    for (const text of lines) {
+      if (!live.current) return;
+      const key = keyFor();
+      setLine({ text, key });
+      setBusy('speaking');
+      await speakAndWait(key, text, target, 'santa', () => live.current);
+    }
+    if (live.current) setBusy(null);
+  }
+
+  /** Sends the conversation so far; Santa answers, or wraps up. */
+  // The turn that failed, so it can be sent again without recording again.
+  const [failed, setFailed] = useState<ChatLine[] | null>(null);
+  async function turn(next: ChatLine[]) {
+    setBusy('thinking');
+    setError('');
+    setFailed(null);
+    try {
+      const r = await santaTurn(base, next);
+      if (!live.current) return;
+      const withSanta = [...next, ...r.lines.map((text) => ({ role: 'coach' as const, text }))];
+      setHistory(withSanta);
+      await sayLines(r.lines);
+      if (r.done && live.current) {
+        setLearned(r.profile);
+        setPhase('bag');
+      }
+    } catch (e) {
+      if (!live.current) return;
+      setBusy(null);
+      setFailed(next);
+      setError(e instanceof FriendlyError ? e.message : t('Santa lost his train of thought. Please try again.'));
+    }
+  }
+
+  async function begin() {
+    if (lock.current) return;
+    lock.current = true;
+    try {
+      // Nothing the person says goes to the AI before they agree.
+      if (!(await ensureAiConsent(profile, patchProfile))) return;
+      tap('medium');
+      setPhase('talk');
+      await turn([]);
+    } finally {
+      lock.current = false;
+    }
+  }
+
+  async function answer(text: string) {
+    const said = text.trim();
+    if (!said) return;
+    setHeard(said);
+    setTyping(false);
+    setDraft('');
+    await turn([...history, { role: 'me', text: said }]);
+  }
+
+  async function listen() {
+    if (lock.current || busy) return;
+    lock.current = true;
+    setError('');
+    stopSpeaking();
+    meter.reset();
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) { setError(t('Santa needs the microphone to hear you. You can also type instead.')); return; }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setBusy('listening');
+      tap('medium');
+    } catch {
+      setError(t('Could not start the microphone. You can type instead.'));
+    } finally {
+      lock.current = false;
+    }
+  }
+
+  async function done() {
+    if (lock.current) return;
+    lock.current = true;
+    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
+    try {
+      await recorder.stop();
+      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      const uri = recorder.uri;
+      if (!uri || duration < 1) { setBusy(null); setError(t('That was very short. Hold on a moment longer next time.')); return; }
+      setBusy('hearing');
+      const res = await transcribe(uri, target, true);
+      if (!live.current) return;
+      if (countWords(res.text) < 1) { setBusy(null); setError(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      lock.current = false;
+      await answer(res.text);
+    } catch (e) {
+      setBusy(null);
+      setError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+    } finally {
+      lock.current = false;
+    }
+  }
+
+  // An answer has no fixed limit in the conversation, but a minute is plenty; it then ends by itself.
+  useEffect(() => {
+    // done() is async: it stops the recorder first and only then updates state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (listening && seconds >= MAX_SEC) done();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds, listening]);
+
+  // Once his things are packed and he has flown, save what he learned, then move on.
+  // What flies into the bag: Santa's short summaries of what he learned, never the learner's transcript.
+  const insights = useMemo<Insight[]>(() => {
+    if (!learned) return [{ kind: 'goal', text: t('Your goals') }, { kind: 'challenge', text: t('Your challenges') }, { kind: 'noticed', text: t('How you speak') }];
+    const out: Insight[] = [
+      ...learned.goals.slice(0, 2).map((x) => ({ kind: 'goal' as const, text: x })),
+      ...learned.challenges.slice(0, 2).map((x) => ({ kind: 'challenge' as const, text: x })),
+      ...learned.noticed.slice(0, 1).map((x) => ({ kind: 'noticed' as const, text: x })),
+    ];
+    if (out.length < 5 && learned.focus) out.push({ kind: 'focus', text: learned.focus });
+    return out.slice(0, 5);
+  }, [learned, t]);
+  const [saved, setSaved] = useState<string[]>([]);
+  async function save() {
+    const steps: string[] = [];
+    if (learned) {
+      patchProfile({
+        santa: { at: Date.now(), goals: learned.goals, challenges: learned.challenges, noticed: learned.noticed, focus: learned.focus },
+        ...(learned.goal ? { goal: learned.goal } : null),
+      });
+      steps.push(t('Saved what Santa learned about you'));
+      if (learned.goal) steps.push(t('Your focus: {goal}', { goal: t(CONTEXTS.find((c) => c.key === learned.goal)?.label || 'Casual') }));
+    }
+    steps.push(t('Your first session is ready to record'));
+    for (const s of steps) {
+      await new Promise((r) => setTimeout(r, reduced ? 150 : 650));
+      if (!live.current) return;
+      setSaved((x) => [...x, s]);
+    }
+    await new Promise((r) => setTimeout(r, reduced ? 200 : 900));
+    if (live.current) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
+  }
+
+  // Stable callbacks, so a re-render during the flight or the logo never restarts those animations.
+  const toLogo = useCallback(() => setPhase('logo'), []);
+  const saveRef = useRef(save);
+  useEffect(() => { saveRef.current = save; });
+  const onShown = useCallback(() => { setPhase('profile'); saveRef.current(); }, []);
+
+  const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? 'speaking' : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
+  const santaSize = Math.min(width * 0.62, height * 0.34, 260);
+
+  if (phase === 'bag') {
+    return <SantaFarewell insights={insights} reduced={reduced} onDone={toLogo} />;
+  }
+  if (phase === 'logo' || phase === 'profile') {
+    return <LogoReveal reduced={reduced} saved={saved} onShown={onShown} name={base.name} hasProfile={!!learned} />;
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <LinearGradient colors={['#0F1633', '#1D2B5C', '#2C3E78']} style={{ flex: 1 }}>
+        <Snow reduced={reduced} />
+        <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
+          <T w="semibold" size={14} color="rgba(255,255,255,0.8)">{t('Meet Santa')}</T>
+          <Pressable onPress={() => { tap(); leave(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
+            <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
+            <Ionicons name="play-skip-forward" size={14} color={colors.white} />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled" bounces={false}>
+          <View style={{ alignItems: 'center', marginTop: 4 }}>
+            {listening ? <Animated.View style={[styles.listenRing, { width: santaSize, height: santaSize, borderRadius: santaSize / 2, transform: [{ scale: grow(meter.level, 0.18) }] }]} /> : null}
+            <SantaCharacter mood={mood} line={line?.text} lineKey={line?.key} size={santaSize} reduced={reduced} waving={phase === 'hello'} />
+          </View>
+
+          <View style={styles.bubble} accessibilityLiveRegion="polite">
+            {phase === 'hello' ? (
+              <>
+                <T w="bold" size={20} color={colors.ink}>{t('Hey, I am Santa.')}</T>
+                <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Before you start, I would love to hear how you talk. It is a short voice conversation: I ask, you answer.')}</T>
+              </>
+            ) : busy === 'thinking' && !line ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <ActivityIndicator color={colors.brand} />
+                <T size={15} color={colors.inkSoft}>{t('Santa is getting ready...')}</T>
+              </View>
+            ) : (
+              <T size={16} style={{ lineHeight: 24 }} content>{line?.text || ''}</T>
+            )}
+          </View>
+
+          {heard && phase === 'talk' ? (
+            <View style={styles.me}>
+              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t('YOU SAID')}</T>
+              <T size={14} color={colors.white} content numberOfLines={3}>{heard}</T>
+            </View>
+          ) : null}
+
+          {error ? <T size={13} color="#FFD3DC" style={{ textAlign: 'center', marginTop: 12 }}>{error}</T> : null}
+          {failed && !busy ? (
+            <Pressable onPress={() => turn(failed)} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
+              <Ionicons name="refresh" size={16} color={colors.white} />
+              <T w="semibold" size={14} color={colors.white}>{t('Try again')}</T>
+            </Pressable>
+          ) : null}
+
+          <View style={{ marginTop: 18, alignItems: 'center' }}>
+            {phase === 'hello' ? (
+              <>
+                <Pressable onPress={begin} style={({ pressed }) => [styles.big, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Talk with Santa')}>
+                  <Ionicons name="mic" size={22} color={colors.white} />
+                  <T w="semibold" size={17} color={colors.white}>{t('Talk with Santa')}</T>
+                </Pressable>
+                <T size={12} color="rgba(255,255,255,0.75)" style={{ textAlign: 'center', marginTop: 10, maxWidth: 340 }}>
+                  {t('Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.')}
+                </T>
+              </>
+            ) : typing ? (
+              <View style={styles.typeRow}>
+                <TextInput value={draft} onChangeText={setDraft} placeholder={t('Type your answer')} placeholderTextColor={colors.inkFaint} style={styles.input} autoFocus multiline maxLength={500} />
+                <Pressable onPress={() => answer(draft)} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                  <Ionicons name="arrow-up" size={20} color={colors.white} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  onPress={() => (listening ? done() : listen())}
+                  disabled={!listening && !!busy}
+                  style={({ pressed }) => [styles.mic, listening && styles.micOn, { opacity: !listening && busy ? 0.45 : pressed ? 0.9 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(listening ? 'Done talking' : 'Answer Santa')}
+                >
+                  <Ionicons name={listening ? 'stop' : 'mic'} size={30} color={colors.white} />
+                </Pressable>
+                <T w="semibold" size={14} color={colors.white} style={{ marginTop: 8 }}>
+                  {t(listening ? 'Santa is listening. Tap when you are done.' : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
+                </T>
+              </>
+            )}
+            {phase === 'talk' && !listening ? (
+              <Pressable onPress={() => setTyping((v) => !v)} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
+                <T w="semibold" size={13} color="rgba(255,255,255,0.8)" style={{ textDecorationLine: 'underline' }}>{t(typing ? 'Speak instead' : 'Type instead')}</T>
+              </Pressable>
+            ) : null}
+          </View>
+        </ScrollView>
+      </LinearGradient>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** A few slow snowflakes. None with reduced motion. */
+function Snow({ reduced }: { reduced: boolean }) {
+  const [fall] = useState(() => new Animated.Value(0));
+  const { width, height } = useWindowDimensions();
+  const flakes = useMemo(() => Array.from({ length: 18 }, (_, i) => ({ x: ((i * 53) % 100) / 100, y: ((i * 37) % 100) / 100, r: 2 + (i % 3) })), []);
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(Animated.timing(fall, { toValue: 1, duration: 12000, easing: Easing.linear, useNativeDriver: NATIVE }));
+    loop.start();
+    return () => loop.stop();
+  }, [fall, reduced]);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: fall.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.1, height * 0.1] }) }] }]}>
+      {flakes.map((f, i) => <View key={i} style={{ position: 'absolute', left: f.x * width, top: f.y * height, width: f.r * 2, height: f.r * 2, borderRadius: f.r, backgroundColor: 'rgba(255,255,255,0.55)' }} />)}
+    </Animated.View>
+  );
+}
+
+/**
+ * A clean white screen, and the real Lango logo builds itself: the tall bar rises, the speech bubble pops
+ * out, its three dots appear one by one. Then the name, and the profile is saved, step by real step.
+ * The shapes are the ones of the Logo component (100 x 100 units), not a new logo.
+ */
+function LogoReveal({ reduced, saved, onShown, name, hasProfile }: { reduced: boolean; saved: string[]; onShown: () => void; name: string; hasProfile: boolean }) {
+  const { t } = useT();
+  const [v] = useState(() => new Animated.Value(reduced ? 6 : 0));
+  const shown = useRef(false);
+  useEffect(() => {
+    const end = () => { if (!shown.current) { shown.current = true; onShown(); } };
+    if (reduced) { end(); return; }
+    const a = Animated.timing(v, { toValue: 6, duration: 2000, easing: Easing.linear, useNativeDriver: NATIVE });
+    a.start(end);
+    return () => a.stop();
+  }, [v, reduced, onShown]);
+  const k = 1.3; // 130 px logo
+  const at = (keys: [number, number][]) => v.interpolate({ inputRange: keys.map((x) => x[0]), outputRange: keys.map((x) => x[1]), extrapolate: 'clamp' });
+  const steps = hasProfile ? 3 : 1;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <View style={{ width: 100 * k, height: 100 * k }} accessibilityRole="image" accessibilityLabel="Lango AI">
+        {/* soft ring that opens once the logo is complete */}
+        <Animated.View style={[styles.logoRing, { left: 50 * k - 75, top: 50 * k - 75, opacity: at([[3, 0], [3.3, 0.5], [5, 0]]), transform: [{ scale: at([[3, 0.6], [5, 1.9]]) }] }]} />
+        <Animated.View style={{ position: 'absolute', left: 10 * k, top: 4 * k, width: 27 * k, height: 88 * k, borderRadius: 13.5 * k, backgroundColor: colors.brand, opacity: at([[0, 0], [0.2, 1]]), transform: [{ translateY: at([[0, 44 * k], [0.9, 0]]) }, { scaleY: at([[0, 0.05], [0.9, 1]]) }] }} />
+        <Animated.View style={{ position: 'absolute', left: 40 * k, top: 80 * k, opacity: at([[1.1, 0], [1.3, 1]]) }}>
+          <Svg width={12 * k} height={12 * k} viewBox="0 0 12 12"><Path d="M0 12 L6 0 L12 12 Z" fill={colors.brand} /></Svg>
+        </Animated.View>
+        <Animated.View style={{ position: 'absolute', left: 41 * k, top: 50 * k, width: 54 * k, height: 38 * k, borderRadius: 19 * k, backgroundColor: colors.brand, opacity: at([[0.9, 0], [1.1, 1]]), transform: [{ scale: at([[0.9, 0.2], [1.25, 1.12], [1.45, 1]]) }] }} />
+        {[56, 68, 80].map((x, i) => (
+          <Animated.View key={x} style={{ position: 'absolute', left: (x - 4.2) * k, top: (69 - 4.2) * k, width: 8.4 * k, height: 8.4 * k, borderRadius: 4.2 * k, backgroundColor: colors.white, opacity: at([[1.5 + i * 0.25, 0], [1.6 + i * 0.25, 1]]), transform: [{ scale: at([[1.5 + i * 0.25, 0], [1.65 + i * 0.25, 1.4], [1.8 + i * 0.25, 1]]) }] }} />
+        ))}
+      </View>
+      <Animated.View style={{ alignItems: 'center', opacity: at([[2.4, 0], [3, 1]]), transform: [{ translateY: at([[2.4, 12], [3, 0]]) }] }}>
+        <T w="extrabold" size={34} color={colors.ink} style={{ marginTop: 14 }}>Lango AI</T>
+        <T size={15} color={colors.inkSoft} style={{ marginTop: 2, textAlign: 'center' }} accessibilityLiveRegion="polite">
+          {hasProfile ? (name ? t('Preparing your communication profile, {name}...', { name }) : t('Preparing your communication profile...')) : t('Getting things ready...')}
+        </T>
+      </Animated.View>
+      <View style={styles.loadTrack}>
+        <View style={[styles.loadFill, { width: `${Math.min(100, (saved.length / steps) * 100)}%` }]} />
+      </View>
+      <View style={{ marginTop: 18, gap: 10, minHeight: 110, alignSelf: 'stretch', maxWidth: 340, marginHorizontal: 'auto', width: '100%' }} accessibilityLiveRegion="polite">
+        {saved.map((x) => (
+          <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="checkmark-circle" size={20} color={colors.good} />
+            <T w="medium" size={14} color={colors.ink} style={{ flex: 1 }}>{x}</T>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 6, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  skip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8, minHeight: 40 },
+  page: { paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1 },
+  listenRing: { position: 'absolute', top: '10%', backgroundColor: 'rgba(106,125,235,0.28)' },
+  bubble: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, minHeight: 72, justifyContent: 'center' },
+  me: { marginTop: 10, alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, padding: 12 },
+  big: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: 28, paddingVertical: 16, minHeight: 56 },
+  mic: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.25)' },
+  micOn: { backgroundColor: colors.ink, borderColor: colors.brand },
+  typeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'stretch' },
+  input: { flex: 1, minHeight: 48, maxHeight: 120, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: colors.ink },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  retry: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 9 },
+  word: { position: 'absolute', backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, maxWidth: 160 },
+  logoRing: { position: 'absolute', width: 150, height: 150, borderRadius: 75, borderWidth: 3, borderColor: colors.brand },
+  loadTrack: { marginTop: 22, width: '100%', maxWidth: 340, height: 6, borderRadius: 3, backgroundColor: colors.cardMuted, overflow: 'hidden' },
+  loadFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
+});

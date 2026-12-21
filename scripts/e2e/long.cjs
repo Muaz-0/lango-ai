@@ -57,11 +57,11 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
     await p.getByText('Español', { exact: true }).last().click();
     await p.getByText('Next', { exact: true }).first().click();
     await p.getByText('Finish setup', { exact: true }).click();
-    await p.waitForURL(/\/intro/, { timeout: 15000 }).catch(() => {});
+    await p.waitForURL(/\/santa|\/intro/, { timeout: 15000 }).catch(() => {});
     let d = await store(p);
     check('the answer is saved in the profile (native: es)', d?.profile?.native === 'es', d?.profile);
     check('the language being learned is not changed by it (target: en)', (d?.profile?.target || 'en') === 'en', d?.profile);
-    await p.reload(); await until(p, /Your voice is where improvement begins/);
+    await p.reload(); await until(p, /Hey, I am Santa\.|Your conversations are where improvement begins/);
     d = await store(p);
     check('it is still there after closing and opening the app', d?.profile?.native === 'es' && d?.profile?.name === 'Sam', d?.profile);
     await p.goto(URL0 + '/profile'); await p.waitForTimeout(1500);
@@ -83,7 +83,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
     check('"Yes" asks nothing more', !(await text(p)).includes('What is your native language?'));
     await p.getByText('Next', { exact: true }).first().click();
     await p.getByText('Finish setup', { exact: true }).click();
-    await p.waitForURL(/\/intro/, { timeout: 15000 }).catch(() => {});
+    await p.waitForURL(/\/santa|\/intro/, { timeout: 15000 }).catch(() => {});
     const d = await store(p);
     check('saved in the profile (native: en)', d?.profile?.native === 'en', d?.profile);
   }
@@ -104,7 +104,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
       }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transcription: true }) });
     });
-    await p.reload(); await until(p, /Your voice is where improvement begins/);
+    await p.reload(); await until(p, /Hey, I am Santa\.|Your conversations are where improvement begins/);
     check('nothing on the Record screen mentions a 3-minute limit', !/3:00|3 minutes|three minutes/i.test(await text(p)));
     await btn(p, 'Start recording').click();
     check('recording starts after the tap', await until(p, /Stop and analyze/, 10000));

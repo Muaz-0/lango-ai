@@ -674,8 +674,11 @@ class JudgeActions:
                           + views.product_view(cust.product(self.store, ws), False))]
         return [reply(views.product_view(cust.product(self.store, ws), demo.is_demo(ws)))]
 
-    def act_integrations(self) -> list[dict]:
-        return [reply(views.integrations_view(integrations.status(self.llm)), ("Open the demo", "demo"))]
+    def act_integrations(self, ws: str = "") -> list[dict]:
+        rows = integrations.status(self.llm, self.store, ws)
+        connect = [("Connect calendar", "connect calendar")] if ws and not demo.is_demo(ws) and \
+            not any(r["name"] == "Google Calendar" and r["icon"] == "✅" for r in rows) else []
+        return [reply(views.integrations_view(rows), *connect, ("Open the demo", "demo"))]
 
     # ---------- when no pattern matched ----------
 

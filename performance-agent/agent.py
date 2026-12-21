@@ -19,6 +19,7 @@ from uagents_core.contrib.protocols.chat import (
     EndSessionContent,
     MetadataContent,
     StartSessionContent,
+    ResourceContent,
     TextContent,
     chat_protocol_spec,
 )
@@ -29,6 +30,7 @@ from uagents_core.contrib.protocols.chat.cards import (
     extract_card_response,
 )
 
+from coach import attachments
 from coach.llm import ChatClient
 from coach.service import CoachService
 from coach.mailbox_clock import align_mailbox_clock
@@ -165,10 +167,21 @@ async def answer_with_status(ctx, sender: str, work) -> list[dict]:
     return await task
 
 
+def resource_ids(msg: ChatMessage) -> list[str]:
+    return [str(item.resource_id) for item in msg.content if isinstance(item, ResourceContent)]
+
+
 @protocol.on_message(ChatMessage)
 async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     await ctx.send(sender, ChatAcknowledgement(timestamp=datetime.now(timezone.utc), acknowledged_msg_id=msg.msg_id))
     text, selection, special = parse_inbound(msg)
+    files = resource_ids(msg)
+    if files:  # a transcript or recording sent as a file
+        file_text, answer = await asyncio.to_thread(attachments.read, files, attachments.download_with(agent._identity))
+        if answer:
+            await ctx.send(sender, to_message(answer))
+            return
+        text = f"{text}\n{file_text}".strip() if text and not file_text.startswith(text) else file_text
     try:
         notice = service.working_notice(sender, text) if text and not selection else None
         if notice:

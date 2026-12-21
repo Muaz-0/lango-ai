@@ -380,12 +380,17 @@ def test_week_customers_product_and_integrations_are_counted_not_claimed(svc, ll
     prod = said(svc.handle(J, "product"))
     assert "Tallyfern POS" in prod and "**P1 Multi-site reporting**" in prod and "simulated" in prod
     integ = said(svc.handle(J, "integrations"))
-    assert "✅ **Analysis model (ASI:One)**: connected" in integ and integ.count("✅") == 1
-    for name in ("Gmail", "Google Calendar", "Google Meet and Zoom", "Phone system"):
+    assert "✅ **Analysis model (ASI:One)**: connected" in integ
+    assert "🧪 **Calendar**: simulated (demo)" in integ                   # the demo calendar is labelled as such
+    for name in ("Email (Gmail, Outlook)", "Meet, Zoom, phone systems"):
         assert f"⚪ **{name}**: not connected" in integ
+    assert "Audio transcription is not configured. You can still analyze pasted transcripts." in integ
     assert "Public web research**: not configured" in integ and "TAVILY_API_KEY" in integ
+    assert "**Reminders**: Lango tasks only" in integ and "No notifications" in integ
     assert not llm.calls
     svc.handle(J, "my workspace")
+    own = said(svc.handle(J, "integrations"))
+    assert "⚪ **Google Calendar**: not connected" in own and "Google Calendar is not connected." in own
     assert "No product information is saved" in said(svc.handle(J, "product"))
     saved = said(svc.handle(J, "product: Acme Desk is a help-desk tool with shared inboxes. No phone support."))
     assert "Saved your product information" in saved and "shared inboxes" in saved

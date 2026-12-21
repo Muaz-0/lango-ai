@@ -22,7 +22,7 @@ try:
 except ImportError:  # python-dotenv is optional here
     pass
 
-from coach import oauth
+from coach import oauth, transcribe
 from coach.llm import ChatClient
 from coach.service import CoachService
 from coach.store import Store
@@ -77,6 +77,16 @@ class Handler(BaseHTTPRequestHandler):
                 f"padding:0 1rem;line-height:1.5'><h1 style='font-size:1.4rem'>{title}</h1><p>{body}</p></body>")
         self._send(code, html.encode(), "text/html; charset=utf-8")
 
+    def _upload(self, user: str, cookie: str | None):
+        mime = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > transcribe.MAX_BYTES:
+            return self._json({"error": "Send a file of at most 25 MB."}, 413, cookie)
+        data = self.rfile.read(n)
+        with _lock(user):
+            body, code = _upload_reply(user, mime, data)
+        self._json(body, code, cookie)
+
     def _json(self, data: dict, code: int = 200, cookie: str | None = None):
         self._send(code, json.dumps(data).encode(), "application/json; charset=utf-8", cookie)
 
@@ -130,6 +140,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._page("Not connected", str(e), 400)
             self._page("Google Calendar connected", "You can close this page and go back to Lango. Try: "
                        "<b>Show my meetings this week</b>.")
+        elif url.path.startswith("/api/upload/"):
+            up = service.store.get_record(user, "upload", url.path.rsplit("/", 1)[1][:16])
+            if not up or up["exp"] < time.time():
+                return self._json({"error": "That upload has expired. Upload the file again."}, 404, cookie)
+            self._json({k: v for k, v in up.items() if k != "exp"}, cookie=cookie)
         elif url.path == "/healthz":
             self._json({"ok": True})
         else:
@@ -139,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         token, cookie = self._workspace()
         user = "web:" + token
+        if url.path == "/api/upload":
+            return self._upload(user, cookie)
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return self._json({"error": "send JSON"}, 415)
         if url.path == "/api/message":
@@ -164,6 +181,40 @@ class Handler(BaseHTTPRequestHandler):
                        cookie=f"{COOKIE}={fresh}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
         else:
             self._json({"error": "not found"}, 404)
+
+
+UPLOAD_TTL = 30 * 60
+
+
+def _upload_reply(user: str, mime: str, data: bytes) -> tuple[dict, int]:
+    """A transcript file is returned as text to send; audio is transcribed when a provider is configured. The result
+    is kept under a short-lived id for this browser only."""
+    up = {"id": "U-" + secrets.token_hex(4).upper(), "exp": time.time() + UPLOAD_TTL, "mime": mime, "bytes": len(data)}
+    if mime in ("text/plain", "text/markdown", "text/csv") or mime.startswith("text/"):
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return {"error": "The text file is not UTF-8."}, 400
+        if len(text) > 30000:
+            return {"error": "The transcript is longer than 30,000 characters."}, 413
+        up.update(status="ready", kind="transcript", text=text.strip(),
+                  note="Transcript loaded. Check it, then send it to be analysed.")
+    else:
+        try:
+            transcribe.check(data, mime)
+        except transcribe.TranscriptionError as e:
+            return {"error": str(e)}, 415
+        if not transcribe.configured():
+            return {"error": transcribe.NOT_CONFIGURED, "configured": False}, 501
+        started = time.monotonic()
+        try:
+            result = transcribe.transcribe(data, mime)
+        except transcribe.TranscriptionError as e:
+            return {"error": str(e)}, 502
+        up.update(status="ready", kind="audio", text=transcribe.draft_transcript(result), note=transcribe.LABEL_NOTE,
+                  seconds=round(result["seconds"]), took=round(time.monotonic() - started, 1))
+    service.store.put_record(user, "upload", up["id"], up)
+    return {k: v for k, v in up.items() if k != "exp"}, 200
 
 
 def main():

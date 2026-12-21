@@ -824,5 +824,5 @@ def integrations_view(rows: list[dict]) -> str:
            "*I say “connected” only when a working connection exists in this installation.*", ""]
     for r in rows:
         out.append(f"- {r['icon']} **{r['name']}**: {r['state']}\n  {r['note']}")
-    out += ["", "Nothing here is needed for the demo workspace."]
+    out += ["", "The demo needs none of these: it runs on simulated data."]
     return "\n".join(out)

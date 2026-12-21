@@ -348,7 +348,7 @@ class CoachService(Workflows, JudgeActions):
         elif name in ("product", "set_product"):
             out = self.act_product(ws, text if name == "set_product" else "")
         elif name == "integrations":
-            out = self.act_integrations()
+            out = self.act_integrations(ws)
         elif name == "sample":
             out = self.act_sample()
         elif name == "outside":
@@ -663,8 +663,8 @@ class CoachService(Workflows, JudgeActions):
             "measures": measures(turns), "flags": flags, "elapsed": round(elapsed, 1), "kind": "call",
             "recording": pend.get("recording")})
         known = cust.get(self.store, user, cust.key_of(customer))
-        cust.save_commitments(self.store, user, call,
-                              next(iter(cust.meetings(self.store, user, known)), None) if known else None)
+        new_promises = cust.save_commitments(self.store, user, call,
+                                             next(iter(cust.meetings(self.store, user, known)), None) if known else None)
         na = analysis["next_action"]
         task_text = na["task"] or f"Review the follow-up email draft for {customer} and decide whether to send it."
         self.store.add_task(user, task_text, call_id=call["id"], employee=key, employee_name=employee,
@@ -676,10 +676,32 @@ class CoachService(Workflows, JudgeActions):
         tasks = self.store.list_tasks(user, call_id=call["id"])
         return [reply(render.analysis_part(call, len(previous) + 1)),
                 reply(render.coaching_part(call, trend)),
-                reply(render.followup_part(call, tasks, []),
-                      ("Practise priority 1", f"practice {call['id']} 1"), ("Analyze my calls", "Analyze my calls"),
-                      ("Communication DNA", "Show my Communication DNA"), ("Call history", "history"),
-                      card="What next?")]
+                reply(render.followup_part(call, tasks, []) + "\n\n" + self._what_changed(user, call, new_promises),
+                      ("Practise #1", f"practice {call['id']} 1"),
+                      ("Draft follow-up", f"Create follow-up drafts for {customer}"),
+                      ("Schedule next", f"Schedule a meeting with {customer} next week")
+                      if self._cal(user).connected() else ("Timeline", f"What happened with {customer}?"),
+                      ("Analyze my calls", "Analyze my calls"), card="What next?")]
+
+    def _what_changed(self, ws: str, call: dict, new_promises: list[dict]) -> str:
+        """The after-call loop: what this conversation added to the customer's record, in counts that can be checked."""
+        a = call["analysis"]
+        mine = [c for c in a.get("commitments", []) if c["who"] == "employee"]
+        theirs = [c for c in a.get("commitments", []) if c["who"] == "customer"]
+        repeated = len(mine) - len(new_promises)
+        lines = ["### What changed in your records",
+                 f"- {render.plural(len(new_promises), 'new promise')} saved as follow-up tasks"
+                 + (f"; {render.plural(repeated, 'promise')} you had already made, linked instead of duplicated"
+                    if repeated > 0 else ""),
+                 f"- {render.plural(len(theirs), 'promise')} from {call['customer']} recorded (what you are waiting for)",
+                 f"- {render.plural(len(a.get('unanswered') or []), 'customer question')} left without a real answer",
+                 f"- Added to {call['customer']}'s timeline: `What happened with {call['customer']}?`"]
+        if self._cal(ws).connected():
+            lines.append(f"- Next: book the follow-up meeting (`Schedule a meeting with {call['customer']} next week`).")
+        else:
+            lines.append("- Google Calendar is not connected, so I cannot book the next meeting for you yet "
+                         "(`connect calendar`).")
+        return "\n".join(lines)
 
     # ---------- records ----------
 

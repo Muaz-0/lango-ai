@@ -42,7 +42,8 @@ _SHORT = {
     "communication dna": "My DNA", "analyze my calls": "Analyze calls", "show my progress": "My progress",
     "follow-up drafts": "Drafts", "improvement plan": "Improve plan", "hear my mistakes": "Hear mistakes",
     "practise again": "Again", "practice again": "Again", "back to the demo": "Back to demo",
-    "what i can do instead": "Alternatives", "analyze my week": "My week",
+    "what i can do instead": "Alternatives", "analyze my week": "My week", "open the demo": "Open demo",
+    "connect calendar": "Link calendar",
 }
 
 

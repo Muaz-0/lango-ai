@@ -82,7 +82,7 @@ form.call h2{margin:0;font-size:19px}
 .hint{color:var(--muted);font-size:13px;margin:0}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin:0}
 .actions{display:flex;justify-content:flex-end;gap:10px}
-@media(max-width:640px){header{padding:10px 12px}#log,#viewBody{padding:12px}#composer{padding:10px 12px;flex-wrap:wrap}#openForm{flex-basis:100%}.msg.user .bubble{max-width:92%}}
+@media(max-width:640px){header{padding:10px 12px}#log,#viewBody{padding:12px}#composer{padding:10px 12px;flex-wrap:wrap}#openForm,#upload{flex:1 1 40%}#composer textarea{flex:1 1 100%}#send{flex:1 1 100%}.msg.user .bubble{max-width:92%}}
 </style>
 </head>
 <body>
@@ -92,14 +92,15 @@ form.call h2{margin:0;font-size:19px}
   <button class="ghost" id="newWs" title="Start with an empty workspace. The current one is left as it is.">New workspace</button>
 </header>
 <nav role="tablist" aria-label="Sections">
-  <button role="tab" data-tab="chat" aria-selected="true">Coach chat</button>
-  <button role="tab" data-tab="dna" data-cmd="show my communication dna">My DNA</button>
-  <button role="tab" data-tab="week" data-cmd="analyze my week">My week</button>
-  <button role="tab" data-tab="followups" data-cmd="manage my follow-ups">Follow-ups</button>
-  <button role="tab" data-tab="customers" data-cmd="customers">Customers</button>
-  <button role="tab" data-tab="history" data-cmd="history">Call history</button>
-  <button role="tab" data-tab="manager" data-cmd="manager">Manager view</button>
-  <button role="tab" data-tab="rubrics" data-cmd="rubric">Rubrics</button>
+  <button role="tab" data-tab="chat" aria-selected="true">Chat</button>
+  <button role="tab" data-tab="overview" data-cmd="my day" data-title="Overview · your day">Overview</button>
+  <button role="tab" data-tab="meetings" data-cmd="show my meetings this week" data-title="Meetings">Meetings</button>
+  <button role="tab" data-tab="history" data-cmd="history" data-title="Calls">Calls</button>
+  <button role="tab" data-tab="customers" data-cmd="customers" data-title="Customers">Customers</button>
+  <button role="tab" data-tab="followups" data-cmd="manage my follow-ups" data-title="Follow-ups">Follow-ups</button>
+  <button role="tab" data-tab="dna" data-cmd="build my improvement plan" data-title="Practice">Practice</button>
+  <button role="tab" data-tab="integrations" data-cmd="integrations" data-title="Integrations">Integrations</button>
+  <button role="tab" data-tab="demo" data-chat="start guided demo">Demo</button>
 </nav>
 <main>
   <section class="panel on" id="chat">
@@ -108,6 +109,8 @@ form.call h2{margin:0;font-size:19px}
     <div id="log" aria-live="polite"></div>
     <div id="composer">
       <button class="ghost" id="openForm">＋ Analyse a call</button>
+      <button class="ghost" id="upload" title="A .txt transcript, or an audio recording (MP3, WAV, M4A, up to 25 MB)">⬆ File</button>
+      <input type="file" id="file" accept=".txt,text/plain,audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac" hidden>
       <textarea id="input" rows="1" placeholder="Type a message, or paste a transcript" aria-label="Message"></textarea>
       <button class="primary" id="send">Send</button>
     </div>
@@ -140,8 +143,8 @@ form.call h2{margin:0;font-size:19px}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const VIEW = /^(history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|practice p-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4}|show my communication dna|show my progress|build my improvement plan|analyze my week|manage my follow-ups|find my missed commitments|customers|product|integrations|drafts)$/i;
-const VIEW_TAB = {show: 'dna', build: 'dna', analyze: 'week', manage: 'followups', find: 'followups', drafts: 'followups', customers: 'customers', product: 'customers', integrations: 'customers'};
+const VIEW = /^(my day|show my meetings this week|show my past meetings|when am i free this week\??|what happened with .{1,60}|history|manager|employees|tasks|rubric( sales| service)?|call c-[0-9a-f]{4}|practice p-[0-9a-f]{4}|employee .{1,60}|(done|reopen) t-[0-9a-f]{4}|show my communication dna|show my progress|build my improvement plan|analyze my week|manage my follow-ups|find my missed commitments|customers|product|integrations|drafts)$/i;
+const VIEW_TAB = {my: 'overview', what: 'customers', when: 'meetings', show: 'dna', build: 'dna', analyze: 'week', manage: 'followups', find: 'followups', drafts: 'followups', customers: 'customers', product: 'customers', integrations: 'integrations'};
 let busy = false, currentView = null;
 
 function inline(s){
@@ -201,7 +204,7 @@ let wsId = '';
 function emptyState(){
   $('#log').innerHTML = '<div class="empty" id="empty"><h2>Your AI Coach for Every Customer Conversation</h2>' +
     '<p>Lango analyses your calls and meetings, researches your customers, prepares your next meeting and trains you with a simulated customer. The demo workspace is ready: nothing needs to be connected.</p>' +
-    '<p>Text transcripts only. Nothing is sent to customers.</p>' +
+    '<p>Paste a transcript or upload a file. Nothing is sent to customers, and nothing in a calendar changes without your confirmation.</p>' +
     '<div class="btns" style="justify-content:center"><button data-send="menu">Show what Lango can do</button><button data-send="demo">Open the demo workspace</button><button data-open-form="1">Analyse my own call</button></div></div>';
 }
 function setStatus(d){
@@ -236,10 +239,11 @@ function showTab(tab){
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   $('#chat').classList.toggle('on', tab === 'chat'); $('#view').classList.toggle('on', tab !== 'chat');
 }
-async function openView(cmd, tab){
+async function openView(cmd, tab, title){
   currentView = cmd; const key = cmd.split(' ')[0].toLowerCase();
+  if (/^show my (past )?meetings/i.test(cmd)) tab = tab || 'meetings';
   showTab(tab || VIEW_TAB[key] || ({call: 'history', practice: 'history', employee: 'history', employees: 'history', done: 'followups', reopen: 'followups', tasks: 'followups'}[key]) || (key === 'rubric' ? 'rubrics' : key));
-  $('#viewTitle').textContent = key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'practice' ? 'Practice record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
+  $('#viewTitle').textContent = title ? title : /meetings/i.test(cmd) ? 'Meetings' : key === 'my' ? 'Overview · your day' : key === 'call' ? 'Call record ' + cmd.split(' ')[1].toUpperCase() : key === 'practice' ? 'Practice record ' + cmd.split(' ')[1].toUpperCase() : key === 'employee' ? 'Employee record' : (TITLES[key] || 'Records');
   const body = $('#viewBody'); body.innerHTML = '<div class="typing">Loading…</div>';
   try {
     const d = await (await fetch('/api/view?cmd=' + encodeURIComponent(cmd))).json(); body.innerHTML = '';
@@ -255,7 +259,24 @@ document.addEventListener('click', ev => {
   const cmd = b.dataset.send;
   if (b.closest('#view') && VIEW.test(cmd)) openView(cmd); else send(cmd);
 });
-document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => b.dataset.cmd ? openView(b.dataset.cmd, b.dataset.tab) : showTab('chat')));
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => b.dataset.cmd ? openView(b.dataset.cmd, b.dataset.tab, b.dataset.title) : b.dataset.chat ? send(b.dataset.chat) : showTab('chat')));
+$('#upload').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', async () => {
+  const f = $('#file').files[0]; $('#file').value = ''; if (!f || busy) return;
+  showTab('chat'); const e = $('#empty'); if (e) e.remove();
+  const audio = !/\.txt$/i.test(f.name) && !(f.type || '').startsWith('text/');
+  const t = document.createElement('div'); t.className = 'typing'; t.textContent = audio ? 'Transcribing the recording… this can take a minute.' : 'Reading the file…'; $('#log').appendChild(t); scrollEnd();
+  busy = true; $('#send').disabled = true;
+  try {
+    const type = f.type || (audio ? 'audio/mpeg' : 'text/plain');
+    const r = await fetch('/api/upload', {method: 'POST', headers: {'Content-Type': type}, body: f});
+    const d = await r.json(); t.remove();
+    if (!r.ok){ addAgent({text: '⚠️ ' + (d.error || 'The file could not be used.'), buttons: []}); }
+    else { addAgent({text: (audio ? '🎧 ' : '📄 ') + d.note + (audio ? ' (' + d.seconds + ' s of audio, transcribed in ' + d.took + ' s)' : '') + ' It is in the message box below: check it, then press Send.', buttons: []});
+           $('#input').value = d.text; autosize(); $('#input').focus(); }
+  } catch (err) { t.remove(); addAgent({text: 'The server could not be reached. Please try again.', buttons: []}); }
+  busy = false; $('#send').disabled = false;
+});
 $('#refresh').addEventListener('click', () => currentView && openView(currentView));
 $('#backChat').addEventListener('click', () => showTab('chat'));
 $('#send').addEventListener('click', () => { const v = $('#input').value; $('#input').value = ''; autosize(); send(v); });

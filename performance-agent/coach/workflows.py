@@ -85,7 +85,7 @@ class Workflows:
                 extra.append("brief ready" if self.store.get_record(ws, "brief", who["key"]) else "needs preparation")
         if e.status == "cancelled":
             extra.append("cancelled")
-        return "- " + " · ".join(bits) + (f"  \n  {' · '.join(extra)}" if extra else "")
+        return "- " + " · ".join(bits) + (f" · *{', '.join(extra)}*" if extra else "")
 
     def _calendar_problem(self, ws: str, provider: cal.Provider, err: Exception | None = None) -> str:
         if err is not None:

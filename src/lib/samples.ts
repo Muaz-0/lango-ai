@@ -20,7 +20,7 @@ export const SAMPLES: { title: string; context: ContextKey; text: string }[] = [
 ];
 
 export const PROMPTS: Record<ContextKey, string[]> = {
-  casual: ['Tell me about the best trip you have taken.', 'What did you do last weekend?', 'Describe your favorite food and how it is made.'],
+  casual: ['Tell me about your day.', 'Explain an idea you are working on.', 'Talk about something you are passionate about.', 'Describe a recent experience.', 'Tell me about the best trip you have taken.', 'What did you do last weekend?', 'Describe your favorite food and how it is made.'],
   professional: ['Introduce yourself as if you were in a job interview.', 'Explain a problem you solved at work recently.', 'Give a short update on a project you are working on.'],
   academic: ['Explain a topic you studied recently to a classmate.', 'Argue for or against homework in schools.', 'Summarize a book or article you read.'],
   presentation: ['Pitch your dream product in 60 seconds.', 'Present your hometown to tourists.', 'Give a short toast at a friend\'s wedding.'],

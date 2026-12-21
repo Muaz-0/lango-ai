@@ -19,6 +19,7 @@ import { CorrectionCard } from '@/components/CorrectionCard';
 import { Suggestions } from '@/components/Suggestions';
 import { NextPractice } from '@/components/NextPractice';
 import { LearningLoopCard } from '@/components/LearningLoop';
+import { StartHere } from '@/components/StartHere';
 import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
@@ -132,6 +133,7 @@ export default function SessionScreen() {
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
+        <StartHere s={s} />
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />

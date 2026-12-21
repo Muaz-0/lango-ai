@@ -108,8 +108,29 @@ async function speakOnDevice(key: string, text: string, target: Target, r = rate
   };
   deviceKey = key;
   playingKey = key;
+  deviceStarted = Date.now();
+  deviceText = text;
   notify();
   speech.speak(text, { language: SPEECH_TAG[target], voice: voice || undefined, rate: 0.92 * r, onDone: done, onStopped: done, onError: done });
+}
+
+/**
+ * Where the voice is in what it is saying right now: seconds played and the total length, or null when
+ * nothing is playing. Santa's mouth follows this, so it moves with the real audio, not a fixed loop.
+ */
+let deviceStarted = 0;
+let deviceText = '';
+export function speechClock(): { key: string; at: number; duration: number } | null {
+  if (!playingKey) return null;
+  if (player) {
+    const d = player.duration;
+    return { key: playingKey, at: player.currentTime || 0, duration: Number.isFinite(d) && d > 0 ? d : 0 };
+  }
+  if (deviceKey) {
+    // The device engine gives no position; about 14 characters a second is a fair guess at normal speed.
+    return { key: playingKey, at: (Date.now() - deviceStarted) / 1000, duration: deviceText.length / (14 * rate) };
+  }
+  return null;
 }
 
 export function stopSpeaking() {
@@ -207,4 +228,41 @@ export function useVoiceReady(target: Target) {
     return () => { live = false; };
   }, [target]);
   return target === 'en' || (found?.target === target && found.ok);
+}
+
+const ANY_TAG: Record<Target, string> = { en: 'en-US', ar: 'ar-SA', fr: 'fr-FR', es: 'es-ES', de: 'de-DE' };
+
+/**
+ * Says one line and resolves when it has finished (or failed). Used by Santa, who speaks line after line.
+ * The server voice is tried first; if it cannot be reached, the device's own voice reads the line, in any
+ * language, so the conversation never goes silent. Resolves 'silent' only when no voice is available.
+ */
+export async function speakAndWait(key: string, text: string, target: Target = 'en', coach?: string): Promise<'spoke' | 'silent'> {
+  const finished = () => new Promise<void>((resolve) => {
+    if (playingKey !== key && loadingKey !== key) return resolve();
+    const l = () => { if (playingKey !== key && loadingKey !== key) { listeners.delete(l); resolve(); } };
+    listeners.add(l);
+  });
+  if (hasApi) {
+    await speak(key, text, target, coach);
+    if (playingKey === key) { await finished(); return 'spoke'; }
+  }
+  const speech = deviceSpeech();
+  if (!speech) return 'silent';
+  stopSpeaking();
+  const done = new Promise<void>((resolve) => {
+    const end = () => {
+      if (deviceKey === key) deviceKey = null;
+      if (playingKey === key) { playingKey = null; notify(); }
+      resolve();
+    };
+    deviceKey = key;
+    playingKey = key;
+    deviceStarted = Date.now();
+    deviceText = text;
+    notify();
+    speech.speak(text, { language: ANY_TAG[target], rate: 0.95 * rate, onDone: end, onStopped: end, onError: end });
+  });
+  await done;
+  return 'spoke';
 }

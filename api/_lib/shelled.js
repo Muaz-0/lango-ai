@@ -15,6 +15,8 @@ export const COACH_VOICES = {
   leo: 'iP95p4xoKVk53GoZ742B', // Chris
   sara: 'XrExE9yKIg1WjnnlVkGX', // Matilda
   omar: 'UgBBYS2sOqTuMpoF3BR0', // Mark
+  // Santa, the onboarding character. A warm, deeper voice; set SHELLED_SANTA_VOICE to try another.
+  santa: process.env.SHELLED_SANTA_VOICE || 'iP95p4xoKVk53GoZ742B',
 };
 
 // One MCP connection per Shelled server, kept while this server instance lives.

@@ -4,6 +4,7 @@
 //   wrap:  a short summary at the end of a conversation
 //   translate: one message into another language, so the learner can follow along
 //   hint:  two things the learner could say next, when they are stuck
+//   santa: the onboarding conversation with Santa, who listens and builds a first communication profile
 import { cors, readBody, send, trace } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
@@ -122,6 +123,39 @@ function fixesFor(json, said) {
   };
 }
 
+// Santa: the onboarding character. He is not a teacher. He listens, notices how the person communicates,
+// asks two discovery questions (what they want to communicate better, and what feels hard), with a
+// follow-up only when an answer is vague, then wraps up. Every reply is generated from the conversation.
+const SANTA_MAX_TURNS = 5;
+const GOALS = ['casual', 'professional', 'academic', 'presentation'];
+
+function santaPrompt(p, history) {
+  const mine = history.filter((m) => m.role === 'me').length;
+  const lines = history.slice(-14).map((m) => `${m.role === 'me' ? (p.name || 'Person') : 'Santa'}: ${m.text}`).join('\n');
+  const last = mine >= SANTA_MAX_TURNS;
+  const system = `You are Santa inside the Lango app: an intelligent, curious, warm, slightly mysterious listener who is fascinated by how people communicate. You are NOT an English teacher. Never give grammar lessons, never correct the person, never list rules. Occasional light humor is welcome. Never childish, never robotic.
+Lango's idea, in your own words when it fits: people improve by speaking, noticing their mistakes, understanding them and practicing better ways to say things. You listen to how they speak, the words they choose and the little slips they make.
+Speak ${p.L}${p.target === 'ar' ? ` in Arabic script${VARIETIES[p.variety]?.name ? `, ${VARIETIES[p.variety].name}` : ''}` : ''}. The person's name is ${p.name || 'unknown'}. Their words come from speech recognition, so ignore punctuation and spelling.
+You have exactly two discovery questions to cover, in this order:
+1. Where or why they want to communicate better (work, studies, presentations, daily life, travel...).
+2. What feels hardest for them when they speak (finding words, confidence, grammar, being understood, speaking fast...).
+Ask a short follow-up only if an answer is vague or very short. Never ask more than one question at a time. Refer to what they actually said, so it is clear you listened.
+${history.length === 0
+    ? `This is the start. Introduce yourself and Lango in your own words (you listen, you are not here for endless grammar lessons, you help people notice things they do not notice themselves), then ask discovery question 1.
+"lines": 2 or 3 short spoken lines, each under 240 characters, about 70 words in all. Last line ends with question 1.
+Reply with JSON only: {"lines": ["..."], "done": false}`
+    : `${last ? 'You have heard enough. Wrap up now.' : 'Decide: if both discovery questions are answered well enough, wrap up. Otherwise react to their last words in one sentence and ask the next question or one follow-up.'}
+When you wrap up: thank them by name, say one specific thing you noticed about how they communicate (kind and true to their words), and say you will put what you learned into your bag. 2 short lines.
+"lines": 1 or 2 short spoken lines, each under 240 characters.
+"profile" only when done, written in ${p.E}, from the person's lines only:
+{"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they spoke, based on their words"], "focus": "one sentence starting with Let's, about what to work on first"}
+Reply with JSON only: {"lines": ["..."], "done": true|false, "profile": {...} or null}`}`;
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
+  ];
+}
+
 const list = (v, n, len = 160) => (Array.isArray(v) ? v : []).map((x) => plain(x, len)).filter(Boolean).slice(0, n);
 
 export default async function handler(req, res) {
@@ -199,6 +233,25 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
         .filter((x) => x.text).slice(0, 2);
       if (!ideas.length) throw new Error('no ideas');
       return send(res, 200, { ideas });
+    }
+
+    if (body.mode === 'santa') {
+      const said = history.filter((m) => m.role === 'me').length;
+      if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
+      const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 600, temperature: 0.7 });
+      const lines = list(json.lines, 3, 260);
+      if (!lines.length) throw new Error('no santa line');
+      // Santa never wraps up before hearing anything, and always does after a few answers.
+      const done = said > 0 && (Boolean(json.done) || said >= SANTA_MAX_TURNS);
+      const pr = json.profile || {};
+      const profile = done ? {
+        goal: GOALS.includes(pr.goal) ? pr.goal : null,
+        goals: list(pr.goals, 2, 120),
+        challenges: list(pr.challenges, 2, 120),
+        noticed: list(pr.noticed, 2, 200),
+        focus: plain(pr.focus, 200),
+      } : null;
+      return send(res, 200, { lines, done, profile });
     }
 
     if (body.mode === 'wrap') {

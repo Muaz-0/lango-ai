@@ -221,6 +221,13 @@ export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });
 }
 
+export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string };
+export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null };
+/** One turn of the onboarding conversation with Santa. An empty history starts it. */
+export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string }, history: ChatLine[]) {
+  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history }, 45000, { retry: true });
+}
+
 /** Two things the learner could say next, when they are stuck. */
 export function agentHint(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<{ ideas: Idea[] }>('/api/agent', { mode: 'hint', ...base, level, history }, 30000, { retry: true }).then((r) => r.ideas || []);

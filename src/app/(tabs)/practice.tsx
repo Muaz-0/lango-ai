@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -25,6 +25,7 @@ import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
 import { dirIcon, langInText, ltr, startSpace, tr } from '@/lib/i18n';
 
@@ -85,6 +86,16 @@ export default function Practice() {
   // redraws once a second, so the page stays smooth on slower phones while the mic is on.
   const meter = useRecorderMeter(recorder, recording);
   const rs = meter.status;
+  // A slow breathing pulse on the idle mic says "tap me". Off while recording and with reduced motion.
+  const reduced = useReducedMotion();
+  const [breath] = useState(() => new Animated.Value(0));
+  const breathing = !recording && !step && !reduced;
+  useEffect(() => {
+    if (!breathing) { breath.setValue(0); return; }
+    const loop = Animated.loop(Animated.timing(breath, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }));
+    loop.start();
+    return () => loop.stop();
+  }, [breathing, breath]);
   const seconds = rs.seconds;
   // A mic that hears nothing (wrong input, muted laptop mic) after a few seconds.
   const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
@@ -263,8 +274,8 @@ export default function Practice() {
             <Avatar name={profile?.name} photo={profile?.photo} size={40} ring={false} />
           </Pressable>
           <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
-            <T w="bold" size={24} style={{ lineHeight: 30 }}>{t('Record')}</T>
-            <T size={13} color={colors.inkSoft} numberOfLines={2}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
+            <T w="extrabold" size={26} style={{ lineHeight: 32 }} accessibilityRole="header">{t("Let's hear you.")}</T>
+            <T size={13} color={colors.inkSoft} numberOfLines={2}>{t("Speak naturally. I'll help you understand how you communicate.")}</T>
           </View>
         </View>
 
@@ -306,6 +317,7 @@ export default function Practice() {
           </View>
           <View style={[styles.micArea, short && { paddingVertical: 10 }]}>
             <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
+            <Animated.View style={{ transform: [{ scale: recording ? 1 : breath.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] }) }] }}>
             <Pressable
               onPress={() => (recording ? stop() : start())}
               accessibilityRole="button"
@@ -318,16 +330,25 @@ export default function Practice() {
                 <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />
               </LinearGradient>
             </Pressable>
+            </Animated.View>
           </View>
-          <T w="bold" size={32} style={{ fontVariant: ['tabular-nums'], lineHeight: 40 }}>
-            {recording ? fmtTime(seconds) : '0:00'}
-          </T>
+          {recording ? (
+            <T w="bold" size={32} style={{ fontVariant: ['tabular-nums'], lineHeight: 40 }} accessibilityLabel={t('Recording time {time}', { time: fmtTime(seconds) })}>
+              {fmtTime(seconds)}
+            </T>
+          ) : (
+            <T w="bold" size={22} style={{ lineHeight: 30 }} color={voiceReady === false ? colors.inkFaint : colors.ink}>{t('Start Recording')}</T>
+          )}
           <Waveform level={meter.level} active={recording} color={recording ? colors.brand : colors.inkFaint} height={short ? 40 : 48} />
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
-            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
+            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Lango is listening to how you speak. Stop when you are done.' : voiceReady === false ? 'Voice coaching is offline right now' : 'When you stop, Lango writes down what you said and analyzes it. Your results open right after.')}
           </T>
           {recording ? (
             <>
+              <Pressable onPress={() => stop()} style={({ pressed }) => [styles.stopBtn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Stop and analyze')}>
+                <View style={styles.stopIcon} />
+                <T w="semibold" size={15} color={colors.white}>{t('Stop and analyze')}</T>
+              </Pressable>
               <View style={styles.recStatus}>
                 <Ionicons name="information-circle-outline" size={14} color={colors.inkSoft} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
@@ -405,10 +426,17 @@ export default function Practice() {
               </Card>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-              <Option icon="create-outline" title={t('Type or paste')} body={t('Check a message or email')} onPress={() => router.push({ pathname: '/write', params: { context } })} />
-              <Option icon="play-circle-outline" title={t('Try a sample')} body={t('See how coaching works')} onPress={() => setShowSamples((v) => !v)} />
-            </View>
+            {/* Free speaking is the main way in. Everything else is secondary and says what it is for. */}
+            <T w="bold" size={15} style={{ marginTop: 20, marginBottom: 8 }}>{t('Other ways to practice')}</T>
+            <Option
+              icon="briefcase-outline"
+              title={t('Professional practice')}
+              body={t('Practice work-related communication.')}
+              active={context === 'professional'}
+              onPress={() => { setContext(context === 'professional' ? (profile?.goal && profile.goal !== 'professional' ? profile.goal : 'casual') : 'professional'); setPromptIdx(0); }}
+            />
+            <Option icon="create-outline" title={t('Type or paste')} body={t('Check a message or email')} onPress={() => router.push({ pathname: '/write', params: { context } })} />
+            <Option icon="play-circle-outline" title={t('Try a sample')} body={t('See how coaching works')} active={showSamples} onPress={() => setShowSamples((v) => !v)} />
             {TEXT_NUMBER && target === 'en' ? (
               <Pressable onPress={() => { tap(); openTextCoach(); }} style={({ pressed }) => [styles.imessage, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="link" accessibilityLabel={t('Coach me over iMessage')}>
                 <View style={styles.imessageIcon}><Ionicons name="chatbubble-ellipses" size={20} color={colors.white} /></View>
@@ -464,12 +492,15 @@ export default function Practice() {
   );
 }
 
-function Option({ icon, title, body, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string; onPress: () => void }) {
+function Option({ icon, title, body, onPress, active }: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string; onPress: () => void; active?: boolean }) {
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.option, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={title}>
-      <Ionicons name={icon} size={24} color={colors.brand} />
-      <T w="semibold" size={15} style={{ marginTop: 8 }}>{title}</T>
-      <T size={12} color={colors.inkSoft}>{body}</T>
+    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.option, active && styles.optionOn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityState={{ selected: !!active }} accessibilityLabel={title}>
+      <View style={styles.optionIcon}><Ionicons name={icon} size={20} color={colors.brand} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T w="semibold" size={14}>{title}</T>
+        <T size={12} color={colors.inkSoft}>{body}</T>
+      </View>
+      <Ionicons name={active ? 'checkmark-circle' : dirIcon('chevron-forward')} size={18} color={active ? colors.brand : colors.inkFaint} />
     </Pressable>
   );
 }
@@ -493,7 +524,11 @@ const styles = StyleSheet.create({
   halo: { position: 'absolute', width: 196, height: 196, borderRadius: 98, backgroundColor: 'rgba(236,45,94,0.14)' },
   micShort: { width: 128, height: 128, borderRadius: 64 },
   mic: { width: 150, height: 150, borderRadius: 75, alignItems: 'center', justifyContent: 'center', ...shadowLg },
-  option: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadow },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8, borderWidth: 1.5, borderColor: 'transparent', ...shadow },
+  optionOn: { borderColor: colors.brand },
+  optionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  stopBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 22, paddingVertical: 12, minHeight: 48 },
+  stopIcon: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.white },
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
   imessage: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft },
   imessageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },

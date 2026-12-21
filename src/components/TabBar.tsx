@@ -1,10 +1,10 @@
-// The bottom navigation: a floating bar with five tabs. Record is the main action, so it is always a
-// filled brand circle. The selected tab gets a soft pill behind a filled icon; the change animates on
-// the native thread. Each tab keeps its own animation, so the bar lays out the same way right to left.
+// The bottom navigation: a floating bar with four tabs (Home, Practice, Records, Profile). The selected tab
+// gets a soft pill behind a filled icon; the change animates on the native thread. Each tab keeps its own
+// animation, so the bar lays out the same way right to left. Screens that are not in the bar light up the
+// tab they belong to: Record belongs to Home, Talk to Practice.
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Tabs } from 'expo-router';
 import { T, tap } from '@/components/ui';
@@ -13,19 +13,20 @@ import { colors, motion, shadowLg } from '@/lib/theme';
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 type Icon = keyof typeof Ionicons.glyphMap;
 export const TAB_ICONS: Record<string, [Icon, Icon]> = {
-  practice: ['mic', 'mic'],
   home: ['home-outline', 'home'],
   learn: ['barbell-outline', 'barbell'],
-  sessions: ['time-outline', 'time'],
-  talk: ['chatbubbles-outline', 'chatbubbles'],
+  sessions: ['albums-outline', 'albums'],
+  profile: ['person-circle-outline', 'person-circle'],
 };
+const BELONGS: Record<string, string> = { practice: 'home', talk: 'learn' };
 
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const small = width < 360;
   const routes = state.routes.filter((r) => TAB_ICONS[r.name]);
-  const focusedName = state.routes[state.index]?.name;
+  const current = state.routes[state.index]?.name;
+  const focusedName = BELONGS[current] ?? current;
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.bar} role="tablist">
@@ -35,7 +36,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           const focused = focusedName === route.name;
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) {
+            if (current !== route.name && !event.defaultPrevented) {
               tap();
               navigateToTab(route.key);
             }
@@ -53,7 +54,6 @@ function Item({ name, label, focused, small, onPress }: { name: string; label: s
     Animated.timing(v, { toValue: focused ? 1 : 0, duration: motion.base, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [focused, v]);
   const [off, on] = TAB_ICONS[name];
-  const record = name === 'practice';
   const lift = v.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
   const pop = v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   return (
@@ -66,26 +66,18 @@ function Item({ name, label, focused, small, onPress }: { name: string; label: s
       accessibilityLabel={label}
       style={({ pressed }) => [styles.item, { opacity: pressed ? 0.75 : 1 }]}
     >
-      {record ? (
-        <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }}>
-          <LinearGradient colors={['#F4477A', colors.brand]} style={[styles.record, focused && styles.recordOn]}>
-            <Ionicons name="mic" size={22} color={colors.white} />
-          </LinearGradient>
+      <View style={styles.iconBox}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.pill, { opacity: v, transform: [{ scale: pop }] }]} />
+        <Animated.View style={{ transform: [{ translateY: lift }] }}>
+          <Ionicons name={focused ? on : off} size={22} color={focused ? colors.brand : colors.inkFaint} />
         </Animated.View>
-      ) : (
-        <View style={styles.iconBox}>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.pill, { opacity: v, transform: [{ scale: pop }] }]} />
-          <Animated.View style={{ transform: [{ translateY: lift }] }}>
-            <Ionicons name={focused ? on : off} size={22} color={focused ? colors.brand : colors.inkFaint} />
-          </Animated.View>
-        </View>
-      )}
+      </View>
       <T
         w={focused ? 'semibold' : 'medium'}
         size={small ? 10 : 11}
-        color={focused ? (record ? colors.brand : colors.ink) : colors.inkFaint}
+        color={focused ? colors.ink : colors.inkFaint}
         numberOfLines={1}
-        style={{ marginTop: record ? 2 : 3, maxWidth: '100%' }}
+        style={{ marginTop: 3, maxWidth: '100%' }}
       >
         {label}
       </T>
@@ -99,7 +91,5 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 52, paddingHorizontal: 2 },
   iconBox: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center' },
   pill: { borderRadius: 15, backgroundColor: colors.brandSoft },
-  record: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginTop: -14, borderWidth: 3, borderColor: colors.card },
-  recordOn: { borderColor: colors.brandSoft },
 });
 

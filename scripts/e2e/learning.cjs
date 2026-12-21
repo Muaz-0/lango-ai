@@ -447,7 +447,9 @@ const since = (i) => mock.calls.slice(i);
   p = await open(browser, null);
   await p.goto(`${URL0}/`);
   const asked = await until(p, /Is English your native language\?/, 20000);
-  if (!asked) { for (const label of ['Get started', 'Continue', 'Next', 'Start']) { const b = p.getByText(label, { exact: true }); if (await b.count()) { await b.first().click().catch(() => {}); if (await until(p, /Is English your native language\?/, 3000)) break; } } }
+  // Setup asks one question at a time: the name first, then the language, then the native language.
+  if (!asked) { const nameBox = p.getByPlaceholder('Your first name'); if (await nameBox.count()) await nameBox.fill('Sam'); for (let i = 0; i < 3 && !(await until(p, /Is English your native language\?/, 1500)); i++) await p.getByText('Next', { exact: true }).first().click().catch(() => {}); }
+  if (!(await until(p, /Is English your native language\?/, 1000))) { for (const label of ['Get started', 'Continue', 'Next', 'Start']) { const b = p.getByText(label, { exact: true }); if (await b.count()) { await b.first().click().catch(() => {}); if (await until(p, /Is English your native language\?/, 3000)) break; } } }
   t = await text(p);
   check('a new user is asked "Is English your native language?"', /Is English your native language\?/.test(t) && /Yes, English is my native language/.test(t) && /No, English is not my native language/.test(t), t.slice(0, 400));
   await p.getByText('No, English is not my native language', { exact: true }).click();

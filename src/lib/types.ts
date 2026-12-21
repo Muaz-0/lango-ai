@@ -181,6 +181,8 @@ export type Profile = {
   notify?: NotifyPrefs;
   /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
   reminder?: Reminder | null;
+  /** What Santa learned in the onboarding conversation. Missing when it was skipped; nothing is made up then. */
+  santa?: { at: number; goals: string[]; challenges: string[]; noticed: string[]; focus: string } | null;
   updatedAt?: number;
 };
 

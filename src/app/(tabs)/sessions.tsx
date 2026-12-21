@@ -25,7 +25,8 @@ export default function Sessions() {
         contentContainerStyle={{ padding: 20, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
-            <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Sessions')}</T>
+            <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Records')}</T>
+            <T size={14} color={colors.inkSoft}>{t('Every session: your recording, transcript, feedback and corrections. Open one to listen again or practice a mistake.')}</T>
             <T size={14} color={colors.inkSoft}>{sessions.length ? t(sessions.length === 1 ? '{n} practice session. Long press to delete.' : '{n} practice sessions. Long press to delete.', { n: sessions.length }) : t('Your practice history will show up here.')}</T>
           </View>
         }

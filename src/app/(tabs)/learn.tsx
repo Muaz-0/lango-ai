@@ -8,6 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
+import { CoachPlan } from '@/components/CoachPlan';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
@@ -19,7 +20,7 @@ import type { Skill } from '@/lib/types';
 
 export default function Learn() {
   const router = useRouter();
-  const { learning } = useStore();
+  const { learning, sessions } = useStore();
   const { target } = usePracticeLanguage();
   const { t } = useT();
   // "Now" moves on each time the tab is opened, so reviews that became due show up.
@@ -35,6 +36,7 @@ export default function Learn() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Practice')}</T>
         <T size={14} color={colors.inkSoft}>{t('Your own mistakes, turned into practice.')}</T>
+        <LoopStrip />
 
         {b.total === 0 ? (
           <View style={styles.empty}>
@@ -105,22 +107,51 @@ export default function Learn() {
               </>
             ) : null}
 
-            <Pressable onPress={() => { tap(); router.push('/records'); }} style={({ pressed }) => [styles.records, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-              <Ionicons name="ribbon" size={20} color={colors.gold} />
-              <View style={{ flex: 1 }}>
-                <T w="semibold" size={15}>{t('Learning records')}</T>
-                <T size={13} color={colors.inkSoft}>{t('Everything you practiced, and how you sounded before and after')}</T>
-              </View>
-              <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
-            </Pressable>
+            {sessions.length ? <CoachPlan /> : null}
+
+            <SectionTitle>{t('More ways to practice')}</SectionTitle>
+            <MoreRow icon="ribbon" color={colors.gold} title={t('Learning records')} sub={t('Everything you practiced, and how you sounded before and after')} onPress={() => router.push('/records')} />
+            <MoreRow icon="trophy" color={colors.violet1} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
           </>
         )}
+        {/* The live coach lives here now: a conversation is practice too. */}
+        <MoreRow icon="chatbubbles" color={colors.brand} title={t('Talk with the live coach')} sub={t('Have a spoken conversation and get corrected as you go.')} onPress={() => router.navigate('/talk')} />
       </ScrollView>
     </Screen>
   );
 }
 
+/** Speak, discover, understand, practice, improve: where the learner is in the loop, always visible here. */
+function LoopStrip() {
+  const { t } = useT();
+  const steps = ['Speak', 'Discover', 'Understand', 'Practice', 'Improve'];
+  return (
+    <View style={styles.loop} accessibilityRole="text" accessibilityLabel={steps.map((x) => t(x)).join(', ')}>
+      {steps.map((x, i) => (
+        <View key={x} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          <T w="semibold" size={11} color={i === 3 ? colors.brand : colors.inkSoft} numberOfLines={1}>{t(x)}</T>
+          {i < steps.length - 1 ? <Ionicons name={dirIcon('chevron-forward')} size={11} color={colors.inkFaint} style={{ marginHorizontal: 2 }} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function MoreRow({ icon, color, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; color: string; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.records, { marginTop: 10, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={title}>
+      <Ionicons name={icon} size={20} color={color} />
+      <View style={{ flex: 1 }}>
+        <T w="semibold" size={15}>{title}</T>
+        <T size={13} color={colors.inkSoft}>{sub}</T>
+      </View>
+      <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  loop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', rowGap: 4, marginTop: 10, backgroundColor: colors.card, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7, alignSelf: 'flex-start' },
   empty: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 10 },
   emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: radius.xl, padding: 20, marginTop: 16 },

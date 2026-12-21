@@ -45,7 +45,16 @@ export const arFonts = {
   extrabold: 'Cairo_800ExtraBold',
 };
 
-export const radius = { sm: 10, md: 16, lg: 22, xl: 28 };
+export const radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
+
+/** One spacing scale for every screen: 4, 8, 12, 16, 20, 24, 32. */
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
+
+/** Type scale. Screen titles, section titles, card titles, body, captions. */
+export const type = { display: 30, title: 24, section: 18, cardTitle: 16, body: 15, small: 13, caption: 12 };
+
+/** Animation lengths in milliseconds: quick feedback, a normal change, an entrance. */
+export const motion = { fast: 140, base: 220, enter: 380 };
 
 export const shadow = Platform.select({
   web: { boxShadow: '0 6px 20px rgba(28,32,51,0.06)' } as object,
@@ -55,6 +64,18 @@ export const shadow = Platform.select({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
     elevation: 2,
+  },
+}) as object;
+
+/** A deeper shadow for floating things: the tab bar and the mic. */
+export const shadowLg = Platform.select({
+  web: { boxShadow: '0 12px 32px rgba(28,32,51,0.12)' } as object,
+  default: {
+    shadowColor: '#1C2033',
+    shadowOpacity: 0.12,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
   },
 }) as object;
 

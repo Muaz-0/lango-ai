@@ -6,7 +6,8 @@ export type SyncData = { profile: Profile | null; sessions: Session[]; mastery: 
 /** Recordings live only on the device that made them, so they never travel with the data. */
 export function forUpload(d: SyncData): SyncData {
   return {
-    profile: d.profile ? { ...d.profile, reminder: null } : null,
+    // Scheduled notification ids belong to this device's own scheduler, like the reminder.
+    profile: d.profile ? { ...d.profile, reminder: null, ...(d.profile.notify ? { notify: { ...d.profile.notify, scheduled: [] } } : null) } : null,
     sessions: d.sessions.map(({ audio: _a, ...s }) => s as Session),
     mastery: d.mastery.map((m) => ({
       ...m,
@@ -76,7 +77,7 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
 
   const winner = newer(local.profile, remote.profile);
   const profile = winner
-    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined }
+    ? { ...winner, reminder: local.profile?.reminder ?? null, ...(winner.notify || local.profile?.notify ? { notify: { ...winner.notify, scheduled: local.profile?.notify?.scheduled ?? [] } } : null), aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined }
     : null;
   return { profile, sessions, mastery };
 }

@@ -22,7 +22,7 @@ export default function Sessions() {
       <FlatList
         data={sessions}
         keyExtractor={(s) => s.id}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40, flexGrow: 1 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
             <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Sessions')}</T>
@@ -55,7 +55,13 @@ export default function Sessions() {
                   <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {s.target && s.target !== 'en' ? `${t(s.target === 'ar' ? varietyLabel(s.variety) : targetName(s.target))} · ` : ''}{ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                  {s.audio ? (
+                    <View style={styles.audio}>
+                      <Ionicons name="headset" size={11} color={colors.violet1} />
+                      <T w="semibold" size={11} color={colors.violet1}>{t('Audio')}</T>
+                    </View>
+                  ) : null}
                   <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
                   <Mini n={m.grammar} label={t('grammar')} color={colors.grammar} bg={colors.grammarSoft} />
                   {s.source === 'voice' || s.source === 'talk' ? <Mini n={m.pronunciation} label={t('pron.')} color={colors.pron} bg={colors.pronSoft} /> : null}
@@ -79,6 +85,7 @@ function Mini({ n, label, color, bg }: { n: number; label: string; color: string
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, marginBottom: 12, ...shadow },
+  audio: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.vocabSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   score: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
 });

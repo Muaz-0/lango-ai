@@ -5,7 +5,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { grow, useRecorderMeter } from '@/lib/recorderMeter';
-import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
+import { Card, Chip, Screen, T, fmtDate, fmtTime, tap } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import { Waveform } from '@/components/Waveform';
 import { Analyzing } from '@/components/Analyzing';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
 import { newRequestId } from '@/lib/netError';
@@ -14,17 +16,17 @@ import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
-import { useStore } from '@/lib/store';
+import { ownSessions, useStore } from '@/lib/store';
 import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
-import { colors, CONTEXTS, ContextKey, radius, shadow } from '@/lib/theme';
+import { colors, CONTEXTS, ContextKey, radius, shadow, shadowLg } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
 import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
-import { dirIcon, langInText, ltr, tr } from '@/lib/i18n';
+import { dirIcon, langInText, ltr, startSpace, tr } from '@/lib/i18n';
 
 // Browsers keep the mic in the background; phones need an app build with the recording service.
 const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
@@ -68,6 +70,7 @@ export default function Practice() {
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
   const [showSamples, setShowSamples] = useState(() => !sessions.some((s) => s.source !== 'sample'));
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
   const { step, setStep, run } = useRunSession();
@@ -243,78 +246,89 @@ export default function Practice() {
     coach(m.res, m.duration, heard, m.uri);
   }
 
+  const recent = ownSessions(sessions).slice(0, 3);
+  const ctxLabel = t(CONTEXTS.find((c) => c.key === context)?.label || 'Casual');
+  const state = step ? 'processing' : recording ? 'recording' : 'ready';
+
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
-        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Record')}</T>
-        <T size={14} color={colors.inkSoft}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
-
-        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Language to practice')}</T>
-        <TargetPicker compact={short} target={target} variety={variety} onChange={(tg, v) => { if (!recording) { setPractice(tg, v); setPromptIdx(0); setProblem(null); } }} />
-
-        <T w="semibold" size={14} color={colors.inkSoft} style={{ marginTop: 20, marginBottom: 10 }}>{t('Conversation type')}</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {CONTEXTS.map((c) => (
-            <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
-          ))}
+      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
+        <View style={styles.top}>
+          <Pressable onPress={() => { tap(); router.push('/profile'); }} disabled={recording} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6}>
+            <Avatar name={profile?.name} photo={profile?.photo} size={40} ring={false} />
+          </Pressable>
+          <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
+            <T w="bold" size={24} style={{ lineHeight: 30 }}>{t('Record')}</T>
+            <T size={13} color={colors.inkSoft} numberOfLines={2}>{t('Talk naturally for 30 seconds or more. We will coach you after.')}</T>
+          </View>
         </View>
 
-        {focus ? (
-          // The learning target takes the place of the idea card, so the mic stays where it is.
-          <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: colors.brandSoft }}>
-            <View style={{ flex: 1 }}>
-              <T w="semibold" size={12} color={colors.brand}>{t('YOUR LEARNING TARGET')}</T>
-              <T w="medium" size={15} style={{ marginTop: 2 }}>
-                {focus.category === 'filler'
-                  ? t('Try to pause silently instead of saying "{target}" in this recording.', { target: skillWords(focus) })
-                  : t('Try using "{target}" naturally in your next recording.', { target: skillWords(focus) })}
-              </T>
+        {/* What will be practiced: one line, opened only to change it. */}
+        <Pressable
+          onPress={() => { if (!recording) { tap(); setShowSetup((v) => !v); } }}
+          style={({ pressed }) => [styles.setup, { opacity: pressed || recording ? 0.75 : 1 }]}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showSetup }}
+          accessibilityLabel={`${t('Language to practice')}: ${t(targetName(target))}. ${t('Conversation type')}: ${ctxLabel}`}
+        >
+          <Ionicons name="language" size={18} color={colors.brand} />
+          <T w="semibold" size={14} style={{ flexShrink: 1 }} numberOfLines={1}>{target === 'ar' ? t(varietyLabel(variety)) : t(targetName(target))}</T>
+          <View style={styles.dot} />
+          <Ionicons name={(CONTEXTS.find((c) => c.key === context)?.icon || 'people') as any} size={16} color={colors.inkSoft} />
+          <T size={14} color={colors.inkSoft} style={{ flex: 1 }} numberOfLines={1}>{ctxLabel}</T>
+          <T w="semibold" size={13} color={colors.brand}>{t(showSetup ? 'Done' : 'Change')}</T>
+        </Pressable>
+        {showSetup && !recording ? (
+          <View style={styles.setupBox}>
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ marginBottom: 8 }}>{t('Language to practice')}</T>
+            <TargetPicker compact target={target} variety={variety} onChange={(tg, v) => { if (!recording) { setPractice(tg, v); setPromptIdx(0); setProblem(null); } }} />
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ marginTop: 14, marginBottom: 8 }}>{t('Conversation type')}</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {CONTEXTS.map((c) => (
+                <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={context === c.key} onPress={() => { setContext(c.key); setPromptIdx(0); }} />
+              ))}
             </View>
-            <Pressable onPress={() => { tap(); setFocusOff(focus.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Close')} style={styles.shuffle}>
-              <Ionicons name="close" size={20} color={colors.brand} />
-            </Pressable>
-          </Card>
-        ) : (
-          <Card style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <T w="semibold" size={12} color={colors.brand}>{t(usePlanned ? "TODAY'S PLAN" : 'NEED AN IDEA?')}</T>
-              <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
-              {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
-            </View>
-            <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
-              <Ionicons name="shuffle" size={20} color={colors.brand} />
-            </Pressable>
-          </Card>
-        )}
+          </View>
+        ) : null}
 
-        <View style={[styles.micArea, short && { paddingVertical: 18 }]}>
-          <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
-          <Pressable
-            onPress={() => (recording ? stop() : start())}
-            accessibilityRole="button"
-            accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
-            disabled={voiceReady === false}
-            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
-          >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
-              <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 50 : 62} color={colors.white} />
-            </LinearGradient>
-          </Pressable>
-          <T w="bold" size={30} style={{ marginTop: 22, fontVariant: ['tabular-nums'] }}>
+        {/* The stage: status, the mic, the time and the live waveform. */}
+        <View style={[styles.stage, recording && styles.stageOn]}>
+          <View style={[styles.status, state === 'recording' ? styles.statusRec : state === 'processing' ? styles.statusBusy : null]} accessibilityLiveRegion="polite">
+            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'sparkles' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.violet1 : voiceReady === false ? colors.inkFaint : colors.good} />}
+            <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.violet1 : colors.inkSoft}>
+              {t(state === 'recording' ? 'Recording' : state === 'processing' ? 'Analyzing' : voiceReady === false ? 'Voice coaching is offline right now' : 'Ready')}
+            </T>
+          </View>
+          <View style={[styles.micArea, short && { paddingVertical: 10 }]}>
+            <Animated.View style={[styles.halo, short && styles.haloShort, { transform: [{ scale: recording ? grow(meter.level, 0.32) : 1 }], opacity: recording ? 1 : 0 }]} />
+            <Pressable
+              onPress={() => (recording ? stop() : start())}
+              accessibilityRole="button"
+              accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
+              disabled={voiceReady === false}
+              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false ? 0.4 : 1 })}
+            >
+              <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
+                <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />
+              </LinearGradient>
+            </Pressable>
+          </View>
+          <T w="bold" size={32} style={{ fontVariant: ['tabular-nums'], lineHeight: 40 }}>
             {recording ? fmtTime(seconds) : '0:00'}
           </T>
-          <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
+          <Waveform level={meter.level} active={recording} color={recording ? colors.brand : colors.inkFaint} height={short ? 40 : 48} />
+          <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
             {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Listening... tap to finish' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
           </T>
           {recording ? (
             <>
-              <View style={styles.recStatus} accessibilityLiveRegion="polite">
-                <View style={styles.recDot} />
+              <View style={styles.recStatus}>
+                <Ionicons name="information-circle-outline" size={14} color={colors.inkSoft} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
                   {seconds >= LONG_WARN_SEC ? t('Less than a minute left. This recording will finish by itself.') : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
                 </T>
               </View>
-              <Pressable onPress={() => stop(true)} style={{ marginTop: 10, padding: 8 }} accessibilityRole="button">
+              <Pressable onPress={() => stop(true)} style={{ marginTop: 6, padding: 8 }} accessibilityRole="button">
                 <T w="semibold" size={14} color={colors.inkFaint}>{t('Cancel')}</T>
               </Pressable>
             </>
@@ -323,7 +337,7 @@ export default function Practice() {
         </View>
 
         {mismatch ? (
-          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
+          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginTop: 14 }}>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Ionicons name="language" size={22} color={colors.grammar} />
               <T size={14} style={{ flex: 1 }}>
@@ -342,7 +356,7 @@ export default function Practice() {
         ) : null}
 
         {problem ? (
-          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginBottom: 16 }}>
+          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginTop: 14 }}>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Ionicons name="information-circle" size={22} color={colors.grammar} />
               <T size={14} style={{ flex: 1 }}>{t(problem.message)}</T>
@@ -358,7 +372,34 @@ export default function Practice() {
 
         {!recording ? (
           <>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
+            {focus ? (
+              <Card style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: colors.brandSoft }}>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold" size={12} color={colors.brand}>{t('YOUR LEARNING TARGET')}</T>
+                  <T w="medium" size={15} style={{ marginTop: 2 }}>
+                    {focus.category === 'filler'
+                      ? t('Try to pause silently instead of saying "{target}" in this recording.', { target: skillWords(focus) })
+                      : t('Try using "{target}" naturally in your next recording.', { target: skillWords(focus) })}
+                  </T>
+                </View>
+                <Pressable onPress={() => { tap(); setFocusOff(focus.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Close')} style={styles.shuffle}>
+                  <Ionicons name="close" size={20} color={colors.brand} />
+                </Pressable>
+              </Card>
+            ) : (
+              <Card style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold" size={12} color={colors.brand}>{t(usePlanned ? "TODAY'S PLAN" : 'NEED AN IDEA?')}</T>
+                  <T w="medium" size={15} style={{ marginTop: 2 }} content>{idea.text}</T>
+                  {idea.meaning ? <T size={12} color={colors.inkSoft} content>{idea.meaning}</T> : null}
+                </View>
+                <Pressable onPress={() => { tap(); setPromptIdx((i) => i + 1); }} hitSlop={10} accessibilityLabel={t('Another idea')} style={styles.shuffle}>
+                  <Ionicons name="shuffle" size={20} color={colors.brand} />
+                </Pressable>
+              </Card>
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
               <Option icon="create-outline" title={t('Type or paste')} body={t('Check a message or email')} onPress={() => router.push({ pathname: '/write', params: { context } })} />
               <Option icon="play-circle-outline" title={t('Try a sample')} body={t('See how coaching works')} onPress={() => setShowSamples((v) => !v)} />
             </View>
@@ -385,9 +426,29 @@ export default function Practice() {
                 ))}
               </View>
             ) : null}
+
+            {recent.length ? (
+              <>
+                <View style={styles.recentHead}>
+                  <T w="bold" size={16}>{t('Recent speaking')}</T>
+                  <Pressable onPress={() => router.push('/sessions')} hitSlop={8}><T w="semibold" size={13} color={colors.brand}>{t('See all')}</T></Pressable>
+                </View>
+                {recent.map((r) => (
+                  <Pressable key={r.id} onPress={() => { tap(); router.push(`/session/${r.id}`); }} style={({ pressed }) => [styles.recent, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+                    <Ionicons name={r.source === 'voice' ? 'mic' : r.source === 'talk' ? 'chatbubbles' : 'create'} size={16} color={colors.brand} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <T size={13} numberOfLines={1} content>{r.transcript}</T>
+                      <T size={11} color={colors.inkFaint}>{fmtDate(r.createdAt)} · {t('{n} words', { n: r.wordCount })}</T>
+                    </View>
+                    <Ionicons name={dirIcon('chevron-forward')} size={16} color={colors.inkFaint} />
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+
             <View style={styles.privacy}>
               <Ionicons name="lock-closed" size={14} color={colors.inkFaint} />
-              <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>{t('Recordings are used only to create your feedback and are not kept on our servers.')}</T>
+              <T size={12} color={colors.inkFaint} style={{ flex: 1 }}>{t('The mic is on only while the button shows stop. Recordings are used only to create your feedback and are not kept on our servers.')}</T>
             </View>
           </>
         ) : null}
@@ -408,17 +469,29 @@ function Option({ icon, title, body, onPress }: { icon: keyof typeof Ionicons.gl
 }
 
 const styles = StyleSheet.create({
-  recStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, backgroundColor: colors.grammarSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  page: { padding: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center' },
+  setup: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: colors.line },
+  setupBox: { marginTop: 10, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.inkFaint },
+  stage: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.xl, paddingTop: 14, paddingBottom: 18, paddingHorizontal: 16, alignItems: 'center', ...shadow },
+  stageOn: { borderWidth: 1.5, borderColor: colors.brandSoft },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  statusRec: { backgroundColor: colors.grammarSoft },
+  statusBusy: { backgroundColor: colors.vocabSoft },
+  recStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  micArea: { alignItems: 'center', paddingVertical: 34 },
-  haloShort: { top: 2, width: 168, height: 168, borderRadius: 84 },
-  halo: { position: 'absolute', top: 14, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(236,45,94,0.14)' },
-  micShort: { width: 136, height: 136, borderRadius: 68 },
-  mic: { width: 164, height: 164, borderRadius: 82, alignItems: 'center', justifyContent: 'center', ...shadow },
+  micArea: { alignItems: 'center', justifyContent: 'center', paddingVertical: 22 },
+  haloShort: { width: 168, height: 168, borderRadius: 84 },
+  halo: { position: 'absolute', width: 196, height: 196, borderRadius: 98, backgroundColor: 'rgba(236,45,94,0.14)' },
+  micShort: { width: 128, height: 128, borderRadius: 64 },
+  mic: { width: 150, height: 150, borderRadius: 75, alignItems: 'center', justifyContent: 'center', ...shadowLg },
   option: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadow },
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
   imessage: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft },
   imessageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 8 },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, borderWidth: 1, borderColor: colors.line },
   privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 22, paddingHorizontal: 4 },
 });

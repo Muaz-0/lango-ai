@@ -125,7 +125,8 @@ const since = (i) => mock.calls.slice(i);
 
   console.log('\nB. Practice tab');
   let mark = mock.calls.length;
-  await p.getByRole('tab', { name: 'Practice' }).or(p.getByText('Practice', { exact: true })).first().click();
+  // The tab bar itself: Home also shows "Practice" buttons on its cards.
+  await p.getByRole('tab', { name: 'Practice', exact: true }).click();
   await until(p, /Your top mistakes/);
   let t = await text(p);
   check('Practice tab opens from the tab bar', /learn$/.test(p.url()), p.url());

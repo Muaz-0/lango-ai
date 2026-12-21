@@ -1,3 +1,4 @@
+import type React from 'react';
 // One learning target, as a card (with an example and a Practice button) or as a compact row.
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -27,13 +28,14 @@ export function StatusChip({ skill, now }: { skill: Skill; now: number }) {
   );
 }
 
-export function SkillCard({ skill, now, onPress, action }: { skill: Skill; now: number; onPress: () => void; action?: string }) {
+export function SkillCard({ skill, now, onPress, action, badge }: { skill: Skill; now: number; onPress: () => void; action?: string; badge?: React.ReactNode }) {
   const e = skill.examples[0];
   const d = e && e.fix ? diffRange(e.quote, e.fix) : null;
   return (
     <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.card, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={`${action || tr('Practice')}: ${skillTitle(skill)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <T w="semibold" size={12} color={colors.inkFaint} style={{ flex: 1 }}>{categoryName(skill.category)}</T>
+        {badge}
         <StatusChip skill={skill} now={now} />
       </View>
       <T w="bold" size={18} style={{ marginTop: 4 }} content>{skillTitle(skill)}</T>

@@ -135,6 +135,20 @@ export type Mastery = {
   rounds?: number;
 };
 
+/** Notification choices. Times are local hours and minutes. Quiet hours may cross midnight (22 to 7). */
+export type NotifyPrefs = {
+  daily?: boolean;
+  weekly?: boolean;
+  practice?: boolean;
+  achievements?: boolean;
+  hour?: number;
+  minute?: number;
+  quietStart?: number;
+  quietEnd?: number;
+  /** Ids of the report notifications scheduled on this device, so they can be replaced or cancelled. */
+  scheduled?: string[];
+};
+
 export type Reminder = { hour: number; minute: number; days: number[]; ids: string[]; createdAt: number };
 
 export type Profile = {
@@ -161,6 +175,12 @@ export type Profile = {
   variety?: Variety;
   /** The learner's own first language: explanations, translations and practice sentences use it. Not the app language. */
   native?: 'en' | 'ar' | 'fr' | 'es' | 'de';
+  /** The learner's photo, a small square JPEG as a data URL, chosen on Profile. Optional. */
+  photo?: string | null;
+  /** How fast recordings play back: 0.5, 0.75, 1 or 1.25. Normal when not set. */
+  playbackRate?: number;
+  /** Which notifications the learner wants, and when. Everything is off until they turn it on. */
+  notify?: NotifyPrefs;
   /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
   reminder?: Reminder | null;
   updatedAt?: number;

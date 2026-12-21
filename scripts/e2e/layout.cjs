@@ -1,4 +1,4 @@
-// Layout check on small phones: the six-tab bar and the new screens at 320, 360 and 390 px wide,
+// Layout check on small phones: the five-tab bar (Record, Home, Practice, Sessions, Talk) and the screens at 320, 360 and 390 px wide,
 // in all five app languages (Arabic is right to left). Fails on sideways scrolling, clipped tab labels
 // or tabs that are too small to tap. No AI is involved.
 // Usage: node scripts/e2e/layout.cjs <web export dir> [screenshot dir]
@@ -22,7 +22,7 @@ const tx = 'We was playing football in the park. Yesterday I go to school by bus
 const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
   analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: [],
     grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
-const PAGES = ['/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile'];
+const PAGES = ['/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications'];
 
 (async () => {
   const b = await chromium.launch();
@@ -48,16 +48,17 @@ const PAGES = ['/home', '/learn', '/practice', '/records', '/skill?id=' + encode
           return out;
         });
         n++;
-        const tabbed = ['/home', '/learn', '/practice', '/profile'].includes(page);
+        const tabbed = ['/home', '/learn', '/practice', '/profile', '/sessions'].includes(page);
         const problems = [];
         if (r.sideways > 1) problems.push(`scrolls sideways by ${r.sideways}px`);
         if (tabbed) {
-          if (r.tabs.length !== 6) problems.push(`${r.tabs.length} tabs`);
+          // Profile left the bar for the avatar on Home and Record.
+          if (r.tabs.length !== 5) problems.push(`${r.tabs.length} tabs`);
           for (const t of r.tabs) { if (t.clipped || t.outside || t.off) problems.push(`tab "${t.text}" clipped`); if (t.h < 44 || t.w < 44) problems.push(`tab "${t.text}" is ${t.w}x${t.h}`); }
         }
         if (errs.length) problems.push('page error: ' + errs[0]);
         if (problems.length) { bad++; console.log('  FAIL', lang, width, page, problems.join('; ')); }
-        if (SHOTS && width === 360 && ['/learn', '/practice'].includes(page)) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${lang}-${width}${page.replace(/\W/g, '-')}.png`) }); }
+        if (SHOTS && width === 360 && ['/home', '/learn', '/practice', '/session/s1', '/notifications'].includes(page)) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${lang}-${width}${page.replace(/\W/g, '-')}.png`) }); }
         if (page === '/learn' && width === 320) console.log('  tabs', lang, width, r.tabs.map((t) => `${t.text}(${t.w})`).join(' '));
       }
       await ctx.close();

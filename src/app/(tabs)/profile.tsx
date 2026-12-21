@@ -21,6 +21,8 @@ import { useT } from '@/lib/useT';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { SlowVoiceRow, VoiceSettingRow } from '@/components/Voice';
 import { PRIVACY_URL } from '@/lib/consent';
+import { Avatar } from '@/components/Avatar';
+import { canPickPhoto, pickPhoto } from '@/lib/photo';
 
 
 export default function Profile() {
@@ -37,7 +39,6 @@ export default function Profile() {
   useEffect(() => { getHealth().then(setHealth); }, []);
 
   if (!profile) return null;
-  const initial = (profile.name || 'L').trim().charAt(0).toUpperCase();
   const coachOnline = Boolean(health?.analysis);
 
   const saveName = () => {
@@ -55,10 +56,21 @@ export default function Profile() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Profile')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable onPress={() => { tap(); router.navigate('/home'); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}>
+            <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
+          </Pressable>
+          <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Profile')}</T>
+        </View>
 
         <Card style={{ marginTop: 16, alignItems: 'center', paddingVertical: 24 }}>
-          <View style={styles.avatar}><T w="bold" size={34} color={colors.white} style={{ lineHeight: 42 }}>{initial}</T></View>
+          <Avatar name={profile.name} photo={profile.photo} size={88} />
+          {canPickPhoto ? (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Chip label={t(profile.photo ? 'Change photo' : 'Add a photo')} icon="camera" onPress={async () => { const p = await pickPhoto(); if (p) patchProfile({ photo: p }); }} />
+              {profile.photo ? <Chip label={t('Remove')} icon="trash-outline" onPress={() => patchProfile({ photo: null })} /> : null}
+            </View>
+          ) : null}
           <TextInput
             value={name}
             onChangeText={setName}
@@ -142,6 +154,7 @@ export default function Profile() {
         <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
         <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} sub={t('Your last 7 days next to the week before')} onPress={() => router.push('/weekly')} />
         <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />
+        <Row icon="notifications" color={colors.brand} bg={colors.brandSoft} title={t('Notifications')} sub={t('Daily and weekly reports, practice reminders, quiet hours')} onPress={() => router.push('/notifications')} />
         <ReminderCard />
 
         <SectionTitle>{t('More')}</SectionTitle>
@@ -212,7 +225,7 @@ function Row({ icon, color, bg, title, sub, onPress }: { icon: keyof typeof Ioni
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 78, height: 78, borderRadius: 39, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
   name: { fontFamily: fonts.bold, fontSize: 22, color: colors.ink, textAlign: 'center', marginTop: 12, paddingVertical: 4, minWidth: 160 },
   row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.md, padding: 12, marginBottom: 10, ...shadow },
 });

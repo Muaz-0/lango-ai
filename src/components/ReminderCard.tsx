@@ -130,7 +130,7 @@ function Head() {
   );
 }
 
-function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+export function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   return (
     <View style={styles.stepper} accessibilityLabel={`${label} ${value}`}>
       <Pressable onPress={() => { tap(); onMinus(); }} hitSlop={8} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel={`${label} -`}>

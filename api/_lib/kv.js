@@ -63,3 +63,31 @@ export async function kvSet(key, value, { onlyNew = false } = {}) {
   fs.writeFileSync(LOCAL, JSON.stringify(all));
   return true;
 }
+
+/** A set of strings (used to list registered push devices). Redis SADD / SREM / SMEMBERS, or the local file. */
+export async function kvSetAdd(key, member) {
+  if (url() && token()) return redis(['SADD', key, member]);
+  if (onVercel()) throw new Error('kv not configured');
+  const all = localRead();
+  const list = new Set(Array.isArray(all[key]) ? all[key] : []);
+  list.add(member);
+  all[key] = [...list];
+  fs.writeFileSync(LOCAL, JSON.stringify(all));
+  return 1;
+}
+
+export async function kvSetRemove(key, member) {
+  if (url() && token()) return redis(['SREM', key, member]);
+  if (onVercel()) throw new Error('kv not configured');
+  const all = localRead();
+  all[key] = (Array.isArray(all[key]) ? all[key] : []).filter((m) => m !== member);
+  fs.writeFileSync(LOCAL, JSON.stringify(all));
+  return 1;
+}
+
+export async function kvSetMembers(key) {
+  if (url() && token()) return (await redis(['SMEMBERS', key])) || [];
+  if (onVercel()) throw new Error('kv not configured');
+  const all = localRead();
+  return Array.isArray(all[key]) ? all[key] : [];
+}

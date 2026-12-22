@@ -57,13 +57,16 @@ export default function SantaCheck() {
     } catch { setModel('Upload failed. Please try again.'); } finally { setBusy(false); }
   };
 
-  const testVoice = async () => {
+  // mood "welcome": the expressive model, for lines fetched ahead. mood "reply": the fast model, for his answers in the call.
+  const testVoice = async (mood: 'welcome' | 'reply') => {
     setVoice('Asking the server for Santa\'s voice...');
     try {
-      const r = await fetch(`${API_BASE}/api/speak`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: LINE, language: 'en', coach: 'santa', mood: 'welcome' }) });
+      const t0 = Date.now();
+      const r = await fetch(`${API_BASE}/api/speak`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: LINE, language: 'en', coach: 'santa', mood }) });
       const j = await r.json();
-      if (!r.ok || !j.audio) { setVoice(`The server could not make the voice (${r.status} ${j.error || ''}). The app would use the device's own voice.`); return; }
-      setVoice(j.voice === 'shelled' ? `Playing: ElevenLabs voice ${j.voiceId}, model ${j.model}. This is the new Santa voice.` : `Playing a BACKUP voice (${j.voice}), not Santa's ElevenLabs voice. The Santa voice service did not answer.`);
+      const took = ((Date.now() - t0) / 1000).toFixed(1);
+      if (!r.ok || !j.audio) { setVoice(`The server could not make the voice (${r.status} ${j.error || ''}) after ${took} s. The app would use the device's own voice.`); return; }
+      setVoice(j.voice === 'shelled' ? `Playing: ElevenLabs voice ${j.voiceId}, model ${j.model}. The server needed ${took} s to make this line.` : `Playing a BACKUP voice (${j.voice}), not Santa's ElevenLabs voice, after ${took} s. The Santa voice service did not answer.`);
       new Audio(`data:${j.mimeType || 'audio/mpeg'};base64,${j.audio}`).play().catch(() => {});
     } catch { setVoice('Could not reach the server.'); }
   };
@@ -82,8 +85,9 @@ export default function SantaCheck() {
       </View>
       <View style={card}>
         <T w="semibold" size={16}>2. Santa&apos;s real voice on this site</T>
-        <T size={14} color={colors.inkSoft}>{voice || 'Tap to hear the voice this site really makes, and see where it comes from.'}</T>
-        <Pressable onPress={testVoice} style={btn} accessibilityRole="button"><T w="semibold" color={colors.white}>Play Santa&apos;s voice</T></Pressable>
+        <T size={14} color={colors.inkSoft}>{voice || 'Tap to hear the voice this site really makes, see where it comes from and how many seconds the server needs.'}</T>
+        <Pressable onPress={() => testVoice('welcome')} style={btn} accessibilityRole="button"><T w="semibold" color={colors.white}>Play his welcome voice (expressive)</T></Pressable>
+        <Pressable onPress={() => testVoice('reply')} style={btn} accessibilityRole="button"><T w="semibold" color={colors.white}>Play his answer voice (fast)</T></Pressable>
       </View>
       <Pressable onPress={() => router.push('/santa')} style={btn} accessibilityRole="button"><T w="semibold" color={colors.white}>Meet Santa</T></Pressable>
     </ScrollView>

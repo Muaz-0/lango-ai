@@ -50,6 +50,9 @@ const ease = (t: number) => { const x = clamp01(t); return x * x * (3 - 2 * x); 
 /** 0 before a, 1 after b, eased between. */
 const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 
+/** The height of the snowfall behind Santa: a flake that reaches the ground starts again from here. */
+const SNOW_H = 9;
+
 function mat(color: number, o: Partial<THREE.MeshPhysicalMaterialParameters> = {}) {
   return new THREE.MeshPhysicalMaterial({ color, roughness: 0.7, ...o });
 }
@@ -272,7 +275,7 @@ export class SantaWorld {
 
   /**
    * The Christmas room around his chair: two garlands of warm lights hung behind him, soft out-of-focus
-   * lights far back, a bank of snow under the chair, a few wrapped gifts and slow snowfall. Seven draw calls.
+   * lights far back, a bank of snow under the chair, a few wrapped gifts and snowfall in depth. Eight draw calls.
    */
   private buildTree() {
     const G = this.tree;
@@ -309,13 +312,56 @@ export class SantaWorld {
     const join = (gs: THREE.BufferGeometry[]) => { const pos: number[] = [], nor: number[] = [], idx: number[] = []; let base = 0; for (const g of gs) { const q = g.toNonIndexed(); const pa = q.attributes.position, na = q.attributes.normal; for (let i = 0; i < pa.count; i++) { pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); nor.push(na.getX(i), na.getY(i), na.getZ(i)); idx.push(base + i); } base += pa.count; q.dispose(); g.dispose(); } const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx); return out; };
     G.add(new THREE.Mesh(join(boxes), mat(0xd81b60, { roughness: 0.45, clearcoat: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0xff8ab0) })));
     G.add(new THREE.Mesh(join(ribbons), mat(0xf5b400, { roughness: 0.25, metalness: 1 })));
-    // Slow snowfall in front of and around him.
-    const sn = 110; const sp = new Float32Array(sn * 3);
-    for (let i = 0; i < sn; i++) { sp[i * 3] = ((i * 71) % 120) / 10 - 6; sp[i * 3 + 1] = ((i * 37) % 70) / 10; sp[i * 3 + 2] = ((i * 113) % 60) / 10 - 3.5; }
-    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    this.roomSnow = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,0.95)'), size: 0.11, transparent: true, opacity: 0.85, depthWrite: false }));
+    // Snowfall in depth: many small flakes far behind him, fewer and larger ones nearer, and a handful of big
+    // soft ones close to the camera, out of focus, as a film camera would see them. Every flake falls at its
+    // own speed and sways on the wind. All of it is moved by the graphics chip (one draw call, one number
+    // changed per frame), so it costs the phone's processor nothing.
+    const sn = 340; const sp = new Float32Array(sn * 3), seed = new Float32Array(sn * 4);
+    const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < sn; i++) {
+      const band = i < sn * 0.62 ? 0 : i < sn * 0.94 ? 1 : 2; // far, middle, near
+      sp[i * 3] = (rnd(i, 1) - 0.5) * (band === 2 ? 9 : 19);
+      sp[i * 3 + 1] = rnd(i, 2) * SNOW_H;
+      sp[i * 3 + 2] = band === 0 ? -9 + rnd(i, 3) * 5.5 : band === 1 ? -3.4 + rnd(i, 3) * 2.6 : 1.8 + rnd(i, 3) * 2.4;
+      seed[i * 4] = (band === 0 ? 0.32 : band === 1 ? 0.5 : 0.78) * (0.75 + rnd(i, 4) * 0.6);      // fall speed
+      seed[i * 4 + 1] = rnd(i, 5) * 6.283;                                                             // sway phase
+      seed[i * 4 + 2] = band === 0 ? 0.07 + rnd(i, 6) * 0.06 : band === 1 ? 0.1 + rnd(i, 6) * 0.08 : 0.34 + rnd(i, 6) * 0.3; // size
+      seed[i * 4 + 3] = band === 2 ? 1 : band === 1 ? 0.25 * rnd(i, 7) : 0;                            // how far out of focus
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+        this.roomSnow = new THREE.Points(sg, new THREE.ShaderMaterial({
+      uniforms: { uTime: this.snowTime, uPx: this.snowPx, uStill: this.snowStill },
+      transparent: true, depthWrite: false,
+      vertexShader: `
+        uniform float uTime; uniform float uPx; uniform float uStill; attribute vec4 aSeed; varying float vAlpha; varying float vBlur;
+        void main() {
+          vec3 p = position;
+          p.y = mod(position.y - uTime * aSeed.x, ${SNOW_H.toFixed(1)});
+          float h = p.y / ${SNOW_H.toFixed(1)};
+          // A slow gust that comes and goes, and each flake's own sway.
+          float gust = sin(uTime * 0.17) * 0.5 + 0.5;
+          p.x += sin(uTime * 0.55 + aSeed.y) * 0.32 + sin(uTime * 0.21 + aSeed.y * 1.7) * 0.45 + (1.0 - h) * (0.5 + gust * 1.1);
+          p.z += cos(uTime * 0.37 + aSeed.y * 2.3) * 0.22;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSeed.z * uPx * projectionMatrix[1][1] * 0.5 / max(0.1, -mv.z);
+          vBlur = aSeed.w;
+          // Flakes appear at the top and melt away near the ground, and glint a little as they turn.
+          vAlpha = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.9, 1.0, h)) * (0.72 + 0.28 * sin(uTime * 1.6 + aSeed.y * 3.1)) * mix(0.92, 0.3, vBlur)
+            * (1.0 - uStill * step(0.5, aSeed.w)); // with reduced motion nothing moves, so no large flake is left hanging over him
+        }`,
+      fragmentShader: `
+        varying float vAlpha; varying float vBlur;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          float a = 1.0 - smoothstep(mix(0.25, 0.0, vBlur), 1.0, d);
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(1.0, 0.97, 0.98, a * vAlpha);
+        }`,
+    }));
     this.roomSnow.frustumCulled = false; G.add(this.roomSnow);
   }
+  private snowTime = { value: 0 }; private snowPx = { value: 800 }; private snowStill = { value: 0 };
   private roomSnow!: THREE.Points;
 
   /* ---------------------------------------------------------------- */
@@ -773,7 +819,9 @@ export class SantaWorld {
     // Sparkles drift around him
     this.sparkles.rotation.y = t * 0.25 * mo;
     (this.treeLights.material as THREE.PointsMaterial).opacity = 0.8 + Math.sin(t * 2.4) * 0.18 * mo;
-    if (!still && far < 3) { const rp = this.roomSnow.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < rp.count; i++) { let y = rp.getY(i) - dt * (0.35 + (i % 4) * 0.08); if (y < 0) y += 7; rp.setY(i, y); rp.setX(i, rp.getX(i) + Math.sin(t * 0.8 + i) * dt * 0.12); } rp.needsUpdate = true; }
+    if (!still) this.snowTime.value += dt; // with reduced motion the flakes hang still
+    this.snowStill.value = still ? 1 : 0;
+    this.snowPx.value = this.renderer.domElement.height;
     this.roomSnow.visible = far < 3; // the goodbye has its own snowfall
     (this.sparkles.material as THREE.PointsMaterial).opacity = far < 0 ? 0.55 + Math.sin(t * 3) * 0.25 : Math.max(0, 0.8 - far * 0.4);
 

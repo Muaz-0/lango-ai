@@ -1368,4 +1368,5 @@ export const FR: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. This cannot be undone.": "L’enregistrement est supprimé de cet appareil. La transcription et les retours restent. C’est irréversible.",
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "L’enregistrement est supprimé de cet appareil. La transcription et les retours restent. Le paragraphe que tu as travaillé à partir de cette session utilise le même enregistrement : son « avant » ne pourra plus être écouté non plus. C’est irréversible.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "La transcription, les retours et l’enregistrement sont supprimés de cet appareil, et ses erreurs quittent ton profil d’apprentissage. C’est irréversible.",
+  "I did not catch that. I am listening again.": "Je n'ai pas bien entendu. Je vous écoute de nouveau.",
 };

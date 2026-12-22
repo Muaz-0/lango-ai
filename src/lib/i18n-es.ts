@@ -1368,4 +1368,5 @@ export const ES: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. This cannot be undone.": "La grabación se elimina de este dispositivo. La transcripción y los comentarios se conservan. No se puede deshacer.",
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "La grabación se elimina de este dispositivo. La transcripción y los comentarios se conservan. El párrafo que practicaste a partir de esta sesión usa la misma grabación, así que su «antes» tampoco se podrá reproducir. No se puede deshacer.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "La transcripción, los comentarios y la grabación se eliminan de este dispositivo, y sus errores salen de tu perfil de aprendizaje. No se puede deshacer.",
+  "I did not catch that. I am listening again.": "No te he oído bien. Te escucho de nuevo.",
 };

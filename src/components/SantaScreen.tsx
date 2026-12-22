@@ -34,8 +34,8 @@ import { colors, CONTEXTS, radius } from '@/lib/theme';
 const NATIVE = Platform.OS !== 'web';
 const MAX_SEC = 60;
 // The call: how long a pause ends an answer, and how long Santa waits for a first word.
-const QUIET_MS = 1700;
-const WAIT_MS = 12000;
+const QUIET_MS = 1400;
+const WAIT_MS = 20000;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
 type Phase = 'hello' | 'talk' | 'bag' | 'logo' | 'profile';
@@ -121,7 +121,7 @@ export default function SantaScreen() {
   };
 
   /** Santa says each line in turn, with the line shown as a caption. The mood shapes how he performs it. */
-  async function sayLines(lines: string[], mood: 'welcome' | 'talk' | 'farewell') {
+  async function sayLines(lines: string[], mood: 'welcome' | 'reply') {
     // His voice is performed line by line, which takes a few seconds each: fetch ahead, so he
     // does not pause between lines.
     // Two lines ahead is enough for that, and nothing is fetched for lines a Skip would throw away.
@@ -153,7 +153,9 @@ export default function SantaScreen() {
       setHistory(withSanta);
       // What he will say while he packs is fetched now, so he does not fall silent when the scene starts.
       if (r.done) { bagLines.current = r.bag || []; bagLines.current.slice(0, 2).forEach((text) => preloadSpeech(text, target, 'santa', 'talk')); }
-      await sayLines(r.lines, next.length === 0 ? 'welcome' : r.done ? 'farewell' : 'talk');
+      // His welcome is performed by the expressive voice. His answers come while the person waits, so they use
+      // the same voice on the fast model ("reply"): the call must not have long silences.
+      await sayLines(r.lines, next.length === 0 ? 'welcome' : 'reply');
       if (r.done && live.current) {
         setLearned(r.profile);
         setPhase('bag');
@@ -172,6 +174,7 @@ export default function SantaScreen() {
   async function begin() {
     if (lock.current) return;
     lock.current = true;
+    let handed = false;
     try {
       // Nothing the person says goes to the AI before they agree.
       if (!(await ensureAiConsent(profile, patchProfile))) return;
@@ -180,16 +183,17 @@ export default function SantaScreen() {
       if (!perm.granted) { setHandsFree(false); auto.current.on = false; setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
       tap('medium');
       setPhase('talk');
-      lock.current = false; // the call opens the microphone itself once he has spoken
+      lock.current = false; handed = true; // the call opens the microphone itself once he has spoken, and takes the lock for it
       await turn([]);
     } finally {
-      lock.current = false;
+      if (!handed) lock.current = false;
     }
   }
 
   async function answer(text: string) {
     const said = text.trim();
     if (!said) return;
+    misses.current = 0;
     setHeard(said);
     setTyping(false);
     setDraft('');
@@ -201,6 +205,8 @@ export default function SantaScreen() {
     // The call never opens the microphone while the app is not in front: then the next answer needs a tap.
     if (fromCall && AppState.currentState !== 'active') { setHandsFree(false); auto.current.on = false; setBusy(null); return; }
     if (!fromCall && !handsFree) setHandsFree(true); // a tap on the microphone turns the call back on
+    if (!fromCall) misses.current = 0;
+    capped.current = false;
     lock.current = true;
     setError('');
     stopSpeaking();
@@ -229,9 +235,20 @@ export default function SantaScreen() {
     }
   }
 
-  async function done() {
+  // In the call, a take with nothing in it does not end the call: the microphone opens again by itself
+  // (twice at most in a row, so a silent room cannot loop for ever).
+  const misses = useRef(0);
+  // A take that ran to the time limit (a noisy room) is never followed by another one without a tap.
+  const capped = useRef(false);
+  async function done(atLimit = false) {
     if (lock.current || thrown.current || !micOpen.current) return;
     lock.current = true;
+    if (atLimit) capped.current = true;
+    let again = false, handed = false;
+    const missed = (msg: string) => {
+      if (auto.current.on && !auto.current.typing && misses.current < 2 && !capped.current) { misses.current++; again = true; setBusy(null); return; }
+      setBusy(null); setError(msg);
+    };
     const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await recorder.stop();
@@ -239,20 +256,23 @@ export default function SantaScreen() {
       if (thrown.current || !live.current) return; // the microphone was turned off meanwhile: nothing is sent
       if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       const uri = recorder.uri;
-      if (!uri || duration < 1) { setBusy(null); setError(t('That was very short. Hold on a moment longer next time.')); return; }
+      if (!uri || duration < 1) { missed(t('That was very short. Hold on a moment longer next time.')); return; }
       setBusy('hearing');
+      setError('');
       const res = await transcribe(uri, target, true);
       if (!live.current) return;
-      if (countWords(res.text) < 1) { setBusy(null); setError(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      if (countWords(res.text) < 1) { missed(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      misses.current = 0;
       spoken.current.sec += duration;
       spoken.current.words += countWords(res.text);
-      lock.current = false;
+      lock.current = false; handed = true; // from here the call may take the lock itself, to open the microphone
       await answer(res.text);
     } catch (e) {
       setBusy(null);
       setError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
     } finally {
-      lock.current = false;
+      if (!handed) lock.current = false;
+      if (again && live.current) listenRef.current(true).then(() => { if (live.current && micOpen.current) setError(t('I did not catch that. I am listening again.')); });
     }
   }
 
@@ -301,7 +321,7 @@ export default function SantaScreen() {
   useEffect(() => {
     // done() is async: it stops the recorder first and only then updates state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (listening && seconds >= MAX_SEC) done();
+    if (listening && seconds >= MAX_SEC) done(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, listening]);
 

@@ -186,9 +186,9 @@ measured 3,912 ms, 368 ms, 870 ms and 1,464 ms. The start code differs by 403 by
 taken as run-to-run noise, but it was not proven on a quiet machine. Not measured: frame time and memory with
 the model on a real phone GPU (the test machine draws 3D in software, about 12 frames a second).
 The Santa conversation is a call: one tap starts it, and the microphone then opens by itself after each of
-Santa's turns and closes after a pause of 1.7 s (loudness is read four times a second into plain variables,
+Santa's turns and closes after a pause of 1.4 s (loudness is read four times a second into plain variables,
 no React state). It is always shown ("MICROPHONE ON"), never opens while the app is in the background, and is
-turned off after 12 s without a voice. This is an exception, asked for by the owner, to "recording starts
+turned off after 20 s without a voice. This is an exception, asked for by the owner, to "recording starts
 only after a tap"; it applies to the Santa call only.
 
 Weekly rings, centre Record button, consents and the model from the app's own server (22 December 2026, later):
@@ -210,6 +210,24 @@ that does not answer is given 7 s; once it has started sending the file the down
 all before the code-built Santa is shown instead. The Record button's halo runs three times when a tab opens
 and then rests (CSS in browsers, the native driver on phones). The owner's set-up page (`/santa-check`) is a
 lazy chunk. Not measured: any of this on a real phone, on Safari, in the phone apps, or against the live store.
+
+Fast replies, snowfall and hands-free turns (22 December 2026, later still): Santa's answers in the call are
+voiced by the fast voice model (mood `reply`, same voice); the expressive model, which the server gives up to
+13 s per line, is kept for what is fetched ahead (welcome, the bag, the goodbye). The pause that ends an
+answer is 1.4 s, the microphone waits 20 s for a voice, and a take with nothing in it reopens the microphone
+by itself, twice at most and never after a take that ran to the 60 s limit. The snowfall behind him is 340
+points in one draw call, moved in the vertex shader from one number per frame (the old loop over 110 points
+on the processor is gone); with reduced motion it stands still and the large near flakes are hidden.
+Measured (`measure.cjs`, 3 runs): start bundle 658,020 bytes gzip (70 more), 3D chunk 237,681. The timings of
+that run were slower than the run a few hours earlier on almost the same start code: load 3,870 ms, tab
+switch 417 ms, Records 459 ms, recording script 904 ms, stop to results 1,480 ms, against 3,402, 344, 382,
+742 and 1,320. Four of them are over budget in this run. The start code differs by 70 bytes and the changes
+are inside the Santa screen and the 3D chunk, which these timings never load, so this is read as the test
+machine being slow, as on the morning of the same day; it is not proven. A hands-free run (fake microphone
+playing 3 s of sound and 5.5 s of silence, AI mocked, so server time is not in these numbers): all four
+answers ended by themselves and every turn opened by itself, with no tap between Santa's first question and
+his goodbye. Not measured: the real voice and AI latency, which need the deployed server (the owner's set-up
+page shows the seconds the server needs for each voice model).
 
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.

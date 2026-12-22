@@ -1556,4 +1556,5 @@ export const AR: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. This cannot be undone.": "يُحذف التسجيل من هذا الجهاز. يبقى النص والملاحظات. لا يمكن التراجع عن ذلك.",
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "يُحذف التسجيل من هذا الجهاز. يبقى النص والملاحظات. الفقرة التي تدرّبت عليها من هذه الجلسة تستخدم التسجيل نفسه، فلن يمكن تشغيل تسجيل «قبل» الخاص بها أيضاً. لا يمكن التراجع عن ذلك.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "يُحذف النص والملاحظات والتسجيل من هذا الجهاز، وتخرج أخطاء هذه الجلسة من ملف تعلّمك. لا يمكن التراجع عن ذلك.",
+  "I did not catch that. I am listening again.": "لم أسمعك جيدًا. أنا أستمع إليك من جديد.",
 };

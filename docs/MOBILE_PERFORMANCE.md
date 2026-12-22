@@ -223,7 +223,10 @@ that run were slower than the run a few hours earlier on almost the same start c
 switch 417 ms, Records 459 ms, recording script 904 ms, stop to results 1,480 ms, against 3,402, 344, 382,
 742 and 1,320. Four of them are over budget in this run. The start code differs by 70 bytes and the changes
 are inside the Santa screen and the 3D chunk, which these timings never load, so this is read as the test
-machine being slow, as on the morning of the same day; it is not proven. A hands-free run (fake microphone
+machine being slow, as on the morning of the same day; it is not proven. The same build measured again
+right after: load 3,364 ms, tab switch 379 ms, Records 326 ms, recording script 762 ms, stop to results
+1,398 ms. Tab switch (budget 350 ms) was 344, 417 and 379 ms in the three runs of this day with five tabs, and
+324 to 368 ms with four tabs before: it is at the edge of its budget and should be measured on a real phone. A hands-free run (fake microphone
 playing 3 s of sound and 5.5 s of silence, AI mocked, so server time is not in these numbers): all four
 answers ended by themselves and every turn opened by itself, with no tap between Santa's first question and
 his goodbye. Not measured: the real voice and AI latency, which need the deployed server (the owner's set-up

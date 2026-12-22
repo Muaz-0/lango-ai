@@ -19,6 +19,7 @@ import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
 import { ownSessions, useStore } from '@/lib/store';
 import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
+import { setRecordingNow } from '@/lib/recordingSignal';
 import { colors, CONTEXTS, ContextKey, radius, shadow, shadowLg } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
@@ -80,6 +81,8 @@ export default function Practice() {
   const busy = useRef(false);
   const recordingRef = useRef(false);
   useEffect(() => { recordingRef.current = recording; }, [recording]);
+  // Tells the Record button in the bottom bar. Leaving the screen always clears it.
+  useEffect(() => { setRecordingNow(recording); return () => setRecordingNow(false); }, [recording]);
 
   const recorder = useAudioRecorder(PRESET as any);
   // The recorder is read a few times a second, but only the halo follows the loudness: the screen itself

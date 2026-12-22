@@ -1,4 +1,4 @@
-// Layout check on small phones: the four-tab bar (Home, Practice, Records, Profile) and the screens at 320, 360 and 390 px wide,
+// Layout check on small phones: the bar (Home, Practice, Record in the exact middle, Records, Profile) and the screens at 320, 360 and 390 px wide,
 // in all five app languages (Arabic is right to left). Fails on sideways scrolling, clipped tab labels
 // or tabs that are too small to tap. No AI is involved.
 // Usage: node scripts/e2e/layout.cjs <web export dir> [screenshot dir]
@@ -38,12 +38,14 @@ const PAGES = ['/intro', '/home', '/learn', '/practice', '/records', '/skill?id=
         await p.goto(`http://localhost:${PORT}${page}`);
         await p.waitForTimeout(page === '/home' ? 2500 : 1100);
         const r = await p.evaluate(() => {
-          const out = { sideways: document.documentElement.scrollWidth - window.innerWidth, tabs: [] };
+          const bar = document.querySelector('[role="tablist"]');
+          const bb = bar ? bar.getBoundingClientRect() : null;
+          const out = { sideways: document.documentElement.scrollWidth - window.innerWidth, tabs: [], barCx: bb ? Math.round((bb.left + bb.width / 2) * 10) / 10 : 0 };
           for (const el of document.querySelectorAll('[role="tab"]')) {
             const box = el.getBoundingClientRect();
             const label = [...el.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim() && !/^[\uE000-\uF8FF\s]+$/.test(x.textContent)).pop();
             const lb = label ? label.getBoundingClientRect() : null;
-            out.tabs.push({ text: label ? label.textContent : '', w: Math.round(box.width), h: Math.round(box.height), clipped: label ? label.scrollWidth > label.clientWidth + 1 : false, outside: lb ? lb.left < box.left - 1 || lb.right > box.right + 1 : false, off: box.left < -1 || box.right > window.innerWidth + 1 });
+            out.tabs.push({ text: label ? label.textContent : '', cx: Math.round((box.left + box.width / 2) * 10) / 10, w: Math.round(box.width), h: Math.round(box.height), clipped: label ? label.scrollWidth > label.clientWidth + 1 : false, outside: lb ? lb.left < box.left - 1 || lb.right > box.right + 1 : false, off: box.left < -1 || box.right > window.innerWidth + 1 });
           }
           return out;
         });
@@ -52,8 +54,11 @@ const PAGES = ['/intro', '/home', '/learn', '/practice', '/records', '/skill?id=
         const problems = [];
         if (r.sideways > 1) problems.push(`scrolls sideways by ${r.sideways}px`);
         if (tabbed) {
-          // Home, Practice, Records and Profile. Record and Talk are opened from Home and Practice.
-          if (r.tabs.length !== 4) problems.push(`${r.tabs.length} tabs`);
+          // Home, Practice, Record (the raised button in the middle), Records and Profile. Talk is opened from Practice.
+          if (r.tabs.length !== 5) problems.push(`${r.tabs.length} tabs`);
+          // Record must be the exact middle of the bar: as far from the left edge as from the right one.
+          const mid = r.tabs[2];
+          if (mid && Math.abs(mid.cx - r.barCx) > 1) problems.push(`Record is ${mid.cx - r.barCx}px off centre`);
           for (const t of r.tabs) { if (t.clipped || t.outside || t.off) problems.push(`tab "${t.text}" clipped`); if (t.h < 44 || t.w < 44) problems.push(`tab "${t.text}" is ${t.w}x${t.h}`); }
         }
         if (errs.length) problems.push('page error: ' + errs[0]);

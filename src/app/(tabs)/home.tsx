@@ -12,11 +12,13 @@ import { Card, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { NextPractice } from '@/components/NextPractice';
+import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
 import { weekly } from '@/lib/insights';
 import { biggestImprovement, dayDetail, dayStart, todaysWin, weekDays } from '@/lib/home';
+import { weekCard } from '@/lib/week';
 import { skillTitle } from '@/lib/skillText';
 import { targetName } from '@/lib/target';
 import { colors, radius, shadow, space } from '@/lib/theme';
@@ -42,6 +44,8 @@ export default function Home() {
   const sessions = useMemo(() => ownSessions(all), [all]);
   const week = useMemo(() => weekly(all, mastery, now), [all, mastery, now]);
   const days = useMemo(() => weekDays(all, learning, now), [all, learning, now]);
+  // The last seven days next to the seven before, counted once per change of the saved data.
+  const card = useMemo(() => weekCard(all, learning, now), [all, learning, now]);
   const b = useMemo(() => board(learning, target, now), [learning, target, now]);
   const win = useMemo(() => todaysWin(all, learning, week.fillersPer100, now), [all, learning, week, now]);
   const best = useMemo(() => biggestImprovement(learning, target, week, now), [learning, target, week, now]);
@@ -50,9 +54,6 @@ export default function Home() {
   const day = days[dayIdx];
   const detail = useMemo(() => (day ? dayDetail(all, learning, day.start) : null), [all, learning, day]);
   const maxWords = Math.max(1, ...days.map((d) => d.words));
-  const weekWords = days.reduce((a, d) => a + d.words, 0);
-  const weekSecs = days.reduce((a, d) => a + d.seconds, 0);
-  const weekSessions = days.reduce((a, d) => a + d.sessions, 0);
   const why = b.next ? whyNext(b.next, now) : null;
   const firstName = (profile?.name || '').trim().split(/\s+/)[0] || t('there');
   const open = (id: string) => router.push({ pathname: '/skill', params: { id } });
@@ -60,6 +61,7 @@ export default function Home() {
   const latest = sessions[0];
   const latestFix = latest ? latest.analysis.grammar.find((g) => g.quote && g.fix) : undefined;
   const goalLine = GOAL_LINE[profile?.goal || 'casual'] || GOAL_LINE.casual;
+  const yourWeek = <WeekRings rings={card.rings} days={card.days} started={card.started} hasBefore={card.hasBefore} onOpen={() => router.push('/weekly')} />;
 
   const header = (
     <FadeIn style={styles.header}>
@@ -96,6 +98,8 @@ export default function Home() {
           <FadeIn delay={180}>
             <RecordCta title={t('Start your first recording')} sub={t('Talk about anything for 30 seconds. Lango will show you one thing you did well and one thing to improve.')} onPress={() => router.push('/practice')} big />
           </FadeIn>
+          {/* The week, empty for now: it says so and promises nothing. Under the one action, so that stays first. */}
+          <FadeIn delay={210}>{yourWeek}</FadeIn>
           <FadeIn delay={240}>
             <SectionTitle right={<Pressable onPress={() => { tap(); router.push('/intro'); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('See how it works')}</T></Pressable>}>{t('How Lango works')}</SectionTitle>
             <View style={styles.steps}>
@@ -118,6 +122,9 @@ export default function Home() {
       <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         {header}
         <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t("Welcome back. Let's see how you've improved.")}</T>
+
+        {/* Your week: right under the greeting */}
+        <FadeIn delay={20}>{yourWeek}</FadeIn>
 
         {/* 1. The one main action */}
         <FadeIn delay={40}>
@@ -166,11 +173,6 @@ export default function Home() {
             <View style={styles.winTop}>
               <View style={styles.winIcon}><Ionicons name={win.icon} size={18} color={colors.white} /></View>
               <T w="medium" size={15} color={colors.white} style={[{ flex: 1 }, startSpace(10)]}>{t(win.text, win.vars)}</T>
-            </View>
-            <View style={styles.winStats}>
-              <WinStat value={String(weekWords)} label={t('words this week')} />
-              <WinStat value={weekSecs >= 60 ? t('{n} min', { n: Math.round(weekSecs / 60) }) : `${weekSecs}s`} label={t('speaking time')} />
-              <WinStat value={String(weekSessions)} label={t(weekSessions === 1 ? 'session' : 'sessions')} />
             </View>
           </LinearGradient>
         </Pressable>
@@ -268,15 +270,6 @@ function StepTile({ n, icon, label }: { n: number; icon: keyof typeof Ionicons.g
   );
 }
 
-function WinStat({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <T w="bold" size={18} color={colors.white} numberOfLines={1}>{value}</T>
-      <T size={11} color="rgba(255,255,255,0.8)" numberOfLines={1}>{label}</T>
-    </View>
-  );
-}
-
 function DayStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
@@ -297,7 +290,6 @@ const styles = StyleSheet.create({
   winTop: { flexDirection: 'row', alignItems: 'center' },
   winIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   winBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: space.lg, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.white },
-  winStats: { flexDirection: 'row', gap: space.md, marginTop: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.35)' },
   bars: { flexDirection: 'row', height: 132 },
   barCol: { flex: 1, alignItems: 'center' },
   barTrack: { width: 22, flex: 1, borderRadius: 10, backgroundColor: colors.cardMuted, justifyContent: 'flex-end', alignItems: 'center', overflow: 'hidden' },

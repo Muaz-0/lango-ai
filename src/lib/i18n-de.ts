@@ -1207,4 +1207,6 @@ export const DE: Record<string, string> = {
   "Turn the microphone off": "Mikrofon ausschalten",
   "I did not hear you, so I turned the microphone off. Tap it when you are ready.": "Ich habe dich nicht gehört und das Mikrofon ausgeschaltet. Tippe darauf, wenn du bereit bist.",
   "The microphone was turned off while you were away. Tap it to go on.": "Das Mikrofon wurde ausgeschaltet, während du weg warst. Tippe darauf, um fortzufahren.",
+  "Analyzed your first conversation for your starting profile": "Dein erstes Gespräch wurde für dein Startprofil ausgewertet",
+  "Native speaker: no level, we look at how you communicate": "Muttersprache: kein Niveau, wir achten darauf, wie du kommunizierst",
 };

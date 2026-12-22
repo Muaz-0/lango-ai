@@ -24,6 +24,8 @@ export type Santa3DProps = {
   onFarewellDone: () => void;
   /** The moment in the goodbye for his last line. */
   onCue: () => void;
+  /** The moment in the goodbye when he turns to his bag and starts talking about what he gathered. */
+  onPack: () => void;
   /** Set to true once that line has been said, so the scene may end. */
   lineSaid: boolean;
   captionTop: number;

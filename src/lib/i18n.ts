@@ -1395,4 +1395,6 @@ export const AR: Record<string, string> = {
   "Turn the microphone off": "أوقف الميكروفون",
   "I did not hear you, so I turned the microphone off. Tap it when you are ready.": "لم أسمعك، فأوقفت الميكروفون. اضغط عليه عندما تكون جاهزاً.",
   "The microphone was turned off while you were away. Tap it to go on.": "تم إيقاف الميكروفون أثناء غيابك. اضغط عليه للمتابعة.",
+  "Analyzed your first conversation for your starting profile": "حلّلنا محادثتك الأولى لبناء ملفك المبدئي",
+  "Native speaker: no level, we look at how you communicate": "لغتك الأم: لا يوجد مستوى، ننظر إلى طريقة تواصلك",
 };

@@ -55,7 +55,7 @@ function makeDrag() {
 }
 
 // Santa's last words, called from the sleigh. The owner's exact line, always in English: it is his signature.
-const FINALE = ['Merry Christmas!', 'Good luck on your learning journey with Lango AI!', 'Ho! Ho! Hooo!'];
+const FINALE = ['Merry Christmas!', 'Enjoy your journey with Lango AI!', 'Welcome aboard!', 'Ho! Ho! Hooo!'];
 
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
@@ -110,7 +110,7 @@ export default function SantaScreen() {
   const meter = useRecorderMeter(recorder, listening);
   const seconds = meter.status.seconds;
 
-  const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0] };
+  const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0], native: profile?.native };
   const leave = () => {
     stopSpeaking();
     live.current = false;
@@ -150,6 +150,8 @@ export default function SantaScreen() {
       if (!live.current) return;
       const withSanta = [...next, ...r.lines.map((text) => ({ role: 'coach' as const, text }))];
       setHistory(withSanta);
+      // What he will say while he packs is fetched now, so he does not fall silent when the scene starts.
+      if (r.done) { bagLines.current = r.bag || []; bagLines.current.slice(0, 2).forEach((text) => preloadSpeech(text, target, 'santa', 'talk')); }
       await sayLines(r.lines, next.length === 0 ? 'welcome' : r.done ? 'farewell' : 'talk');
       if (r.done && live.current) {
         setLearned(r.profile);
@@ -330,7 +332,8 @@ export default function SantaScreen() {
       steps.push(t('Saved what Santa learned about you'));
       if (learned.goal) steps.push(t('Your focus: {goal}', { goal: t(CONTEXTS.find((c) => c.key === learned.goal)?.label || 'Casual') }));
     }
-    if (learned?.level) steps.push(learned.level.cefr ? t('First level estimate: {level}', { level: learned.level.cefr }) : t('Not enough speech yet for a level estimate'));
+    if (learned) steps.push(t('Analyzed your first conversation for your starting profile'));
+    if (learned?.level) steps.push(learned.level.cefr ? t('First level estimate: {level}', { level: learned.level.cefr }) : learned.level.native ? t('Native speaker: no level, we look at how you communicate') : t('Not enough speech yet for a level estimate'));
     steps.push(t('Your first session is ready to record'));
     for (const s of steps) {
       await new Promise((r) => setTimeout(r, reduced ? 150 : 650));
@@ -351,20 +354,41 @@ export default function SantaScreen() {
   const toLogo = useCallback(() => { finale.current = 'off'; stopSpeaking(); setPhase('logo'); }, []);
   // The goodbye: his last line is fetched as the scene starts, and said when the sleigh is about to leave.
   const [lineSaid, setLineSaid] = useState(false);
+  // While he gathers the answers into his bag he keeps talking. Said once; his last line waits for it.
+  const bagLines = useRef<string[]>([]);
+  const bagSaid = useRef<Promise<void> | null>(null);
+  const sayBag = useCallback(() => {
+    if (bagSaid.current) return;
+    const on = () => live.current && finale.current !== 'off';
+    bagSaid.current = (async () => {
+      const lines = bagLines.current;
+      for (const [i, text] of lines.entries()) {
+        if (lines[i + 2]) preloadSpeech(lines[i + 2], target, 'santa', 'talk');
+        if (!on()) return;
+        const key = keyFor();
+        setLine({ text, key });
+        setBusy('speaking');
+        setLaughing(false);
+        try { await speakAndWait(key, text, target, 'santa', on, 'talk'); } catch {}
+      }
+      if (on()) { setBusy(null); setLine(null); }
+    })();
+  }, [target]);
   useEffect(() => { if (phase === 'bag') FINALE.forEach((text) => preloadSpeech(text, 'en', 'santa', 'finale')); }, [phase]);
   const sayFinale = useCallback(async () => {
     if (finale.current !== 'no') return; // once only, also when 3D is lost half way
     finale.current = 'saying';
     const on = () => live.current && finale.current === 'saying';
+    await bagSaid.current; // he finishes what he was saying over the bag first
     for (const [i, text] of FINALE.entries()) {
       if (!on()) return;
       const key = keyFor();
       setLine({ text, key });
       setBusy('speaking');
-      setLaughing(i === 2);
+      setLaughing(i === FINALE.length - 1);
       // The laugh grows fainter as he flies away.
       vol.current = 1;
-      const fade = i === 2 ? setInterval(() => { if (speechClock()?.key !== key) return; vol.current = Math.max(0.3, vol.current - 0.05); setSpeechVolume(vol.current); }, 250) : null;
+      const fade = i === FINALE.length - 1 ? setInterval(() => { if (speechClock()?.key !== key) return; vol.current = Math.max(0.3, vol.current - 0.05); setSpeechVolume(vol.current); }, 250) : null;
       try { await speakAndWait(key, text, 'en', 'santa', on, 'finale'); } catch {} finally { if (fade) clearInterval(fade); }
     }
     if (!on()) return;
@@ -375,9 +399,10 @@ export default function SantaScreen() {
   // Without 3D (phone apps, no WebGL) the drawn goodbye plays; he says the same line as the sleigh leaves.
   useEffect(() => {
     if (phase !== 'bag' || three !== false) return;
+    sayBag();
     const id = setTimeout(sayFinale, reduced ? 500 : 7600);
     return () => clearTimeout(id);
-  }, [phase, three, sayFinale, reduced]);
+  }, [phase, three, sayFinale, sayBag, reduced]);
   // The drawn goodbye is shorter than his line: when it ends first, the logo waits for him (12 s at most).
   const after2d = useCallback(() => {
     if (finale.current === 'done') return toLogo();
@@ -432,6 +457,7 @@ export default function SantaScreen() {
             onReady={onThree}
             onFarewellDone={toLogo}
             onCue={sayFinale}
+            onPack={sayBag}
             lineSaid={lineSaid}
             captionTop={insets.top + 60}
           />
@@ -636,7 +662,7 @@ function LogoReveal({ reduced, saved, onShown, name, hasProfile }: { reduced: bo
   }, [v, reduced, onShown]);
   const k = 1.3; // 130 px logo
   const at = (keys: [number, number][]) => v.interpolate({ inputRange: keys.map((x) => x[0]), outputRange: keys.map((x) => x[1]), extrapolate: 'clamp' });
-  const steps = hasProfile ? 4 : 1;
+  const steps = hasProfile ? 5 : 1;
   return (
     <View style={{ flex: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <View style={{ width: 100 * k, height: 100 * k }} accessibilityRole="image" accessibilityLabel="Lango AI">

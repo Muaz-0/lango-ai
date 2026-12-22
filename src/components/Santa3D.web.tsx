@@ -19,7 +19,7 @@ import type { Santa3DProps } from '@/components/Santa3D';
 
 export const SANTA_3D = true;
 
-export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotHeight, farewell, turner, onReady, onFarewellDone, onCue, lineSaid, captionTop }: Santa3DProps) {
+export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotHeight, farewell, turner, onReady, onFarewellDone, onCue, onPack, lineSaid, captionTop }: Santa3DProps) {
   const { t } = useT();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const fade = useRef<HTMLDivElement | null>(null);
@@ -28,8 +28,8 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
   const [caption, setCaption] = useState<'pack' | null>(null);
   const [on, setOn] = useState(false);
   // What the frame loop reads; kept in a ref so talking never re-creates the scene.
-  const now = useRef({ line, lineKey, onReady, onFarewellDone, onCue });
-  useEffect(() => { now.current = { line, lineKey, onReady, onFarewellDone, onCue }; });
+  const now = useRef({ line, lineKey, onReady, onFarewellDone, onCue, onPack });
+  useEffect(() => { now.current = { line, lineKey, onReady, onFarewellDone, onCue, onPack }; });
 
   useEffect(() => {
     let gone = false;
@@ -61,6 +61,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
           onFarewellDone: () => now.current.onFarewellDone(),
           onLost: () => now.current.onReady(false),
           onCue: () => now.current.onCue(),
+          onPack: () => now.current.onPack(),
           // The character model, when the app was built with its address. He is shown once it is here.
           // It is served by the app's own server (api/santa-model.js), or from another address when one is set.
           modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || `${API_BASE}/api/santa-model?v=${SANTA_MODEL_VERSION}`,
@@ -89,7 +90,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
       importantForAccessibility="no-hide-descendants"
     >
       {createElement('canvas', { ref: canvas, 'aria-hidden': true, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block' } })}
-      {caption ? (
+      {caption && !line ? (
         <View style={[styles.caption, { top: captionTop }]}>
           <T w="semibold" size={15} color={colors.white} style={{ textAlign: 'center' }}>{t('Santa is packing what he learned...')}</T>
         </View>

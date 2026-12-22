@@ -23,6 +23,8 @@ export type WorldOptions = {
   onFarewellDone?: () => void;
   /** The moment in the goodbye when Santa says his last line. Call voiceEnded() when it has been said. */
   onCue?: () => void;
+  /** The moment he turns to his bag: he starts talking about what he gathered. */
+  onPack?: () => void;
   /** The browser took the 3D drawing surface away (it can, on a phone short of memory). */
   onLost?: () => void;
   /** Where the character model file is. Without it the Santa built from code is shown. */
@@ -158,7 +160,7 @@ export class SantaWorld {
   private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private v4 = new THREE.Vector3(); private v5 = new THREE.Vector3(); private v6 = new THREE.Vector3();
   private qSide = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
   private hold = new THREE.Vector3(); private holdSet = false; private lastShot = -1;
-  private cueSent = false; private voiceDone = false; private endAt = -1;
+  private packSent = false; private cueSent = false; private voiceDone = false; private endAt = -1;
   private notes: { s: THREE.Sprite; from: THREE.Vector3; at: number }[] = [];
   private trail!: THREE.Points;
   private trailPos!: Float32Array;
@@ -927,6 +929,7 @@ export class SantaWorld {
     // The caption, his last line, and the fade to white once he has said it
     const cap = T > 4.6 && T < 10 && !still ? 'pack' : null;
     if (cap !== this.caption) { this.caption = cap; this.o.onCaption?.(cap); }
+    if (!this.packSent && (still ? f > 0.2 : T >= 1.6)) { this.packSent = true; this.o.onPack?.(); }
     if (!this.cueSent && (still ? f > 0.5 : T >= 14.8)) { this.cueSent = true; if (this.o.onCue) this.o.onCue(); else this.voiceDone = true; }
     if (this.endAt < 0 && ((this.voiceDone && (still ? f > 2 : T >= 21.4)) || f >= (still ? 14 : 30))) this.endAt = f;
     this.o.onFade?.(this.endAt < 0 ? 0 : span(f, this.endAt, this.endAt + 0.9));

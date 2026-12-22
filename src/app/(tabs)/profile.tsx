@@ -134,7 +134,7 @@ export default function Profile() {
                 <T w="semibold" size={14}>
                   {profile.santa.level.cefr
                     ? t('First level estimate: {level}', { level: profile.santa.level.cefr })
-                    : t('Not enough speech yet for a level estimate')}
+                    : profile.santa.level.native ? t('Native speaker: no level, we look at how you communicate') : t('Not enough speech yet for a level estimate')}
                 </T>
                 {profile.santa.level.cefr ? (
                   <T size={12} color={colors.inkSoft} style={{ marginTop: 2 }}>

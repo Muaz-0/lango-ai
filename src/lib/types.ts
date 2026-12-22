@@ -185,7 +185,7 @@ export type Profile = {
   santa?: {
     at: number; goals: string[]; challenges: string[]; noticed: string[]; focus: string;
     /** A first, indicative level from the chat with Santa (not an exam). `cefr` null: too little speech. */
-    level?: { cefr: string | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number };
+    level?: { cefr: string | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number; native?: boolean };
     /** Words per minute over the answers given by voice, when there were enough of them. Measured, not guessed. */
     pace?: number;
   } | null;

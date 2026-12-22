@@ -23,7 +23,7 @@ import { grow } from '@/lib/recorderMeter';
 import { useMic } from '@/lib/useMic';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
-import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
+import { preloadSpeech, speakAndWait, stopSpeaking, useSpeaker } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -101,12 +101,10 @@ export default function SantaScreen() {
 
   /** Santa says each line in turn, with the line shown as a caption. The mood shapes how he performs it. */
   async function sayLines(lines: string[], mood: 'welcome' | 'talk' | 'farewell') {
-    // His voice is performed line by line, which takes a few seconds each: fetch ahead, so he
-    // does not pause between lines.
-    // Two lines ahead is enough for that, and nothing is fetched for lines a Skip would throw away.
-    lines.slice(0, 2).forEach((text) => preloadSpeech(text, target, 'santa', mood));
-    for (const [i, text] of lines.entries()) {
-      if (lines[i + 2]) preloadSpeech(lines[i + 2], target, 'santa', mood);
+    // His voice is performed line by line, which takes a few seconds each: every line of the turn is
+    // asked for at once, so the next one is ready when the one before ends (a turn is a few lines).
+    lines.forEach((text) => preloadSpeech(text, target, 'santa', mood));
+    for (const text of lines) {
       if (!live.current) return;
       const key = keyFor();
       setLine({ text, key });
@@ -255,7 +253,12 @@ export default function SantaScreen() {
   useEffect(() => { saveRef.current = save; });
   const onShown = useCallback(() => { setPhase('profile'); saveRef.current(); }, []);
 
-  const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? 'speaking' : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
+  // He acts a line only while its sound is really playing. While the voice is still being made he thinks,
+  // so his gestures, laugh and words never run ahead of his voice.
+  const speaker = useSpeaker();
+  const voicing = !!line && speaker.playingKey === line.key;
+  const voiceComing = !!line && speaker.loadingKey === line.key;
+  const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? (voiceComing ? 'thinking' : 'speaking') : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
   // 3D Santa (web): null while it loads, then true, or false when this device cannot show it.
   const [three, setThree] = useState<boolean | null>(SANTA_3D ? null : false);
   const onThree = useCallback((ok: boolean) => setThree(ok), []);
@@ -289,7 +292,7 @@ export default function SantaScreen() {
           <Santa3D
             key="santa3d"
             mood={mood}
-            laughing={laughing}
+            laughing={laughing && voicing}
             line={line?.text}
             lineKey={line?.key}
             reduced={reduced}
@@ -339,7 +342,7 @@ export default function SantaScreen() {
                 <T w="bold" size={20} color={colors.ink}>{t('Ho! Ho! Hooo! I am Santa Lango.')}</T>
                 <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Before you start, I would love to hear how you talk. It is a short voice conversation: I ask, you answer.')}</T>
               </>
-            ) : busy === 'thinking' && !line ? (
+            ) : (busy === 'thinking' && !line) || voiceComing ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator color={colors.brand} />
                 <T size={15} color={colors.inkSoft}>{t('Santa is getting ready...')}</T>

@@ -18,7 +18,15 @@ let rate = 1;
 export function setVoiceRate(r: number) {
   rate = Math.max(0.5, Math.min(1, r || 1));
 }
-const notify = () => listeners.forEach((l) => l());
+// What useSpeaker hands out: a new object only when something changed, so React can tell (a plain read of
+// the variables above inside a component is cached by the React Compiler and never updates).
+let speakerNow: { playingKey: string | null; loadingKey: string | null } = { playingKey: null, loadingKey: null };
+const notify = () => {
+  if (speakerNow.playingKey !== playingKey || speakerNow.loadingKey !== loadingKey) speakerNow = { playingKey, loadingKey };
+  listeners.forEach((l) => l());
+};
+const onSpeaker = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const speakerSnapshot = () => speakerNow;
 
 function hash(s: string) {
   let h = 0;
@@ -259,13 +267,7 @@ export async function speak(key: string, text: string, target: Target = 'en', co
 
 /** Which sentence is playing or loading, so buttons can show the right icon. */
 export function useSpeaker() {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const l = () => setTick((t) => t + 1);
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  }, []);
-  return { playingKey, loadingKey };
+  return useSyncExternalStore(onSpeaker, speakerSnapshot, speakerSnapshot);
 }
 
 /*

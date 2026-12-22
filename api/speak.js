@@ -43,6 +43,7 @@ export default async function handler(req, res) {
     const { text, check, language, coach, mood, about } = await readBody(req);
     // Which voice Santa really uses (provider, voice id, model). No audio is made for this.
     if (about === 'santa') return send(res, 200, santaVoice());
+    // The app no longer asks this; app builds already installed on phones still may, so it stays.
     if (check) return send(res, 200, { ok: LANGS.includes(check) && (await voiceWorks(check)) });
     const say = speakable(clean(String(text || '')), 300);
     if (!say) return send(res, 400, { error: 'Nothing to read aloud.' });

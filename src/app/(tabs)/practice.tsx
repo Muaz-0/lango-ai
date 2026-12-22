@@ -256,7 +256,7 @@ export default function Practice() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
+      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         <View style={styles.top}>
           <Pressable onPress={() => { tap(); router.push('/profile'); }} disabled={recording} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6}>
             <Avatar name={profile?.name} photo={profile?.photo} size={40} ring={false} />
@@ -326,9 +326,10 @@ export default function Practice() {
             <T w="bold" size={22} style={{ lineHeight: 30 }} color={voiceReady === false ? colors.inkFaint : colors.ink}>{t('Start Recording')}</T>
           )}
           <Waveform level={meter.level} active={recording} color={recording ? colors.brand : colors.inkFaint} height={short ? 40 : 48} />
-          <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
+          {/* On a short phone the line under the stop button already says it is recording: room for Cancel. */}
+          {recording && short && !cannotHear && !stopping ? null : <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
             {stopping ? t('Saving…') : starting ? t('Starting…') : t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Lango is listening to how you speak. Stop when you are done.' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
-          </T>
+          </T>}
           {recording ? (
             <>
               <Pressable onPress={() => stop()} style={({ pressed }) => [styles.stopBtn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Stop and analyze')}>

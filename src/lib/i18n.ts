@@ -1408,4 +1408,6 @@ export const AR: Record<string, string> = {
   "Ho! Ho! Hooo! I am Santa Lango.": "هو! هو! هووو! أنا سانتا لانغو.",
   '{n} steps': '{n} خطوات',
   'This deletes your profile, every session and every recording on this device. It cannot be undone.': 'سيؤدي هذا إلى حذف ملفك وكل جلسة وكل تسجيل على هذا الجهاز. لا يمكن التراجع عن ذلك.',
+  "It keeps recording if you lock your phone or switch apps, until you tap stop.": "يواصل التسجيل إذا قفلت هاتفك أو انتقلت إلى تطبيق آخر، حتى تضغط إيقاف.",
+  "Lango AI.": "Lango AI.",
 };

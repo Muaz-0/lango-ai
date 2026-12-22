@@ -1220,4 +1220,6 @@ export const DE: Record<string, string> = {
   "Ho! Ho! Hooo! I am Santa Lango.": "Ho! Ho! Hooo! Ich bin Santa Lango.",
   "{n} steps": "{n} Schritte",
   "This deletes your profile, every session and every recording on this device. It cannot be undone.": "Das löscht dein Profil, alle Sitzungen und alle Aufnahmen auf diesem Gerät. Das kann nicht rückgängig gemacht werden.",
+  "It keeps recording if you lock your phone or switch apps, until you tap stop.": "Die Aufnahme läuft weiter, wenn du dein Handy sperrst oder die App wechselst, bis du auf Stopp tippst.",
+  "Lango AI.": "Lango AI.",
 };

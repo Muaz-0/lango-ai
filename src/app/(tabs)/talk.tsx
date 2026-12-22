@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RecordingPresets } from 'expo-audio';
 import { useMic } from '@/lib/useMic';
 import { grow } from '@/lib/recorderMeter';
-import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
+import { Button, Card, Collapse, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
@@ -344,20 +344,6 @@ export default function TalkScreen() {
           <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Language to practice')}</T>
           <TargetPicker compact={compactPicker} target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
 
-          <View style={styles.setting}>
-            <View style={{ flex: 1 }}>
-              <T w="semibold" size={15}>{t('Check what I said before sending')}</T>
-              <T size={13} color={colors.inkSoft}>{t(review ? 'You can fix any word the app heard wrong, then send it.' : 'What you say goes to your coach right away.')}</T>
-            </View>
-            {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
-            <View style={{ direction: 'ltr' }}>
-              <Switch value={review} onValueChange={(v) => { tap(); setReview(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={t('Check what I said before sending')} />
-            </View>
-          </View>
-
-          {voiceReady ? <View style={{ marginTop: 10 }}><SlowVoiceRow /></View> : null}
-
-
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
           ) : savedLevel ? (
@@ -375,6 +361,22 @@ export default function TalkScreen() {
               <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 8 }}>{t('Three short questions, about one minute.')}</T>
             </>
           )}
+
+          {/* How the talk works: there when wanted, below the start button so it never pushes it off screen. */}
+          <Collapse title={t('Options')} icon="options-outline" style={{ marginTop: 20 }}>
+            <View style={[styles.setting, { marginTop: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <T w="semibold" size={15}>{t('Check what I said before sending')}</T>
+                <T size={13} color={colors.inkSoft}>{t(review ? 'You can fix any word the app heard wrong, then send it.' : 'What you say goes to your coach right away.')}</T>
+              </View>
+              {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
+              <View style={{ direction: 'ltr' }}>
+                <Switch value={review} onValueChange={(v) => { tap(); setReview(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={t('Check what I said before sending')} />
+              </View>
+            </View>
+
+            {voiceReady ? <View style={{ marginTop: 10 }}><SlowVoiceRow /></View> : null}
+          </Collapse>
         </ScrollView>
       </Screen>
     );

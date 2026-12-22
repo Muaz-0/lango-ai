@@ -17,6 +17,7 @@ export const LIMITS = {
   account: 30,
   feedback: 10,
   report: 10,
+  push: 60,
 };
 
 export function clientIp(req) {

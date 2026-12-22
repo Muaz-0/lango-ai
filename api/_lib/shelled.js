@@ -15,6 +15,9 @@ export const COACH_VOICES = {
   leo: 'iP95p4xoKVk53GoZ742B', // Chris
   sara: 'XrExE9yKIg1WjnnlVkGX', // Matilda
   omar: 'UgBBYS2sOqTuMpoF3BR0', // Mark
+  // Santa Lango, the onboarding character: "Claus - Cheerful, Festive and Friendly", a Santa voice from the
+  // ElevenLabs voice library. Set SHELLED_SANTA_VOICE to use another voice id.
+  santa: process.env.SHELLED_SANTA_VOICE || 'Gqe8GJJLg3haJkTwYj2L',
 };
 
 // One MCP connection per Shelled server, kept while this server instance lives.
@@ -99,14 +102,36 @@ async function textOnce(prompt, maxTokens, ms) {
   return { text, model: first?.model || data?.worker || 'shelled', ms: Date.now() - started };
 }
 
-/** Reads text aloud with the Shelled voice. Returns { audio: Buffer, mimeType }. */
-export async function shelledSpeech(text, language = 'en', coach) {
-  const result = await voiceTool('render_speech', {
-    lines: [{ voice_id: COACH_VOICES[coach] || VOICE_ID, text }],
-    model: 'eleven_flash_v2_5',
-    language_code: LANGS.has(language) ? language : 'en',
-  }, 25000);
-  const clip = (result?.content || []).find((c) => c.type === 'audio' && c.data);
-  if (!clip || result.isError) throw new Error('shelled: no audio');
-  return { audio: Buffer.from(clip.data, 'base64'), mimeType: clip.mimeType || 'audio/mpeg' };
+// Santa is performed, not just read: the expressive model (eleven_v3) with a direction for the moment,
+// and a real laugh where his line says "Ho! Ho!". Other voices use the fast model.
+const SANTA_MODEL = process.env.SHELLED_SANTA_MODEL === 'eleven_flash_v2_5' ? 'eleven_flash_v2_5' : 'eleven_v3';
+const SANTA_MOODS = {
+  welcome: 'excited, booming, jolly old Santa Claus greeting a friend',
+  talk: 'warm, curious, playful old Santa Claus in conversation',
+  farewell: 'warm, heartfelt, jolly old Santa Claus saying goodbye',
+};
+export const santaVoice = () => ({ provider: 'ElevenLabs via Shelled Voice Studio', voiceId: COACH_VOICES.santa, model: SANTA_MODEL });
+/** "Ho! Ho! Hooo!" becomes a laugh the voice model performs. Only for the expressive model. */
+export const withLaugh = (text) => String(text).replace(/\bho[!,.]?\s+ho[!,.]?(\s+ho+[!,.]?)?/i, (m) => `[laughs heartily] ${m}`);
+
+/** Reads text aloud with the Shelled voice. Returns { audio: Buffer, mimeType, model, voiceId }. */
+export async function shelledSpeech(text, language = 'en', coach, mood) {
+  const voiceId = COACH_VOICES[coach] || VOICE_ID;
+  const lang = LANGS.has(language) ? language : 'en';
+  const render = async (model, line, ms = 25000) => {
+    const result = await voiceTool('render_speech', { lines: [line], model, language_code: lang }, ms);
+    const clip = (result?.content || []).find((c) => c.type === 'audio' && c.data);
+    if (!clip || result.isError) throw new Error('shelled: no audio');
+    return { audio: Buffer.from(clip.data, 'base64'), mimeType: clip.mimeType || 'audio/mpeg', model, voiceId };
+  };
+  if (coach === 'santa' && SANTA_MODEL === 'eleven_v3') {
+    try {
+      return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, 9000);
+    } catch (e) {
+      // The expressive model can be busy. It usually answers in 3 to 5 s (measured 22 December 2026); after
+      // 9 s the same Santa voice on the fast model (about 1.5 to 2 s) is better than a long silence.
+      console.error('santa expressive voice failed', e?.status || '', e?.message);
+    }
+  }
+  return render('eleven_flash_v2_5', { voice_id: voiceId, text }, coach === 'santa' ? 14000 : 25000);
 }

@@ -125,13 +125,15 @@ const since = (i) => mock.calls.slice(i);
 
   console.log('\nB. Practice tab');
   let mark = mock.calls.length;
-  await p.getByRole('tab', { name: 'Practice' }).or(p.getByText('Practice', { exact: true })).first().click();
+  // The tab bar itself: Home also shows "Practice" buttons on its cards.
+  await p.getByRole('tab', { name: 'Practice', exact: true }).click();
   await until(p, /Your top mistakes/);
   let t = await text(p);
   check('Practice tab opens from the tab bar', /learn$/.test(p.url()), p.url());
   await shot(p, '1-practice-tab');
   check('shows the top mistake with its real count', /was → were/.test(t) && /Heard 3 times in 2 recordings/.test(t), t.slice(0, 400));
-  check('shows today\'s weak spots and a suggested next practice', /Practice today's weak spots/.test(t) && /Suggested next practice/.test(t));
+  // The suggestion only shows when it is not already one of today's weak spots (here it is: was → were).
+  check('shows today\'s weak spots, without repeating them as a suggestion', /Practice today's weak spots/.test(t) && !/Suggested next practice/.test(t));
   check('no mastered or improving section is invented', !/Mastered skills/.test(t) && !/Improving skills/.test(t));
   check('opening Practice sends nothing to the server', since(mark).length === 0, since(mark));
   check('opening Practice loads no recording', (await p.evaluate(() => document.querySelectorAll('audio').length)) === 0);
@@ -139,7 +141,9 @@ const since = (i) => mock.calls.slice(i);
   console.log('\nC. Native language in settings');
   await p.goto(`${URL0}/profile`);
   await until(p, /Your native language/);
-  await p.getByText('العربية', { exact: true }).last().click();
+  // The language choices open on tap (Profile keeps them folded).
+  await p.getByRole('button', { name: /^Your native language/ }).click();
+  await p.getByText('العربية', { exact: true }).first().click();
   await p.waitForTimeout(700);
   d = await stored(p);
   check('native language is saved in the profile', d.profile.native === 'ar', d.profile.native);
@@ -201,7 +205,8 @@ const since = (i) => mock.calls.slice(i);
   mock.evalStatus = 502;
   await p.getByLabel('Type your sentence').fill('My friends were at the airport');
   await p.getByText('Check my answer', { exact: true }).click();
-  await until(p, /coach is busy|went wrong|try again/i);
+  // "Try again" is already on screen from the miss above, so wait for the error itself.
+  await until(p, /coach is busy|went wrong/i);
   d = await stored(p);
   check('a server failure is shown and nothing is recorded for it', skillOf(d, WAS).attempts.length === 1 && /busy|wrong/i.test(await text(p)), (await text(p)).slice(-300));
   mock.evalStatus = 200;
@@ -446,7 +451,9 @@ const since = (i) => mock.calls.slice(i);
   p = await open(browser, null);
   await p.goto(`${URL0}/`);
   const asked = await until(p, /Is English your native language\?/, 20000);
-  if (!asked) { for (const label of ['Get started', 'Continue', 'Next', 'Start']) { const b = p.getByText(label, { exact: true }); if (await b.count()) { await b.first().click().catch(() => {}); if (await until(p, /Is English your native language\?/, 3000)) break; } } }
+  // Setup asks one question at a time: the name first, then the language, then the native language.
+  if (!asked) { const nameBox = p.getByPlaceholder('Your first name'); if (await nameBox.count()) await nameBox.fill('Sam'); for (let i = 0; i < 3 && !(await until(p, /Is English your native language\?/, 1500)); i++) await p.getByText('Next', { exact: true }).first().click().catch(() => {}); }
+  if (!(await until(p, /Is English your native language\?/, 1000))) { for (const label of ['Get started', 'Continue', 'Next', 'Start']) { const b = p.getByText(label, { exact: true }); if (await b.count()) { await b.first().click().catch(() => {}); if (await until(p, /Is English your native language\?/, 3000)) break; } } }
   t = await text(p);
   check('a new user is asked "Is English your native language?"', /Is English your native language\?/.test(t) && /Yes, English is my native language/.test(t) && /No, English is not my native language/.test(t), t.slice(0, 400));
   await p.getByText('No, English is not my native language', { exact: true }).click();

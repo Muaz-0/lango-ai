@@ -122,7 +122,7 @@ export default function Write() {
           {samples.map((s) => (
             <Pressable key={s.title} onPress={() => { tap(); setText(s.text); setContext(s.context); if (s.variety) setPractice('ar', s.variety); }} style={styles.sample}>
               <Ionicons name="document-text-outline" size={20} color={colors.brand} />
-              <T w="medium" size={14} style={{ flex: 1 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
+              <T w="medium" size={14} style={{ flex: 1, minWidth: 0 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
               <T size={12} color={colors.inkFaint}>{t('Use')}</T>
             </Pressable>
           ))}

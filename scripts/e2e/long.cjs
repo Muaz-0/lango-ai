@@ -44,7 +44,10 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
   if (ONLY.includes('A')) {
     const { ctx, p } = await fresh();
     const api = []; p.on('request', (r) => { if (r.url().includes('/api/')) api.push(r.url()); });
-    await p.goto(URL0 + '/welcome'); await until(p, /Is English your native language\?/);
+    await p.goto(URL0 + '/welcome');
+    // Setup asks one question at a time: name, then language, then native language.
+    await p.getByPlaceholder('Your first name').fill('Sam');
+    for (let i = 0; i < 3 && !(await until(p, /Is English your native language\?/, 1500)); i++) await p.getByText('Next', { exact: true }).first().click().catch(() => {});
     let t = await text(p);
     check('the question is asked during onboarding', t.includes('Is English your native language?'));
     check('both answers are offered', t.includes('Yes, English is my native language') && t.includes('No, English is not my native language'));
@@ -52,13 +55,13 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
     await p.getByText('No, English is not my native language').click();
     check('"No" asks which language it is', await until(p, /What is your native language\?/, 4000));
     await p.getByText('Español', { exact: true }).last().click();
-    await p.getByPlaceholder('Your first name').fill('Sam');
-    await p.getByText('Start my first practice').click();
-    await p.waitForURL(/\/practice/, { timeout: 15000 }).catch(() => {});
+    await p.getByText('Next', { exact: true }).first().click();
+    await p.getByText('Finish setup', { exact: true }).click();
+    await p.waitForURL(/\/santa|\/intro/, { timeout: 15000 }).catch(() => {});
     let d = await store(p);
     check('the answer is saved in the profile (native: es)', d?.profile?.native === 'es', d?.profile);
     check('the language being learned is not changed by it (target: en)', (d?.profile?.target || 'en') === 'en', d?.profile);
-    await p.reload(); await until(p, /Tap the mic and start talking/);
+    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
     d = await store(p);
     check('it is still there after closing and opening the app', d?.profile?.native === 'es' && d?.profile?.name === 'Sam', d?.profile);
     await p.goto(URL0 + '/profile'); await p.waitForTimeout(1500);
@@ -72,12 +75,15 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
   let yes;
   if (ONLY.includes('C')) {
     yes = await fresh(); const { p } = yes;
-    await p.goto(URL0 + '/welcome'); await until(p, /Is English your native language\?/);
+    await p.goto(URL0 + '/welcome');
+    // Setup asks one question at a time: name, then language, then native language.
+    await p.getByPlaceholder('Your first name').fill('Sam');
+    for (let i = 0; i < 3 && !(await until(p, /Is English your native language\?/, 1500)); i++) await p.getByText('Next', { exact: true }).first().click().catch(() => {});
     await p.getByText('Yes, English is my native language').click();
     check('"Yes" asks nothing more', !(await text(p)).includes('What is your native language?'));
-    await p.getByPlaceholder('Your first name').fill('Alex');
-    await p.getByText('Start my first practice').click();
-    await p.waitForURL(/\/practice/, { timeout: 15000 }).catch(() => {});
+    await p.getByText('Next', { exact: true }).first().click();
+    await p.getByText('Finish setup', { exact: true }).click();
+    await p.waitForURL(/\/santa|\/intro/, { timeout: 15000 }).catch(() => {});
     const d = await store(p);
     check('saved in the profile (native: en)', d?.profile?.native === 'en', d?.profile);
   }
@@ -98,16 +104,16 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
       }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transcription: true }) });
     });
-    await p.reload(); await until(p, /Tap the mic and start talking/);
+    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
     check('nothing on the Record screen mentions a 3-minute limit', !/3:00|3 minutes|three minutes/i.test(await text(p)));
     await btn(p, 'Start recording').click();
-    check('recording starts after the tap', await until(p, /Listening\.\.\. tap to finish/, 10000));
+    check('recording starts after the tap', await until(p, /Stop and analyze/, 10000));
     const t0 = Date.now();
     await until(p, /\b2:5[5-9]\b/, 200000);
     check('still recording just before 3:00', await btn(p, 'Stop recording').isVisible());
     const past = await until(p, /\b3:0[6-9]\b/, 30000);
     const t = await text(p);
-    check('it keeps recording after 3:00 (timer shows 3:06 or more, mic still on)', past && /Listening\.\.\. tap to finish/.test(t) && await btn(p, 'Stop recording').isVisible(), t.slice(0, 200));
+    check('it keeps recording after 3:00 (timer shows 3:06 or more, mic still on)', past && /Stop and analyze/.test(t) && await btn(p, 'Stop recording').isVisible(), t.slice(0, 200));
     check('no "about to finish" note at 3 minutes', !/Less than a minute left/.test(t));
     await btn(p, 'Stop recording').click();
     const secs = (Date.now() - t0) / 1000;
@@ -141,9 +147,9 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
       if (u === 'analyze') return reply({ overall: 7, level: 'B2', scores: { grammar: 8, vocabulary: 6, fluency: 7, clarity: 8 }, summary: 'Clear.', fillers: [], grammar: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Word choice', improved: '', vocabulary: [{ quote: QUOTE, better: BETTER, explanation: 'Shorter.' }] });
       return reply({ ok: true, transcription: true });
     });
-    await p.goto(URL0 + '/practice'); await until(p, /Tap the mic and start talking/);
+    await p.goto(URL0 + '/practice'); await until(p, /Start Recording/);
     await btn(p, 'Start recording').click();
-    await until(p, /Listening\.\.\. tap to finish/, 10000);
+    await until(p, /Stop and analyze/, 10000);
     await until(p, /\b0:02\b/, 10000);
     // The recorder measures its length with the clock: move the clock 11 minutes on (once it is really running).
     const jump = (ms) => p.evaluate((ms) => { const now = Date.now; const at = now(); Date.now = () => now.call(Date) + ms; return at; }, ms);

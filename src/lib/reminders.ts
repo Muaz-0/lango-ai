@@ -10,7 +10,7 @@ type NotificationsModule = typeof import('expo-notifications');
 let mod: NotificationsModule | null | undefined;
 
 /** The notifications module, or null on the web and on app builds made before it was added. */
-function notifications(): NotificationsModule | null {
+export function notifications(): NotificationsModule | null {
   if (mod !== undefined) return mod;
   mod = null;
   if (Platform.OS === 'web') return null;
@@ -33,7 +33,7 @@ export function reminderSupport(): ReminderSupport {
 }
 
 let handlerSet = false;
-function showWhileOpen(n: NotificationsModule) {
+export function showWhileOpen(n: NotificationsModule) {
   if (handlerSet) return;
   handlerSet = true;
   n.setNotificationHandler({
@@ -57,7 +57,7 @@ export async function scheduleReminder(hour: number, minute: number, days: numbe
     const ids: string[] = [];
     for (const day of days) {
       ids.push(await n.scheduleNotificationAsync({
-        content: { title: tr('Time to practice'), body: tr('A few minutes of speaking keeps your streak going.'), data: { url: '/practice' } },
+        content: { title: tr('Time to practice'), body: tr('Your 5-minute practice is ready. A few sentences out loud is enough.'), data: { type: 'practice', url: '/learn' } },
         // Weekday 1 is Sunday.
         trigger: { type: n.SchedulableTriggerInputTypes.WEEKLY, weekday: day + 1, hour, minute, channelId: 'practice' },
       }));

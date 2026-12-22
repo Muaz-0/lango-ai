@@ -1,6 +1,6 @@
 // Optional account: once signed in, practice history follows the learner to other devices.
 // Without an account everything keeps working on this device, exactly as before.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FriendlyError, apiPost } from './api';
 import { useStore } from './store';
@@ -21,7 +21,16 @@ let loaded = false;
 let syncing = false;
 let lastError = '';
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+// What useAccount hands out: a new object at every change, so React sees it (reading the variables above
+// directly inside a component is cached once by the React Compiler and would never update).
+type AccountState = { account: Account | null; loaded: boolean; syncing: boolean; error: string };
+let now: AccountState = { account, loaded, syncing, error: lastError };
+const notify = () => {
+  now = { account, loaded, syncing, error: lastError };
+  listeners.forEach((l) => l());
+};
+const onAccount = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const accountSnapshot = () => now;
 
 async function load() {
   if (loaded) return account;
@@ -46,14 +55,8 @@ async function save(a: Account | null) {
 }
 
 export function useAccount() {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const l = () => setTick((t) => t + 1);
-    listeners.add(l);
-    load();
-    return () => { listeners.delete(l); };
-  }, []);
-  return { account, loaded, syncing, error: lastError };
+  useEffect(() => { load(); }, []);
+  return useSyncExternalStore(onAccount, accountSnapshot, accountSnapshot);
 }
 
 /** Signs up or in. The caller then merges this device's data with the account (see SyncAgent). */

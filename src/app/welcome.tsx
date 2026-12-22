@@ -4,22 +4,22 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, Logo, T, inputText } from '@/components/ui';
+import { Button, Logo, T, inputText } from '@/components/ui';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
 import { NativeQuestion } from '@/components/NativePicker';
-import type { Lang } from '@/lib/i18n';
+import { dirIcon, type Lang } from '@/lib/i18n';
 import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
 import { PRIVACY_URL } from '@/lib/consent';
 import { TourPopup, firstTourDue } from '@/components/TourPopup';
-import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
+import { colors, ContextKey, fonts, radius } from '@/lib/theme';
 
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
-  { icon: 'mic', title: 'Talk like you normally do', body: 'Record a real conversation or a quick practice answer.' },
-  { icon: 'sparkles', title: 'Get coached in seconds', body: 'Grammar, filler words, pronunciation and better phrasing.' },
-  { icon: 'trending-up', title: 'Watch yourself improve', body: 'Daily scores, streaks and the habits to fix next.' },
+  { icon: 'mic', title: 'Record your voice', body: 'Talk naturally about anything. Lango listens to how you speak.' },
+  { icon: 'bulb', title: 'Understand your mistakes', body: 'See what to improve, a better way to say it, and why.' },
+  { icon: 'trending-up', title: 'Practice and improve', body: 'Your own mistakes become short practice. Try again and see the difference.' },
 ];
 
 export default function Welcome() {
@@ -39,7 +39,7 @@ export default function Welcome() {
     return () => { live = false; if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [goal, setGoal] = useState<ContextKey>(profile?.goal || 'casual');
+  const [goal] = useState<ContextKey>(profile?.goal || 'casual');
   const [target, setTarget] = useState<Target>(asTarget(profile?.target));
   const [variety, setVariety] = useState<Variety>(isVariety(profile?.variety) ? profile.variety : 'msa');
   // Someone who already has a profile keeps their choice; a new learner answers once.
@@ -49,13 +49,53 @@ export default function Welcome() {
 
   const start = async () => {
     await saveProfile(info());
-    router.replace('/practice');
+    // A new learner meets Santa, then sees how Lango works (three short pages), then lands on Home.
+    router.replace(profile ? '/home' : { pathname: '/santa', params: { first: '1' } });
   };
 
   const seeSample = async () => {
     if (ok) await saveProfile(info());
     router.replace('/demo');
   };
+
+  // One question at a time: name, language, native language. Santa asks about goals next, by voice.
+  const [step, setStep] = useState(0);
+  const STEPS = 3;
+  const next = () => { if (step < STEPS - 1) setStep(step + 1); else start(); };
+
+  if (step > 0) {
+    return (
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
+        <ScrollView contentContainerStyle={[styles.stepPage, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" bounces={false}>
+          <View style={styles.stepTop}>
+            <Pressable onPress={() => setStep(step - 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.backBtn}>
+              <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
+            </Pressable>
+            <View style={styles.dots} accessibilityRole="progressbar" accessibilityLabel={t('Question {n} of {total}', { n: step + 1, total: STEPS })}>
+              {Array.from({ length: STEPS }, (_, i) => <View key={i} style={[styles.dotBar, { backgroundColor: i <= step ? colors.brand : colors.line }]} />)}
+            </View>
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ fontVariant: ['tabular-nums'] }}>{`${step + 1}/${STEPS}`}</T>
+          </View>
+          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 24 }}>
+            {step === 1 ? (
+              <>
+                <T w="extrabold" size={28} style={{ lineHeight: 36 }} accessibilityRole="header">{t('Which language do you want to speak better?')}</T>
+                <T size={14} color={colors.inkSoft} style={{ marginTop: 6, marginBottom: 18 }}>{t('Lango listens to this language and corrects it.')}</T>
+                <TargetPicker target={target} variety={variety} onChange={(tg, v) => { setTarget(tg); setVariety(v); }} />
+              </>
+            ) : step === 2 ? (
+              <>
+                <T w="extrabold" size={28} style={{ lineHeight: 36 }} accessibilityRole="header">{t('Is English your native language?')}</T>
+                <T size={14} color={colors.inkSoft} style={{ marginTop: 6, marginBottom: 18 }}>{t('Lango explains your mistakes and writes your practice sentences in your own language.')}</T>
+                <NativeQuestion value={native} onChange={setNative} />
+              </>
+            ) : null}
+          </View>
+          <Button label={t(step === STEPS - 1 ? 'Finish setup' : 'Next')} icon={step === STEPS - 1 ? 'checkmark' : 'arrow-forward'} onPress={next} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.brand }} behavior="padding">
@@ -65,17 +105,14 @@ export default function Welcome() {
             <LangSwitch light />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Logo size={64} />
-            <View style={{ flex: 1 }}>
-              <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
-              <T size={14} color="rgba(255,255,255,0.92)">{t('Speak smarter. Learn faster.')}</T>
-            </View>
+            <Logo size={56} />
+            <T w="bold" size={30} color={colors.white} style={{ lineHeight: 36 }}>Lango AI</T>
           </View>
-          <T w="bold" size={26} color={colors.white} style={{ marginTop: 34, lineHeight: 34 }}>
-            {t('Turn daily conversations into fluency.')}
+          <T w="extrabold" size={30} color={colors.white} style={{ marginTop: 28, lineHeight: 38 }}>
+            {t('Speak. Understand. Improve.')}
           </T>
-          <T size={15} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
-            {t('Smarter than practice. Personal like a coach.')}
+          <T size={15} color="rgba(255,255,255,0.92)" style={{ marginTop: 8, lineHeight: 22 }}>
+            {t('Lango listens to how you communicate, shows you what to improve, and helps you practice it.')}
           </T>
           <Pressable onPress={() => setTour(true)} style={({ pressed }) => [styles.tour, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Watch the 1 minute tour')}>
             <Ionicons name="play" size={16} color={colors.brand} />
@@ -94,7 +131,7 @@ export default function Welcome() {
             </View>
           ))}
 
-          <T w="semibold" size={15} style={{ marginTop: 22, marginBottom: 8 }}>{t('What should we call you?')}</T>
+          <T w="semibold" size={15} style={{ marginTop: 18, marginBottom: 8 }}>{t('What should we call you?')}</T>
           <TextInput
             value={name}
             onChangeText={setName}
@@ -102,26 +139,13 @@ export default function Welcome() {
             placeholderTextColor={colors.inkFaint}
             style={[styles.input, inputText(name, t('Your first name'))]}
             autoCapitalize="words"
-            returnKeyType="done"
+            returnKeyType="next"
             maxLength={30}
-            onSubmitEditing={() => ok && start()}
+            onSubmitEditing={() => ok && next()}
           />
+          <T size={12} color={colors.inkFaint} style={{ marginTop: 6 }}>{t('Two more quick questions, one at a time.')}</T>
 
-          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Which language do you want to speak better?')}</T>
-          <TargetPicker target={target} variety={variety} onChange={(tg, v) => { setTarget(tg); setVariety(v); }} />
-
-          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 4 }}>{t('Is English your native language?')}</T>
-          <T size={12} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Lango explains your mistakes and writes your practice sentences in your own language.')}</T>
-          <NativeQuestion value={native} onChange={setNative} />
-
-          <T w="semibold" size={15} style={{ marginTop: 20, marginBottom: 10 }}>{t('Where do you want to sound better?')}</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CONTEXTS.map((c) => (
-              <Chip key={c.key} label={t(c.label)} icon={c.icon as any} active={goal === c.key} onPress={() => setGoal(c.key)} />
-            ))}
-          </View>
-
-          <Button label={t('Start my first practice')} icon="arrow-forward" onPress={start} disabled={!ok} style={{ marginTop: 28 }} />
+          <Button label={t('Next')} icon="arrow-forward" onPress={next} disabled={!ok} style={{ marginTop: 20 }} />
           <Pressable onPress={seeSample} style={({ pressed }) => [styles.sample, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('See a sample analysis first')}>
             <Ionicons name="play-circle" size={22} color={colors.brand} />
             <T w="semibold" size={15} color={colors.brand}>{t('Just looking? See a sample analysis')}</T>
@@ -148,6 +172,11 @@ const styles = StyleSheet.create({
   point: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 14 },
   pointIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   tour: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.white },
+  stepPage: { flexGrow: 1, paddingHorizontal: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  stepTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  dots: { flex: 1, flexDirection: 'row', gap: 6 },
+  dotBar: { flex: 1, height: 5, borderRadius: 3 },
   sample: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.brandSoft, backgroundColor: colors.card },
   input: { height: 54, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.medium, color: colors.ink },
 });

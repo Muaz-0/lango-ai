@@ -4,7 +4,9 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bar, Button, Card, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
+import { AudioButton } from '@/components/AudioButton';
+import { SpeedControl } from '@/components/SpeedControl';
+import { Bar, Button, Card, Collapse, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
 import { stopSpeaking, useVoiceReady } from '@/lib/voice';
@@ -16,8 +18,8 @@ import { reportFeedback } from '@/lib/api';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { CorrectionCard } from '@/components/CorrectionCard';
 import { Suggestions } from '@/components/Suggestions';
-import { NextPractice } from '@/components/NextPractice';
 import { LearningLoopCard } from '@/components/LearningLoop';
+import { StartHere } from '@/components/StartHere';
 import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
@@ -48,7 +50,6 @@ export default function SessionScreen() {
   // English plays at once. Other languages wait until we know a voice is there.
   const voiceReady = useVoiceReady(target);
   const canSpeak = voice.on && voiceReady;
-  const improved = s?.analysis?.improved || '';
   const spoken = wasSpoken(s?.source || '');
   // Nothing is read aloud by itself: the better version plays only when its listen button is tapped,
   // so opening results never starts a network request for a voice.
@@ -119,8 +120,9 @@ export default function SessionScreen() {
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
+        <StartHere s={s} />
 
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />
           <Count label={t('Grammar')} value={m.grammar} color={colors.grammar} bg={colors.grammarSoft} />
           {/* Typed text has no voice: no pronunciation count and no fluency score for it. */}
@@ -184,9 +186,11 @@ export default function SessionScreen() {
 
         {a.rephrase?.length ? (
           <>
-            <SectionTitle>{t('More ways to say it')}</SectionTitle>
-            <T size={13} color={colors.inkSoft} style={{ marginTop: -4, marginBottom: 10 }}>{t('Your own sentences, said other ways. Swipe to compare.')}</T>
-            <Suggestions list={a.rephrase} target={target} canSpeak={canSpeak} idBase={`re-${id}`} />
+            {/* Optional extras open on tap, so the results page is not one long scroll. */}
+            <Collapse title={t('More ways to say it')} icon="swap-horizontal" summary={String(a.rephrase.length)} style={{ marginTop: 20 }}>
+              <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Your own sentences, said other ways. Swipe to compare.')}</T>
+              <Suggestions list={a.rephrase} target={target} canSpeak={canSpeak} idBase={`re-${id}`} />
+            </Collapse>
           </>
         ) : null}
 
@@ -224,8 +228,8 @@ export default function SessionScreen() {
 
         {a.vocabulary.length ? (
           <>
-            <SectionTitle right={<View style={styles.optional}><T w="semibold" size={12} color={colors.vocab}>{t('Optional')}</T></View>}>{t('Better word choices')}</SectionTitle>
-            <T size={13} color={colors.inkSoft} style={{ marginTop: -6, marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
+            <Collapse title={t('Better word choices')} icon="book-outline" summary={t('Optional')} style={{ marginTop: 12 }}>
+            <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
             {a.vocabulary.map((v, i) => (
               <Card key={i} style={{ marginBottom: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -236,6 +240,7 @@ export default function SessionScreen() {
                 {v.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 4 }}>{v.explanation}</T> : null}
               </Card>
             ))}
+            </Collapse>
           </>
         ) : null}
 
@@ -264,16 +269,27 @@ export default function SessionScreen() {
             <T w="medium" size={15} style={{ marginTop: 4 }}>{a.nextStep}</T>
           </Card>
         ) : null}
-        {s.source !== 'sample' ? <NextPractice /> : null}
 
-        <SectionTitle>{t('Transcript')}</SectionTitle>
+        {s.audio ? (
+          <>
+            <SectionTitle>{t('Your recording')}</SectionTitle>
+            <Card>
+              <AudioButton id={`whole-${s.id}`} audio={s.audio} label={t('Play the whole recording')} />
+              <View style={{ marginTop: 14 }}><SpeedControl /></View>
+            </Card>
+          </>
+        ) : null}
+
+        <Collapse title={t('Transcript')} icon="document-text-outline" style={{ marginTop: 20 }}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.violet1 }} />
             <T w="semibold" size={14} color={colors.violet1}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
           </View>
           <Transcript s={s} />
+          {s.audio && s.segments.length > 1 ? <Sentences s={s} /> : null}
         </Card>
+        </Collapse>
 
         <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
@@ -314,9 +330,32 @@ function ReportLink({ s }: { s: Session }) {
 
 function Count({ label, value, color, bg }: { label: string; value: number; color: string; bg: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
+    // As wide as its own label first, then the spare room is shared: a long word like "Pronunciation" never leaves its tile.
+    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
       <T w="bold" size={24} color={color} style={{ lineHeight: 30 }}>{value}</T>
-      <T w="medium" size={12} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
+      {/* One word like "Prononciation" cannot wrap: a 11 px label fits it in a third of a 320 px phone. */}
+      <T w="medium" size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
+    </View>
+  );
+}
+
+/** Each sentence with its own play button, from the transcription's sentence times. Opened on a tap. */
+function Sentences({ s }: { s: Session }) {
+  const [open, setOpen] = useState(false);
+  const list = s.segments.filter((g) => g.text.trim() && g.end > g.start).slice(0, 60);
+  if (!list.length) return null;
+  return (
+    <View style={{ marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 10 }}>
+      <Pressable onPress={() => { tap(); setOpen((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.brand} />
+        <T w="semibold" size={13} color={colors.brand}>{tr(open ? 'Hide sentences' : 'Listen sentence by sentence')}</T>
+      </Pressable>
+      {open ? list.map((g, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <AudioButton id={`seg-${s.id}-${i}`} audio={s.audio} start={g.start} end={g.end} label={fmtTime(g.start)} />
+          <T size={13} style={{ flex: 1 }} content>{g.text.trim()}</T>
+        </View>
+      )) : null}
     </View>
   );
 }
@@ -364,7 +403,6 @@ const styles = StyleSheet.create({
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
   fillerChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fillerSoft, borderRadius: 12, height: 38 },
-  optional: { backgroundColor: colors.vocabSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   fillerCount: { backgroundColor: '#FFE3BF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
 });
 

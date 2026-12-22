@@ -70,8 +70,10 @@ export function useRecorderMeter(recorder: AudioRecorder, active: boolean, every
       setStatus((prev) => (same(prev, next) ? prev : next));
     };
     read();
-    // Between takes nothing on screen depends on the recorder, so it is only checked now and then.
-    const id = setInterval(read, active ? every : 500);
+    // Between takes nothing on screen depends on the recorder: read once, then leave it alone, so a screen
+    // that stays open (Record is the landing tab) costs nothing while the mic is off.
+    if (!active) return;
+    const id = setInterval(read, every);
     return () => clearInterval(id);
   }, [recorder, active, every, level]);
 

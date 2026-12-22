@@ -32,30 +32,49 @@ release (see "Not covered" below).
 ## Baseline
 
 <!-- measured:start -->
-Measured on 20 December 2026, in a Linux container (not a phone), 5 runs each, median.
+Measured on 21 December 2026 (the `feature/ux-transformation` column later the same day, same method), in a Linux container (not a phone), with Chrome 4x CPU slowdown, 3 runs each, median.
+`master` is c9df5ad. "This branch" is `feature/phase1-connected-redesign` (Phase 1: Record first, new Home,
+notifications).
 
-| What | Production (`master`, 556e126) | This branch |
-| --- | --- | --- |
-| JavaScript bundle | 2,160,840 bytes | 2,336,552 bytes |
-| JavaScript bundle, gzip | 601,136 bytes | 652,806 bytes |
-| Cold load to a usable Home screen | 3,095 ms | 3,111 ms |
-| Script time during load | 768 ms | 780 ms |
-| Script time while idle for 6 s | 0 ms | 0 ms |
-| Memory held on Home | 9.4 MB | 9.7 MB |
-| Tabs in the tab bar | 5 | 6 |
-| Switching tabs (mean) | 222 ms | 225 ms |
-| Opening the Practice tab | not in this build | 143 ms |
-| Script time opening Practice | not in this build | 66 ms |
-| Long tasks opening Practice | not in this build | 0 |
-| Server calls opening Practice | not in this build | 0 |
-| Recordings loaded opening Practice | not in this build | 0 |
-| Opening Learning records | not in this build | 253 ms |
-| Server calls opening Learning records | not in this build | 0 |
-| Script time during 10 s of recording | 356 ms | 362 ms |
-| Long tasks during recording | 0 | 0 |
-| Stop to results (600 ms is mocked server time) | 1,070 ms | 1,060 ms |
-| Memory held after record and results | 14.3 MB | 15 MB |
-| Page errors | 0 | 0 |
+| What | `master` (c9df5ad) | This branch | `feature/ux-transformation` |
+| --- | --- | --- | --- |
+| JavaScript bundle | 2,360,584 bytes | 2,446,627 bytes | 2,354,227 bytes on start (+3 language chunks) |
+| JavaScript bundle, gzip | 659,384 bytes | 683,960 bytes | 650,261 bytes on start |
+| Cold load to a usable first screen | 3,156 ms | 3,321 ms | 3,088 ms |
+| Script time during load | 836 ms | 920 ms | 776 ms |
+| Script time while idle for 6 s | 0 ms | 0 ms | 0 ms |
+| Memory held after load | 10 MB | 10.3 MB | 9.3 MB |
+| Tabs in the tab bar | 6 | 5 | 4 |
+| Switching tabs (mean) | 211 ms | 276 ms | 200 ms |
+| Opening the Practice tab | 144 ms | 178 ms | 161 ms |
+| Script time opening Practice | 66 ms | 57 ms | 63 ms |
+| Long tasks opening Practice | 0 | 0 | 0 |
+| Server calls opening Practice | 0 | 0 | 0 |
+| Recordings loaded opening Practice | 0 | 0 | 0 |
+| Opening Learning records | 254 ms | 330 ms | 220 ms |
+| Server calls opening Learning records | 0 | 0 | 0 |
+| Script time during 10 s of recording | 331 ms | 572 ms | 546 ms |
+| Long tasks during recording | 0 | 0 | 0 |
+| Stop to results (600 ms is mocked server time) | 1,056 ms | 1,157 ms | 1,229 ms |
+| Memory held after record and results | 15.4 MB | 15.3 MB | 15.1 MB |
+| Page errors | 0 | 0 | 0 |
+
+The gzip bundle is 683,960 bytes: under 680 KiB (696,320 bytes) but over 680,000 bytes. Most of the growth
+is the translated text of the new screens in five languages. Recording script time rose with the live
+waveform (16 bars following the loudness on the web, no shimmer there), still under the 650 ms budget.
+
+`feature/ux-transformation` (Santa onboarding, three-page intro, Home first, four tabs): French, Spanish and
+German text is now a separate chunk of about 30 KB gzip each (30,450 / 29,710 / 30,511 bytes), fetched only
+by someone using that language. English and Arabic download 650,261 bytes on start; French, Spanish or German
+download that plus one chunk, 680,772 bytes at most: under 680 KiB (696,320 bytes), 772 bytes over 680,000. Without the split this
+branch measured 738,063 bytes gzip, over budget, mostly the translations of the new screens.
+Re-measured the same day after the cinematic Santa farewell and the four-page intro were added (3 runs): the
+Santa screen and the intro are now separate chunks loaded only when those screens open (13,804 and 18,268
+bytes gzip). Start bundle 630,512 bytes gzip; with the largest language chunk 661,623. Cold load 3,150 ms,
+tab switch 229 ms, Practice 174 ms, Learning records 271 ms, 10 s of recording 476 ms script, stop to
+results 1,061 ms, 0 server calls on open, 0 page errors. The table above is the earlier run of this branch.
+The farewell scene itself (12 s, about 50 moving views) has no measurement in `measure.cjs` yet; on the web
+it animates from JavaScript and should be watched on a real mid-range phone.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions
@@ -134,6 +153,18 @@ npx tsc --noEmit && npx expo lint && npm test && node scripts/check-i18n.cjs
 node scripts/e2e/learning.cjs /tmp/lango-web     # behaviour of the learning system, AI mocked
 node scripts/e2e/layout.cjs /tmp/lango-web       # 320, 360, 390 px wide in en, ar, fr, es, de
 ```
+
+3D Santa (same branch, later on 21 December 2026): on the web Santa is drawn with three.js. That code is a
+separate file of 204 KB gzip (`world`), fetched only after the Santa screen is on show and the browser is idle;
+his place is empty for that moment, and the drawn (2D) Santa is used only when a device has no WebGL. The start bundle is
+unchanged (631,583 gzip). A new user does meet Santa on first launch, so start bundle plus that file is
+836 KB: over the 680 KB figure if the two are added, which is the owner's call (the budget was written for the
+start bundle). Measured with the 3D code in the build: load 3,100 ms, tab switch 164 ms, Practice 143 ms
+(51 ms script), Records 215 ms, 10 s recording 327 ms script, 0 long tasks, stop to results 1,079 ms, heap
+15.1 MB, 0 calls on open. The 3D scene itself was only run on software rendering in the container (about 50
+frames a second at 390 x 844 with a pixel ratio of 1); its speed on a real phone GPU is **not measured**.
+On start it stalls once for shader preparation (the review measured long tasks of 0.3 to 1.2 s on software
+rendering). It draws at no more than 1.5 device pixels per point and drops to 1 after about 40 slow frames.
 
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.

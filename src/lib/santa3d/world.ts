@@ -14,13 +14,25 @@ export type WorldOptions = {
   /** 0..1: how open the mouth should be right now (from the real audio position). */
   mouth: () => number;
   onFade?: (v: number) => void;
-  onCaption?: (c: 'pack' | 'fly' | null) => void;
+  onCaption?: (c: 'pack' | null) => void;
   onFarewellDone?: () => void;
+  /** The moment in the goodbye when Santa says his last line. Call voiceEnded() when it has been said. */
+  onCue?: () => void;
   /** The browser took the 3D drawing surface away (it can, on a phone short of memory). */
   onLost?: () => void;
 };
 
 const RED = 0xa30b20;
+// The goodbye's places. The sleigh team (`rig`) has its own space: x runs forward, toward the reindeer.
+const RIG = new THREE.Vector3(7.2, 0, -1.4);
+const SLEIGH = 1.6; // the sleigh is modelled small and shown big
+const SEAT = new THREE.Vector3(0.24, 0.78, 0); // where Santa sits, in the team's space
+const BAG_IN = new THREE.Vector3(-1.45, 0.72, 0); // where the bag rides
+const DEER_X = [4.6, 7.4, 10.2];
+const STAND = new THREE.Vector3(0.8, 0, 1.3); // where he stands to pack
+const BAG = new THREE.Vector3(2.0, 0, 1.7);
+const BAG_S = 1.35;
+const BOARD = new THREE.Vector3(RIG.x + 0.24, 0, RIG.z + 2.5); // where he climbs in
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 const ease = (t: number) => { const x = clamp01(t); return x * x * (3 - 2 * x); };
@@ -54,11 +66,21 @@ function glowTexture(inner: string, outer = 'rgba(255,255,255,0)') {
   return new THREE.CanvasTexture(c);
 }
 
+/** One golden letter, glowing. */
+function letterTexture(ch: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d')!;
+  g.shadowColor = '#FFC94A'; g.shadowBlur = 18; g.fillStyle = '#FFE9A8'; g.font = '800 64px Poppins, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(ch, 48, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function noteTexture(n: Note) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 224;
   const g = c.getContext('2d')!;
   g.shadowColor = n.color; g.shadowBlur = 26;
-  g.fillStyle = 'rgba(18,22,60,0.92)'; g.strokeStyle = n.color; g.lineWidth = 6;
+  g.fillStyle = 'rgba(58,8,44,0.92)'; g.strokeStyle = n.color; g.lineWidth = 6;
   g.beginPath(); g.roundRect(28, 28, 456, 168, 34); g.fill(); g.stroke();
   g.shadowBlur = 0;
   g.fillStyle = n.color; g.font = '700 30px Poppins, Arial, sans-serif'; g.fillText(n.label.toUpperCase(), 58, 82);
@@ -120,7 +142,14 @@ export class SantaWorld {
   private bag = new THREE.Group();
   private bagMouth!: THREE.Mesh;
   private bagLight = new THREE.PointLight(0xffc94a, 0, 6);
-  private deer: { g: THREE.Group; legs: THREE.Group[] }[] = [];
+  private deer: { g: THREE.Group; legs: THREE.Group[]; head: THREE.Group; glow: THREE.Sprite }[] = [];
+  private letters: THREE.Sprite[] = [];
+  private stream!: THREE.Points;
+  private bulbs!: THREE.Points;
+  private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private v4 = new THREE.Vector3(); private v5 = new THREE.Vector3(); private v6 = new THREE.Vector3();
+  private qSide = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+  private hold = new THREE.Vector3(); private holdSet = false; private lastShot = -1;
+  private cueSent = false; private voiceDone = false; private endAt = -1;
   private notes: { s: THREE.Sprite; from: THREE.Vector3; at: number }[] = [];
   private trail!: THREE.Points;
   private trailPos!: Float32Array;
@@ -128,7 +157,7 @@ export class SantaWorld {
   private trailHead = 0;
   private snow!: THREE.Points;
   private doneSent = false;
-  private caption: 'pack' | 'fly' | null = null;
+  private caption: 'pack' | null = null;
 
   constructor(o: WorldOptions) {
     this.o = o;
@@ -153,8 +182,8 @@ export class SantaWorld {
 
     // Warm key light, cool rim light from behind, soft fill.
     const key = new THREE.DirectionalLight(0xffe2b8, 1.9); key.position.set(3, 5, 6); this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x8fb5ff, 2.2); rim.position.set(-4, 4, -5); this.scene.add(rim);
-    this.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a1a3a, 0.7));
+    const rim = new THREE.DirectionalLight(0xff7ac8, 2.4); rim.position.set(-4, 4, -5); this.scene.add(rim);
+    this.scene.add(new THREE.HemisphereLight(0xffd0e8, 0x3a0a2e, 0.75));
 
     this.buildSanta();
     this.scene.add(this.santa);
@@ -164,6 +193,8 @@ export class SantaWorld {
     this.buildChair();
     this.scene.add(this.chair);
     this.tall = Math.max(this.tall, new THREE.Box3().setFromObject(this.chair).max.y + 0.15); this.midY = this.tall / 2; // the chair back is the tallest thing
+    // A warm golden light behind him, so he stands out from the magenta world.
+    const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,196,110,0.85)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); aura.scale.setScalar(8.5); aura.position.set(0, 1.9, -1.6); this.chair.add(aura);
     this.buildSparkles();
     this.camera.position.set(0, 1.55, 7.2);
     this.camera.lookAt(0, 1.25, 0);
@@ -270,9 +301,9 @@ export class SantaWorld {
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.name = 'shadow'; S.add(sh);
   }
 
-  /** His armchair: deep green velvet with a tall rounded back, gold piping and wooden feet. */
+  /** His armchair: deep plum velvet with a tall rounded back, gold piping and wooden feet. */
   private buildChair() {
-    const green = mat(0x12492f, { roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color(0x6fd39a), sheenRoughness: 0.5 });
+    const green = mat(0x4a0b3a, { roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xff7ac8), sheenRoughness: 0.5 }); // plum velvet, in Lango's colours
     const gold = mat(0xf5b400, { roughness: 0.25, metalness: 1 });
     const wood = mat(0x4a2a14, { roughness: 0.6 });
     const C = this.chair;
@@ -309,17 +340,17 @@ export class SantaWorld {
   /* ---------------------------------------------------------------- */
   private buildFarewell(notes: Note[]) {
     const E = this.env;
-    const snowMat = mat(0xeef3ff, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0x9db7ff) });
+    const snowMat = mat(0xffeaf4, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff9fd0) });
     const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), snowMat); ground.rotation.x = -Math.PI / 2; E.add(ground);
     // Hills and mountains
     for (const [x, z, r, h] of [[-14, -22, 14, 0.5], [16, -26, 18, 0.45], [2, -40, 26, 0.5]] as const) { const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), snowMat); hill.scale.y = h; hill.position.set(x, -r * h * 0.55, z); E.add(hill); }
-    const rock = mat(0x2a2f63, { roughness: 1 });
+    const rock = mat(0x5a0f4a, { roughness: 1 });
     for (const [x, z, r, h] of [[-30, -70, 16, 26], [-6, -80, 20, 34], [24, -74, 18, 28], [48, -70, 15, 22]] as const) {
       const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rock); m.position.set(x, h / 2 - 2, z); E.add(m);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.36, h * 0.36, 7), snowMat); cap.position.set(x, h - 2 - h * 0.18 + 0.05, z); E.add(cap);
     }
     // Pine trees with snow
-    const green = mat(0x154734, { roughness: 0.9 }); const trunk = mat(0x5b3a1e);
+    const green = mat(0x4a0c3c, { roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color(0xff6fb8) }); const trunk = mat(0x5b3a1e);
     for (const [x, z, s] of [[-5.5, -3, 1.2], [-7.5, 1, 0.9], [-3.6, -7, 1.4], [8.5, -8, 1.5], [11, -3, 1.1], [5, -12, 1.7], [-10, -10, 1.6], [13.5, -13, 1.8]] as const) {
       const t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(s);
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 8), trunk); tr.position.y = 0.3; t.add(tr);
@@ -327,14 +358,14 @@ export class SantaWorld {
       E.add(t);
     }
     // Moon with a halo, and stars
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfff4d0 })); moon.position.set(34, 44, -120); E.add(moon);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,244,208,0.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(46); halo.position.copy(moon.position); E.add(halo);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.MeshBasicMaterial({ color: 0xffe9c4 })); moon.position.set(34, 44, -120); E.add(moon);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,214,170,0.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(46); halo.position.copy(moon.position); E.add(halo);
     const sp = new Float32Array(360 * 3);
     for (let i = 0; i < 360; i++) { const a = (i * 0.618) * Math.PI * 2; const y = 8 + ((i * 53) % 100) * 0.9; const r = 150; sp[i * 3] = Math.cos(a) * r; sp[i * 3 + 1] = y; sp[i * 3 + 2] = -Math.abs(Math.sin(a) * r) - 20; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     E.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.9 })));
-    const moonLight = new THREE.DirectionalLight(0xa9c4ff, 1.4); moonLight.position.set(20, 30, -40); E.add(moonLight);
-    this.scene.fog = new THREE.FogExp2(0x1a1f52, 0.009);
+    const moonLight = new THREE.DirectionalLight(0xffb8dc, 1.5); moonLight.position.set(20, 30, -40); E.add(moonLight);
+    this.scene.fog = new THREE.FogExp2(0x8e1458, 0.008);
     this.scene.add(E);
 
     // Falling snow around the camera
@@ -344,64 +375,110 @@ export class SantaWorld {
     this.snow = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,1)'), size: 0.14, transparent: true, depthWrite: false, opacity: 0.9 }));
     this.scene.add(this.snow);
 
-    // Sleigh
-    const R = this.rig; R.position.set(4.4, 0, -0.6);
-    const red = mat(RED, { roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 }); const gold = mat(0xf5b400, { roughness: 0.22, metalness: 1 });
+    // The sleigh: big, red and gold, with carved scrolls, a string of warm lights, velvet seat and gifts
+    const R = this.rig; R.position.copy(RIG);
+    const SL = new THREE.Group(); SL.scale.setScalar(SLEIGH); R.add(SL);
+    const red = mat(0xb00d24, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 }); const gold = mat(0xf5b400, { roughness: 0.2, metalness: 1 });
+    const woodM = mat(0x5a2d16, { roughness: 0.55, clearcoat: 0.4 }); const velvetSeat = mat(0x8e1458, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff8fc0), sheenRoughness: 0.4 });
     const shape = new THREE.Shape();
     shape.moveTo(-1.5, 0.35); shape.lineTo(1.25, 0.35); shape.quadraticCurveTo(1.9, 0.4, 2.0, 1.0); shape.quadraticCurveTo(2.02, 1.3, 1.75, 1.28);
     shape.quadraticCurveTo(1.6, 0.95, 1.1, 0.95); shape.lineTo(-0.5, 0.95); shape.quadraticCurveTo(-1.0, 1.0, -1.15, 1.75); shape.quadraticCurveTo(-1.7, 1.7, -1.75, 0.9); shape.quadraticCurveTo(-1.75, 0.4, -1.5, 0.35);
-    for (const z of [-0.72, 0.72]) { const side = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), red); side.position.z = z - 0.04; R.add(side); }
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 1.44), red); floor.position.set(-0.1, 0.4, 0); R.add(floor);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 1.44), red); back.position.set(-1.45, 1.0, 0); back.rotation.z = 0.18; R.add(back);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 1.44), red); front.position.set(1.35, 0.68, 0); front.rotation.z = -0.3; R.add(front);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 1.36), mat(0x3a1a12, { roughness: 0.6 })); seat.position.set(-0.75, 0.86, 0); R.add(seat);
-    for (const z of [-0.78, 0.78]) {
-      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-1.9, 0.08, z), new THREE.Vector3(0, 0.05, z), new THREE.Vector3(1.9, 0.08, z), new THREE.Vector3(2.5, 0.5, z), new THREE.Vector3(2.25, 0.95, z)]);
-      R.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.05, 8), gold));
-      for (const x of [-1.0, 0.9]) { const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), gold); strut.position.set(x, 0.22, z); R.add(strut); }
-      const trim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-1.15, 1.75, z), new THREE.Vector3(-0.95, 1.05, z), new THREE.Vector3(-0.4, 0.97, z), new THREE.Vector3(1.1, 0.97, z), new THREE.Vector3(1.62, 1.0, z), new THREE.Vector3(1.78, 1.28, z)]), 40, 0.035, 8), gold); R.add(trim);
-    }
-    const lantern = new THREE.PointLight(0xffd98a, 6, 9); lantern.position.set(1.5, 1.5, 0); R.add(lantern);
-    const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,217,138,1)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); lampGlow.scale.setScalar(0.9); lampGlow.position.set(1.8, 1.4, 0); R.add(lampGlow);
-
-    // Reindeer, two pairs, with the leader's red nose
-    const hide = mat(0x9a6538, { roughness: 0.8 }); const hideDark = mat(0x6b4423, { roughness: 0.8 }); const antler = mat(0xd9b27c, { roughness: 0.6 });
-    [[3.9, -0.55, false], [3.9, 0.55, false], [6.1, -0.55, false], [6.1, 0.55, true]].forEach(([x, z, lead]) => {
-      const d = new THREE.Group(); d.position.set(x as number, 0, z as number);
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.75, 8, 16), hide); body.rotation.z = Math.PI / 2; body.position.y = 1.02; d.add(body);
-      const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.4, 6, 12), hide); neck.position.set(0.62, 1.38, 0); neck.rotation.z = -0.6; d.add(neck);
-      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), hide); hd.scale.set(1.35, 0.95, 0.9); hd.position.set(0.9, 1.68, 0); d.add(hd);
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), lead ? new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 2.5 }) : mat(0x2a1a10)); nose.position.set(1.16, 1.66, 0); d.add(nose);
-      if (lead) { const nl = new THREE.PointLight(0xff3a3a, 2.5, 4); nl.position.copy(nose.position); d.add(nl); }
-      for (const s of [-1, 1]) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(0x111111, { roughness: 0.1 })); eye.position.set(0.98, 1.75, s * 0.14); d.add(eye);
-        const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.42, 6), antler); a1.position.set(0.8, 2.02, s * 0.12); a1.rotation.set(s * 0.35, 0, 0.25); d.add(a1);
-        const a2 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.22, 6), antler); a2.position.set(0.86, 2.14, s * 0.2); a2.rotation.set(s * 0.9, 0, -0.5); d.add(a2);
-        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), hideDark); ear.scale.set(0.5, 1, 1.4); ear.position.set(0.76, 1.8, s * 0.19); d.add(ear);
+    const lightPts: THREE.Vector3[] = [];
+    for (const z of [-0.72, 0.72]) {
+      const side = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), red); side.position.z = z - 0.04; SL.add(side);
+      const out = z > 0 ? z + 0.09 : z - 0.09;
+      // Carved golden scrolls and a star on each side
+      for (const [cx, cy, r, a0] of [[-0.9, 0.72, 0.2, 0.4], [-0.35, 0.66, 0.15, 3.4], [0.35, 0.66, 0.15, 0.2], [0.95, 0.7, 0.19, 3.0], [1.62, 0.92, 0.13, 1.2], [-1.4, 1.25, 0.16, 4.2]] as const) {
+        const curl = new THREE.Mesh(new THREE.TorusGeometry(r, 0.022, 6, 22, Math.PI * 1.55), gold); curl.position.set(cx, cy, out); curl.rotation.z = a0; SL.add(curl);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), gold); dot.position.set(cx, cy, out); SL.add(dot);
       }
-      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xffffff, { roughness: 1 })); tail.position.set(-0.7, 1.15, 0); d.add(tail);
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 20), mat(RED)); collar.position.set(0.5, 1.25, 0); collar.rotation.set(0, Math.PI / 2, 0.5); d.add(collar);
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), gold); bell.position.set(0.6, 1.08, 0); d.add(bell);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), gold); star.scale.z = 0.35; star.position.set(0, 0.66, out); SL.add(star);
+      // Gold runners that curl up at the front, with struts
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.0, 0.2, z * 1.08), new THREE.Vector3(-1.9, 0.07, z * 1.08), new THREE.Vector3(0, 0.05, z * 1.08), new THREE.Vector3(1.9, 0.08, z * 1.08), new THREE.Vector3(2.55, 0.5, z * 1.08), new THREE.Vector3(2.4, 1.0, z * 1.08), new THREE.Vector3(2.1, 0.95, z * 1.08)]);
+      SL.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.05, 8), gold));
+      for (const x of [-1.1, 0, 1.0]) { const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), gold); strut.position.set(x, 0.22, z * 1.08); SL.add(strut); }
+      const trimPts = [new THREE.Vector3(-1.15, 1.75, z), new THREE.Vector3(-0.95, 1.05, z), new THREE.Vector3(-0.4, 0.97, z), new THREE.Vector3(1.1, 0.97, z), new THREE.Vector3(1.62, 1.0, z), new THREE.Vector3(1.78, 1.28, z)];
+      const trimCurve = new THREE.CatmullRomCurve3(trimPts);
+      SL.add(new THREE.Mesh(new THREE.TubeGeometry(trimCurve, 40, 0.04, 8), gold));
+      for (let i = 0; i <= 9; i++) lightPts.push(trimCurve.getPoint(i / 9).add(new THREE.Vector3(0, 0.07, z > 0 ? 0.05 : -0.05)));
+    }
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 1.44), woodM); floor.position.set(-0.1, 0.4, 0); SL.add(floor);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 1.44), red); back.position.set(-1.45, 1.0, 0); back.rotation.z = 0.18; SL.add(back);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 1.44), red); front.position.set(1.35, 0.68, 0); front.rotation.z = -0.3; SL.add(front);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 1.3), velvetSeat); seat.position.set(0.15, 0.62, 0); SL.add(seat);
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 1.3), velvetSeat); seatBack.position.set(-0.3, 0.95, 0); seatBack.rotation.z = 0.12; SL.add(seatBack);
+    // Gifts stacked at the back, around the place for the bag
+    const giftCols = [0xe0408e, 0xf5b400, 0xffffff, 0xb5176e, 0x1f8a5b];
+    [[-1.05, 0.62, 0.42, 0.34, 0], [-1.05, 0.62, -0.44, 0.3, 1], [-0.72, 0.6, 0.46, 0.26, 2], [-1.1, 0.93, 0.4, 0.22, 3], [-0.72, 0.58, -0.48, 0.22, 4]].forEach(([x, y, z, s, c]) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(giftCols[c], { roughness: 0.4, clearcoat: 0.6 })); box.position.set(x, y + s / 2 - 0.16, z); box.rotation.y = c * 0.4; SL.add(box);
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(s * 1.03, s * 1.03, s * 0.16), gold); rb.position.copy(box.position); rb.rotation.copy(box.rotation); SL.add(rb);
+      const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(s * 0.14, s * 0.045, 24, 6), gold); bow.position.set(x, box.position.y + s / 2 + s * 0.08, z); bow.rotation.x = Math.PI / 2; SL.add(bow);
+    });
+    // The string of lights: one draw call, glowing
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }), lightPts.length);
+    const m4 = new THREE.Matrix4(); lightPts.forEach((p, i) => { m4.makeTranslation(p.x, p.y, p.z); bulbs.setMatrixAt(i, m4); }); SL.add(bulbs);
+    const bulbGlow = new Float32Array(lightPts.length * 3); lightPts.forEach((p, i) => bulbGlow.set([p.x, p.y, p.z], i * 3));
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bulbGlow, 3));
+    this.bulbs = new THREE.Points(bg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,214,130,1)'), size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); SL.add(this.bulbs);
+    const lantern = new THREE.PointLight(0xffd98a, 9, 14); lantern.position.set(1.5, 1.9, 0); SL.add(lantern);
+    const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,217,138,1)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); lampGlow.scale.setScalar(1.1); lampGlow.position.set(1.85, 1.45, 0); SL.add(lampGlow);
+
+    // The reindeer: three pairs in red and gold harness, the leader with a glowing nose
+    const hide = mat(0x9a6538, { roughness: 0.8 }); const hideDark = mat(0x6b4423, { roughness: 0.8 }); const antler = mat(0xe6c592, { roughness: 0.6 }); const cream = mat(0xf3e2c8, { roughness: 0.9 });
+    const strap = mat(0xb00d24, { roughness: 0.5 }); const hoofM = mat(0x1a120c); const eyeM = mat(0x111111, { roughness: 0.1 });
+    const deerGlowTex = glowTexture('rgba(255,205,120,1)');
+    DEER_X.forEach((dx, row) => [-0.8, 0.8].forEach((dz, col) => {
+      const lead = row === DEER_X.length - 1 && col === 1;
+      const d = new THREE.Group(); d.position.set(dx, 0, dz); d.scale.setScalar(1.25);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.75, 8, 16), hide); body.rotation.z = Math.PI / 2; body.position.y = 1.02; d.add(body);
+      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), cream); chest.position.set(0.5, 0.98, 0); chest.scale.set(0.8, 1, 0.9); d.add(chest);
+      const head = new THREE.Group(); head.position.set(0.5, 1.2, 0); d.add(head);
+      const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.4, 6, 12), hide); neck.position.set(0.12, 0.18, 0); neck.rotation.z = -0.6; head.add(neck);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), hide); hd.scale.set(1.35, 0.95, 0.9); hd.position.set(0.4, 0.48, 0); head.add(hd);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), lead ? new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 2.5 }) : hoofM); nose.position.set(0.66, 0.46, 0); head.add(nose);
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), eyeM); eye.position.set(0.48, 0.55, s * 0.14); head.add(eye);
+        const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.46, 6), antler); a1.position.set(0.3, 0.84, s * 0.13); a1.rotation.set(s * 0.35, 0, 0.25); head.add(a1);
+        const a2 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.24, 6), antler); a2.position.set(0.36, 0.97, s * 0.22); a2.rotation.set(s * 0.9, 0, -0.5); head.add(a2);
+        const a3 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.2, 6), antler); a3.position.set(0.2, 0.95, s * 0.2); a3.rotation.set(s * 0.7, 0, 0.7); head.add(a3);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), hideDark); ear.scale.set(0.5, 1, 1.4); ear.position.set(0.26, 0.6, s * 0.19); head.add(ear);
+      }
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), cream); tail.position.set(-0.7, 1.15, 0); d.add(tail);
+      // Harness: collar with a bell, and a band round the body with gold studs
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.04, 8, 20), strap); collar.position.set(0.52, 1.25, 0); collar.rotation.set(0, Math.PI / 2, 0.5); d.add(collar);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), gold); bell.position.set(0.62, 1.05, 0); d.add(bell);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 22), strap); band.position.set(0.05, 1.02, 0); band.rotation.y = Math.PI / 2; d.add(band);
+      for (const s of [-1, 1]) { const stud = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), gold); stud.position.set(0.05, 1.12, s * 0.3); d.add(stud); }
       const legs: THREE.Group[] = [];
       for (const [lx, lz] of [[0.42, 0.15], [0.42, -0.15], [-0.42, 0.15], [-0.42, -0.15]]) {
         const leg = new THREE.Group(); leg.position.set(lx, 0.85, lz);
         const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.62, 4, 8), hideDark); l.position.y = -0.4; leg.add(l);
-        const hoof = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0x1a120c)); hoof.position.y = -0.8; leg.add(hoof);
+        const hoof = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), hoofM); hoof.position.y = -0.8; leg.add(hoof);
         d.add(leg); legs.push(leg);
       }
-      R.add(d); this.deer.push({ g: d, legs });
-    });
-    // Reins
-    for (const z of [-0.55, 0.55]) R.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(1.9, 1.0, z * 0.5), new THREE.Vector3(3.4, 1.05, z), new THREE.Vector3(6.4, 1.25, z)]), 20, 0.018, 6), mat(0x3a1a12)));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: deerGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); glow.scale.setScalar(3.4); glow.position.set(0.1, 1.0, 0); d.add(glow);
+      R.add(d); this.deer.push({ g: d, legs, head, glow });
+    }));
+    // What ties the team to the sleigh: a gold pole down the middle, red traces along both sides, and the reins
+    const lastX = DEER_X[DEER_X.length - 1];
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, lastX - 2.6, 8), gold); pole.rotation.z = Math.PI / 2; pole.position.set((lastX + 3.4) / 2, 1.15, 0); R.add(pole);
+    for (const dx of DEER_X) { const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 8), gold); yoke.rotation.x = Math.PI / 2; yoke.position.set(dx + 0.62, 1.5, 0); R.add(yoke); }
+    for (const z of [-0.8, 0.8]) {
+      const pts = [new THREE.Vector3(2.9, 1.35, z * 0.9)]; for (const dx of DEER_X) pts.push(new THREE.Vector3(dx - 0.6, 1.22, z + (z > 0 ? 0.36 : -0.36)), new THREE.Vector3(dx + 0.62, 1.5, z + (z > 0 ? 0.3 : -0.3)));
+      R.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.028, 6), strap));
+      R.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(SEAT.x + 0.75, SEAT.y + 1.15, z * 0.3), new THREE.Vector3(3.2, 1.75, z * 0.6), new THREE.Vector3(DEER_X[0] + 1.0, 1.95, z)]), 24, 0.018, 6), woodM));
+    }
     this.scene.add(R);
 
-    // The magic bag, standing open beside the sleigh
-    const B = this.bag; B.position.set(2.2, 0, 1.3);
-    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 22), mat(0x8b5a2b, { roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0xd9a05a) })); sack.scale.set(1, 1.05, 0.95); sack.position.y = 0.6; B.add(sack);
-    const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.5, 0.36, 22, 1, true), mat(0x9c6a35, { roughness: 0.95, side: THREE.DoubleSide })); neckM.position.y = 1.2; B.add(neckM);
-    this.bagMouth = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 10, 28), mat(0xa9763c, { roughness: 0.9 })); this.bagMouth.rotation.x = Math.PI / 2; this.bagMouth.position.y = 1.38; B.add(this.bagMouth);
-    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 24), mat(0xf5b400, { roughness: 0.3, metalness: 1 })); tie.rotation.x = Math.PI / 2; tie.position.y = 1.1; B.add(tie);
-    const inside = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,211,110,1)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); inside.scale.setScalar(1.5); inside.position.y = 1.45; inside.name = 'glow'; B.add(inside);
+    // The magic bag: big, deep red velvet with a gold cord, glowing from inside
+    const B = this.bag; B.position.copy(BAG); B.scale.setScalar(BAG_S);
+    const sackM = mat(0x8a0f2a, { roughness: 0.92, sheen: 1, sheenColor: new THREE.Color(0xff7aa8), sheenRoughness: 0.45 });
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 22), sackM); sack.scale.set(1, 1.05, 0.95); sack.position.y = 0.6; B.add(sack);
+    const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.5, 0.36, 22, 1, true), mat(0x9c1433, { roughness: 0.92, side: THREE.DoubleSide })); neckM.position.y = 1.2; B.add(neckM);
+    this.bagMouth = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 10, 28), mat(0xffffff, { roughness: 1 })); this.bagMouth.rotation.x = Math.PI / 2; this.bagMouth.position.y = 1.38; B.add(this.bagMouth);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 24), gold); tie.rotation.x = Math.PI / 2; tie.position.y = 1.1; B.add(tie);
+    for (let i = 0; i < 7; i++) { const a = i * 0.9; const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), gold); st.position.set(Math.cos(a) * 0.6, 0.35 + (i % 3) * 0.25, Math.sin(a) * 0.57); st.scale.setScalar(0.8 + (i % 2) * 0.5); B.add(st); }
+    const inside = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,211,110,1)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); inside.scale.setScalar(1.7); inside.position.y = 1.45; inside.name = 'glow'; B.add(inside);
     this.bagLight.position.y = 1.6; B.add(this.bagLight);
     this.scene.add(B);
 
@@ -412,11 +489,21 @@ export class SantaWorld {
       // Side by side on a wide screen; one staggered column above him on a phone.
       const tallScreen = this.camera.aspect < 0.8;
       const from = tallScreen
-        ? new THREE.Vector3(1.0 + (i % 2) * 0.9, 3.6 + i * 0.62, 1.2)
-        : new THREE.Vector3(-1.5 + (i % 2) * 2.6 + (i === 4 ? -1.3 : 0), 4.5 - Math.floor(i / 2) * 1.15, 1.2 + (i % 2) * 0.3);
+        ? new THREE.Vector3(STAND.x - 0.3 + (i % 2) * 0.9, 3.7 + i * 0.62, STAND.z + 0.6)
+        : new THREE.Vector3(STAND.x - 2.2 + (i % 2) * 3.4 + (i === 4 ? -1.7 : 0), 4.6 - Math.floor(i / 2) * 1.15, STAND.z + 0.6 + (i % 2) * 0.3);
       s.position.copy(from);
-      this.scene.add(s); this.notes.push({ s, from, at: 5.2 + i * 0.75 });
+      this.scene.add(s); this.notes.push({ s, from, at: 4.8 + i * 0.8 });
     });
+    // Golden letters (from the summaries, never the transcript) and a stream of light that spiral into the bag
+    const chars = (notes.map((n) => n.text).join('').replace(/[^\p{L}]/gu, '').toUpperCase() + 'LANGO').split('');
+    for (let j = 0; j < 14; j++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTexture(chars[(j * 3) % chars.length]), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending }));
+      this.scene.add(s); this.letters.push(s);
+    }
+    const sn2 = 90; const sp2 = new Float32Array(sn2 * 3).fill(-999);
+    const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(sp2, 3));
+    this.stream = new THREE.Points(sg2, new THREE.PointsMaterial({ map: glowTexture('rgba(255,226,150,1)'), size: 0.22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    this.stream.frustumCulled = false; this.scene.add(this.stream);
 
     // The trail of light behind the sleigh
     const tn = 160; this.trailPos = new Float32Array(tn * 3).fill(-999); this.trailAge = new Float32Array(tn).fill(9);
@@ -508,13 +595,13 @@ export class SantaWorld {
     const k = 1 - Math.exp(-dt * 7); // how fast poses blend
     const far = this.mode === 'farewell' ? now - this.t0 : -1;
     const laughing = this.laughing || (far >= 0.2 && far < 1.9);
-    const speaking = m === 'speaking' && far < 0;
+    const speaking = m === 'speaking';
 
     P.laugh = lerp(P.laugh, laughing ? 1 : 0, k);
-    P.talk = lerp(P.talk, speaking ? 1 : 0, k);
+    P.talk = lerp(P.talk, speaking && far < 0 ? 1 : 0, k);
     P.listen = lerp(P.listen, m === 'listening' && far < 0 ? 1 : 0, k);
     P.think = lerp(P.think, m === 'thinking' && far < 0 ? 1 : 0, k);
-    P.wave = lerp(P.wave, (m === 'happy' && far < 0) || far > 11.2 ? 1 : 0, k);
+    P.wave = lerp(P.wave, (m === 'happy' && far < 0) || (far > 14.8 && far < 17.6 && !still) ? 1 : 0, k);
 
     const mo = still ? 0 : 1;
     const breathe = Math.sin(t * 1.9) * mo;
@@ -577,122 +664,177 @@ export class SantaWorld {
     this.farewell(far, t, dt, still);
   }
 
+  /** A point given in the sleigh team's own space, as a place in the world. */
+  private inRig(out: THREE.Vector3, x: number, y: number, z: number) { return out.set(x, y, z).applyEuler(this.rig.rotation).add(this.rig.position); }
+
+  /** The line has been said (or could not be): the goodbye may end. */
+  voiceEnded() { this.voiceDone = true; }
+
   /** The goodbye, on one timeline (seconds). */
   private farewell(f: number, t: number, dt: number, still: boolean) {
-    const T = still ? Math.max(f, 0) * 0 + 11.4 : f; // reduced motion: a still picture of Santa aboard
-    const seat = new THREE.Vector3(this.rig.position.x - 0.75, 0.42, this.rig.position.z);
-    const bagSpot = new THREE.Vector3(2.2, 0, 1.3);
-    const stand = new THREE.Vector3(1.0, 0, 1.0);
+    const T = still ? 14.6 : f; // reduced motion: a still picture of Santa aboard, reins in hand
+    const R = this.rig; const P = this.v1, Q = this.v2, cam = this.v3, look = this.v4, M = this.v5, H = this.v6;
+    const aspect = this.camera.aspect;
 
-    // 1.9-2.9 he turns, 2.9-4.6 he walks to his bag, 4.6-5.1 he turns to it
-    const walk = span(T, 2.9, 4.6);
-    const aboard = span(T, 9.7, 10.6);
-    const pos = new THREE.Vector3().lerpVectors(new THREE.Vector3(0, 0, 0), stand, walk);
-    const step = T > 2.9 && T < 4.6 ? Math.sin(T * 9) : 0;
-    // 1.1-1.8 he gets up from his chair, which then shrinks away
+    // The sleigh: a short run on the snow (15.2), then it climbs away toward the moon (16.8 on)
+    const g = clamp01((T - 15.2) / 1.6), fl = clamp01((T - 16.8) / 5.4), fl2 = fl * fl;
+    const shake = T > 14.7 && T < 15.3 ? Math.sin(T * 60) * 0.02 : 0;
+    R.position.set(RIG.x + 7 * g * g + fl * 36, Math.pow(fl, 1.5) * 36 + shake, RIG.z - fl2 * 105);
+    R.rotation.set(0, fl * 0.9, Math.sin(Math.min(1, fl * 1.5) * Math.PI * 0.5) * 0.3 * (1 - fl * 0.35));
+
+    // Santa: up from the chair, to the bag, later with the bag to the sleigh, and aboard
     const sit = 1 - span(T, 1.1, 1.8);
-    this.legL.rotation.x = step * 0.6 - 1.42 * sit; this.legR.rotation.x = -step * 0.6 - 1.42 * sit;
-    this.chair.scale.setScalar(1 - span(T, 1.7, 2.5)); this.chair.visible = this.chair.scale.x > 0.01;
-    let yaw = lerp(0, 1.05, span(T, 1.9, 2.9));
-    yaw = lerp(yaw, 0.55, span(T, 4.6, 5.2));
+    const walk1 = span(T, 2.7, 4.2), walk2 = span(T, 10.8, 12.6), aboard = span(T, 13.3, 14.3);
+    const stepping = (T > 2.7 && T < 4.2) || (T > 10.8 && T < 12.6);
+    const step = stepping ? Math.sin(T * 9) : 0;
+    P.set(0, 0, 0).lerp(STAND, walk1).lerp(BOARD, walk2);
+    const yawBag = Math.atan2(BAG.x - STAND.x, BAG.z - STAND.z);
+    let yaw = lerp(0, Math.atan2(STAND.x, STAND.z), span(T, 1.9, 2.7));
+    yaw = lerp(yaw, yawBag, span(T, 4.1, 4.7));
+    yaw = lerp(yaw, Math.atan2(BOARD.x - STAND.x, BOARD.z - STAND.z), span(T, 10.3, 10.9));
+    yaw = lerp(yaw, Math.PI, span(T, 12.5, 13.0)); // he faces the sleigh to set the bag down
     yaw = lerp(yaw, Math.PI / 2, aboard);
-    // 9.7-10.6 he hops into the sleigh
-    pos.lerp(seat, aboard); pos.y += Math.sin(aboard * Math.PI) * 1.5 + Math.abs(step) * 0.06;
-    const sc = lerp(1, 0.78, aboard);
-
-    // 11.4-15.2 the take-off: the rig follows a rising curve toward the moon
-    const fly = span(T, 11.4, 15.4); const fl = fly * fly;
-    const rigBase = new THREE.Vector3(4.4, 0, -0.6);
-    const lift = new THREE.Vector3(lerp(0, 34, fl) + fly * 4, Math.pow(fly, 1.6) * 30, -fl * 95);
-    const shake = T > 10.9 && T < 11.5 ? Math.sin(T * 60) * 0.02 : 0;
-    this.rig.position.copy(rigBase).add(lift); this.rig.position.y += shake;
-    this.rig.rotation.z = fly * 0.34 * (1 - fl * 0.4); this.rig.rotation.y = fly * 0.85;
-    const run = span(T, 10.6, 11.3);
-    this.deer.forEach((d, i) => {
-      const ph = t * 13 + i * 1.3;
-      d.g.position.y = Math.abs(Math.sin(ph)) * 0.16 * run;
-      d.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph + (j < 2 ? 0 : Math.PI)) * 0.75 * run; });
-    });
-
-    // Santa rides with the rig once aboard
-    if (aboard >= 1) {
-      const local = new THREE.Vector3(-0.75, 0.42, 0).applyEuler(this.rig.rotation).add(this.rig.position);
-      this.santa.position.copy(local); this.santa.rotation.set(0, Math.PI / 2 + this.rig.rotation.y, 0); this.santa.rotation.z = 0;
-      this.santa.quaternion.copy(this.rig.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)));
-    } else { this.santa.position.copy(pos); this.santa.rotation.set(0, yaw, 0); }
-    this.santa.scale.setScalar(sc);
+    this.inRig(Q, SEAT.x, SEAT.y, SEAT.z);
+    P.lerp(Q, aboard); P.y += Math.sin(aboard * Math.PI) * 1.7 + Math.abs(step) * 0.06;
+    const seated = Math.max(sit, span(T, 13.9, 14.3));
+    this.legL.rotation.x = step * 0.6 - 1.42 * seated; this.legR.rotation.x = -step * 0.6 - 1.42 * seated;
+    this.chair.scale.setScalar(1 - span(T, 1.7, 2.5)); this.chair.visible = this.chair.scale.x > 0.01;
+    if (aboard >= 1) { this.santa.position.copy(Q); this.santa.quaternion.copy(R.quaternion).multiply(this.qSide); }
+    else { this.santa.position.copy(P); this.santa.rotation.set(0, yaw, 0); }
     if (this.shadowMesh) this.shadowMesh.visible = aboard < 0.2;
-    // While packing, he holds the bag open with both hands
-    const hold = span(T, 4.8, 5.3) * (1 - span(T, 8.9, 9.4));
-    this.armR.rotation.x -= hold * 1.0; this.foreR.rotation.x -= hold * 0.6; this.armL.rotation.x -= hold * 1.0; this.foreL.rotation.x -= hold * 0.6;
+    const waving = T > 14.8 && T < 17.6;
+    if (aboard >= 1) this.head.rotation.y += -0.85 * span(T, 14.6, 15.0) * (1 - span(T, 17.4, 18.2)); // he looks at you
 
-    // The bag: opens and glows, swallows each note, closes, hops into the sleigh, then rides along
-    const openB = span(T, 4.6, 5.2) * (1 - span(T, 8.9, 9.3));
-    this.bagMouth.scale.setScalar(0.35 + openB * 0.75);
-    const glow = this.bagGlow!; glow.material.opacity = openB; glow.scale.setScalar(1.2 + openB * 0.6 + Math.sin(t * 6) * 0.08);
-    this.bagLight.intensity = openB * 7;
-    const inSleigh = span(T, 9.2, 9.8);
-    let gulp = 0;
-    this.notes.forEach((n) => { const d = T - (n.at + 0.85); if (d > 0 && d < 0.3) gulp = Math.sin((d / 0.3) * Math.PI); });
-    if (inSleigh >= 1) {
-      this.bag.position.copy(new THREE.Vector3(-1.2, 0.9, 0.1).applyEuler(this.rig.rotation).add(this.rig.position)); this.bag.quaternion.copy(this.rig.quaternion);
-    } else {
-      this.bag.position.lerpVectors(bagSpot, new THREE.Vector3(rigBase.x - 1.2, 0.9, rigBase.z + 0.1), inSleigh); this.bag.position.y += Math.sin(inSleigh * Math.PI) * 1.4;
-    }
-    this.bag.scale.set((1 + gulp * 0.12) * lerp(1, 0.62, inSleigh), (1 - gulp * 0.08) * lerp(1, 0.62, inSleigh), (1 + gulp * 0.12) * lerp(1, 0.62, inSleigh));
-
-    // Notes: appear around him, float, then fly one by one into the bag along an arc
-    const mouth = new THREE.Vector3(bagSpot.x, 1.45, bagSpot.z);
+    // The bag: opens and glows, swallows the words, is tied, carried on his shoulder and set in the sleigh
+    const openB = span(T, 4.2, 4.8) * (1 - span(T, 9.75, 10.2));
+    const lifted = span(T, 10.2, 10.8), placed = span(T, 12.7, 13.3);
+    this.bagMouth.scale.setScalar(0.3 + openB * 0.8);
+    const glow = this.bagGlow!; glow.material.opacity = openB; glow.scale.setScalar(1.4 + openB * 0.7 + Math.sin(t * 6) * 0.1);
+    this.bagLight.intensity = openB * 9;
+    M.set(BAG.x, 1.5 * BAG_S, BAG.z); // the mouth of the bag
+    H.set(STAND.x + Math.sin(yawBag) * 0.75, 2.15, STAND.z + Math.cos(yawBag) * 0.75); // between his hands
+    let reach = 0, put = 0, gulp = 0;
+    const c = STAND;
     this.notes.forEach((n, i) => {
       const appear = span(T, 0.5 + i * 0.25, 1.2 + i * 0.25);
-      const go = ease((T - n.at) / 0.95);
-      const p = n.from.clone(); p.y += Math.sin(t * 1.4 + i) * 0.08;
-      if (go > 0) { p.lerp(mouth, go); p.y += Math.sin(go * Math.PI) * 0.9; }
-      n.s.position.copy(p);
-      n.s.material.opacity = appear * (1 - span(T, n.at + 0.75, n.at + 0.95));
-      n.s.material.rotation = go * (i % 2 ? 0.9 : -0.9);
-      const s = lerp(1, 0.12, go) * (0.7 + appear * 0.3); const k = this.camera.aspect < 0.8 ? 0.78 : 1; n.s.scale.set(2.3 * s * k, 1.0 * s * k, 1);
+      const d = T - n.at; const s = n.s;
+      const r0 = Math.hypot(n.from.x - c.x, n.from.z - c.z) || 0.01, a0 = Math.atan2(n.from.z - c.z, n.from.x - c.x);
+      let size = 1;
+      if (d <= 0) { s.position.copy(n.from); s.position.y += Math.sin(t * 1.4 + i) * 0.08; }
+      else if (d < 1.0) { // once around him, coming down to his hands' height
+        const u = ease(d / 1.0); const a = a0 + u * Math.PI * 2, r = lerp(r0, 1.45, u);
+        s.position.set(c.x + Math.cos(a) * r, lerp(n.from.y, 2.5, u), c.z + Math.sin(a) * r); size = lerp(1, 0.6, u);
+      } else if (d < 1.45) { // he catches it
+        const u = ease((d - 1.0) / 0.45); s.position.set(c.x + Math.cos(a0) * 1.45, 2.5, c.z + Math.sin(a0) * 1.45).lerp(H, u); size = lerp(0.6, 0.4, u); reach = Math.max(reach, Math.sin(u * Math.PI * 0.5));
+      } else { // and puts it in the bag
+        const u = ease((d - 1.45) / 0.45); s.position.copy(H).lerp(M, u); s.position.y += Math.sin(u * Math.PI) * 0.35; size = lerp(0.4, 0.1, u);
+        if (u < 1) { put = Math.max(put, Math.sin(u * Math.PI)); reach = Math.max(reach, 1 - u); gulp = Math.max(gulp, u > 0.7 ? Math.sin(((u - 0.7) / 0.3) * Math.PI) : 0); }
+      }
+      s.material.opacity = appear * (1 - span(d, 1.75, 1.9)); s.visible = s.material.opacity > 0.01;
+      s.material.rotation = d > 1.0 ? (i % 2 ? 0.5 : -0.5) * span(d, 1.0, 1.9) : 0;
+      const k = aspect < 0.8 ? 0.78 : 1; s.scale.set(2.3 * size * k, 1.0 * size * k, 1);
     });
+    // Letters and the stream of light: a spiral around him that narrows into the bag
+    const spiral = (out: THREE.Vector3, u: number, a: number) => {
+      const r = 2.0 * Math.pow(1 - u, 0.8) + 0.12, k = u * u;
+      return out.set(lerp(c.x, M.x, k) + Math.cos(a) * r, lerp(0.5 + 3.1 * Math.sin(u * Math.PI * 0.8), M.y, k * u), lerp(c.z, M.z, k) + Math.sin(a) * r);
+    };
+    this.letters.forEach((s, j) => {
+      const u = clamp01((T - (4.7 + j * 0.34)) / 1.8);
+      spiral(s.position, u, j * 2.4 + u * Math.PI * 3);
+      s.material.opacity = u > 0 && u < 1 ? Math.min(1, Math.sin(u * Math.PI) * 1.6) : 0; s.visible = s.material.opacity > 0.01;
+      s.scale.setScalar(0.42 * (1 - 0.6 * u));
+    });
+    const streamOn = span(T, 4.6, 5.2) * (1 - span(T, 9.4, 9.9));
+    (this.stream.material as THREE.PointsMaterial).opacity = streamOn; this.stream.visible = streamOn > 0;
+    if (streamOn > 0) {
+      const sp = this.stream.geometry.attributes.position as THREE.BufferAttribute;
+      for (let k = 0; k < sp.count; k++) { const u = (T * 0.55 + k / sp.count) % 1; spiral(Q, u, k * 0.7 + u * Math.PI * 3); sp.setXYZ(k, Q.x, Q.y, Q.z); }
+      sp.needsUpdate = true;
+    }
+    // Where the bag is
+    const B = this.bag;
+    const sx = Math.sin(yaw), cx = Math.cos(yaw);
+    Q.set(P.x + 0.5 * cx - 0.35 * sx, P.y + 1.35, P.z - 0.5 * sx - 0.35 * cx); // over his right shoulder
+    B.position.copy(BAG).lerp(Q, lifted);
+    B.rotation.set(0, 0, 0);
+    if (placed > 0) { this.inRig(Q, BAG_IN.x, BAG_IN.y, BAG_IN.z); B.position.lerp(Q, placed); B.position.y += Math.sin(placed * Math.PI) * 0.9; }
+    if (placed >= 1) B.quaternion.copy(R.quaternion);
+    const bs = BAG_S * lerp(1, 0.9, lifted);
+    B.scale.set(bs * (1 + gulp * 0.12), bs * (1 - gulp * 0.08), bs * (1 + gulp * 0.12));
+
+    // His arms on top of the pose: holding the bag open, catching, putting in, carrying, holding the reins
+    const hold = openB * (1 - reach) * (1 - put);
+    const carry = lifted * (1 - placed);
+    const reins = span(T, 14.2, 14.7);
+    const aR = this.armR.rotation, aL = this.armL.rotation, fR = this.foreR.rotation, fL = this.foreL.rotation;
+    aR.x -= hold * 0.9 + reach * 2.2 + put * 1.0 + carry * 2.7 + reins * (waving ? 0 : 1.1); fR.x -= hold * 0.6 + reach * 0.3 + put * 0.9 + carry * 0.9 + reins * (waving ? 0 : 0.5);
+    aL.x -= hold * 0.9 + reach * 2.2 + put * 1.0 + reins * 1.1; fL.x -= hold * 0.6 + reach * 0.3 + put * 0.9 + reins * 0.5;
+    this.torso.rotation.x += put * 0.22 + span(T, 12.7, 13.0) * (1 - span(T, 13.1, 13.3)) * 0.25;
+
+    // The reindeer: they paw and toss their heads, light gathers around them, then they gallop
+    const energy = span(T, 13.6, 15.0), run = span(T, 15.1, 15.6), light = span(T, 14.2, 15.4);
+    const tm = still ? 0 : t; // reduced motion: the team stands still
+    this.deer.forEach((d, i) => {
+      const ph = tm * (7 + run * 6) + i * 1.3;
+      d.g.position.y = Math.abs(Math.sin(ph)) * (0.05 * energy + 0.16 * run);
+      d.g.rotation.z = Math.sin(ph * 0.5) * 0.05 * energy * (1 - run);
+      d.head.rotation.z = Math.sin(tm * 2.1 + i) * 0.06 + Math.sin(ph * 0.5 + 1) * 0.22 * energy * (1 - run * 0.6);
+      d.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph + (j < 2 ? 0 : Math.PI)) * 0.75 * run + (j === (i % 2) ? Math.max(0, Math.sin(ph)) * 0.5 * energy * (1 - run) : 0); });
+      d.glow.material.opacity = light * (0.45 + Math.sin(tm * 5 + i) * 0.12); d.glow.visible = light > 0.01;
+    });
+    (this.bulbs.material as THREE.PointsMaterial).opacity = 0.7 + Math.sin(tm * 4) * 0.25;
 
     // The trail: new sparks at the back of the sleigh while it flies
-    if (fly > 0 && fly < 1 && !still) {
-      for (let j = 0; j < 3; j++) {
+    if ((g > 0.3 || fl > 0) && fl < 1 && !still) {
+      for (let j = 0; j < 4; j++) {
         const i = this.trailHead = (this.trailHead + 1) % this.trailAge.length;
-        const back = new THREE.Vector3(-1.9 + Math.random() * 0.4, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2).applyEuler(this.rig.rotation).add(this.rig.position);
-        this.trailPos.set([back.x, back.y, back.z], i * 3); this.trailAge[i] = 0;
+        this.inRig(Q, -3.2 + Math.random() * 0.6, 0.3 + Math.random() * 0.9, (Math.random() - 0.5) * 2.2);
+        this.trailPos[i * 3] = Q.x; this.trailPos[i * 3 + 1] = Q.y; this.trailPos[i * 3 + 2] = Q.z; this.trailAge[i] = 0;
       }
     }
-    for (let i = 0; i < this.trailAge.length; i++) { this.trailAge[i] += dt; if (this.trailAge[i] < 9) this.trailPos[i * 3 + 1] -= dt * 0.35; }
-    this.trail.geometry.attributes.position.needsUpdate = true;
-    (this.trail.material as THREE.PointsMaterial).opacity = fly > 0 ? 1 - span(T, 14.6, 15.4) : 0;
+    if (g > 0.3 || fl > 0) {
+      for (let i = 0; i < this.trailAge.length; i++) { this.trailAge[i] += dt; if (this.trailAge[i] < 9) this.trailPos[i * 3 + 1] -= dt * 0.35; }
+      this.trail.geometry.attributes.position.needsUpdate = true;
+    }
+    (this.trail.material as THREE.PointsMaterial).opacity = g > 0.3 || fl > 0 ? 1 : 0;
 
-    // Snow
-    if (!still) { const sp = this.snow.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) - dt * (0.7 + (i % 5) * 0.12); if (y < 0) y += 18; sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(t + i) * dt * 0.15); } sp.needsUpdate = true; }
-    this.snow.position.set(this.camera.position.x * 0.6, 0, this.camera.position.z * 0.3);
+    // Snow: it falls, and swirls up around the team before the take-off
+    const swirl = light * (1 - fl);
+    if (!still) { const sp = this.snow.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) - dt * (0.7 + (i % 5) * 0.12) + swirl * dt * Math.sin(t * 2 + i) * 2.2; if (y < 0) y += 18; if (y > 18) y -= 18; sp.setY(i, y); sp.setX(i, sp.getX(i) + (Math.sin(t + i) * 0.15 + Math.cos(t * 1.7 + i * 0.5) * 2.4 * swirl) * dt); } sp.needsUpdate = true; }
 
-    // Camera: a slow push in on Santa, a pan to the bag, a low angle for boarding, then it follows the sleigh
-    const c1 = new THREE.Vector3(0, 1.7, 7.6), l1 = new THREE.Vector3(0.2, 1.5, 0);
-    const c2 = new THREE.Vector3(0.4, 2.3, 7.4), l2 = new THREE.Vector3(1.6, 2.3, 0.8);
-    const c3 = new THREE.Vector3(2.6, 1.9, 5.6), l3 = new THREE.Vector3(1.9, 1.5, 1.2);
-    const c4 = new THREE.Vector3(1.2, 1.1, 8.2), l4 = new THREE.Vector3(4.2, 1.5, -0.4);
-    const cam = c1.clone(), look = l1.clone();
-    const s12 = span(T, 0.4, 2.6), s23 = span(T, 4.2, 5.6), s34 = span(T, 9.0, 10.4);
-    cam.lerp(c2, s12).lerp(c3, s23).lerp(c4, s34); look.lerp(l2, s12).lerp(l3, s23).lerp(l4, s34);
-    // On a tall phone screen the camera stands further back, so the bag, the sleigh and Santa all fit.
-    const back = Math.max(1, Math.min(2.6, 1.05 / this.camera.aspect));
-    if (back > 1.3) { const up = 1.5 * span(T, 0.4, 2.6) * (1 - span(T, 9.0, 10.4)); look.y += up; cam.y += up; } // room above him for the notes
-    cam.sub(look).multiplyScalar(back).add(look); cam.y = Math.max(cam.y, 1.2);
-    if (fly > 0) { const target = this.rig.position.clone().add(new THREE.Vector3(1, 1.2, 0)); look.lerp(target, ease(fly * 2.2)); cam.add(new THREE.Vector3(fly * 3, fly * 2.2, -fl * 10)); }
+    // The camera, in shots. A tall phone screen stands further back.
+    const zb = Math.max(1, Math.min(2.4, 1.0 / aspect)), zs = Math.min(1.55, zb);
+    if (T < 4.3) { // he gets up and walks to his bag
+      look.set(P.x * 0.8 + 0.2, 1.7 + (zb > 1.3 ? 1.2 * span(T, 0.4, 2.6) : 0), P.z * 0.5); cam.set(look.x - 0.4, look.y + 0.4, look.z + 7.4 * zb);
+    } else if (T < 10.2) { // a slow arc around Santa and the bag while the words fly in
+      const a = -0.4 + span(T, 4.3, 10.2) * 0.8, d = 7.2 * zb;
+      look.set(1.4, 2.0 + (zb > 1.3 ? 1.3 : 0.5), 1.45); cam.set(look.x + Math.sin(a) * d, look.y + 0.7, look.z + Math.cos(a) * d);
+    } else if (T < 13.3) { // the whole sleigh and team, seen from ahead of the reindeer, as he brings the bag
+      look.set(RIG.x + 3.6, 1.9, RIG.z); cam.set(RIG.x + 15.5, 3.4 + T * 0.03, RIG.z + 8.5).sub(look).multiplyScalar(Math.min(2.1, zb)).add(look);
+    } else if (T < 15.6) { // close on Santa in his seat
+      this.inRig(look, SEAT.x, SEAT.y + 1.95, SEAT.z); cam.set(3.4 - (T - 13.3) * 0.25, 1.0, 4.2).multiplyScalar(zs * 1.15).add(look);
+    } else if (T < 17.3) { // wide: the team runs
+      this.inRig(look, 4.5, 1.7, 0); cam.set(RIG.x + 21, 2.4, RIG.z + 10).sub(look).multiplyScalar(zs).add(look); cam.y = Math.max(cam.y, 1.0);
+    } else if (T < 19.2) { // from the side, low, as it leaves the ground
+      this.inRig(look, 3.5, 1.4, 0); cam.set(look.x + 2.5, Math.max(0.7, look.y - 2.2), look.z + 13 * zs);
+    } else { // from the air, behind it, as it flies to the moon
+      if (!this.holdSet) { this.holdSet = true; this.inRig(this.hold, -9, 4.5, 5); }
+      this.hold.y += dt * 1.2; cam.copy(this.hold); this.inRig(look, 2, 1.5, 0);
+    }
     this.frame(still ? 0 : 1 - span(f, 0.2, 1.6));
-    this.camera.position.lerp(cam, still ? 1 : 1 - Math.exp(-dt * 4));
+    const cut = this.lastShot !== (T < 4.3 ? 0 : T < 10.2 ? 1 : T < 13.3 ? 2 : T < 15.6 ? 3 : T < 17.3 ? 4 : T < 19.2 ? 5 : 6);
+    this.lastShot = T < 4.3 ? 0 : T < 10.2 ? 1 : T < 13.3 ? 2 : T < 15.6 ? 3 : T < 17.3 ? 4 : T < 19.2 ? 5 : 6;
+    if (still || (cut && this.lastShot > 1)) this.camera.position.copy(cam); else this.camera.position.lerp(cam, 1 - Math.exp(-dt * 5));
     this.camera.lookAt(look);
 
-    // Captions and the fade to white
-    const cap = T > 4.8 && T < 9 ? 'pack' : T > 11.3 && T < 14.4 ? 'fly' : null;
+    // The caption, his last line, and the fade to white once he has said it
+    const cap = T > 4.6 && T < 10 && !still ? 'pack' : null;
     if (cap !== this.caption) { this.caption = cap; this.o.onCaption?.(cap); }
-    const end = still ? 2.6 : 16.2;
-    this.o.onFade?.(still ? span(f, 1.6, 2.5) : span(T, 15.2, 16.1));
-    if (f >= end && !this.doneSent) { this.doneSent = true; this.o.onFarewellDone?.(); }
+    if (!this.cueSent && (still ? f > 0.5 : T >= 14.8)) { this.cueSent = true; if (this.o.onCue) this.o.onCue(); else this.voiceDone = true; }
+    if (this.endAt < 0 && ((this.voiceDone && (still ? f > 2 : T >= 21.4)) || f >= (still ? 14 : 30))) this.endAt = f;
+    this.o.onFade?.(this.endAt < 0 ? 0 : span(f, this.endAt, this.endAt + 0.9));
+    if (this.endAt >= 0 && f >= this.endAt + 1 && !this.doneSent) { this.doneSent = true; this.o.onFarewellDone?.(); }
   }
 
   dispose() {

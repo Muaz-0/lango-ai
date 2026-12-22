@@ -22,7 +22,7 @@ import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile 
 import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
-import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
+import { preloadSpeech, setSpeechVolume, speakAndWait, speechClock, stopSpeaking } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -48,6 +48,9 @@ function makeDrag() {
   });
   return { turner, pan };
 }
+
+// Santa's last words, called from the sleigh. The owner's exact line, always in English: it is his signature.
+const FINALE = ['Merry Christmas!', 'Good luck on your learning journey with Lango AI!', 'Ho! Ho! Hooo!'];
 
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
@@ -261,14 +264,53 @@ export default function SantaScreen() {
   }
 
   // Stable callbacks, so a re-render during the flight or the logo never restarts those animations.
-  const toLogo = useCallback(() => setPhase('logo'), []);
+  // 3D Santa (web): null while it loads, then true, or false when this device cannot show it.
+  const [three, setThree] = useState<boolean | null>(SANTA_3D ? null : false);
+  const vol = useRef(1);
+  // The last line: 'no' before it starts, 'saying', then 'done'. 'off' once the goodbye was skipped or ended.
+  const finale = useRef<'no' | 'saying' | 'done' | 'off'>('no');
+  const wantLogo = useRef(false);
+  const toLogo = useCallback(() => { finale.current = 'off'; stopSpeaking(); setPhase('logo'); }, []);
+  // The goodbye: his last line is fetched as the scene starts, and said when the sleigh is about to leave.
+  const [lineSaid, setLineSaid] = useState(false);
+  useEffect(() => { if (phase === 'bag') FINALE.forEach((text) => preloadSpeech(text, 'en', 'santa', 'finale')); }, [phase]);
+  const sayFinale = useCallback(async () => {
+    if (finale.current !== 'no') return; // once only, also when 3D is lost half way
+    finale.current = 'saying';
+    const on = () => live.current && finale.current === 'saying';
+    for (const [i, text] of FINALE.entries()) {
+      if (!on()) return;
+      const key = keyFor();
+      setLine({ text, key });
+      setBusy('speaking');
+      setLaughing(i === 2);
+      // The laugh grows fainter as he flies away.
+      vol.current = 1;
+      const fade = i === 2 ? setInterval(() => { if (speechClock()?.key !== key) return; vol.current = Math.max(0.3, vol.current - 0.05); setSpeechVolume(vol.current); }, 250) : null;
+      try { await speakAndWait(key, text, 'en', 'santa', on, 'finale'); } catch {} finally { if (fade) clearInterval(fade); }
+    }
+    if (!on()) return;
+    finale.current = 'done';
+    setBusy(null); setLaughing(false); setLine(null); setLineSaid(true);
+    if (wantLogo.current) toLogo();
+  }, [toLogo]);
+  // Without 3D (phone apps, no WebGL) the drawn goodbye plays; he says the same line as the sleigh leaves.
+  useEffect(() => {
+    if (phase !== 'bag' || three !== false) return;
+    const id = setTimeout(sayFinale, reduced ? 500 : 7600);
+    return () => clearTimeout(id);
+  }, [phase, three, sayFinale, reduced]);
+  // The drawn goodbye is shorter than his line: when it ends first, the logo waits for him (12 s at most).
+  const after2d = useCallback(() => {
+    if (finale.current === 'done') return toLogo();
+    wantLogo.current = true;
+    setTimeout(() => { if (live.current && finale.current !== 'off') toLogo(); }, 12000);
+  }, [toLogo]);
   const saveRef = useRef(save);
   useEffect(() => { saveRef.current = save; });
   const onShown = useCallback(() => { setPhase('profile'); saveRef.current(); }, []);
 
   const mood: SantaMood = phase === 'hello' ? 'happy' : busy === 'speaking' ? 'speaking' : busy === 'listening' ? 'listening' : busy === 'thinking' || busy === 'hearing' ? 'thinking' : 'idle';
-  // 3D Santa (web): null while it loads, then true, or false when this device cannot show it.
-  const [three, setThree] = useState<boolean | null>(SANTA_3D ? null : false);
   const onThree = useCallback((ok: boolean) => setThree(ok), []);
   const use3d = three === true;
   // The real size of the screen area (inside the phone frame on a computer, not the browser window).
@@ -282,7 +324,7 @@ export default function SantaScreen() {
   );
 
   if (phase === 'bag' && !three) {
-    return <SantaFarewell insights={insights} reduced={reduced} onDone={toLogo} />;
+    return <SantaFarewell insights={insights} reduced={reduced} onDone={after2d} />;
   }
   if (phase === 'logo' || phase === 'profile') {
     return <LogoReveal reduced={reduced} saved={saved} onShown={onShown} name={base.name} hasProfile={!!learned} />;
@@ -291,7 +333,8 @@ export default function SantaScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <LinearGradient
-        colors={['#0F1633', '#1D2B5C', '#2C3E78']}
+        colors={['#2B0620', '#6A0F4B', '#B5176E', '#E0408E']}
+        locations={[0, 0.38, 0.75, 1]}
         style={{ flex: 1 }}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1) setBox({ w, h }); }}
       >
@@ -310,6 +353,8 @@ export default function SantaScreen() {
             turner={drag.turner}
             onReady={onThree}
             onFarewellDone={toLogo}
+            onCue={sayFinale}
+            lineSaid={lineSaid}
             captionTop={insets.top + 60}
           />
         ) : null}
@@ -319,6 +364,11 @@ export default function SantaScreen() {
               <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
               <Ionicons name="play-skip-forward" size={14} color={colors.white} />
             </Pressable>
+            {line && busy === 'speaking' ? (
+              <View style={[styles.finale, { top: insets.top + 64 }]} accessibilityLiveRegion="polite">
+                <T w="bold" size={20} color="#FFE9A8" style={{ textAlign: 'center' }} content>{line.text}</T>
+              </View>
+            ) : null}
           </View>
         ) : (
         <>
@@ -499,8 +549,9 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 6, width: '100%', maxWidth: 640, alignSelf: 'center' },
   skip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8, minHeight: 40 },
   page: { paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1 },
-  listenGlow: { width: 150, height: 6, borderRadius: 3, backgroundColor: 'rgba(140,160,255,0.75)' },
-  listenRing: { position: 'absolute', top: '10%', backgroundColor: 'rgba(106,125,235,0.28)' },
+  finale: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
+  listenGlow: { width: 150, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,211,110,0.85)' },
+  listenRing: { position: 'absolute', top: '10%', backgroundColor: 'rgba(255,211,110,0.28)' },
   bubble: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, minHeight: 72, justifyContent: 'center' },
   me: { marginTop: 10, alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, padding: 12 },
   big: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: 28, paddingVertical: 16, minHeight: 56 },

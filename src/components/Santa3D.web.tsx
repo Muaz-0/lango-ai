@@ -17,17 +17,17 @@ import type { Santa3DProps } from '@/components/Santa3D';
 
 export const SANTA_3D = true;
 
-export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotHeight, farewell, turner, onReady, onFarewellDone, captionTop }: Santa3DProps) {
+export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotHeight, farewell, turner, onReady, onFarewellDone, onCue, lineSaid, captionTop }: Santa3DProps) {
   const { t } = useT();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const fade = useRef<HTMLDivElement | null>(null);
   const world = useRef<SantaWorld | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const [caption, setCaption] = useState<'pack' | 'fly' | null>(null);
+  const [caption, setCaption] = useState<'pack' | null>(null);
   const [on, setOn] = useState(false);
   // What the frame loop reads; kept in a ref so talking never re-creates the scene.
-  const now = useRef({ line, lineKey, onReady, onFarewellDone });
-  useEffect(() => { now.current = { line, lineKey, onReady, onFarewellDone }; });
+  const now = useRef({ line, lineKey, onReady, onFarewellDone, onCue });
+  useEffect(() => { now.current = { line, lineKey, onReady, onFarewellDone, onCue }; });
 
   useEffect(() => {
     let gone = false;
@@ -58,6 +58,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
           onCaption: setCaption,
           onFarewellDone: () => now.current.onFarewellDone(),
           onLost: () => now.current.onReady(false),
+          onCue: () => now.current.onCue(),
         });
         setOn(true);
         now.current.onReady(true);
@@ -71,6 +72,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
   useEffect(() => { if (on && box.w > 0) world.current?.resize(box.w, box.h, slotTop, slotHeight); }, [on, box, slotTop, slotHeight]);
   useEffect(() => { if (world.current) { world.current.mood = mood; world.current.laughing = laughing; } }, [on, mood, laughing]);
   useEffect(() => { if (on && reduced) world.current?.setReduced(true); }, [on, reduced]);
+  useEffect(() => { if (on && lineSaid) world.current?.voiceEnded(); }, [on, lineSaid]);
   useEffect(() => { if (on && farewell) world.current?.startFarewell(farewell); }, [on, farewell]);
   useEffect(() => { turner.set((dx: number) => world.current?.drag(dx)); return () => turner.set(null); }, [turner]);
 
@@ -84,7 +86,7 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
       {createElement('canvas', { ref: canvas, 'aria-hidden': true, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block' } })}
       {caption ? (
         <View style={[styles.caption, { top: captionTop }]}>
-          <T w="semibold" size={15} color={colors.white} style={{ textAlign: 'center' }}>{t(caption === 'pack' ? 'Santa is packing what he learned...' : 'Off he goes!')}</T>
+          <T w="semibold" size={15} color={colors.white} style={{ textAlign: 'center' }}>{t('Santa is packing what he learned...')}</T>
         </View>
       ) : null}
       {createElement('div', { ref: fade, style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, background: '#FFFFFF', opacity: 0, pointerEvents: 'none' } })}

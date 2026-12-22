@@ -194,6 +194,11 @@ export function speechClock(): { key: string; at: number; duration: number } | n
   return null;
 }
 
+/** How loud the voice playing now is, 0..1 (Santa's voice fades as he flies away). */
+export function setSpeechVolume(v: number) {
+  try { if (player) player.volume = Math.max(0, Math.min(1, v)); } catch {}
+}
+
 export function stopSpeaking() {
   if (deviceKey) {
     deviceKey = null;

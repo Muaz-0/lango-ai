@@ -22,6 +22,10 @@ export type Santa3DProps = {
   /** true when 3D is running, false when it cannot be used on this device. */
   onReady: (ok: boolean) => void;
   onFarewellDone: () => void;
+  /** The moment in the goodbye for his last line. */
+  onCue: () => void;
+  /** Set to true once that line has been said, so the scene may end. */
+  lineSaid: boolean;
   captionTop: number;
 };
 

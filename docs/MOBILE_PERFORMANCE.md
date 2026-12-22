@@ -166,6 +166,13 @@ frames a second at 390 x 844 with a pixel ratio of 1); its speed on a real phone
 On start it stalls once for shader preparation (the review measured long tasks of 0.3 to 1.2 s on software
 rendering). It draws at no more than 1.5 device pixels per point and drops to 1 after about 40 slow frames.
 
+Santa finale (22 December 2026): the goodbye scene grew (large sleigh, six reindeer, letters and a stream of
+light, about 22 s). The 3D file is now 207 KB gzip; the start bundle is unchanged (631,612). The review counted
+roughly 400 draw calls in that scene, which is heavy for a phone and **not measured on a real GPU**; the parts
+are not merged yet. On this day the test machine itself ran slower: the commit before this change and this
+change measured the same (10 s recording 787 and 819 ms script, stop to results 1,271 and 1,368 ms, tab switch
+352 and 324 ms), so those figures say nothing new about the app.
+
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.
 

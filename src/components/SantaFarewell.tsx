@@ -155,7 +155,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
       {running ? (
         <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {/* Sky */}
-          <LinearGradient colors={['#070B24', '#1A1F52', '#3B2C6B', '#6B3A73']} locations={[0, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['#2B0620', '#6A0F4B', '#B5176E', '#E0408E']} locations={[0, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
 
           {/* Far layer: stars and the moon. Moves least when the camera tilts up. */}
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, farShift]]) }] }]}>
@@ -185,7 +185,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
           {/* Middle layer: mountains. */}
           <Animated.View style={[styles.layer, { top: G - h * 0.22, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, h * 0.2]]) }] }]}>
             <Svg width={w} height={h * 0.6} viewBox="0 0 400 240" preserveAspectRatio="none">
-              <Path d="M0 120 L60 60 L110 100 L170 30 L240 105 L300 50 L360 95 L400 70 L400 240 L0 240 Z" fill="#2A2F63" />
+              <Path d="M0 120 L60 60 L110 100 L170 30 L240 105 L300 50 L360 95 L400 70 L400 240 L0 240 Z" fill="#5A0F4A" />
               <Path d="M170 30 L190 52 L178 50 L170 60 L160 48 L150 50 Z M300 50 L318 68 L306 66 L298 74 L290 64 L284 66 Z" fill="#DDE3F5" opacity={0.85} />
             </Svg>
           </Animated.View>
@@ -196,7 +196,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
               <Path d="M0 30 Q100 0 200 22 T400 18 L400 240 L0 240 Z" fill="#C9D3EE" />
               <Path d="M0 44 Q120 18 230 40 T400 36 L400 240 L0 240 Z" fill="#EEF2FB" />
               {[20, 52, 350, 378].map((x, i) => (
-                <Path key={i} d={`M${x} ${36 - (i % 2) * 6} l12 -34 l12 34 Z`} fill="#1E2550" />
+                <Path key={i} d={`M${x} ${36 - (i % 2) * 6} l12 -34 l12 34 Z`} fill="#4A0C3C" />
               ))}
             </Svg>
           </Animated.View>

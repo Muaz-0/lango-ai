@@ -107,6 +107,9 @@ async function textOnce(prompt, maxTokens, ms) {
 const SANTA_MODEL = process.env.SHELLED_SANTA_MODEL === 'eleven_flash_v2_5' ? 'eleven_flash_v2_5' : 'eleven_v3';
 const SANTA_MOODS = {
   welcome: 'excited, booming, jolly old Santa Claus greeting a friend',
+  // His last words, called from the sleigh as it takes off.
+  // (The expressive model refuses a long direction: keep it about as short as the others.)
+  finale: 'overjoyed, booming, jolly old Santa Claus calling goodbye',
   talk: 'warm, curious, playful old Santa Claus in conversation',
   farewell: 'warm, heartfelt, jolly old Santa Claus saying goodbye',
 };

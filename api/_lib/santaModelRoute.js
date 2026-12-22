@@ -1,14 +1,15 @@
-// Serves the Santa character model to the Santa screen.
+// Serves the Santa character model to the Santa screen. Reached through api/health.js (?asset=santa): the hosting
+// plan allows twelve server functions and the app already has twelve, so this cannot be a thirteenth file in api/.
 // The model is a purchased asset: licensed for use inside the app, not for publishing as a file, so it is
 // not in the repository. It is kept in the key-value store in pieces and handed out from here.
-// GET ?v=<fingerprint>  returns the whole file (cached for a long time: the address names the exact file).
-// GET ?status=1         a few bytes saying whether the file is here (the owner's set-up page asks this).
+// GET ?asset=santa&v=<fingerprint>  returns the whole file (cached for a long time: the address names the exact file).
+// GET ?asset=santa&status=1         a few bytes saying whether the file is here (the owner's set-up page asks this).
 // POST                  stores one piece, and only if its fingerprint is the one written in _lib/santaModel.js.
 //                       Nothing else can be stored through this endpoint, which is why it needs no password.
 import crypto from 'node:crypto';
-import { cors, readBody, send, trace } from './_lib/util.js';
-import { kvGet, kvReady, kvSet } from './_lib/kv.js';
-import { MANIFEST } from './_lib/santaModel.js';
+import { cors, readBody, send, trace } from './util.js';
+import { kvGet, kvReady, kvSet } from './kv.js';
+import { MANIFEST } from './santaModel.js';
 
 const VERSION = MANIFEST.sha256.slice(0, 12);
 const key = (i) => `asset:santa:${VERSION}:${i}`;
@@ -28,7 +29,7 @@ async function whole() {
   return file;
 }
 
-export default async function handler(req, res) {
+export async function santaModel(req, res) {
   cors(res);
   trace(req, res, 'santa-model');
   if (req.method === 'OPTIONS') return send(res, 204, {});

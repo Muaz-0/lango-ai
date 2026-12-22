@@ -200,7 +200,8 @@ recording, no page errors. The 10 s recording used 742 ms of script against a bu
 before this work measured 860 ms on this same machine, so the machine is counted as slow and the budget is not
 shown to be broken, but it is not shown to be met either. The 3D chunk is 236,801 bytes gzip.
 The purchased model is now asked for on every opening of the Santa screen (it is shown once, on first launch),
-from `api/santa-model.js`, which keeps it in the key-value store. Until the owner has uploaded it the answer
+from `api/health.js` (`?asset=santa`, code in `api/_lib/santaModelRoute.js`; a thirteenth file in `api/` made the
+deployment fail, the hosting plan allows twelve functions), which keeps it in the key-value store. Until the owner has uploaded it the answer
 is a small 404 after one tiny store read, and the code-built Santa is shown. Time until Santa is on show,
 opening `/santa` cold on the throttled profile (CPU 4 times slower, 150 ms latency, 6.4 Mbit/s, 3 runs, 3D
 drawn in software): his greeting text at 5.4 to 5.7 s in both cases; Santa himself at 9.8 s without the model

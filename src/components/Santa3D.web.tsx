@@ -63,8 +63,8 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
           onCue: () => now.current.onCue(),
           onPack: () => now.current.onPack(),
           // The character model, when the app was built with its address. He is shown once it is here.
-          // It is served by the app's own server (api/santa-model.js), or from another address when one is set.
-          modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || `${API_BASE}/api/santa-model?v=${SANTA_MODEL_VERSION}`,
+          // It is served by the app's own server (api/health.js with ?asset=santa), or from another address when one is set.
+          modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || `${API_BASE}/api/health?asset=santa&v=${SANTA_MODEL_VERSION}`,
           onShown: () => now.current.onReady(true),
         });
         setOn(true);

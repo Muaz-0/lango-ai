@@ -25,12 +25,12 @@ export default function SantaCheck() {
   const [voice, setVoice] = useState('');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
-  const url = `${API_BASE}/api/santa-model`;
+  const url = `${API_BASE}/api/health?asset=santa`;
 
   const check = async () => {
     try {
       // A few bytes, not the file itself.
-      const r = await fetch(`${url}?status=1`);
+      const r = await fetch(`${url}&status=1`);
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ready) setModel(`On the server: ${(j.bytes / 1048576).toFixed(2)} MB. Santa will use it. If he still looks like the old one, wait half a minute and open him again.`);
       else setModel(j.error === 'no_store' ? 'This site has no storage connected, so the model cannot be kept here.' : r.ok ? 'Not uploaded yet.' : `The server answered ${r.status}.`);

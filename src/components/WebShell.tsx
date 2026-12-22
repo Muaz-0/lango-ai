@@ -59,7 +59,9 @@ export function WebShell({ children }: { children: React.ReactNode }) {
   // Shorter laptop screens get a tighter pitch so nothing is cut off at the top or bottom.
   const compact = height < 860;
   const tiny = height < 730;
-  const screenW = Math.round(screenH * 0.47);
+  // Never narrower than a real phone: on a short laptop window the old 0.47 ratio gave about 270 px,
+  // narrower than any phone the app is laid out for, so words were cut and boxes ran into each other.
+  const screenW = Math.max(360, Math.round(screenH * 0.47));
 
   return (
     <LinearGradient colors={['#F4477A', colors.brand, '#B8327A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stage}>

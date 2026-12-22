@@ -1407,4 +1407,5 @@ export const AR: Record<string, string> = {
   "Drag to turn Santa around": "اسحب لتدوير سانتا",
   "Ho! Ho! Hooo! I am Santa Lango.": "هو! هو! هووو! أنا سانتا لانغو.",
   '{n} steps': '{n} خطوات',
+  'This deletes your profile, every session and every recording on this device. It cannot be undone.': 'سيؤدي هذا إلى حذف ملفك وكل جلسة وكل تسجيل على هذا الجهاز. لا يمكن التراجع عن ذلك.',
 };

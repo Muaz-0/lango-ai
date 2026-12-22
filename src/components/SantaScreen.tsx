@@ -12,14 +12,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { RecordingPresets } from 'expo-audio';
 import Svg, { Path } from 'react-native-svg';
 import { T, tap } from '@/components/ui';
 import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
 import { KIND, SantaFarewell, type Insight } from '@/components/SantaFarewell';
 import { Santa3D, SANTA_3D, type Santa3DNote, type SantaTurner } from '@/components/Santa3D';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
+import { grow } from '@/lib/recorderMeter';
+import { useMic } from '@/lib/useMic';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
 import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
@@ -77,26 +78,23 @@ export default function SantaScreen() {
   const [learned, setLearned] = useState<SantaProfile | null>(null);
   const live = useRef(true);
   const lock = useRef(false);
-  const recorder = useAudioRecorder(PRESET as any);
+  // The same start and stop as Record and Talk (src/lib/useMic.ts): permission is asked without opening
+  // the mic twice, a recorder that never answers stop is given up after a few seconds, and the hook
+  // releases the mic however the screen is left.
+  const mic = useMic(PRESET);
+  const { meter } = mic;
   const listening = busy === 'listening';
-  // However the screen is left (Skip, back button, browser back), the voice stops and the mic is released.
-  const listeningRef = useRef(false);
-  useEffect(() => { listeningRef.current = listening; }, [listening]);
   useEffect(() => () => {
     live.current = false;
     stopSpeaking();
-    if (listeningRef.current) {
-      recorder.stop().catch(() => {});
-      if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-    }
-  }, [recorder]);
-  const meter = useRecorderMeter(recorder, listening);
+  }, []);
   const seconds = meter.status.seconds;
 
   const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0] };
   const leave = () => {
     stopSpeaking();
-    if (listening) recorder.stop().catch(() => {});
+    mic.cancel();
+    if (mic.live()) mic.stop();
     if (isFirst || !router.canGoBack()) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
     else router.back();
   };
@@ -169,33 +167,24 @@ export default function SantaScreen() {
 
   async function listen() {
     if (lock.current || busy) return;
-    lock.current = true;
     setError('');
-    stopSpeaking();
-    meter.reset();
-    try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) { setError(t('Santa needs the microphone to hear you. You can also type instead.')); return; }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+    // A second tap while the mic is starting answers 'busy' and changes nothing.
+    const r = await mic.start();
+    if (!live.current) return;
+    if (r === 'recording') {
       setBusy('listening');
       tap('medium');
-    } catch {
-      setError(t('Could not start the microphone. You can type instead.'));
-    } finally {
-      lock.current = false;
-    }
+    } else if (r === 'denied') setError(t('Santa needs the microphone to hear you. You can also type instead.'));
+    else if (r === 'failed') setError(t('Could not start the microphone. You can type instead.'));
   }
 
   async function done() {
     if (lock.current) return;
     lock.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
-      await recorder.stop();
-      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-      const uri = recorder.uri;
+      const take = await mic.stop();
+      if (!take) return;
+      const { uri, duration } = take;
       if (!uri || duration < 1) { setBusy(null); setError(t('That was very short. Hold on a moment longer next time.')); return; }
       setBusy('hearing');
       const res = await transcribe(uri, target, true);

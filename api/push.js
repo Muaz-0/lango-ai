@@ -71,7 +71,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(''); }
   const { info } = trace(req, res, 'push');
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-  if (await overLimit(req, res, 'push')) return;
+  // The scheduler's own calls (signed with the admin secret) are never held back: a weekly report has one
+  // 15 minute slot, and a 429 would skip that week.
+  if (!isAdmin(req) && (await overLimit(req, res, 'push'))) return;
   if (!kvReady()) return send(res, 503, { error: 'Notifications are not available right now.' });
   const bodyRaw = await readBody(req).catch((e) => e);
   if (sendBad(res, bodyRaw)) return;

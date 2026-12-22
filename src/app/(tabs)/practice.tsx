@@ -106,12 +106,16 @@ export default function Practice() {
   const away = useRef(false);
   // A take that ended while Lango was in the background is coached once the learner is back.
   const pending = useRef<{ uri: string; duration: number } | null>(null);
+  // The listener below is set up once, so it reaches stop and process through this box, refreshed after
+  // every render: a take that ends while away uses the language and setting chosen now.
+  const fns = useRef<{ stop: (cancel?: boolean) => Promise<void>; process: (uri: string, duration: number) => Promise<void> }>({ stop: async () => {}, process: async () => {} });
+  useEffect(() => { fns.current = { stop, process }; });
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active' && pending.current) {
         const p = pending.current;
         pending.current = null;
-        process(p.uri, p.duration);
+        fns.current.process(p.uri, p.duration);
         return;
       }
       if (!mic.live()) return;
@@ -119,7 +123,7 @@ export default function Practice() {
         if (BACKGROUND_OK) away.current = true;
         else {
           setAwayNote(tr('Recording stopped when you left the app. We kept what you said up to then.'));
-          stop();
+          fns.current.stop();
         }
         return;
       }
@@ -129,7 +133,7 @@ export default function Practice() {
       if (recorder.isRecording) setAwayNote(tr('Lango kept recording while you were away.'));
       else {
         setAwayNote(tr('Recording was interrupted while you were away. We kept what you said up to then.'));
-        stop();
+        fns.current.stop();
       }
     });
     return () => sub.remove();
@@ -346,12 +350,14 @@ export default function Practice() {
         </View>
 
         {mismatch ? (
+          <View style={{ marginTop: 14 }}>
           <LanguageMismatch
             heard={mismatch.heard}
             as={mismatch.as}
             onSwitch={(heard) => switchTo(heard, mismatch)}
             onKeep={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)}
           />
+          </View>
         ) : null}
 
         {problem ? (
@@ -483,7 +489,5 @@ const styles = StyleSheet.create({
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
   imessage: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft },
   imessageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
-  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 8 },
-  recent: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, borderWidth: 1, borderColor: colors.line },
   privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 22, paddingHorizontal: 4 },
 });

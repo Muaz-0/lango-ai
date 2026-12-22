@@ -1219,4 +1219,5 @@ export const ES: Record<string, string> = {
   "Drag to turn Santa around": "Arrastra para girar a Santa",
   "Ho! Ho! Hooo! I am Santa Lango.": "¡Jo! ¡Jo! ¡Jooo! Soy Santa Lango.",
   "{n} steps": "{n} pasos",
+  "This deletes your profile, every session and every recording on this device. It cannot be undone.": "Esto borra tu perfil, todas tus sesiones y todas tus grabaciones en este dispositivo. No se puede deshacer.",
 };

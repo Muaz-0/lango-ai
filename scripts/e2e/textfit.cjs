@@ -8,8 +8,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const [ROOT, SHOTS] = process.argv.slice(2);
-if (!ROOT) { console.error('usage: node scripts/e2e/textfit.cjs <web export dir> [screenshot dir]'); process.exit(2); }
+const [ROOT0, SHOTS] = process.argv.slice(2);
+// Resolved, so C:/x, ./x and x/ all work (the file server compares against path.join results).
+const ROOT = ROOT0 ? path.resolve(ROOT0) : '';
+if (!ROOT || !fs.existsSync(path.join(ROOT, 'index.html'))) { console.error('usage: node scripts/e2e/textfit.cjs <web export dir> [screenshot dir]'); process.exit(2); }
 const PORT = 9300 + Math.floor(Math.random() * 200);
 const srv = http.createServer((q, r) => {
   let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
@@ -21,7 +23,7 @@ const srv = http.createServer((q, r) => {
 const DAY = 864e5;
 const tx = 'We was playing football in the park. Yesterday I go to school by bus.';
 const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
-  analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [{ word: 'good', better: ['great', 'excellent'], why: 'More precise.' }], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: ['We played football in the park.'],
+  analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [{ quote: 'a very good game', better: 'a great game', explanation: 'More precise.', time: 5 }], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.',
     grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
 const SKILL = encodeURIComponent('en:agreement:was>were');
 const ALL = ['/intro', '/home', '/learn', '/practice', '/sessions', '/profile', '/session/s1', '/talk', '/weekly', '/daily', '/notifications', '/records', `/skill?id=${SKILL}`, `/progress?id=${SKILL}`, '/library', '/account', '/feedback', '/write', '/demo', '/mistakes/grammar'];
@@ -104,6 +106,8 @@ function audit(ownWords) {
       if (w > 3 && h > 3 && w * h > 0.15 * Math.min(a.r.width * a.r.height, b.r.width * b.r.height)) out.push(`overlap: "${a.text}" and "${b.text}"`);
     }
   }
+  // A page with no text at all did not load: that is a failure, never a pass.
+  if (!texts.length) out.push('nothing on the page: the app did not load');
   return [...new Set(out)];
 }
 

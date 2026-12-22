@@ -157,6 +157,18 @@ export type Profile = {
   voice?: boolean;
   /** When the person agreed to send their voice and text to the AI service. */
   aiConsent?: number;
+  /** The version of the recording and AI notice `aiConsent` was given to. Missing for people who agreed before versions were stored. */
+  aiConsentVersion?: string;
+  /** The Terms of Service and Privacy Policy: the version the person accepted, and when. Separate from `aiConsent`. */
+  legal?: { version: string; at: number };
+  /**
+   * Voice recognition: the optional voiceprint agreement, separate from everything else. `waiting` means agreed,
+   * but nothing was recorded for it and no voiceprint exists. `withdrawn` keeps the date, so another device
+   * cannot bring the agreement back. Missing: never agreed.
+   */
+  voiceprint?: { consentAt: number; policyVersion: string; status: 'waiting' | 'withdrawn'; withdrawnAt?: number } | null;
+  /** When the optional voice recognition page was shown. Nothing else is stored when the person says "Not now". */
+  voiceAsked?: number;
   /** When we asked for a star rating after the first session, so we only ask once. */
   ratingAsked?: number;
   /** Live coach: show every coach message translated into this language. */

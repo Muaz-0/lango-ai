@@ -27,6 +27,7 @@ import { Loading } from '@/components/Loading';
 import { AiRetry } from '@/components/AiRetry';
 import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
+import { SessionDelete } from '@/components/SessionDelete';
 import { useT } from '@/lib/useT';
 
 const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
@@ -303,6 +304,7 @@ export default function SessionScreen() {
         <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
+        <SessionDelete s={s} />
       </ScrollView>
       <RatingPrompt visible={rating.visible} onClose={rating.close} />
     </Screen>

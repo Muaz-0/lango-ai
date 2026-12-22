@@ -34,8 +34,9 @@ function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
+const clipId = (text: string, target: Target, coach?: string, mood?: string) => `${target}:${coach || ''}:${mood || ''}:${text}`;
 async function audioUri(text: string, target: Target, coach?: string, mood?: string) {
-  const id = `${target}:${coach || ''}:${mood || ''}:${text}`;
+  const id = clipId(text, target, coach, mood);
   const hit = cache.get(id);
   if (hit) return hit;
   // A line already being fetched (see preloadSpeech) is not asked for twice.
@@ -231,7 +232,9 @@ export async function speak(key: string, text: string, target: Target = 'en', co
   stopSpeaking();
   if (!hasApi && DEVICE_LANG[target]) return speakOnDevice(key, text, target, r);
   loadingKey = key;
-  notify();
+  // A line fetched ahead is not announced as loading: that would flash a spinner (and Santa's "getting
+  // ready") for a moment before it plays.
+  if (!cache.has(clipId(text, target, coach, mood))) notify();
   try {
     const uri = await audioUri(text, target, coach, mood);
     if (loadingKey !== key) return;

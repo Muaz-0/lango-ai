@@ -101,11 +101,13 @@ export default function SantaScreen() {
 
   /** Santa says each line in turn, with the line shown as a caption. The mood shapes how he performs it. */
   async function sayLines(lines: string[], mood: 'welcome' | 'talk' | 'farewell') {
-    // His voice is performed line by line, which takes a few seconds each: every line of the turn is
-    // asked for at once, so the next one is ready when the one before ends (a turn is a few lines).
-    lines.forEach((text) => preloadSpeech(text, target, 'santa', mood));
-    for (const text of lines) {
+    // His voice is performed line by line, which takes a few seconds each. The next line is asked for while
+    // one is being said, so it is usually ready when its turn comes; never more than one ahead, so a Skip
+    // throws little away and the voice server is not asked for a whole turn at once.
+    lines.slice(0, 2).forEach((text) => preloadSpeech(text, target, 'santa', mood));
+    for (const [i, text] of lines.entries()) {
       if (!live.current) return;
+      if (i > 0 && lines[i + 1]) preloadSpeech(lines[i + 1], target, 'santa', mood);
       const key = keyFor();
       setLine({ text, key });
       setBusy('speaking');

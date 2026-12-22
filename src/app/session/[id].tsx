@@ -122,7 +122,7 @@ export default function SessionScreen() {
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
         <StartHere s={s} />
 
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 18 }}>
           <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />
           <Count label={t('Grammar')} value={m.grammar} color={colors.grammar} bg={colors.grammarSoft} />
           {/* Typed text has no voice: no pronunciation count and no fluency score for it. */}
@@ -331,9 +331,10 @@ function ReportLink({ s }: { s: Session }) {
 function Count({ label, value, color, bg }: { label: string; value: number; color: string; bg: string }) {
   return (
     // As wide as its own label first, then the spare room is shared: a long word like "Pronunciation" never leaves its tile.
-    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' }}>
+    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
       <T w="bold" size={24} color={color} style={{ lineHeight: 30 }}>{value}</T>
-      <T w="medium" size={12} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
+      {/* One word like "Prononciation" cannot wrap: a 11 px label fits it in a third of a 320 px phone. */}
+      <T w="medium" size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
     </View>
   );
 }

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
 import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
+import { allRecordings, recordingUsers, withoutRecordings } from './forget';
 import { mistakeTotal } from './analysis';
 import { deviceLang, hasDict, loadDictWithin, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
@@ -43,6 +44,10 @@ type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
   /** Changes some fields of a saved session, on top of the latest saved state. */
   updateSession: (id: string, patch: Partial<Session>) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
+  /** Deletes one session's recording and keeps its transcript and feedback. A library paragraph that plays the same file loses it too. */
+  removeRecording: (id: string) => Promise<void>;
+  /** Deletes every recording on this device and keeps all text, scores and practice results. */
+  removeAllRecordings: () => Promise<void>;
   resetAll: () => Promise<void>;
 };
 
@@ -210,8 +215,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The deleted recording's sentences leave the learning profile too.
         return { ...d, sessions: d.sessions.filter((s) => s.id !== id), mastery, learning: forgetSession(d.learning || EMPTY, id) };
       }),
+      removeRecording: async (id) => update((d) => {
+        const { ref } = recordingUsers(d, id);
+        if (!ref) return d;
+        // Everything that played this file lets go of it first (see forget.ts), so nothing points at a deleted recording.
+        dropRecording(ref);
+        return withoutRecordings(d, new Set([ref]));
+      }),
+      removeAllRecordings: async () => {
+        // The ones the records know about, then whatever else is in the recordings folder.
+        update((d) => {
+          allRecordings(d).forEach((ref) => dropRecording(ref));
+          return withoutRecordings(d, 'all');
+        });
+        await dropAllRecordings();
+      },
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}
+        // The saved practice plan was made from the learner's results, so it goes too.
+        try { await AsyncStorage.removeItem('lango:plan'); } catch {}
         await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {

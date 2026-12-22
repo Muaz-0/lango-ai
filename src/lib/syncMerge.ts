@@ -52,6 +52,39 @@ function mergeMastery(local: Mastery | undefined, remote: Mastery): Mastery {
   };
 }
 
+type Voiceprint = NonNullable<Profile['voiceprint']>;
+const changedAt = (v: Voiceprint | null | undefined) => (v ? Math.max(v.consentAt || 0, v.withdrawnAt || 0) : 0);
+
+/** Two devices: the latest decision wins, whichever profile was edited last for other reasons. */
+export function mergeVoiceprint(a: Voiceprint | null | undefined, b: Voiceprint | null | undefined): Voiceprint | undefined {
+  const pick = changedAt(b) > changedAt(a) ? b : a ?? b;
+  return pick ?? undefined;
+}
+
+/** Two devices: the acceptance of the newest version is kept, and of the same version the first one given. */
+export function mergeLegal(a: Profile['legal'], b: Profile['legal']): Profile['legal'] {
+  if (!a || !b) return a ?? b;
+  if (a.version !== b.version) return a.version > b.version ? a : b;
+  return a.at <= b.at ? a : b;
+}
+
+/**
+ * Agreements follow their own dates, not the date the profile was last edited: accepting the documents on one
+ * device and withdrawing voice recognition on another must both survive. Fields nobody set stay absent.
+ */
+function consents(a: Profile | null | undefined, b: Profile | null | undefined): Partial<Profile> {
+  const out: Partial<Profile> = {};
+  const legal = mergeLegal(a?.legal, b?.legal);
+  if (legal) out.legal = legal;
+  const voiceprint = mergeVoiceprint(a?.voiceprint, b?.voiceprint);
+  if (voiceprint) out.voiceprint = voiceprint;
+  const version = ((b?.aiConsent || 0) > (a?.aiConsent || 0) ? b : a)?.aiConsentVersion;
+  if (version || a?.aiConsentVersion || b?.aiConsentVersion) out.aiConsentVersion = version;
+  const asked = Math.max(a?.voiceAsked || 0, b?.voiceAsked || 0);
+  if (asked) out.voiceAsked = asked;
+  return out;
+}
+
 /**
  * Everything from both sides: sessions by id (this device's copy wins, it may hold the recording),
  * correction journeys by session, and the most recently changed profile, keeping this device's
@@ -76,7 +109,7 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
 
   const winner = newer(local.profile, remote.profile);
   const profile = winner
-    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined }
+    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, ...consents(local.profile, remote.profile) }
     : null;
   return { profile, sessions, mastery };
 }

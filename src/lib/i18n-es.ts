@@ -1262,7 +1262,7 @@ export const ES: Record<string, string> = {
   "No recurring mistake was heard this week.": "Esta semana no se oyó ningún error recurrente.",
   "Practised right this week": "Practicado bien esta semana",
   "When recording starts": "Cuándo empieza la grabación",
-  "Only after you tap the microphone or start a call. In a call with Santa, the microphone opens for each of your answers. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "Solo después de que toques el micrófono o inicies una llamada. En una llamada con Santa, el micrófono se abre para cada una de tus respuestas. Una señal de grabación y un botón para detenerla siguen en pantalla hasta que termina. Si sales de la app, la grabación se detiene o, si tu teléfono o navegador lo permite, sigue hasta que la detengas.",
+  "Only after you tap the microphone. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "Solo después de que toques el micrófono. Una señal de grabación y un botón para detenerla siguen en pantalla hasta que termina. Si sales de la app, la grabación se detiene o, si tu teléfono o navegador lo permite, sigue hasta que la detengas.",
   "What is captured": "Qué se graba",
   "Everything your microphone hears while recording, including people near you. Ask them first.": "Todo lo que oye tu micrófono mientras graba, incluidas las personas que están cerca. Pídeles permiso antes.",
   "How it is processed and who receives it": "Cómo se procesa y quién lo recibe",
@@ -1369,4 +1369,5 @@ export const ES: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "La grabación se elimina de este dispositivo. La transcripción y los comentarios se conservan. El párrafo que practicaste a partir de esta sesión usa la misma grabación, así que su «antes» tampoco se podrá reproducir. No se puede deshacer.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "La transcripción, los comentarios y la grabación se eliminan de este dispositivo, y sus errores salen de tu perfil de aprendizaje. No se puede deshacer.",
   "I did not catch that. I am listening again.": "No te he oído bien. Te escucho de nuevo.",
+  "Santa is putting what he learned into his bag...": "Santa guarda lo que aprendió en su saco...",
 };

@@ -1262,7 +1262,7 @@ export const FR: Record<string, string> = {
   "No recurring mistake was heard this week.": "Aucune erreur récurrente entendue cette semaine.",
   "Practised right this week": "Réussi à l'entraînement cette semaine",
   "When recording starts": "Quand l’enregistrement commence",
-  "Only after you tap the microphone or start a call. In a call with Santa, the microphone opens for each of your answers. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "Seulement après que tu as touché le micro ou lancé un appel. Dans un appel avec Santa, le micro s’ouvre pour chacune de tes réponses. Un signe d’enregistrement et un bouton stop restent à l’écran jusqu’à la fin. Si tu quittes l’app, l’enregistrement s’arrête ou, si ton téléphone ou ton navigateur le permet, continue jusqu’à ce que tu l’arrêtes.",
+  "Only after you tap the microphone. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "Seulement après que tu as touché le micro. Un signe d’enregistrement et un bouton stop restent à l’écran jusqu’à la fin. Si tu quittes l’app, l’enregistrement s’arrête ou, si ton téléphone ou ton navigateur le permet, continue jusqu’à ce que tu l’arrêtes.",
   "What is captured": "Ce qui est capté",
   "Everything your microphone hears while recording, including people near you. Ask them first.": "Tout ce que ton micro entend pendant l’enregistrement, y compris les personnes près de toi. Demande-leur d’abord.",
   "How it is processed and who receives it": "Comment c’est traité et qui le reçoit",
@@ -1369,4 +1369,5 @@ export const FR: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "L’enregistrement est supprimé de cet appareil. La transcription et les retours restent. Le paragraphe que tu as travaillé à partir de cette session utilise le même enregistrement : son « avant » ne pourra plus être écouté non plus. C’est irréversible.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "La transcription, les retours et l’enregistrement sont supprimés de cet appareil, et ses erreurs quittent ton profil d’apprentissage. C’est irréversible.",
   "I did not catch that. I am listening again.": "Je n'ai pas bien entendu. Je vous écoute de nouveau.",
+  "Santa is putting what he learned into his bag...": "Santa range ce qu'il a appris dans son sac...",
 };

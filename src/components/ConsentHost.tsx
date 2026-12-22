@@ -17,7 +17,7 @@ type Fact = { icon: keyof typeof Ionicons.glyphMap; title: string; text: string 
 
 /** How recording and AI processing work. Every line is checked against the code; change them together. */
 export const RECORDING_FACTS: Fact[] = [
-  { icon: 'mic', title: 'When recording starts', text: 'Only after you tap the microphone or start a call. In a call with Santa, the microphone opens for each of your answers. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.' },
+  { icon: 'mic', title: 'When recording starts', text: 'Only after you tap the microphone. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.' },
   { icon: 'ear', title: 'What is captured', text: 'Everything your microphone hears while recording, including people near you. Ask them first.' },
   { icon: 'cloud-upload', title: 'How it is processed and who receives it', text: 'Your recording goes over an encrypted connection to the Lango server, which passes it to Groq to be written down as text. The text is coached by AI models at Nebius, Shelled AI or Groq. Sentences read aloud are voiced from text by Shelled AI (ElevenLabs voices) or Groq. In the paragraph challenge, the speech recognition of your phone or browser follows your words under its own terms.' },
   { icon: 'phone-portrait', title: 'Where it is stored', text: 'Recordings stay on this device. The Lango server does not save your audio. Only if you create an account, your transcripts, feedback and practice results are stored with it. Recordings are never uploaded to your account.' },

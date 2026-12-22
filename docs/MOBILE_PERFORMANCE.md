@@ -232,6 +232,15 @@ answers ended by themselves and every turn opened by itself, with no tap between
 his goodbye. Not measured: the real voice and AI latency, which need the deployed server (the owner's set-up
 page shows the seconds the server needs for each voice model).
 
+Back to the first Santa (22 December 2026, afternoon): the owner chose the first, drawn Santa over the 3D
+ones. Everything in the four entries above about the 3D scene is withdrawn: there is no three.js chunk, no
+character model, no `?asset=santa` address, no `/santa-check` page and no `three` dependency any more, and the
+exception to "recording starts only after a tap" is gone with the call mode: in the Santa conversation the
+microphone opens only on a tap, closes on a tap, after 60 s, or when the app is left (that take is thrown
+away, nothing is sent). The Santa screen is the file of commit b3b46b3 again, loaded lazily. His answers still
+use the fast voice model and the next line is fetched one ahead. Measured numbers for this state are in the
+commit message of the change; the real-phone gaps listed below still apply.
+
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.
 

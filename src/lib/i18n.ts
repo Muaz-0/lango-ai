@@ -1450,7 +1450,7 @@ export const AR: Record<string, string> = {
   "No recurring mistake was heard this week.": "لم يُسمع أي خطأ متكرر هذا الأسبوع.",
   "Practised right this week": "تدربت عليه بشكل صحيح هذا الأسبوع",
   "When recording starts": "متى يبدأ التسجيل",
-  "Only after you tap the microphone or start a call. In a call with Santa, the microphone opens for each of your answers. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "فقط بعد أن تضغط على الميكروفون أو تبدأ مكالمة. في المكالمة مع سانتا يُفتح الميكروفون لكل إجابة من إجاباتك. تبقى علامة التسجيل وزر الإيقاف على الشاشة حتى ينتهي. إذا غادرت التطبيق يتوقف التسجيل، أو يستمر حتى توقفه أنت إن كان هاتفك أو متصفحك يسمح بذلك.",
+  "Only after you tap the microphone. A recording sign and a stop button stay on screen until it ends. If you leave the app, the recording stops or, where your phone or browser allows it, goes on until you stop it.": "فقط بعد أن تضغط على الميكروفون. تبقى علامة التسجيل وزر الإيقاف على الشاشة حتى ينتهي. إذا غادرت التطبيق يتوقف التسجيل، أو يستمر حتى توقفه أنت إن كان هاتفك أو متصفحك يسمح بذلك.",
   "What is captured": "ما الذي يُسجَّل",
   "Everything your microphone hears while recording, including people near you. Ask them first.": "كل ما يسمعه الميكروفون أثناء التسجيل، بما في ذلك الأشخاص القريبون منك. استأذنهم أولاً.",
   "How it is processed and who receives it": "كيف يُعالَج ومن يستلمه",
@@ -1557,4 +1557,5 @@ export const AR: Record<string, string> = {
   "The recording is deleted from this device. The transcript and feedback stay. The paragraph you practiced from this session uses the same recording, so its \"before\" can no longer be played either. This cannot be undone.": "يُحذف التسجيل من هذا الجهاز. يبقى النص والملاحظات. الفقرة التي تدرّبت عليها من هذه الجلسة تستخدم التسجيل نفسه، فلن يمكن تشغيل تسجيل «قبل» الخاص بها أيضاً. لا يمكن التراجع عن ذلك.",
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "يُحذف النص والملاحظات والتسجيل من هذا الجهاز، وتخرج أخطاء هذه الجلسة من ملف تعلّمك. لا يمكن التراجع عن ذلك.",
   "I did not catch that. I am listening again.": "لم أسمعك جيدًا. أنا أستمع إليك من جديد.",
+  "Santa is putting what he learned into his bag...": "سانتا يضع ما عرفه في حقيبته...",
 };

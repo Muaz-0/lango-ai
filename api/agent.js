@@ -136,8 +136,6 @@ const SANTA_MAX_TURNS = 6; // the four questions and at most two short follow-up
 const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const wordCount = (t) => (String(t || '').match(/[\p{L}\p{N}']+/gu) || []).length;
-// What he says while he packs, in the owner's words. Used as given in English, and as the model for other languages.
-const SANTA_BAG = ["Let's see what we've got here!", "Your day, your experiences, your goals, and the things you'd like to improve.", "Aha! That's a great start.", "Let's put all these little treasures in my bag!"];
 
 function santaPrompt(p, history) {
   const mine = history.filter((m) => m.role === 'me').length;
@@ -169,11 +167,10 @@ Reply with JSON only: {"lines": ["..."], "done": false}`
     : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the four things are answered, say goodbye now. Only if one is still missing, ask it.' : 'Do not say goodbye yet. React in one short sentence and ask the next question.'}
 The goodbye: respond to what they actually shared, naming one or two real details (their day, their city, what they want to improve), like "Well, that's a great start! I've learned a little about your day, where you're based, and what you'd like to improve. I think I've got everything I need!" 2 short lines. Do not state a level.
 "lines": 1 to 3 short spoken lines, each under 200 characters.
-"bag" only when done: 4 short lines you say while you gather their answers into your magic bag, in ${p.L}, meaning exactly this: ${JSON.stringify(SANTA_BAG)}${p.target === 'en' ? ' (use these exact words)' : ''}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
 {"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
 ${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
-Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": ["..."] or null, "profile": {...} or null}`}`;
+Reply with JSON only: {"lines": ["..."], "done": true|false, "profile": {...} or null}`}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
@@ -284,8 +281,7 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
         level: { cefr, confidence: !cefr ? 'low' : words < 120 ? 'low' : conf === 'high' && words < 250 ? 'medium' : conf, why: cefr || (p.nativeSpeaker && words >= 40) ? plain(lv.why, 220) : '', words, ...(p.nativeSpeaker ? { native: true } : null) },
       } : null;
       // What he says while he packs: his own lines in the practice language, or the owner's English words.
-      const bag = done ? (list(json.bag, 4, 200).length >= 3 ? list(json.bag, 4, 200) : SANTA_BAG) : null;
-      return send(res, 200, { lines, done, profile, bag });
+      return send(res, 200, { lines, done, profile });
     }
 
     if (body.mode === 'wrap') {

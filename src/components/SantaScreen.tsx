@@ -98,6 +98,7 @@ export default function SantaScreen() {
   // was thrown away (microphone turned off) so it is never sent.
   const micOpen = useRef(false);
   const thrown = useRef(false);
+  const openedAt = useRef(0);
   useEffect(() => () => {
     live.current = false;
     stopSpeaking();
@@ -213,7 +214,7 @@ export default function SantaScreen() {
       if (gone()) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       if (gone()) return;
-      micOpen.current = true; thrown.current = false;
+      micOpen.current = true; thrown.current = false; openedAt.current = Date.now();
       await recorder.prepareToRecordAsync();
       if (gone()) { await close(); return; }
       recorder.record();
@@ -363,8 +364,8 @@ export default function SantaScreen() {
     bagSaid.current = (async () => {
       const lines = bagLines.current;
       for (const [i, text] of lines.entries()) {
-        if (lines[i + 2]) preloadSpeech(lines[i + 2], target, 'santa', 'talk');
         if (!on()) return;
+        if (lines[i + 2]) preloadSpeech(lines[i + 2], target, 'santa', 'talk');
         const key = keyFor();
         setLine({ text, key });
         setBusy('speaking');
@@ -379,7 +380,7 @@ export default function SantaScreen() {
     if (finale.current !== 'no') return; // once only, also when 3D is lost half way
     finale.current = 'saying';
     const on = () => live.current && finale.current === 'saying';
-    await bagSaid.current; // he finishes what he was saying over the bag first
+    try { await bagSaid.current; } catch {} // he finishes what he was saying over the bag first
     for (const [i, text] of FINALE.entries()) {
       if (!on()) return;
       const key = keyFor();
@@ -403,11 +404,11 @@ export default function SantaScreen() {
     const id = setTimeout(sayFinale, reduced ? 500 : 7600);
     return () => clearTimeout(id);
   }, [phase, three, sayFinale, sayBag, reduced]);
-  // The drawn goodbye is shorter than his line: when it ends first, the logo waits for him (12 s at most).
+  // The drawn goodbye is shorter than what he says: when it ends first, the logo waits for him (26 s at most).
   const after2d = useCallback(() => {
     if (finale.current === 'done') return toLogo();
     wantLogo.current = true;
-    setTimeout(() => { if (live.current && finale.current !== 'off') toLogo(); }, 12000);
+    setTimeout(() => { if (live.current && finale.current !== 'off') toLogo(); }, 26000);
   }, [toLogo]);
   const saveRef = useRef(save);
   useEffect(() => { saveRef.current = save; });
@@ -436,7 +437,7 @@ export default function SantaScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <LinearGradient
-        colors={['#3A0716', '#8E1238', colors.brandDark, colors.brand]}
+        colors={['#2A0618', '#7A1046', '#C2185B', colors.brand]}
         locations={[0, 0.38, 0.75, 1]}
         style={{ flex: 1 }}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1) setBox({ w, h }); }}
@@ -550,7 +551,8 @@ export default function SantaScreen() {
             ) : (
               <>
                 <Pressable
-                  onPress={() => (listening ? done() : listen())}
+                  // A second tap right after the microphone opened is a double tap, not "I am done".
+                  onPress={() => (listening ? (Date.now() - openedAt.current > 900 ? done() : undefined) : listen())}
                   disabled={!listening && !!busy}
                   style={({ pressed }) => [styles.mic, listening && styles.micOn, { opacity: !listening && busy ? 0.45 : pressed ? 0.9 : 1 }]}
                   accessibilityRole="button"

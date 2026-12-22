@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
 import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
-import { allRecordings, recordingUsers, withoutRecordings } from './forget';
+import { recordingUsers, withoutRecordings } from './forget';
 import { mistakeTotal } from './analysis';
 import { deviceLang, hasDict, loadDictWithin, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
@@ -223,11 +223,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return withoutRecordings(d, new Set([ref]));
       }),
       removeAllRecordings: async () => {
-        // The ones the records know about, then whatever else is in the recordings folder.
-        update((d) => {
-          allRecordings(d).forEach((ref) => dropRecording(ref));
-          return withoutRecordings(d, 'all');
-        });
+        // The records let go of every recording, then the recordings folder is emptied in one go.
+        update((d) => withoutRecordings(d, 'all'));
         await dropAllRecordings();
       },
       resetAll: async () => {

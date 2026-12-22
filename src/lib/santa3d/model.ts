@@ -36,9 +36,10 @@ export class SantaModel {
   private fingers: { bone: THREE.Bone; rest: THREE.Quaternion; axis: THREE.Vector3 }[] = [];
 
   /** `stop` ends the download when the screen is left or the wait is over, so no mobile data is spent for nothing. */
-  static async load(url: string, signal: { gone: boolean }, stop: AbortSignal): Promise<SantaModel | null> {
+  static async load(url: string, signal: { gone: boolean }, stop: AbortSignal, onFound?: () => void): Promise<SantaModel | null> {
     const res = await fetch(url, { signal: stop });
     if (!res.ok) throw new Error('model ' + res.status);
+    onFound?.(); // the server has the file and is sending it
     const data = await res.arrayBuffer();
     if (signal.gone) return null;
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '');

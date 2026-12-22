@@ -1,3 +1,4 @@
+import { PrivacyControls } from '@/components/PrivacyControls';
 import { useCallback, useMemo, useState } from 'react';
 import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
@@ -103,19 +104,8 @@ export default function Profile() {
           <NativePicker value={profile.native ?? lang} onChange={(l) => patchProfile({ native: l })} />
         </Box>
 
-        {/* 2. My voice profile */}
-        <Section icon="finger-print" title={t('My voice profile')} hint={t('What Lango knows about your voice, and what it does not.')} />
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={[styles.badge, { backgroundColor: colors.cardMuted }]}><T w="semibold" size={12} color={colors.inkSoft}>{t('Voice recognition: off')}</T></View>
-          </View>
-          <T size={14} style={{ marginTop: 10 }}>{t('Lango does not create a voiceprint of you. It knows a recording is yours because you made it in your own app.')}</T>
-          <T size={14} color={colors.inkSoft} style={{ marginTop: 8 }}>{t('In a recording with other people, Lango coaches everything it hears. Telling your voice apart from others needs a voice recognition service that Lango does not use yet. You will be asked before it is ever turned on.')}</T>
-          <View style={styles.fact}>
-            <Ionicons name="phone-portrait-outline" size={16} color={colors.inkSoft} />
-            <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{t('Your recordings are kept on this device so you can listen again. Delete one session with a long press in Records, or everything with Erase my data below.')}</T>
-          </View>
-        </Card>
+        {/* 2. Privacy and voice: agreements, voice recognition (optional), deleting data */}
+        <PrivacyControls />
         <Row icon="sparkles" color={colors.brand} bg={colors.brandSoft} title={t(profile.santa ? 'Talk with Santa again' : 'Meet Santa')} sub={t(profile.santa ? 'Update your goals and challenges in a short voice conversation.' : 'You skipped this. A short voice conversation that sets up your goals and challenges.')} onPress={() => router.push('/santa')} />
 
         {/* 3. Communication profile */}

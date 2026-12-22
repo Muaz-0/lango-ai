@@ -60,7 +60,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.bar} role="tablist">
         {routes.slice(0, half).map(item)}
-        {record ? <RecordItem label={label(record)} focused={current === RECORD} small={small} onView={onView} onPress={press(record)} /> : null}
+        {record ? <RecordItem label={label(record)} focused={current === RECORD} small={small} onView={onView} turn={current} onPress={press(record)} /> : null}
         {routes.slice(half).map(item)}
       </View>
     </View>
@@ -107,12 +107,12 @@ function TabLabel({ label, focused, small }: { label: string; focused: boolean; 
 const BARS = [0.45, 0.8, 1, 0.65, 0.4];
 
 /**
- * The centre action. Idle: a soft coral ring breathes out from the circle now and then. While the Record
+ * The centre action. Idle: a soft coral ring breathes out from the circle three times when a tab opens. While the Record
  * screen is recording: the microphone becomes a moving waveform. Both run off the JS thread (the native
  * driver on phones, CSS in browsers), stop with reduced motion, and the idle one stops whenever the bar is
  * covered by another screen or Record is already open.
  */
-function RecordItem({ label, focused, small, onView, onPress }: { label: string; focused: boolean; small: boolean; onView: boolean; onPress: () => void }) {
+function RecordItem({ label, focused, small, onView, turn, onPress }: { label: string; focused: boolean; small: boolean; onView: boolean; turn: string; onPress: () => void }) {
   const reduced = useReducedMotion();
   const recording = useRecordingNow();
   const size = small ? 50 : 54;
@@ -125,10 +125,10 @@ function RecordItem({ label, focused, small, onView, onPress }: { label: string;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.delay(1400),
-    ]));
+    ]), { iterations: 3 });
     loop.start();
     return () => loop.stop();
-  }, [idle, pulse]);
+  }, [idle, pulse, turn]);
   useEffect(() => {
     if (WEB || !wave) { beat.setValue(0); return; }
     const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
@@ -152,7 +152,7 @@ function RecordItem({ label, focused, small, onView, onPress }: { label: string;
     >
       <View style={styles.iconBox}>
         <View style={[styles.raised, round, { left: (52 - size) / 2 }]}>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.halo, { borderRadius: size / 2 }, halo]} />
+          <Animated.View key={WEB ? turn : undefined} style={[StyleSheet.absoluteFill, styles.halo, { borderRadius: size / 2 }, halo]} />
           <View style={[styles.record, round]}>
             {recording ? (
               <View style={styles.wave}>
@@ -180,9 +180,10 @@ function RecordItem({ label, focused, small, onView, onPress }: { label: string;
 }
 
 // Browsers animate these themselves (CSS keyframes, which react-native-web takes from a style sheet), so an
-// idle bar costs no JavaScript at all. Phones never read these two styles.
+// idle bar costs no JavaScript at all. The halo breathes three times when a tab opens and then rests, so a
+// screen that is only being read is not redrawn for ever. Phones never read these two styles.
 const web = StyleSheet.create({
-  halo: { animationKeyframes: [{ '0%': { opacity: 0, transform: 'scale(1)' }, '8%': { opacity: 0.38 }, '56%': { opacity: 0, transform: 'scale(1.34)' }, '100%': { opacity: 0, transform: 'scale(1.34)' } }], animationDuration: '3200ms', animationIterationCount: 'infinite', animationTimingFunction: 'ease-out' },
+  halo: { animationKeyframes: [{ '0%': { opacity: 0, transform: 'scale(1)' }, '8%': { opacity: 0.38 }, '56%': { opacity: 0, transform: 'scale(1.34)' }, '100%': { opacity: 0, transform: 'scale(1.34)' } }], animationDuration: '3200ms', animationIterationCount: 3, animationTimingFunction: 'ease-out' },
   bar: { animationKeyframes: [{ '0%': { transform: 'scaleY(0.3)' }, '50%': { transform: 'scaleY(1)' }, '100%': { transform: 'scaleY(0.3)' } }], animationDuration: '900ms', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' },
 } as Record<'halo' | 'bar', object>);
 

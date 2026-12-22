@@ -175,8 +175,8 @@ change measured the same (10 s recording 787 and 819 ms script, stop to results 
 
 Purchased Santa model and the call (22 December 2026): the Santa screen can show a rigged character model
 (a GLB of 2,596,740 bytes, 2.2 MB gzip: 101 bones, 12 face shapes, WebP textures, meshopt) in place of the
-Santa built from code. The file is a paid asset and is not in the repository; it is fetched only when the app
-is built with `EXPO_PUBLIC_SANTA_MODEL_URL`, only on the Santa screen, after the 3D code, and the download is
+Santa built from code. The file is a paid asset and is not in the repository; it was first fetched only when the app
+was built with `EXPO_PUBLIC_SANTA_MODEL_URL` (see the next entry for how it is served now), only on the Santa screen, after the 3D code, and the download is
 cancelled when the screen is left or after 7 s (the code-built Santa is shown then). The loader for it is part
 of the lazy 3D chunk, which grew from 207,426 to 236,321 bytes gzip; it must stay in that chunk (a separate
 chunk made the bundler move three.js into the start code: 826,575 bytes, caught by the measurement). Start
@@ -190,6 +190,25 @@ Santa's turns and closes after a pause of 1.7 s (loudness is read four times a s
 no React state). It is always shown ("MICROPHONE ON"), never opens while the app is in the background, and is
 turned off after 12 s without a voice. This is an exception, asked for by the owner, to "recording starts
 only after a tap"; it applies to the Santa call only.
+
+Weekly rings, centre Record button, consents and the model from the app's own server (22 December 2026, later):
+measured on the web build with `scripts/perf/measure.cjs`, 3 runs. Start bundle 657,950 bytes gzip (budget
+680,000; 25,798 more than before, mostly about 160 new texts in five languages, the weekly rings and the
+consent screens). Load 3,402 ms, script while idle 2 ms in 6 s, tab switch 344 ms, Practice opens in 210 ms
+(68 ms script, no long task, no API call), Records 382 ms, stop to results 1,320 ms, heap 15.4 MB after a
+recording, no page errors. The 10 s recording used 742 ms of script against a budget of 650 ms; the commit
+before this work measured 860 ms on this same machine, so the machine is counted as slow and the budget is not
+shown to be broken, but it is not shown to be met either. The 3D chunk is 236,801 bytes gzip.
+The purchased model is now asked for on every opening of the Santa screen (it is shown once, on first launch),
+from `api/santa-model.js`, which keeps it in the key-value store. Until the owner has uploaded it the answer
+is a small 404 after one tiny store read, and the code-built Santa is shown. Time until Santa is on show,
+opening `/santa` cold on the throttled profile (CPU 4 times slower, 150 ms latency, 6.4 Mbit/s, 3 runs, 3D
+drawn in software): his greeting text at 5.4 to 5.7 s in both cases; Santa himself at 9.8 s without the model
+and 13.9 to 14.6 s with it, so the 2.6 MB file costs a new user about 4.5 s and 2.6 MB of data, once. A server
+that does not answer is given 7 s; once it has started sending the file the download may take up to 25 s in
+all before the code-built Santa is shown instead. The Record button's halo runs three times when a tab opens
+and then rests (CSS in browsers, the native driver on phones). The owner's set-up page (`/santa-check`) is a
+lazy chunk. Not measured: any of this on a real phone, on Safari, in the phone apps, or against the live store.
 
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.

@@ -92,7 +92,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
   if (ONLY.includes('C')) {
     const { p } = yes;
     // Consent to send speech to the AI, as the learner would give it on the first recording.
-    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); d.profile.aiConsent = Date.now(); d.profile.ratingAsked = Date.now(); localStorage.setItem('lango:v1', JSON.stringify(d)); });
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); d.profile.aiConsent = Date.now(); d.profile.legal = { version: '2026-12-22', at: Date.now() }; d.profile.ratingAsked = Date.now(); localStorage.setItem('lango:v1', JSON.stringify(d)); });
     const sent = { bytes: 0, analyze: 0, status: {} };
     await p.route(/\/api\//, async (r) => {
       const u = new URL(r.request().url()).pathname.replace('/api/', '');
@@ -137,7 +137,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
 
   if (ONLY.includes('D')) console.log('D. The safety ceiling (MOCKED speech-to-text and analysis, clock moved forward)');
   if (ONLY.includes('D')) {
-    const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), target: 'en', native: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
+    const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, target: 'en', native: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
     const { ctx, p } = await fresh(USER);
     const QUOTE = 'the amount of money', BETTER = 'the sum';
     await p.route(/\/api\//, (r) => {

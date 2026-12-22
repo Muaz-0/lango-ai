@@ -33,7 +33,7 @@ const text = (p) => p.evaluate(() => document.body.innerText);
 const until = (p, re, ms = 15000) => p.waitForFunction((s) => new RegExp(s[0], s[1]).test(document.body.innerText), [re.source, re.flags], { timeout: ms }).then(() => true, () => false);
 const video = (p) => p.evaluate(() => { const v = document.querySelector('video'); return v ? { t: v.currentTime, d: v.duration, paused: v.paused, ended: v.ended, src: v.currentSrc, w: v.videoWidth, h: v.videoHeight, muted: v.muted } : null; });
 const mp4s = () => asked.filter((u) => u.endsWith('.mp4'));
-const USER = { profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), target: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
+const USER = { profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, target: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
 
 async function open(browser, { width = 390, height = 844, mobile = true, seed, lang } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });

@@ -65,8 +65,8 @@ export function WeekRings({ rings, days, started, hasBefore, onOpen }: Props) {
       style={({ pressed }) => [styles.card, { opacity: pressed ? 0.94 : 1 }]}
     >
       <View style={styles.top}>
-        <T w="bold" size={17} style={{ flex: 1 }}>{t('Your week')}</T>
-        <T w="medium" size={12} color={colors.inkFaint}>{t(hasBefore ? 'Last 7 days vs last week' : 'Last 7 days')}</T>
+        <T w="bold" size={17}>{t('Your week')}</T>
+        <T w="medium" size={12} color={colors.inkFaint} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{t(hasBefore ? 'Last 7 days vs last week' : 'Last 7 days')}</T>
       </View>
 
       <View style={styles.rings}>
@@ -150,7 +150,7 @@ function deltaText(r: Ring, t: Tr): string {
 
 const styles = StyleSheet.create({
   card: { marginTop: space.lg, backgroundColor: colors.card, borderRadius: radius.xl, padding: space.lg, ...shadow },
-  top: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
   rings: { flexDirection: 'row', marginTop: space.md },
   ringCol: { flex: 1, alignItems: 'center', minWidth: 0 },
   ringBox: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },

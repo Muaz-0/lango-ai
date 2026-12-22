@@ -229,7 +229,7 @@ export class SantaWorld {
     let settled = false;
     const show = async (m: SantaModel | null) => {
       if (settled) { m?.dispose(); return; }
-      settled = true; clearTimeout(slow); if (!m) this.stopLoad.abort();
+      settled = true; if (this.slowTimer) clearTimeout(this.slowTimer); if (!m) this.stopLoad.abort();
       if (this.disposed) { m?.dispose(); return; }
       if (m) {
         this.santa.traverse((x) => { if ((x as THREE.Mesh).isMesh && x.name !== 'shadow') x.visible = false; });
@@ -246,9 +246,12 @@ export class SantaWorld {
       this.born = performance.now() / 1000;
       this.o.onShown?.(!!m);
     };
-    const slow = setTimeout(() => show(null), 7000);
-    this.slowTimer = slow;
-    SantaModel.load(url, this.gone, this.stopLoad.signal).then(show, () => show(null));
+    // A server that does not answer is given 7 seconds. Once it has answered that the file is there, a slow
+    // phone connection gets up to 25 seconds in all to bring it: the file is then kept by the browser, and
+    // giving up half way would throw the download away and show the simpler Santa instead.
+    const giveUp = (ms: number) => { if (this.slowTimer) clearTimeout(this.slowTimer); this.slowTimer = setTimeout(() => show(null), ms); };
+    giveUp(7000);
+    SantaModel.load(url, this.gone, this.stopLoad.signal, () => { if (!settled) giveUp(18000); }).then(show, () => show(null));
   }
   private stopLoad = new AbortController();
   private wait = false;
@@ -267,27 +270,53 @@ export class SantaWorld {
   private setChair(k: number) { this.chair.scale.set(this.chairK.x * k, this.chairK.y * k, this.chairK.z * k); }
   private puppet = { root: this.santa, torso: this.torso, head: this.head, armL: this.armL, armR: this.armR, foreL: this.foreL, foreR: this.foreR, legL: this.legL, legR: this.legR };
 
-  /** A Christmas tree beside his chair: dark green, with warm lights and a gold star. Five draw calls. */
+  /**
+   * The Christmas room around his chair: two garlands of warm lights hung behind him, soft out-of-focus
+   * lights far back, a bank of snow under the chair, a few wrapped gifts and slow snowfall. Seven draw calls.
+   */
   private buildTree() {
-    const G = this.tree; G.position.set(-2.55, 0, -1.7);
-    const green = mat(0x0f5a3c, { roughness: 0.85, sheen: 0.4, sheenColor: new THREE.Color(0x7dffb8) });
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 5; i++) { const c = new THREE.ConeGeometry(1.25 - i * 0.2, 1.25, 18, 1, true); c.translate(0, 1.0 + i * 0.66, 0); parts.push(c); }
-    // One mesh for all the tiers.
-    const pos: number[] = [], nor: number[] = [], idx: number[] = []; let base = 0;
-    for (const c of parts) { const p = c.attributes.position, n = c.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } const ix = c.index!; for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + base); base += p.count; c.dispose(); }
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); tg.setIndex(idx);
-    const body = new THREE.Mesh(tg, green); (green as THREE.Material).side = THREE.DoubleSide; G.add(body);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10), mat(0x4a2a14, { roughness: 0.7 })); trunk.position.y = 0.25; G.add(trunk);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mat(0xf5b400, { roughness: 0.2, metalness: 1, emissive: new THREE.Color(0xffc94a), emissiveIntensity: 0.9 })); star.position.y = 4.42; star.scale.set(1, 1.5, 0.5); G.add(star);
-    // Lights wound around it, on the surface of each tier, in gold and pink.
-    const n = 54; const lp = new Float32Array(n * 3); const lc = new Float32Array(n * 3); const gold = new THREE.Color(0xffd66b), pink = new THREE.Color(0xff7ac8), white = new THREE.Color(0xfff4dc);
-    for (let i = 0; i < n; i++) { const u = i / (n - 1); const y = 0.55 + u * 3.5; const r = 1.2 * (1 - u) + 0.1 + ((i * 7) % 5) * 0.012; const a = i * 1.9; lp[i * 3] = Math.cos(a) * r; lp[i * 3 + 1] = y; lp[i * 3 + 2] = Math.sin(a) * r; const c = i % 3 === 0 ? pink : i % 3 === 1 ? gold : white; lc[i * 3] = c.r; lc[i * 3 + 1] = c.g; lc[i * 3 + 2] = c.b; }
-    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3));
-    this.treeLights = new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,1)'), size: 0.34, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    G.add(this.treeLights);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,214,107,0.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(1.3); halo.position.y = 4.42; G.add(halo);
+    const G = this.tree;
+    // Garlands: two hanging curves of bulbs in gold, pink and warm white.
+    const gold = new THREE.Color(0xffd66b), pink = new THREE.Color(0xff8ab0), white = new THREE.Color(0xfff4dc);
+    const lp: number[] = [], lc: number[] = [], wire: number[] = [];
+    for (const [y0, sag, z, n] of [[5.2, 1.0, -2.4, 26], [4.3, 0.8, -2.0, 22]] as const) {
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1), x = (u - 0.5) * 9.5, y = y0 - sag * Math.sin(u * Math.PI) + Math.cos(u * Math.PI * 4) * 0.12;
+        lp.push(x, y - 0.08, z); wire.push(x, y, z);
+        const c = i % 3 === 0 ? pink : i % 3 === 1 ? gold : white; lc.push(c.r, c.g, c.b);
+      }
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
+    this.treeLights = new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,1)'), size: 0.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.treeLights.frustumCulled = false; G.add(this.treeLights);
+    for (const [from, to] of [[0, 26], [26, 48]] as const) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire.slice(from * 3, to * 3), 3)); G.add(new THREE.Line(wg, new THREE.LineBasicMaterial({ color: 0x5a0c24, transparent: true, opacity: 0.7 }))); }
+    // Far, soft lights (like lights out of focus), gold and pink.
+    const bn = 16; const bp = new Float32Array(bn * 3), bc = new Float32Array(bn * 3);
+    for (let i = 0; i < bn; i++) { bp[i * 3] = ((i * 37) % 17) - 8; bp[i * 3 + 1] = 0.8 + ((i * 53) % 50) / 10; bp[i * 3 + 2] = -5 - ((i * 29) % 30) / 10; const c = i % 2 ? gold : pink; bc[i * 3] = c.r; bc[i * 3 + 1] = c.g; bc[i * 3 + 2] = c.b; }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.BufferAttribute(bc, 3));
+    const bokeh = new THREE.Points(bg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,0.55)'), size: 1.9, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    bokeh.frustumCulled = false; G.add(bokeh);
+    // A bank of snow he sits on.
+    const snow = new THREE.Mesh(new THREE.SphereGeometry(4.2, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xfff1f4, { roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0xffb3c4) }));
+    snow.scale.set(0.9, 0.07, 0.62); snow.position.set(0, -0.06, -0.5); G.add(snow);
+    // Gifts beside the chair, in Lango's colours, with gold ribbon (one mesh for the boxes, one for the ribbons).
+    const boxes: THREE.BufferGeometry[] = [], ribbons: THREE.BufferGeometry[] = [];
+    for (const [x, z, w, h, ry] of [[-2.35, 0.25, 0.8, 0.62, 0.35], [-2.95, -0.45, 0.62, 0.95, -0.25], [2.4, 0.2, 0.72, 0.5, -0.4], [2.95, -0.5, 0.9, 0.8, 0.2]] as const) {
+      const b = new THREE.BoxGeometry(w, h, w); b.rotateY(ry); b.translate(x, h / 2 + 0.22, z); boxes.push(b);
+      for (const turn of [0, Math.PI / 2]) { const r = new THREE.BoxGeometry(w + 0.02, h + 0.02, w * 0.16); r.rotateY(ry + turn); r.translate(x, h / 2 + 0.22, z); ribbons.push(r); }
+      const bow = new THREE.SphereGeometry(w * 0.13, 10, 8); bow.scale(1.6, 0.7, 1); bow.translate(x, h + 0.26, z); ribbons.push(bow);
+    }
+    const join = (gs: THREE.BufferGeometry[]) => { const pos: number[] = [], nor: number[] = [], idx: number[] = []; let base = 0; for (const g of gs) { const q = g.toNonIndexed(); const pa = q.attributes.position, na = q.attributes.normal; for (let i = 0; i < pa.count; i++) { pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); nor.push(na.getX(i), na.getY(i), na.getZ(i)); idx.push(base + i); } base += pa.count; q.dispose(); g.dispose(); } const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx); return out; };
+    G.add(new THREE.Mesh(join(boxes), mat(0xd81b60, { roughness: 0.45, clearcoat: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0xff8ab0) })));
+    G.add(new THREE.Mesh(join(ribbons), mat(0xf5b400, { roughness: 0.25, metalness: 1 })));
+    // Slow snowfall in front of and around him.
+    const sn = 110; const sp = new Float32Array(sn * 3);
+    for (let i = 0; i < sn; i++) { sp[i * 3] = ((i * 71) % 120) / 10 - 6; sp[i * 3 + 1] = ((i * 37) % 70) / 10; sp[i * 3 + 2] = ((i * 113) % 60) / 10 - 3.5; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    this.roomSnow = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,0.95)'), size: 0.11, transparent: true, opacity: 0.85, depthWrite: false }));
+    this.roomSnow.frustumCulled = false; G.add(this.roomSnow);
   }
+  private roomSnow!: THREE.Points;
 
   /* ---------------------------------------------------------------- */
   /* Building Santa                                                    */
@@ -743,7 +772,9 @@ export class SantaWorld {
 
     // Sparkles drift around him
     this.sparkles.rotation.y = t * 0.25 * mo;
-    (this.treeLights.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 2.4) * 0.2 * mo;
+    (this.treeLights.material as THREE.PointsMaterial).opacity = 0.8 + Math.sin(t * 2.4) * 0.18 * mo;
+    if (!still && far < 3) { const rp = this.roomSnow.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < rp.count; i++) { let y = rp.getY(i) - dt * (0.35 + (i % 4) * 0.08); if (y < 0) y += 7; rp.setY(i, y); rp.setX(i, rp.getX(i) + Math.sin(t * 0.8 + i) * dt * 0.12); } rp.needsUpdate = true; }
+    this.roomSnow.visible = far < 3; // the goodbye has its own snowfall
     (this.sparkles.material as THREE.PointsMaterial).opacity = far < 0 ? 0.55 + Math.sin(t * 3) * 0.25 : Math.max(0, 0.8 - far * 0.4);
 
     if (far < 0) {
@@ -931,7 +962,7 @@ export class SantaWorld {
     if (cap !== this.caption) { this.caption = cap; this.o.onCaption?.(cap); }
     if (!this.packSent && (still ? f > 0.2 : T >= 1.6)) { this.packSent = true; this.o.onPack?.(); }
     if (!this.cueSent && (still ? f > 0.5 : T >= 14.8)) { this.cueSent = true; if (this.o.onCue) this.o.onCue(); else this.voiceDone = true; }
-    if (this.endAt < 0 && ((this.voiceDone && (still ? f > 2 : T >= 21.4)) || f >= (still ? 14 : 30))) this.endAt = f;
+    if (this.endAt < 0 && ((this.voiceDone && (still ? f > 2 : T >= 21.4)) || f >= (still ? 34 : 38))) this.endAt = f; // the cap is for a voice that never ends, so it is longer than everything he says
     this.o.onFade?.(this.endAt < 0 ? 0 : span(f, this.endAt, this.endAt + 0.9));
     if (this.endAt >= 0 && f >= this.endAt + 1 && !this.doneSent) { this.doneSent = true; this.o.onFarewellDone?.(); }
   }

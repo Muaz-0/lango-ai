@@ -65,15 +65,19 @@ export default function Home() {
 
   const header = (
     <FadeIn style={styles.header}>
-      <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6}>
+      <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6} style={styles.avatarRing}>
         <Avatar name={profile?.name} photo={profile?.photo} size={48} />
       </Pressable>
       <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
-        <T size={13} color={colors.inkSoft}>{t(greeting())}</T>
-        <T w="bold" size={22} numberOfLines={1} style={{ lineHeight: 30 }}>{firstName}</T>
+        <T w="medium" size={13} color={colors.inkSoft} numberOfLines={1} style={{ letterSpacing: 0.2 }}>{t(greeting())}</T>
+        <T w="bold" size={24} numberOfLines={1} style={{ lineHeight: 31, marginTop: -1 }}>{firstName}</T>
       </View>
-      <Pressable onPress={() => { tap(); router.push('/notifications'); }} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('Notifications')}>
-        <Ionicons name="notifications-outline" size={21} color={colors.ink} />
+      {/* Settings: small and quiet next to the bell. The touch area is 44 points; the picture is smaller. */}
+      <Pressable onPress={() => { tap(); router.navigate('/profile'); }} style={styles.gearBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Settings')}>
+        <Ionicons name="settings-outline" size={19} color={colors.inkSoft} />
+      </Pressable>
+      <Pressable onPress={() => { tap(); router.push('/notifications'); }} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Notifications')}>
+        <Ionicons name="notifications-outline" size={20} color={colors.ink} />
       </Pressable>
     </FadeIn>
   );
@@ -285,7 +289,9 @@ function DayStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap;
 const styles = StyleSheet.create({
   page: { padding: space.xl, paddingBottom: space.xxxl, width: '100%', maxWidth: 720, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, ...shadow },
+  gearBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: 2 },
+  avatarRing: { padding: 2.5, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(236,45,94,0.38)', backgroundColor: colors.card },
   win: { borderRadius: radius.xl, padding: space.lg },
   winTop: { flexDirection: 'row', alignItems: 'center' },
   winIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },

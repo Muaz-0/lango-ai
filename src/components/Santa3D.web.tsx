@@ -10,6 +10,8 @@ import { StyleSheet, View } from 'react-native';
 import { T } from '@/components/ui';
 import { openness } from '@/components/SantaCharacter';
 import { speechClock, speechLevel } from '@/lib/voice';
+import { API_BASE } from '@/lib/api';
+import { SANTA_MODEL_VERSION } from '@/lib/santa3d/modelVersion';
 import { useT } from '@/lib/useT';
 import { colors } from '@/lib/theme';
 import type { SantaWorld } from '@/lib/santa3d/world';
@@ -60,7 +62,8 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
           onLost: () => now.current.onReady(false),
           onCue: () => now.current.onCue(),
           // The character model, when the app was built with its address. He is shown once it is here.
-          modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || undefined,
+          // It is served by the app's own server (api/santa-model.js), or from another address when one is set.
+          modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || `${API_BASE}/api/santa-model?v=${SANTA_MODEL_VERSION}`,
           onShown: () => now.current.onReady(true),
         });
         setOn(true);

@@ -173,6 +173,24 @@ are not merged yet. On this day the test machine itself ran slower: the commit b
 change measured the same (10 s recording 787 and 819 ms script, stop to results 1,271 and 1,368 ms, tab switch
 352 and 324 ms), so those figures say nothing new about the app.
 
+Purchased Santa model and the call (22 December 2026): the Santa screen can show a rigged character model
+(a GLB of 2,596,740 bytes, 2.2 MB gzip: 101 bones, 12 face shapes, WebP textures, meshopt) in place of the
+Santa built from code. The file is a paid asset and is not in the repository; it is fetched only when the app
+is built with `EXPO_PUBLIC_SANTA_MODEL_URL`, only on the Santa screen, after the 3D code, and the download is
+cancelled when the screen is left or after 7 s (the code-built Santa is shown then). The loader for it is part
+of the lazy 3D chunk, which grew from 207,426 to 236,321 bytes gzip; it must stay in that chunk (a separate
+chunk made the bundler move three.js into the start code: 826,575 bytes, caught by the measurement). Start
+bundle: 632,152 bytes gzip (budget 680,000). On the same machine, which was slow that day, the commit before
+measured load 3,648 ms, tab switch 340 ms, 10 s recording script 860 ms, stop to results 1,448 ms; this change
+measured 3,912 ms, 368 ms, 870 ms and 1,464 ms. The start code differs by 403 bytes, so the difference is
+taken as run-to-run noise, but it was not proven on a quiet machine. Not measured: frame time and memory with
+the model on a real phone GPU (the test machine draws 3D in software, about 12 frames a second).
+The Santa conversation is a call: one tap starts it, and the microphone then opens by itself after each of
+Santa's turns and closes after a pause of 1.7 s (loudness is read four times a second into plain variables,
+no React state). It is always shown ("MICROPHONE ON"), never opens while the app is in the background, and is
+turned off after 12 s without a voice. This is an exception, asked for by the owner, to "recording starts
+only after a tap"; it applies to the Santa call only.
+
 `learning.cjs` uses fixed fake AI answers. It proves what the app stores, shows and sends. It does not prove
 that the real models give good sentences or fair marks; that needs the deployed server.
 

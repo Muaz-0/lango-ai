@@ -1387,4 +1387,12 @@ export const AR: Record<string, string> = {
   "Speaking pace with Santa: {n} words per minute, pauses included": "سرعة الكلام مع سانتا: {n} كلمة في الدقيقة، مع احتساب فترات الصمت",
   "Drag to turn Santa around": "اسحب لتدوير سانتا",
   "Ho! Ho! Hooo! I am Santa Lango.": "هو! هو! هووو! أنا سانتا لانغو.",
+  "Before you go into Lango, let us talk for a few minutes, so Lango can get to know you. It works like a call: I ask, you answer.": "قبل أن تدخل إلى لانجو، لنتحدث بضع دقائق حتى يتعرف لانجو عليك. الأمر يشبه المكالمة: أنا أسأل وأنت تجيب.",
+  "Start the call with Santa": "ابدأ المكالمة مع سانتا",
+  "After Santa speaks, the microphone turns on by itself so you can answer. You always see when it is on, and you can turn it off. Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.": "بعد أن يتكلم سانتا، يعمل الميكروفون تلقائياً لتجيب. ترى دائماً متى يكون مفتوحاً، ويمكنك إيقافه. يستخدم سانتا المدرب الذكي ليفهمك. لا ينشئ بصمة صوتية، ويمكنك التخطي في أي وقت.",
+  "MICROPHONE ON": "الميكروفون يعمل",
+  "Santa is listening. Just talk: he answers when you stop.": "سانتا يستمع. تكلّم فقط: سيرد عندما تتوقف.",
+  "Turn the microphone off": "أوقف الميكروفون",
+  "I did not hear you, so I turned the microphone off. Tap it when you are ready.": "لم أسمعك، فأوقفت الميكروفون. اضغط عليه عندما تكون جاهزاً.",
+  "The microphone was turned off while you were away. Tap it to go on.": "تم إيقاف الميكروفون أثناء غيابك. اضغط عليه للمتابعة.",
 };

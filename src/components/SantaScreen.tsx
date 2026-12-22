@@ -1,13 +1,15 @@
-// Meeting Santa: the first conversation. Santa introduces Lango, listens, and asks two discovery
-// questions (what the person wants to communicate better, and what feels hard), with follow-ups only
-// when needed. Every line he says comes from the live coach (api/agent.js, step "santa"), so he reacts
+// Meeting Santa: the first conversation. Santa introduces Lango, listens, and asks specific questions
+// about the person's own life. It works like a call: one tap starts it, and from then on the microphone
+// opens by itself each time Santa has finished speaking and closes when the person stops talking. The
+// microphone is never open without being shown on screen, and it is off while Santa talks, while the app
+// is in the background, and after "Turn the microphone off". Every line he says comes from the live coach (api/agent.js, step "santa"), so he reacts
 // to what was really said and remembers the conversation. His voice is the app's coach voice (or the
 // device's own voice when that cannot be reached), and his mouth follows it.
 // When he is done, he puts what he learned in his bag, boards his sleigh and flies off; the Lango logo
 // appears, his notes are saved to the profile, and the three-step introduction follows.
 // Skip is always visible. Skipping saves nothing: no profile is made up, and he can be met later from Profile.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,7 +21,7 @@ import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
 import { KIND, SantaFarewell, type Insight } from '@/components/SantaFarewell';
 import { Santa3D, SANTA_3D, type Santa3DNote, type SantaTurner } from '@/components/Santa3D';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
+import { grow, levelOf, useRecorderMeter } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
 import { preloadSpeech, setSpeechVolume, speakAndWait, speechClock, stopSpeaking } from '@/lib/voice';
@@ -31,6 +33,9 @@ import { colors, CONTEXTS, radius } from '@/lib/theme';
 
 const NATIVE = Platform.OS !== 'web';
 const MAX_SEC = 60;
+// The call: how long a pause ends an answer, and how long Santa waits for a first word.
+const QUIET_MS = 1700;
+const WAIT_MS = 12000;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
 type Phase = 'hello' | 'talk' | 'bag' | 'logo' | 'profile';
@@ -76,6 +81,12 @@ export default function SantaScreen() {
   const [heard, setHeard] = useState('');
   const [error, setError] = useState('');
   const [typing, setTyping] = useState(false);
+  // The call is hands-free until the microphone is refused or turned off; then each answer needs a tap.
+  const [handsFree, setHandsFree] = useState(true);
+  const auto = useRef({ on: true, typing: false });
+  useEffect(() => { auto.current = { on: handsFree, typing }; }, [handsFree, typing]);
+  // The line whose voice has finished (its words are then shown in full).
+  const [saidKey, setSaidKey] = useState('');
   const [draft, setDraft] = useState('');
   const [learned, setLearned] = useState<SantaProfile | null>(null);
   const live = useRef(true);
@@ -83,12 +94,15 @@ export default function SantaScreen() {
   const recorder = useAudioRecorder(PRESET as any);
   const listening = busy === 'listening';
   // However the screen is left (Skip, back button, browser back), the voice stops and the mic is released.
-  const listeningRef = useRef(false);
-  useEffect(() => { listeningRef.current = listening; }, [listening]);
+  // True from the moment the microphone is being opened until it is closed; `thrown` marks a take that
+  // was thrown away (microphone turned off) so it is never sent.
+  const micOpen = useRef(false);
+  const thrown = useRef(false);
   useEffect(() => () => {
     live.current = false;
     stopSpeaking();
-    if (listeningRef.current) {
+    if (micOpen.current) {
+      micOpen.current = false;
       recorder.stop().catch(() => {});
       if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     }
@@ -99,7 +113,8 @@ export default function SantaScreen() {
   const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0] };
   const leave = () => {
     stopSpeaking();
-    if (listening) recorder.stop().catch(() => {});
+    live.current = false;
+    if (micOpen.current) { micOpen.current = false; recorder.stop().catch(() => {}); }
     if (isFirst || !router.canGoBack()) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
     else router.back();
   };
@@ -118,6 +133,7 @@ export default function SantaScreen() {
       setBusy('speaking');
       setLaughing(/\bho[!,.]?\s+ho/i.test(text));
       await speakAndWait(key, text, target, 'santa', () => live.current, mood);
+      if (live.current) setSaidKey(key);
     }
     if (live.current) { setBusy(null); setLaughing(false); }
   }
@@ -138,6 +154,9 @@ export default function SantaScreen() {
       if (r.done && live.current) {
         setLearned(r.profile);
         setPhase('bag');
+      } else if (live.current && auto.current.on && !auto.current.typing) {
+        // Like a call: he has finished, so the microphone opens for the answer (it is shown on screen).
+        listenRef.current(true);
       }
     } catch (e) {
       if (!live.current) return;
@@ -153,8 +172,12 @@ export default function SantaScreen() {
     try {
       // Nothing the person says goes to the AI before they agree.
       if (!(await ensureAiConsent(profile, patchProfile))) return;
+      // Ask for the microphone now, on this tap, so the call can open it later without another question.
+      const perm = await requestRecordingPermissionsAsync().catch(() => ({ granted: false }));
+      if (!perm.granted) { setHandsFree(false); auto.current.on = false; setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
       tap('medium');
       setPhase('talk');
+      lock.current = false; // the call opens the microphone itself once he has spoken
       await turn([]);
     } finally {
       lock.current = false;
@@ -170,33 +193,47 @@ export default function SantaScreen() {
     await turn([...history, { role: 'me', text: said }]);
   }
 
-  async function listen() {
-    if (lock.current || busy) return;
+  async function listen(fromCall = false) {
+    if (lock.current || (busy && !fromCall) || !live.current) return;
+    // The call never opens the microphone while the app is not in front: then the next answer needs a tap.
+    if (fromCall && AppState.currentState !== 'active') { setHandsFree(false); auto.current.on = false; setBusy(null); return; }
+    if (!fromCall && !handsFree) setHandsFree(true); // a tap on the microphone turns the call back on
     lock.current = true;
     setError('');
     stopSpeaking();
     meter.reset();
+    // The screen was left, or the app went to the background, while the microphone was being opened.
+    const gone = () => !live.current || (fromCall && AppState.currentState !== 'active');
+    const close = async () => { micOpen.current = false; try { await recorder.stop(); } catch {} if (live.current) { setHandsFree(false); auto.current.on = false; setBusy(null); } };
     try {
       const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) { setError(t('Santa needs the microphone to hear you. You can also type instead.')); return; }
+      if (!perm.granted) { setHandsFree(false); auto.current.on = false; setBusy(null); setError(t('Santa needs the microphone to hear you. You can also type instead.')); return; }
+      if (gone()) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      if (gone()) return;
+      micOpen.current = true; thrown.current = false;
       await recorder.prepareToRecordAsync();
+      if (gone()) { await close(); return; }
       recorder.record();
+      if (gone()) { await close(); return; }
       setBusy('listening');
       tap('medium');
     } catch {
-      setError(t('Could not start the microphone. You can type instead.'));
+      micOpen.current = false;
+      if (live.current) { setBusy(null); setError(t('Could not start the microphone. You can type instead.')); }
     } finally {
       lock.current = false;
     }
   }
 
   async function done() {
-    if (lock.current) return;
+    if (lock.current || thrown.current || !micOpen.current) return;
     lock.current = true;
     const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
     try {
       await recorder.stop();
+      micOpen.current = false;
+      if (thrown.current || !live.current) return; // the microphone was turned off meanwhile: nothing is sent
       if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       const uri = recorder.uri;
       if (!uri || duration < 1) { setBusy(null); setError(t('That was very short. Hold on a moment longer next time.')); return; }
@@ -215,6 +252,47 @@ export default function SantaScreen() {
       lock.current = false;
     }
   }
+
+  const listenRef = useRef(listen);
+  const doneRef = useRef(done);
+  useEffect(() => { listenRef.current = listen; doneRef.current = done; });
+
+  /** Close the microphone and throw the take away (nothing is sent). */
+  const micOff = useCallback(async (why: string) => {
+    setHandsFree(false); auto.current.on = false;
+    thrown.current = true; micOpen.current = false;
+    try { await recorder.stop(); } catch {}
+    if (Platform.OS !== 'web') setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    if (!live.current) return;
+    setBusy(null);
+    setError(why);
+  }, [recorder]);
+
+  // The call hears when the answer is over: a voice, then a pause. Read from the recorder's loudness four
+  // times a second into plain variables; the screen is not redrawn by this.
+  useEffect(() => {
+    if (!listening) return;
+    let floor = 1, voiced = 0, quietAt = 0; const began = Date.now();
+    const id = setInterval(() => {
+      let st; try { st = recorder.getStatus(); } catch { return; }
+      if (st.metering == null) return; // this device does not report loudness: the answer ends with a tap
+      const lv = levelOf(st.metering); const now = Date.now();
+      floor = Math.min(floor, lv);
+      const loud = lv > Math.max(0.2, floor + 0.15);
+      if (loud) { voiced++; quietAt = 0; }
+      else if (voiced >= 2 && !quietAt && lv < floor + 0.1) quietAt = now;
+      if (voiced >= 2 && quietAt && now - quietAt >= QUIET_MS && now - began >= 1500) { clearInterval(id); doneRef.current(); }
+      else if (voiced < 2 && now - began >= WAIT_MS) { clearInterval(id); micOff(t('I did not hear you, so I turned the microphone off. Tap it when you are ready.')); }
+    }, 250);
+    return () => clearInterval(id);
+  }, [listening, recorder, micOff, t]);
+
+  // Leaving the app closes the microphone: nothing is recorded in the background.
+  useEffect(() => {
+    if (!listening) return;
+    const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') micOff(t('The microphone was turned off while you were away. Tap it to go on.')); });
+    return () => sub.remove();
+  }, [listening, micOff, t]);
 
   // An answer has no fixed limit in the conversation, but a minute is plenty; it then ends by itself.
   useEffect(() => {
@@ -333,7 +411,7 @@ export default function SantaScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <LinearGradient
-        colors={['#2B0620', '#6A0F4B', '#B5176E', '#E0408E']}
+        colors={['#3A0716', '#8E1238', colors.brandDark, colors.brand]}
         locations={[0, 0.38, 0.75, 1]}
         style={{ flex: 1 }}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1) setBox({ w, h }); }}
@@ -398,15 +476,15 @@ export default function SantaScreen() {
             {phase === 'hello' ? (
               <>
                 <T w="bold" size={20} color={colors.ink}>{t('Ho! Ho! Hooo! I am Santa Lango.')}</T>
-                <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Before you start, I would love to hear how you talk. It is a short voice conversation: I ask, you answer.')}</T>
+                <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('Before you go into Lango, let us talk for a few minutes, so Lango can get to know you. It works like a call: I ask, you answer.')}</T>
               </>
-            ) : busy === 'thinking' && !line ? (
+            ) : (busy === 'thinking' && !line) || !line ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator color={colors.brand} />
                 <T size={15} color={colors.inkSoft}>{t('Santa is getting ready...')}</T>
               </View>
             ) : (
-              <T size={16} style={{ lineHeight: 24 }} content>{line?.text || ''}</T>
+              <SyncedLine key={line.key} text={line.text} lineKey={line.key} done={saidKey === line.key || busy !== 'speaking'} waiting={t('Santa is getting ready...')} />
             )}
           </View>
 
@@ -428,12 +506,12 @@ export default function SantaScreen() {
           <View style={{ marginTop: 18, alignItems: 'center' }}>
             {phase === 'hello' ? (
               <>
-                <Pressable onPress={begin} style={({ pressed }) => [styles.big, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Talk with Santa')}>
-                  <Ionicons name="mic" size={22} color={colors.white} />
-                  <T w="semibold" size={17} color={colors.white}>{t('Talk with Santa')}</T>
+                <Pressable onPress={begin} style={({ pressed }) => [styles.big, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Start the call with Santa')}>
+                  <Ionicons name="call" size={22} color={colors.white} />
+                  <T w="semibold" size={17} color={colors.white}>{t('Start the call with Santa')}</T>
                 </Pressable>
                 <T size={12} color="rgba(255,255,255,0.75)" style={{ textAlign: 'center', marginTop: 10, maxWidth: 340 }}>
-                  {t('Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.')}
+                  {t('After Santa speaks, the microphone turns on by itself so you can answer. You always see when it is on, and you can turn it off. Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.')}
                 </T>
               </>
             ) : typing ? (
@@ -452,13 +530,25 @@ export default function SantaScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t(listening ? 'Done talking' : 'Answer Santa')}
                 >
-                  <Ionicons name={listening ? 'stop' : 'mic'} size={30} color={colors.white} />
+                  {listening ? <Animated.View style={[styles.micPulse, { transform: [{ scale: grow(meter.level, 0.35) }] }]} /> : null}
+                  <Ionicons name="mic" size={30} color={colors.white} />
                 </Pressable>
+                {listening ? (
+                  <View style={styles.live}>
+                    <View style={styles.liveDot} />
+                    <T w="bold" size={11} color={colors.white}>{t('MICROPHONE ON')}</T>
+                  </View>
+                ) : null}
                 <T w="semibold" size={14} color={colors.white} style={{ marginTop: 8 }}>
-                  {t(listening ? 'Santa is listening. Tap when you are done.' : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
+                  {t(listening ? (meter.status.metering ? 'Santa is listening. Just talk: he answers when you stop.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
                 </T>
               </>
             )}
+            {phase === 'talk' && listening ? (
+              <Pressable onPress={() => micOff('')} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
+                <T w="semibold" size={13} color="rgba(255,255,255,0.8)" style={{ textDecorationLine: 'underline' }}>{t('Turn the microphone off')}</T>
+              </Pressable>
+            ) : null}
             {phase === 'talk' && !listening ? (
               <Pressable onPress={() => setTyping((v) => !v)} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
                 <T w="semibold" size={13} color="rgba(255,255,255,0.8)" style={{ textDecorationLine: 'underline' }}>{t(typing ? 'Speak instead' : 'Type instead')}</T>
@@ -470,6 +560,43 @@ export default function SantaScreen() {
         )}
       </LinearGradient>
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * Santa's words, shown in time with his voice: each word appears as he reaches it, and nothing is shown
+ * before the sound starts. The words still to come take their place unseen, so the bubble does not jump.
+ */
+function SyncedLine({ text, lineKey, done, waiting }: { text: string; lineKey: string; done: boolean; waiting: string }) {
+  const parts = useMemo(() => text.split(/(\s+)/), [text]);
+  const total = useMemo(() => parts.filter((x) => x.trim()).length, [parts]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => {
+      const c = speechClock();
+      if (!c || c.key !== lineKey) return;
+      const dur = c.duration > 0 ? c.duration : text.length / 14;
+      const k = Math.min(total, Math.ceil(((c.at + 0.2) / dur) * total));
+      setN((p) => (k > p ? k : p));
+    }, 130);
+    return () => clearInterval(id);
+  }, [done, lineKey, text, total]);
+  if (!done && n === 0) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <ActivityIndicator color={colors.brand} />
+        <T size={15} color={colors.inkSoft}>{waiting}</T>
+      </View>
+    );
+  }
+  let seen = 0, cut = parts.length;
+  if (!done) for (let i = 0; i < parts.length; i++) { if (parts[i].trim()) seen++; if (seen > n) { cut = i; break; } }
+  return (
+    <T size={16} style={{ lineHeight: 24 }} content accessibilityLabel={text}>
+      {parts.slice(0, cut).join('')}
+      {cut < parts.length ? <T size={16} color="transparent" content>{parts.slice(cut).join('')}</T> : null}
+    </T>
   );
 }
 
@@ -556,7 +683,10 @@ const styles = StyleSheet.create({
   me: { marginTop: 10, alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, padding: 12 },
   big: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: 28, paddingVertical: 16, minHeight: 56 },
   mic: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.25)' },
-  micOn: { backgroundColor: colors.ink, borderColor: colors.brand },
+  micOn: { backgroundColor: colors.brandDark, borderColor: '#FFD36E' },
+  micPulse: { position: 'absolute', width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(255,211,110,0.35)' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4D4D' },
   typeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'stretch' },
   input: { flex: 1, minHeight: 48, maxHeight: 120, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: colors.ink },
   send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },

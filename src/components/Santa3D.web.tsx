@@ -59,9 +59,11 @@ export function Santa3D({ mood, laughing, line, lineKey, reduced, slotTop, slotH
           onFarewellDone: () => now.current.onFarewellDone(),
           onLost: () => now.current.onReady(false),
           onCue: () => now.current.onCue(),
+          // The character model, when the app was built with its address. He is shown once it is here.
+          modelUrl: process.env.EXPO_PUBLIC_SANTA_MODEL_URL || undefined,
+          onShown: () => now.current.onReady(true),
         });
         setOn(true);
-        now.current.onReady(true);
       } catch { fail(); }
     }).catch(() => { clearTimeout(slow); fail(); }); });
     return () => { gone = true; clearTimeout(slow); world.current?.dispose(); world.current = null; };

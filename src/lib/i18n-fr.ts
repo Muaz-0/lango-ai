@@ -1199,4 +1199,12 @@ export const FR: Record<string, string> = {
   "Speaking pace with Santa: {n} words per minute, pauses included": "Débit de parole avec Santa : {n} mots par minute, pauses comprises",
   "Drag to turn Santa around": "Fais glisser pour faire tourner Santa",
   "Ho! Ho! Hooo! I am Santa Lango.": "Ho ! Ho ! Hooo ! Je suis Santa Lango.",
+  "Before you go into Lango, let us talk for a few minutes, so Lango can get to know you. It works like a call: I ask, you answer.": "Avant d'entrer dans Lango, parlons quelques minutes pour que Lango apprenne à te connaître. C'est comme un appel : je demande, tu réponds.",
+  "Start the call with Santa": "Commencer l'appel avec Santa",
+  "After Santa speaks, the microphone turns on by itself so you can answer. You always see when it is on, and you can turn it off. Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.": "Après que Santa a parlé, le micro s'allume tout seul pour que tu répondes. Tu vois toujours quand il est allumé, et tu peux l'éteindre. Santa utilise le coach IA pour te comprendre. Il ne crée pas d'empreinte vocale, et tu peux passer à tout moment.",
+  "MICROPHONE ON": "MICRO ALLUMÉ",
+  "Santa is listening. Just talk: he answers when you stop.": "Santa écoute. Parle simplement : il répond quand tu t'arrêtes.",
+  "Turn the microphone off": "Éteindre le micro",
+  "I did not hear you, so I turned the microphone off. Tap it when you are ready.": "Je ne t'ai pas entendu, alors j'ai éteint le micro. Touche-le quand tu es prêt.",
+  "The microphone was turned off while you were away. Tap it to go on.": "Le micro a été éteint pendant ton absence. Touche-le pour continuer.",
 };

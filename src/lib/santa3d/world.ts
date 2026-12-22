@@ -1,10 +1,15 @@
-// Santa Lango in real 3D (three.js, web). Everything is built from geometry in code: no model file to
-// download. One scene holds Santa and, for the goodbye, the snowy night, his sleigh, the reindeer and the
+// Santa Lango in real 3D (three.js, web). The world is built from geometry in code. Santa himself is
+// built in code too, and that figure is the puppet every animation poses; when the app is given the
+// address of the character model (see model.ts), the model is shown in the puppet's place and follows it.
+// One scene holds Santa and, for the goodbye, the snowy night, his sleigh, the reindeer and the
 // bag. A single frame loop poses him from his state (idle, talking, listening, thinking, laughing) and,
 // during the goodbye, from a timeline.
 // The loop stops when the page is hidden and when the world is disposed. Nothing here touches React.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+// Imported here, not fetched as a chunk of its own: a second chunk that also needs three.js would make the
+// bundler move three.js into the code every screen loads at start.
+import { SantaModel, type Face } from './model';
 
 export type Mood = 'idle' | 'speaking' | 'listening' | 'thinking' | 'happy';
 export type Note = { label: string; text: string; color: string };
@@ -20,6 +25,10 @@ export type WorldOptions = {
   onCue?: () => void;
   /** The browser took the 3D drawing surface away (it can, on a phone short of memory). */
   onLost?: () => void;
+  /** Where the character model file is. Without it the Santa built from code is shown. */
+  modelUrl?: string;
+  /** Santa is ready to be seen: with the model (true) or as the code-built figure (false). */
+  onShown?: (model: boolean) => void;
 };
 
 const RED = 0xa30b20;
@@ -158,6 +167,10 @@ export class SantaWorld {
   private snow!: THREE.Points;
   private doneSent = false;
   private caption: 'pack' | null = null;
+  private model: SantaModel | null = null;
+  private face: Face = { open: 0, smile: 0, blink: 0, browUp: 0, browDown: 0, round: 0, wide: 0 };
+  private tree = new THREE.Group();
+  private treeLights!: THREE.Points;
 
   constructor(o: WorldOptions) {
     this.o = o;
@@ -182,8 +195,8 @@ export class SantaWorld {
 
     // Warm key light, cool rim light from behind, soft fill.
     const key = new THREE.DirectionalLight(0xffe2b8, 1.9); key.position.set(3, 5, 6); this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0xff7ac8, 2.4); rim.position.set(-4, 4, -5); this.scene.add(rim);
-    this.scene.add(new THREE.HemisphereLight(0xffd0e8, 0x3a0a2e, 0.75));
+    const rim = new THREE.DirectionalLight(0xff8aa6, 2.4); rim.position.set(-4, 4, -5); this.scene.add(rim);
+    this.scene.add(new THREE.HemisphereLight(0xffd0e8, 0x3a0716, 0.75));
 
     this.buildSanta();
     this.scene.add(this.santa);
@@ -196,13 +209,82 @@ export class SantaWorld {
     // A warm golden light behind him, so he stands out from the magenta world.
     const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,196,110,0.85)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); aura.scale.setScalar(8.5); aura.position.set(0, 1.9, -1.6); this.chair.add(aura);
     this.buildSparkles();
+    this.buildTree();
+    this.scene.add(this.tree);
     this.camera.position.set(0, 1.55, 7.2);
     this.camera.lookAt(0, 1.25, 0);
     // Prepare the materials now, so that work does not eat the first moments of his entrance.
     this.renderer.compile(this.scene, this.camera);
     this.born = performance.now() / 1000;
     document.addEventListener('visibilitychange', this.onVisible);
+    if (o.modelUrl) this.loadModel(o.modelUrl); else o.onShown?.(false);
     this.loop();
+  }
+
+  /** Fetch the character model. Until it is here (or has failed) his place stays empty, so one Santa is never swapped for another in front of the learner. */
+  private loadModel(url: string) {
+    this.santa.visible = false; this.chair.visible = false;
+    let settled = false;
+    const show = async (m: SantaModel | null) => {
+      if (settled) { m?.dispose(); return; }
+      settled = true; clearTimeout(slow); if (!m) this.stopLoad.abort();
+      if (this.disposed) { m?.dispose(); return; }
+      if (m) {
+        this.santa.traverse((x) => { if ((x as THREE.Mesh).isMesh && x.name !== 'shadow') x.visible = false; });
+        this.model = m; this.santa.add(m.group);
+        this.fitChair();
+        // His materials are prepared off the main thread where the browser can, so his entrance does not stall.
+        // Nothing is drawn for that moment: only what is visible gets prepared, and he must not be seen half ready.
+        this.santa.visible = true; this.chair.visible = true; this.wait = true;
+        try { await this.renderer.compileAsync(this.scene, this.camera); } catch {}
+        this.wait = false;
+        if (this.disposed) return;
+      }
+      this.santa.visible = true; this.chair.visible = true;
+      this.born = performance.now() / 1000;
+      this.o.onShown?.(!!m);
+    };
+    const slow = setTimeout(() => show(null), 7000);
+    this.slowTimer = slow;
+    SantaModel.load(url, this.gone, this.stopLoad.signal).then(show, () => show(null));
+  }
+  private stopLoad = new AbortController();
+  private wait = false;
+  private slowTimer: ReturnType<typeof setTimeout> | null = null;
+  private gone = { gone: false };
+  private chairK = new THREE.Vector3(1, 1, 1);
+  /** The model has long legs where the puppet has short ones: his chair gets a higher seat on a velvet base, and is a little narrower. */
+  private fitChair() {
+    this.chairK.set(0.8, 0.85, 0.85);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.74, 1.72), mat(0x4a0a1e, { roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xff8aa6), sheenRoughness: 0.5 })); base.position.set(0, -0.36, -0.2); this.chair.add(base);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.05, 1.76), mat(0xf5b400, { roughness: 0.25, metalness: 1 })); trim.position.set(0, 0.02, -0.2); this.chair.add(trim);
+    this.chair.position.y = 0.62;
+    this.tall = 4.05; this.midY = this.tall / 2;
+    this.resize(this.w, this.h, this.slot.top, this.slot.height);
+  }
+  private setChair(k: number) { this.chair.scale.set(this.chairK.x * k, this.chairK.y * k, this.chairK.z * k); }
+  private puppet = { root: this.santa, torso: this.torso, head: this.head, armL: this.armL, armR: this.armR, foreL: this.foreL, foreR: this.foreR, legL: this.legL, legR: this.legR };
+
+  /** A Christmas tree beside his chair: dark green, with warm lights and a gold star. Five draw calls. */
+  private buildTree() {
+    const G = this.tree; G.position.set(-2.55, 0, -1.7);
+    const green = mat(0x0f5a3c, { roughness: 0.85, sheen: 0.4, sheenColor: new THREE.Color(0x7dffb8) });
+    const parts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 5; i++) { const c = new THREE.ConeGeometry(1.25 - i * 0.2, 1.25, 18, 1, true); c.translate(0, 1.0 + i * 0.66, 0); parts.push(c); }
+    // One mesh for all the tiers.
+    const pos: number[] = [], nor: number[] = [], idx: number[] = []; let base = 0;
+    for (const c of parts) { const p = c.attributes.position, n = c.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } const ix = c.index!; for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + base); base += p.count; c.dispose(); }
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); tg.setIndex(idx);
+    const body = new THREE.Mesh(tg, green); (green as THREE.Material).side = THREE.DoubleSide; G.add(body);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10), mat(0x4a2a14, { roughness: 0.7 })); trunk.position.y = 0.25; G.add(trunk);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mat(0xf5b400, { roughness: 0.2, metalness: 1, emissive: new THREE.Color(0xffc94a), emissiveIntensity: 0.9 })); star.position.y = 4.42; star.scale.set(1, 1.5, 0.5); G.add(star);
+    // Lights wound around it, on the surface of each tier, in gold and pink.
+    const n = 54; const lp = new Float32Array(n * 3); const lc = new Float32Array(n * 3); const gold = new THREE.Color(0xffd66b), pink = new THREE.Color(0xff7ac8), white = new THREE.Color(0xfff4dc);
+    for (let i = 0; i < n; i++) { const u = i / (n - 1); const y = 0.55 + u * 3.5; const r = 1.2 * (1 - u) + 0.1 + ((i * 7) % 5) * 0.012; const a = i * 1.9; lp[i * 3] = Math.cos(a) * r; lp[i * 3 + 1] = y; lp[i * 3 + 2] = Math.sin(a) * r; const c = i % 3 === 0 ? pink : i % 3 === 1 ? gold : white; lc[i * 3] = c.r; lc[i * 3 + 1] = c.g; lc[i * 3 + 2] = c.b; }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3));
+    this.treeLights = new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTexture('rgba(255,255,255,1)'), size: 0.34, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    G.add(this.treeLights);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,214,107,0.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(1.3); halo.position.y = 4.42; G.add(halo);
   }
 
   /* ---------------------------------------------------------------- */
@@ -301,9 +383,9 @@ export class SantaWorld {
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.name = 'shadow'; S.add(sh);
   }
 
-  /** His armchair: deep plum velvet with a tall rounded back, gold piping and wooden feet. */
+  /** His armchair: deep wine velvet with a tall rounded back, gold piping and wooden feet. */
   private buildChair() {
-    const green = mat(0x4a0b3a, { roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xff7ac8), sheenRoughness: 0.5 }); // plum velvet, in Lango's colours
+    const green = mat(0x4a0a1e, { roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xff7ac8), sheenRoughness: 0.5 }); // wine velvet, in Lango's colours
     const gold = mat(0xf5b400, { roughness: 0.25, metalness: 1 });
     const wood = mat(0x4a2a14, { roughness: 0.6 });
     const C = this.chair;
@@ -340,17 +422,17 @@ export class SantaWorld {
   /* ---------------------------------------------------------------- */
   private buildFarewell(notes: Note[]) {
     const E = this.env;
-    const snowMat = mat(0xffeaf4, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff9fd0) });
+    const snowMat = mat(0xfff1f4, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xffb3c4) });
     const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), snowMat); ground.rotation.x = -Math.PI / 2; E.add(ground);
     // Hills and mountains
     for (const [x, z, r, h] of [[-14, -22, 14, 0.5], [16, -26, 18, 0.45], [2, -40, 26, 0.5]] as const) { const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), snowMat); hill.scale.y = h; hill.position.set(x, -r * h * 0.55, z); E.add(hill); }
-    const rock = mat(0x5a0f4a, { roughness: 1 });
+    const rock = mat(0x5c0f2c, { roughness: 1 });
     for (const [x, z, r, h] of [[-30, -70, 16, 26], [-6, -80, 20, 34], [24, -74, 18, 28], [48, -70, 15, 22]] as const) {
       const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rock); m.position.set(x, h / 2 - 2, z); E.add(m);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.36, h * 0.36, 7), snowMat); cap.position.set(x, h - 2 - h * 0.18 + 0.05, z); E.add(cap);
     }
     // Pine trees with snow
-    const green = mat(0x4a0c3c, { roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color(0xff6fb8) }); const trunk = mat(0x5b3a1e);
+    const green = mat(0x0f5a3c, { roughness: 0.9, sheen: 0.4, sheenColor: new THREE.Color(0x7dffb8) }); const trunk = mat(0x5b3a1e);
     for (const [x, z, s] of [[-5.5, -3, 1.2], [-7.5, 1, 0.9], [-3.6, -7, 1.4], [8.5, -8, 1.5], [11, -3, 1.1], [5, -12, 1.7], [-10, -10, 1.6], [13.5, -13, 1.8]] as const) {
       const t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(s);
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 8), trunk); tr.position.y = 0.3; t.add(tr);
@@ -365,7 +447,7 @@ export class SantaWorld {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     E.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.9 })));
     const moonLight = new THREE.DirectionalLight(0xffb8dc, 1.5); moonLight.position.set(20, 30, -40); E.add(moonLight);
-    this.scene.fog = new THREE.FogExp2(0x8e1458, 0.008);
+    this.scene.fog = new THREE.FogExp2(0x8e1238, 0.008);
     this.scene.add(E);
 
     // Falling snow around the camera
@@ -379,7 +461,7 @@ export class SantaWorld {
     const R = this.rig; R.position.copy(RIG);
     const SL = new THREE.Group(); SL.scale.setScalar(SLEIGH); R.add(SL);
     const red = mat(0xb00d24, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 }); const gold = mat(0xf5b400, { roughness: 0.2, metalness: 1 });
-    const woodM = mat(0x5a2d16, { roughness: 0.55, clearcoat: 0.4 }); const velvetSeat = mat(0x8e1458, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff8fc0), sheenRoughness: 0.4 });
+    const woodM = mat(0x5a2d16, { roughness: 0.55, clearcoat: 0.4 }); const velvetSeat = mat(0x8e1238, { roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff8fc0), sheenRoughness: 0.4 });
     const shape = new THREE.Shape();
     shape.moveTo(-1.5, 0.35); shape.lineTo(1.25, 0.35); shape.quadraticCurveTo(1.9, 0.4, 2.0, 1.0); shape.quadraticCurveTo(2.02, 1.3, 1.75, 1.28);
     shape.quadraticCurveTo(1.6, 0.95, 1.1, 0.95); shape.lineTo(-0.5, 0.95); shape.quadraticCurveTo(-1.0, 1.0, -1.15, 1.75); shape.quadraticCurveTo(-1.7, 1.7, -1.75, 0.9); shape.quadraticCurveTo(-1.75, 0.4, -1.5, 0.35);
@@ -408,7 +490,7 @@ export class SantaWorld {
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 1.3), velvetSeat); seat.position.set(0.15, 0.62, 0); SL.add(seat);
     const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 1.3), velvetSeat); seatBack.position.set(-0.3, 0.95, 0); seatBack.rotation.z = 0.12; SL.add(seatBack);
     // Gifts stacked at the back, around the place for the bag
-    const giftCols = [0xe0408e, 0xf5b400, 0xffffff, 0xb5176e, 0x1f8a5b];
+    const giftCols = [0xec2d5e, 0xf5b400, 0xffffff, 0xc81e4c, 0x1f8a5b];
     [[-1.05, 0.62, 0.42, 0.34, 0], [-1.05, 0.62, -0.44, 0.3, 1], [-0.72, 0.6, 0.46, 0.26, 2], [-1.1, 0.93, 0.4, 0.22, 3], [-0.72, 0.58, -0.48, 0.22, 4]].forEach(([x, y, z, s, c]) => {
       const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(giftCols[c], { roughness: 0.4, clearcoat: 0.6 })); box.position.set(x, y + s / 2 - 0.16, z); box.rotation.y = c * 0.4; SL.add(box);
       const rb = new THREE.Mesh(new THREE.BoxGeometry(s * 1.03, s * 1.03, s * 0.16), gold); rb.position.copy(box.position); rb.rotation.copy(box.rotation); SL.add(rb);
@@ -538,7 +620,8 @@ export class SantaWorld {
     if (this.ratio > 1) { this.slow = raw > 0.03 ? this.slow + 1 : Math.max(0, this.slow - 1); if (this.slow > 40) { this.ratio = 1; this.renderer.setPixelRatio(1); this.renderer.setSize(this.w, this.h, false); } }
     const now = performance.now() / 1000;
     this.update(now, dt);
-    this.renderer.render(this.scene, this.camera);
+    this.model?.pose(this.puppet, this.face);
+    if (!this.wait) this.renderer.render(this.scene, this.camera);
     this.raf = requestAnimationFrame(this.loop);
   };
 
@@ -635,6 +718,17 @@ export class SantaWorld {
     this.blink = Math.max(0, this.blink - dt);
     const lid = this.blink > 0 && !still ? 0.1 : 1 - P.laugh * 0.65;
     this.eyes.forEach((e) => { e.scale.y = lerp(e.scale.y, lid, 0.5); e.position.y = 0.12 + P.think * 0.02; });
+    if (this.model) {
+      const F = this.face, o = this.mouthMesh.scale.y - 0.2; // 0..1, already smoothed
+      const sp = speaking ? 1 : 0;
+      F.open = Math.min(1, o * (0.95 - P.laugh * 0.2));
+      F.round = sp * o * (0.5 + 0.5 * Math.sin(t * 6.3)) * 0.45;
+      F.wide = sp * o * (0.5 + 0.5 * Math.sin(t * 4.1 + 2)) * 0.35;
+      F.smile = Math.min(1, 0.22 + P.laugh * 0.75 + P.listen * 0.2 + P.wave * 0.5);
+      F.blink = lerp(F.blink, this.blink > 0 && !still ? 1 : P.laugh * 0.55, 0.5);
+      F.browUp = Math.min(1, P.listen * 0.7 + P.laugh * 0.3 + P.talk * (0.15 + Math.max(0, Math.sin(t * 2.1)) * 0.25));
+      F.browDown = P.think * 0.55;
+    }
     this.brows.forEach((b, i) => { b.position.y = 0.27 + P.listen * 0.05 + P.think * 0.035 + P.laugh * 0.03 + Math.sin(t * 5.2) * 0.012 * P.talk * mo; b.rotation.z = Math.PI / 2 + (i === 0 ? -1 : 1) * (0.18 - P.listen * 0.12 + P.laugh * 0.1); });
 
     // Arms. Rest: hanging slightly out. Talking: gestures. Laughing: hands on belly. Thinking: hand to beard.
@@ -647,6 +741,7 @@ export class SantaWorld {
 
     // Sparkles drift around him
     this.sparkles.rotation.y = t * 0.25 * mo;
+    (this.treeLights.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 2.4) * 0.2 * mo;
     (this.sparkles.material as THREE.PointsMaterial).opacity = far < 0 ? 0.55 + Math.sin(t * 3) * 0.25 : Math.max(0, 0.8 - far * 0.4);
 
     if (far < 0) {
@@ -656,7 +751,7 @@ export class SantaWorld {
       this.santa.rotation.y = this.yaw + spin + Math.sin(t * 0.5) * 0.05 * mo;
       // Sitting: legs out in front, with a little kick when he laughs. The chair turns with him.
       this.legL.rotation.x = -1.42 - ha * 0.18; this.legR.rotation.x = -1.42 - (P.laugh * 0.18 - ha * 0.18);
-      this.chair.rotation.y = this.yaw; this.chair.scale.setScalar(still ? 1 : Math.max(0.001, ease(clamp01(t / 0.7))));
+      this.chair.rotation.y = this.yaw; this.setChair(still ? 1 : Math.max(0.001, ease(clamp01(t / 0.7))));
       this.camera.position.set(0, this.midY + 0.15, this.dist);
       this.camera.lookAt(0, this.midY, 0);
       return;
@@ -698,7 +793,8 @@ export class SantaWorld {
     P.lerp(Q, aboard); P.y += Math.sin(aboard * Math.PI) * 1.7 + Math.abs(step) * 0.06;
     const seated = Math.max(sit, span(T, 13.9, 14.3));
     this.legL.rotation.x = step * 0.6 - 1.42 * seated; this.legR.rotation.x = -step * 0.6 - 1.42 * seated;
-    this.chair.scale.setScalar(1 - span(T, 1.7, 2.5)); this.chair.visible = this.chair.scale.x > 0.01;
+    this.setChair(1 - span(T, 1.7, 2.5)); this.chair.visible = this.chair.scale.x > 0.01;
+    if (this.model) this.model.seatY = lerp(0.93, 0.5, span(T, 1.8, 2.4)); // the sleigh's bench is lower than his chair
     if (aboard >= 1) { this.santa.position.copy(Q); this.santa.quaternion.copy(R.quaternion).multiply(this.qSide); }
     else { this.santa.position.copy(P); this.santa.rotation.set(0, yaw, 0); }
     if (this.shadowMesh) this.shadowMesh.visible = aboard < 0.2;
@@ -838,7 +934,9 @@ export class SantaWorld {
   }
 
   dispose() {
-    this.disposed = true;
+    this.disposed = true; this.gone.gone = true;
+    this.stopLoad.abort(); if (this.slowTimer) clearTimeout(this.slowTimer);
+    this.model?.dispose();
     cancelAnimationFrame(this.raf);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.o.canvas.removeEventListener('webglcontextlost', this.onLost);

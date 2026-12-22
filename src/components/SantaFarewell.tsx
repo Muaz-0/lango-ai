@@ -155,7 +155,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
       {running ? (
         <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {/* Sky */}
-          <LinearGradient colors={['#2B0620', '#6A0F4B', '#B5176E', '#E0408E']} locations={[0, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['#3A0716', '#8E1238', '#C81E4C', '#EC2D5E']} locations={[0, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
 
           {/* Far layer: stars and the moon. Moves least when the camera tilts up. */}
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, farShift]]) }] }]}>

@@ -250,10 +250,10 @@ export default function Home() {
         {/* 4. Compact progress: today's win, then the week */}
         <SectionTitle>{t('Your progress')}</SectionTitle>
         <Pressable onPress={() => { tap(); router.push('/weekly'); }} accessibilityRole="button" accessibilityLabel={t(win.text, win.vars)}>
-          <View style={[styles.win, { backgroundColor: colors.accent }]}>
+          <View style={[styles.win, { backgroundColor: colors.brandSoft }]}>
             <View style={styles.winTop}>
               <View style={styles.winIcon}><Ionicons name={win.icon} size={18} color={colors.white} /></View>
-              <T w="medium" size={15} color={colors.white} style={[{ flex: 1 }, startSpace(10)]}>{t(win.text, win.vars)}</T>
+              <T w="semibold" size={15} style={[{ flex: 1 }, startSpace(10)]}>{t(win.text, win.vars)}</T>
             </View>
           </View>
         </Pressable>
@@ -265,7 +265,7 @@ export default function Home() {
                 <Pressable key={d.start} onPress={() => { tap(); setPicked(i); }} style={styles.barCol} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`${dayLetter(d.day)}: ${t('{n} words', { n: d.words })}`}>
                   <View style={[styles.barTrack, sel && { backgroundColor: colors.brandSoft }]}>
                     {d.words > 0 ? (
-                      <View style={{ width: '100%', height: `${Math.max(8, (d.words / maxWords) * 100)}%`, borderRadius: 10, backgroundColor: sel ? colors.brand : colors.accent }} />
+                      <View style={{ width: '100%', height: `${Math.max(8, (d.words / maxWords) * 100)}%`, borderRadius: 10, backgroundColor: sel ? colors.brand : '#F6A5BB' }} />
                     ) : d.practiced > 0 ? <View style={styles.practiceDot} /> : null}
                   </View>
                   <T w={sel || d.isToday ? 'bold' : 'medium'} size={12} color={sel ? colors.brand : d.future ? colors.line : colors.inkFaint} style={{ marginTop: 6 }}>{dayLetter(d.day)}</T>
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   todayStat: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 4 },
   win: { borderRadius: radius.xl, padding: space.lg },
   winTop: { flexDirection: 'row', alignItems: 'center' },
-  winIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  winIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   winBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: space.lg, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.white },
   bars: { flexDirection: 'row', height: 132 },
   barCol: { flex: 1, alignItems: 'center' },

@@ -94,7 +94,7 @@ const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter(
   await p.evaluate(() => { document.querySelector('video').currentTime = 12; });
   check('the caption follows the video (microphone and consent line)', await until(p, /asks for your microphone first, and it only listens after you tap/, 6000));
   await p.evaluate(() => { document.querySelector('video').currentTime = 20.5; });
-  check('the recording controls line is captioned', await until(p, /You always see when it is recording, and you can stop or cancel at any time/, 6000));
+  check('the recording controls line is captioned', await until(p, /It keeps recording if you lock your phone or switch apps, until you tap stop/, 6000));
   await p.getByRole('switch', { name: 'Captions' }).click();
   await p.waitForTimeout(700);
   check('captions can be turned off', !/You always see when it is recording|Captions are on/.test(await text(p)));

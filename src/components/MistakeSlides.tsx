@@ -24,7 +24,8 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
   canSpeak: boolean;
   /** Quotes already said right in practice. */
   fixed: Set<string>;
-  onPractice: (quote: string) => void;
+  /** Gets the index of the mistake in the session's list, so no sentence has to travel in a web address. */
+  onPractice: (index: number) => void;
 }) {
   const { t } = useT();
   const list = s.analysis.grammar;
@@ -105,7 +106,7 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
                     </View>
                     {g.tr?.text || g.explanation ? <T size={13} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 20 }}>{g.tr?.text || g.explanation}</T> : null}
                     <View style={{ flex: 1 }} />
-                    <Pressable onPress={() => { tap('medium'); onPractice(g.quote); }} accessibilityRole="button" style={({ pressed }) => [styles.practise, { opacity: pressed ? 0.9 : 1 }]}>
+                    <Pressable onPress={() => { tap('medium'); onPractice(i); }} accessibilityRole="button" style={({ pressed }) => [styles.practise, { opacity: pressed ? 0.9 : 1 }]}>
                       <Ionicons name="mic" size={18} color={colors.white} />
                       <T w="bold" size={15} color={colors.white}>{t('Practice this one')}</T>
                     </Pressable>

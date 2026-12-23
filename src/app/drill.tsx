@@ -76,11 +76,13 @@ function DrillBody() {
       }
       if (out.length >= 10) break;
     }
-    return out.slice(0, 10);
+    // Opened from one mistake's card: begin with that one and still go through the others.
+    const wanted = start != null ? pool[0]?.analysis.grammar[Number(start)]?.quote : undefined;
+    const at = out.findIndex((i) => i.said === wanted);
+    return (at > 0 ? [...out.slice(at), ...out.slice(0, at)] : out).slice(0, 10);
   });
 
-  // Opened from one mistake's card: begin with that mistake.
-  const [index, setIndex] = useState(() => Math.max(0, items.findIndex((i) => i.said === start)));
+  const [index, setIndex] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [passed, setPassed] = useState(0);
   const [error, setError] = useState('');

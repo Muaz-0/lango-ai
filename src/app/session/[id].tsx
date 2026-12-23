@@ -254,7 +254,7 @@ function Mistakes({ s, target, canSpeak }: { s: Session; target: ReturnType<type
   const sessionId = s.id;
   const whole = canMaster(s);
   // It opens on the mistake of the card that was tapped.
-  const practise = (quote: string) => router.push(whole ? { pathname: '/master/[id]', params: { id: sessionId, item: quote } } : { pathname: '/drill', params: { session: sessionId, start: quote } });
+  const practise = (i: number) => router.push(whole ? { pathname: '/master/[id]', params: { id: sessionId, item: String(i) } } : { pathname: '/drill', params: { session: sessionId, start: String(i) } });
   return <MistakeSlides s={s} target={target} canSpeak={canSpeak} fixed={fixed} onPractice={practise} />;
 }
 

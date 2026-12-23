@@ -36,6 +36,8 @@ function MasterBody() {
   const saved = mastery.find((m) => m.sessionId === id);
   // A paragraph in the library can be repeated even if its session was deleted from history.
   const source = session ?? (saved ? librarySession(saved) : undefined);
+  // The mistake it was opened from, by its place in the session's list.
+  const wanted = item != null ? source?.analysis.grammar[Number(item)]?.quote : undefined;
   const record = saved ?? (canMaster(source) ? newMastery(source) : null);
   const [last, setLast] = useState<ChallengeResult | null>(null);
   const [step, setStep] = useState<Step>(() => (saved?.status === 'mastered' && !again ? 'done' : saved && allVerified(saved) ? 'read' : 'fix'));
@@ -113,7 +115,7 @@ function MasterBody() {
             <SectionTitle>{tr('Your mistakes ({n} of {total} fixed)', { n: verified, total })}</SectionTitle>
             {record.items.map((x, i) => (
               // Opened from one mistake's card: go to that mistake, once.
-              <View key={i} onLayout={x.quote === item ? (e) => { if (jumped.current) return; jumped.current = true; scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); } : undefined}>
+              <View key={i} onLayout={x.quote === wanted ? (e) => { if (jumped.current) return; jumped.current = true; scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); } : undefined}>
                 <CorrectionCard session={source} index={i} mode="practice" onPass={() => celebrate()} />
               </View>
             ))}

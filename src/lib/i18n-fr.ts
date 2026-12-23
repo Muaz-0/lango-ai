@@ -1701,4 +1701,5 @@ export const FR: Record<string, string> = {
   "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "Vous les avez faites ces 30 derniers jours et ce sont celles que vous répétez le plus. Les travailler maintenant ou les ajouter à votre plan ?",
   "No example to show for this one.": "Pas d'exemple à montrer ici.",
   "Santa is adding it to your profile...": "Le Père Noël l'ajoute à ton profil...",
+  "Please say that again.": "Répète, s'il te plaît.",
 };

@@ -28,6 +28,11 @@ test('a pause to think does not cut the person off', () => {
   assert.equal(out.r, 'wait');
 });
 
+test('getting quieter while still talking never ends the turn', () => {
+  assert.equal(run([[0.05, 600], [0.9, 800], [0.5, 8000]]).r, 'wait');
+  assert.equal(run([[0.05, 600], [0.8, 2000], [0.45, 8000]]).r, 'wait');
+});
+
 test('after only a few words the silence has to be longer', () => {
   const out = run([[0.05, 600], [0.6, 1200], [0.05, 6000]]);
   assert.equal(out.r, 'done');
@@ -35,7 +40,7 @@ test('after only a few words the silence has to be longer', () => {
 });
 
 test('in a room that is never fully quiet, a long stretch far below their voice ends the turn', () => {
-  const out = run([[0.3, 600], [0.75, 4000], [0.4, 8000]]);
+  const out = run([[0.3, 600], [0.85, 4000], [0.42, 9000]]);
   assert.equal(out.r, 'done');
   assert.ok(out.now - 4600 >= NOISY_END_MS, String(out.now));
 });

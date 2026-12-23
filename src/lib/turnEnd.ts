@@ -6,9 +6,9 @@
 // No runtime imports, so the unit tests run it directly.
 
 /** Silence this long, after a real answer, ends the turn. */
-export const END_QUIET_MS = 1800;
+export const END_QUIET_MS = 2000;
 /** The same after only a few words: they may still be thinking. */
-export const SHORT_QUIET_MS = 2400;
+export const SHORT_QUIET_MS = 2600;
 /** Far quieter than their own voice for this long ends the turn, even if the room is not silent. */
 export const NOISY_END_MS = 4500;
 /** Nothing that sounds like speech for this long: the microphone is turned off again. */
@@ -30,14 +30,16 @@ export const spoke = (turn: Turn) => turn.voiced >= ENOUGH_VOICE;
 export function hear(turn: Turn, level: number, now: number): Heard {
   // The room's own noise: the quietest heard, rising very slowly, so a quiet voice is not learned as noise.
   turn.floor = Math.min(level, turn.floor + 0.0015);
-  // Far below how loud they have been speaking.
-  const low = turn.voiced >= ENOUGH_VOICE && level < turn.voice * 0.6;
+  const speaking = level > Math.max(0.22, turn.floor + 0.15);
+  // Not loud enough to be speech, and far below how loud they have been speaking. A reading that still
+  // sounds like speech never counts, however loud they were before (a laugh, the phone moved away).
+  const low = turn.voiced >= ENOUGH_VOICE && !speaking && level < turn.voice * 0.6;
   if (low) turn.lowSince ??= now;
   else turn.lowSince = null;
-  if (level > Math.max(0.22, turn.floor + 0.15)) {
+  if (speaking) {
     turn.voiced++;
     turn.quietSince = null;
-    if (!low) turn.voice += (level - turn.voice) / Math.min(turn.voiced, 20);
+    turn.voice += (level - turn.voice) / Math.min(turn.voiced, 20);
   } else if (level < Math.max(0.16, turn.floor + 0.09)) {
     turn.quietSince ??= now;
   } else {

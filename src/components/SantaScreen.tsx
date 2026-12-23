@@ -39,7 +39,7 @@ import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
-import { preloadSpeech, speakAndWait, stopSpeaking, useSpeaker } from '@/lib/voice';
+import { preloadSpeech, speakAndWait, speechReady, stopSpeaking, useSpeaker } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -58,10 +58,12 @@ type Busy = null | 'thinking' | 'speaking' | 'listening' | 'hearing';
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
 // What he says while he takes an answer in (after the first and the third), so there is no silence while the
-// next question is being made. Fetched when the call starts, in the language being spoken.
+// next question is being made. Fetched when the call starts, in the language being spoken. Arabic is Levantine
+// for a learner of that variety and standard Arabic otherwise.
+const ACKS_LEVANT: [string, string] = ['ممم، هاي بحطها بملفك.', 'هو هو، ملفك عم يكبر!'];
 const ACKS: Record<Target, [string, string]> = {
   en: ['Mm, into your profile it goes.', 'Ho ho, your profile is growing!'],
-  ar: ['ممم، هاي بحطها بملفك.', 'هو هو، ملفك عم يكبر!'],
+  ar: ['ممم، سأضيف هذا إلى ملفك.', 'هو هو، ملفك يكبر!'],
   fr: ['Mmm, je le note dans ton profil.', 'Ho ho, ton profil grandit !'],
   es: ['Mmm, lo apunto en tu perfil.', '¡Jo jo, tu perfil va creciendo!'],
   de: ['Mmm, das kommt in dein Profil.', 'Ho ho, dein Profil wächst!'],
@@ -113,6 +115,7 @@ export default function SantaScreen() {
   }, []);
   const seconds = meter.status.seconds;
 
+  const acks = target === 'ar' && variety === 'lev' ? ACKS_LEVANT : ACKS[target];
   const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0], native: profile?.native };
   const leave = () => {
     stopSpeaking();
@@ -167,8 +170,11 @@ export default function SantaScreen() {
     setFailed(null);
     try {
       const reply = santaTurn(base, next);
-      reply.catch(() => {}); // handled below, after he has said his word
-      if (ack) {
+      // His next line's voice is fetched the moment the words arrive, even while he is still saying his word.
+      // (A failure is handled below.)
+      reply.then((r) => { if (live.current && r.lines[0]) preloadSpeech(r.lines[0], target, 'santa', 'reply'); }, () => {});
+      // Only a word that can start at once is said: a slow voice must not hold back the next question.
+      if (ack && speechReady(ack, target, 'santa', 'reply')) {
         const key = keyFor();
         setLine({ text: ack, key });
         setBusy('speaking');
@@ -232,8 +238,8 @@ export default function SantaScreen() {
       // Nothing the person says goes to the AI before they agree.
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       tap('medium');
-      for (const x of ACKS[target]) preloadSpeech(x, target, 'santa', 'reply');
       if (!(await askForMic())) { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
+      else for (const x of acks) preloadSpeech(x, target, 'santa', 'reply');
       if (!live.current) return;
       setPhase('talk');
     } finally {
@@ -243,8 +249,8 @@ export default function SantaScreen() {
   }
 
   /** The person's turn: the microphone opens a moment after Santa stops talking. */
-  function yourTurn() {
-    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, 150);
+  function yourTurn(after = 150) {
+    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, after);
   }
 
   async function answer(text: string, ack?: string) {
@@ -273,7 +279,7 @@ export default function SantaScreen() {
       tap('medium');
     } else if (r === 'denied') { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
     // Right after his voice a phone can refuse the microphone for a moment: the call tries once more.
-    else if (r === 'failed' && fromCall && misses.current < 1) { misses.current++; yourTurn(); }
+    else if (r === 'failed' && fromCall && misses.current < 1) { misses.current++; yourTurn(600); }
     else if (r === 'failed') { setAuto(false); setError(t('Could not start the microphone. You can type instead.')); }
   }
 
@@ -301,10 +307,14 @@ export default function SantaScreen() {
       spokenN.current += 1;
       lock.current = false;
       const before = history.filter((m) => m.role === 'me').length;
-      await answer(res.text, before === 0 ? ACKS[target][0] : before === 2 ? ACKS[target][1] : undefined);
+      await answer(res.text, before === 0 ? acks[0] : before === 2 ? acks[1] : undefined);
     } catch (e) {
-      // One lost answer does not end the hands-free call: he listens once more.
-      if (live.current) missed(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+      // One lost answer does not end the hands-free call: he listens once more, and says it must be repeated.
+      // Not when the server asks to wait: then the next try is the person's tap.
+      if (!live.current) return;
+      const why = e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.');
+      if (e instanceof FriendlyError && e.code === 'rate_limited') { setBusy(null); setAuto(false); setError(why); }
+      else missed(`${why} ${t('Please say that again.')}`);
     } finally {
       lock.current = false;
     }
@@ -339,7 +349,10 @@ export default function SantaScreen() {
     const id = setInterval(() => {
       let st;
       try { st = mic.recorder.getStatus(); } catch { return; }
-      const db = own?.read() ?? st.metering;
+      // Whichever of the two meters hears more: one of them can stay at silence on some phones.
+      const a = own?.read() ?? null;
+      const b = st.metering ?? null;
+      const db = a == null ? b : b == null ? a : Math.max(a, b);
       // No loudness reported (or no meter is running): this turn ends with a tap.
       if (db == null || db <= -159) return;
       const level = levelOf(db);
@@ -447,9 +460,16 @@ export default function SantaScreen() {
   // If the app is left during the goodbye, he stops talking and the scene moves on.
   useEffect(() => {
     if (phase !== 'bag') return;
-    const sub = AppState.addEventListener('change', (st) => { if (st !== 'active') { stageOff.current = true; stopSpeaking(); } });
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') return;
+      stageOff.current = true;
+      stopSpeaking();
+      if (wantLogo.current) toLogo(); // the scene had already ended and was only waiting for him
+    });
     return () => sub.remove();
-  }, [phase]);
+  }, [phase, toLogo]);
+  // The call is over: its meter costs nothing from here on.
+  useEffect(() => { if (phase === 'bag') restCallMeter(); }, [phase]);
   // The scene can end before he has finished speaking: the logo waits until he has. The timer is only a net
   // for a voice that never reports its end.
   const afterScene = useCallback(() => {

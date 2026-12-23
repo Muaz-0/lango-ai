@@ -169,7 +169,13 @@ const SANTA_BAG_NATIVE = 'Your words go into my bag. I am building your profile 
 // His opening is the owner's own words, so it needs no model call and he can start at once.
 const SANTA_HELLO = {
   en: (n) => [`Ho! Ho! Hooo! Hello ${n || 'my friend'}, I'm Lango Santa!`, 'I need a little info to build your profile better. So, what keeps you busy: work or study?'],
-  ar: (n) => [`هو! هو! هووو! أهلا ${n || 'يا صاحبي'}، أنا لانجو سانتا!`, 'بدي آخد منك شوية معلومات عشان أبني ملفك أحسن. شو شاغلك هالأيام، شغل ولا دراسة؟'],
+  // Arabic follows the variety the learner chose.
+  ar: (n, variety) => ({
+    lev: [`هو! هو! هووو! أهلا ${n || 'يا صاحبي'}، أنا لانجو سانتا!`, 'بدي آخد منك شوية معلومات عشان أبني ملفك أحسن. شو شاغلك هالأيام، شغل ولا دراسة؟'],
+    egy: [`هو! هو! هووو! أهلا ${n || 'يا صاحبي'}، أنا لانجو سانتا!`, 'عايز منك شوية معلومات عشان أبني ملفك أحسن. إيه اللي شاغلك الأيام دي، شغل ولا دراسة؟'],
+    gulf: [`هو! هو! هووو! هلا ${n || 'يا صاحبي'}، أنا لانجو سانتا!`, 'أبي منك شوية معلومات عشان أبني ملفك أحسن. وش شاغلك هالأيام، شغل ولا دراسة؟'],
+    msa: [`هو! هو! هووو! مرحبا ${n || 'يا صديقي'}، أنا لانجو سانتا!`, 'أحتاج منك بعض المعلومات لأبني ملفك بشكل أفضل. ما الذي يشغلك هذه الأيام، العمل أم الدراسة؟'],
+  })[variety],
   fr: (n) => [`Ho ! Ho ! Hooo ! Salut ${n || 'mon ami'}, je suis Lango Santa !`, 'Il me faut quelques infos pour mieux créer ton profil. Tu fais quoi en ce moment, travail ou études ?'],
   es: (n) => [`¡Jo, jo, jo! Hola ${n || 'amigo'}, ¡soy Lango Santa!`, 'Necesito unos datos para crear mejor tu perfil. ¿Qué te tiene ocupado, trabajo o estudios?'],
   de: (n) => [`Ho! Ho! Hooo! Hallo ${n || 'mein Freund'}, ich bin Lango Santa!`, 'Ich brauche ein paar Infos für dein Profil. Was beschäftigt dich gerade, Arbeit oder Studium?'],
@@ -320,7 +326,7 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       const mine = history.filter((m) => m.role === 'me');
       const said = mine.length;
       if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
-      if (!history.length) return send(res, 200, { lines: (SANTA_HELLO[p.target] || SANTA_HELLO.en)(p.name), done: false, profile: null, bag: null, bye: null });
+      if (!history.length) return send(res, 200, { lines: (SANTA_HELLO[p.target] || SANTA_HELLO.en)(p.name, p.variety), done: false, profile: null, bag: null, bye: null });
       const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 900, temperature: 0.7 });
       // He is brief: one short turn at a time.
       const lines = list(json.lines, 2, 180);

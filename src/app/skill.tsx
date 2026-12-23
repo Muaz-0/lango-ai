@@ -83,7 +83,7 @@ function Body() {
                 {tr('A filler goes away with speaking practice, not translation. Record a new take and pause silently where you would say "{word}".', { word: skill.before })}
               </T>
               {/* In a plan the card stays underneath, so the learner can come back to the next one. */}
-              <Button label={tr('Record now')} icon="mic" onPress={() => router[queueNext ? 'push' : 'replace']({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
+              <Button label={tr('Record now')} icon="mic" onPress={() => router[queueNext && of ? 'push' : 'replace']({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
               {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" variant="secondary" onPress={queueNext} style={{ marginTop: 8 }} /> : null}
             </Card>
           ) : (
@@ -102,8 +102,9 @@ function Body() {
       </Animated.View>
       {overlay}
       {confident !== null ? (
-        // After the celebration: the normal Record screen, with this target as a gentle reminder. The mic stays off until tapped.
-        <Achievement skill={skill} right={confident} onDone={() => { setConfident(null); if (queueNext) queueNext(); else router.replace({ pathname: '/practice', params: { focus: skill.id } }); }} />
+        // After the celebration: in a training plan, the next card. Otherwise the normal Record screen, with this
+        // target as a gentle reminder; the mic stays off until tapped.
+        <Achievement skill={skill} right={confident} onDone={() => { setConfident(null); if (queueNext && of) queueNext(); else router.replace({ pathname: '/practice', params: { focus: skill.id } }); }} />
       ) : null}
     </Screen>
   );

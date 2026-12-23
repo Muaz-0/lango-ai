@@ -402,3 +402,18 @@ switch, 802 recording and 1,479 stop to results. This machine reads slow today: 
 `learning.cjs` 90 of 90 (AI mocked), `layout.cjs` 255 of 255 (now also the three new screens).
 
 Not tested: real phones, Safari, native builds, the real AI's answers for the two new prompts.
+
+## Performance rings, training plan and a faster Santa call (23 December 2026, not yet live)
+
+- My performance: the rings, the Feedback card and the training plan are worked out from saved sessions on the
+  phone. Opening the tabs calls no server.
+- Santa: the end of a turn is noticed after 2 s of silence (2.6 s after only a few words), his opening lines
+  are fixed text (no model call), and the next line's voice is fetched as soon as the words arrive. On the web
+  a second loudness meter, woken by the person's tap, reads the recorder's open microphone.
+
+Measured (`scripts/perf/measure.cjs`, this container, AI mocked, nothing else running): start bundle 630,641
+bytes gzip (budget 680,000), load 3,320 ms (3,800), tab switch 269 ms (350), stop to results 1,219 ms (1,400),
+script while idle 18 ms in 6 s (20), 10 s of recording 691 ms of script (650: over, but under the live build's
+755 to 770 ms). `learning.cjs` 90 of 90, `layout.cjs` 270 of 270.
+
+Not tested: real phones, Safari, the real model's answers to the new Santa prompt, real voice latency.

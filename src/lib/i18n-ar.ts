@@ -1714,7 +1714,7 @@ export const AR: Record<string, string> = {
   "{name} went up from {before} to {now}. Nice job!": "{name}: ارتفعت من {before} إلى {now}. أحسنت!",
   "You spoke more than before: {now} minutes, up from {before}.": "تكلّمت أكثر من قبل: {now} دقيقة بعد أن كانت {before}.",
   "Mistakes you mastered: {n}. Nice job!": "أخطاء أتقنتها: {n}. أحسنت!",
-  "Your most used filler word is \"{word}\" ({n}). Try a short pause instead.": "أكثر كلمة حشو تستخدمها هي \"{word}\" ({n}). جرّب وقفة قصيرة بدلاً منها.",
+  "Your most used filler word is \"{word}\" ({n}). Try a short pause instead.": "أكثر كلمة حشو تستخدمها هي «{word}» ({n}). جرّب وقفة قصيرة بدلاً منها.",
   "Your most repeated grammar mistake: {issue} ({n}).": "أكثر خطأ قواعد تكرّر عندك: {issue} ({n}).",
   "Days you practiced: {n}. Keep the habit.": "أيام تدرّبت فيها: {n}. حافظ على العادة.",
   "Words Lango checked for you: {n}.": "كلمات فحصها Lango لك: {n}.",
@@ -1738,4 +1738,5 @@ export const AR: Record<string, string> = {
   "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "هذه أخطاء ظهرت في آخر 30 يوماً وهي أكثر ما تكرّره. تحب تتدرّب عليها الآن أو تضيفها لخطتك؟",
   "No example to show for this one.": "لا يوجد مثال لعرضه هنا.",
   "Santa is adding it to your profile...": "سانتا عم يضيفها على ملفك...",
+  "Please say that again.": "احكيها مرة ثانية لو سمحت.",
 };

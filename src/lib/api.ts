@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { noteVoiceServer, voiceServerAsking } from './voiceServer';
 import type { Target } from './target';
 import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
@@ -122,15 +123,20 @@ export function getHealth(): Promise<Health | null> {
 }
 
 async function checkHealth(): Promise<Health | null> {
+  voiceServerAsking(true);
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     const r = await fetch(`${API_BASE}/api/health`, { signal: ctrl.signal });
     clearTimeout(t);
     if (!r.ok) return null;
-    return (await r.json()) as Health;
+    const h = (await r.json()) as Health;
+    noteVoiceServer(!!h.voiceId);
+    return h;
   } catch {
     return null;
+  } finally {
+    voiceServerAsking(false);
   }
 }
 
@@ -283,9 +289,9 @@ export type SantaLevel = { cefr: Level | null; confidence: 'low' | 'medium' | 'h
 export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string; level?: SantaLevel };
 /** `bag` and `bye` come with the last turn: what he says while he packs the answers, and as he flies off. */
 export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null; bag?: string | null; bye?: string | null };
-/** One turn of the onboarding conversation with Santa. An empty history starts it. */
+/** The end of the conversation with Santa: his goodbye joke and the profile, made from the real answers. */
 export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[]) {
-  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history }, 45000, { retry: true });
+  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history, last: true }, 45000, { retry: true });
 }
 
 /** Two things the learner could say next, when they are stuck. */

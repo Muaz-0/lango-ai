@@ -94,6 +94,9 @@ export function speechLevel(key?: string): number | null {
   const i = Math.floor((player.currentTime || 0) / STEP);
   return env[Math.min(env.length - 1, Math.max(0, i))] ?? 0;
 }
+/** Whether a line's audio has already been fetched, so it can start at once. */
+export const speechReady = (text: string, target: Target = 'en', coach?: string, mood?: string) => cache.has(clipId(text, target, coach, mood));
+
 /** Fetches a line's audio ahead of time, so it starts without a pause when its turn comes. Fails silently. */
 export function preloadSpeech(text: string, target: Target = 'en', coach?: string, mood?: string) {
   if (hasApi) audioUri(text, target, coach, mood).catch(() => {});

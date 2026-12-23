@@ -59,14 +59,15 @@ function handle(r) {
   return reply(r, { ok: true });
 }
 
-async function open(browser, seed, width = 390) {
+// `known`: what an earlier health answer told this device about voice recognition on the server ('1', '0' or null for never asked).
+async function open(browser, seed, width = 390, known = '1') {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, permissions: ['microphone'], ...(SHOTS ? { deviceScaleFactor: 2 } : null) });
   const p = await ctx.newPage();
   p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message));
   p.dialogs = [];
   p.on('dialog', (d) => { p.dialogs.push(d.message()); return d.accept(); });
-  await p.addInitScript((s) => { if (s && !localStorage.getItem('lango:v1')) localStorage.setItem('lango:v1', JSON.stringify(s)); localStorage.setItem('lango:tourSeen', '1'); }, seed);
+  await p.addInitScript(([s, k]) => { if (s && !localStorage.getItem('lango:v1')) localStorage.setItem('lango:v1', JSON.stringify(s)); localStorage.setItem('lango:tourSeen', '1'); if (k && !localStorage.getItem('lango:voiceReady')) localStorage.setItem('lango:voiceReady', k); }, [seed, known]);
   await p.route(/\/api\//, handle);
   return p;
 }
@@ -234,6 +235,14 @@ const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - 
     }
   }
 
+  console.log('\nThe panel is offered only where the server is known to have voice recognition');
+  for (const [k, name] of [[null, 'never asked'], ['0', 'not set up']]) {
+    p = await open(browser, USER(), 390, k);
+    mark = mock.calls.length;
+    await p.goto(`${URL0}/home`);
+    await until(p, /Sam/); await p.waitForTimeout(1500);
+    check(`server ${name}: Home shows no voice panel and asks the server nothing`, !/Teach Lango your voice/.test(await text(p)) && since(mark).length === 0, since(mark));
+  }
   await browser.close();
   srv.close();
   console.log(`\n${n - bad} of ${n} checks passed (mocked server, fake microphone).`);

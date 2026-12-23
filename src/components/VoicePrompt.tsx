@@ -9,15 +9,26 @@ import { T, tap } from '@/components/ui';
 import { hasApi } from '@/lib/api';
 import { useGuide } from '@/lib/guide';
 import type { Profile } from '@/lib/types';
+import { hideVoiceOffer, useVoiceOfferHidden, useVoiceServer, useVoiceServerAsking } from '@/lib/voiceServer';
 import { useStore } from '@/lib/store';
 import { colors, radius, space } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
 /** The panel still has to be answered: no voiceprint was ever made here and the offer was not put away. */
-export const voiceOfferDue = (p: Profile | null | undefined): boolean => hasApi && !!p && p.voiceId === undefined && !p.voicePromptOff;
+const due = (p: Profile | null | undefined): boolean => hasApi && !!p && p.voiceId === undefined && !p.voicePromptOff;
 
-// Closed with the back button: hidden until the app is opened again, not for good.
-let hidden = false;
+/** True while the panel is going to be shown: it is due and the server is known to have voice recognition set up. */
+export function useVoiceOffer(p: Profile | null | undefined): boolean {
+  const server = useVoiceServer();
+  const hidden = useVoiceOfferHidden();
+  return due(p) && server === true && !hidden;
+}
+
+/** True while the answer that decides the offer is still on its way: the tour waits for it. */
+export function useVoiceOfferPending(p: Profile | null | undefined): boolean {
+  const asking = useVoiceServerAsking();
+  return due(p) && asking;
+}
 
 export function VoicePrompt() {
   const router = useRouter();
@@ -25,15 +36,16 @@ export function VoicePrompt() {
   const { profile, patchProfile } = useStore();
   // Only while Home is the screen in front, so it never covers another tab or page.
   const [front, setFront] = useState(false);
-  useFocusEffect(useCallback(() => { setFront(!hidden); return () => setFront(false); }, []));
+  useFocusEffect(useCallback(() => { setFront(true); return () => setFront(false); }, []));
   // It waits for the welcome to finish and never sits on top of the guide.
   const { welcome } = useLocalSearchParams<{ welcome?: string }>();
   const guide = useGuide();
+  const offer = useVoiceOffer(profile);
   // Gone once a voiceprint exists (or was deleted: that learner knows where the page is) or the offer was skipped.
-  if (!voiceOfferDue(profile) || welcome === '1' || guide) return null;
+  if (!offer || welcome === '1' || guide) return null;
   const later = () => { tap(); patchProfile({ voicePromptOff: Date.now() }); };
   return (
-    <Modal visible={front} transparent animationType="fade" onRequestClose={() => { hidden = true; setFront(false); }} statusBarTranslucent>
+    <Modal visible={front} transparent animationType="fade" onRequestClose={() => { setFront(false); hideVoiceOffer(); }} statusBarTranslucent>
       <View style={styles.shade}>
         <View style={styles.panel} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={styles.inside} showsVerticalScrollIndicator={false} bounces={false}>

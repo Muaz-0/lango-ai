@@ -1,6 +1,6 @@
 // Practice for one learning target: hear the original mistake in your own voice, understand why,
 // hear the right version, then use it in new sentences until you feel confident.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -39,7 +39,8 @@ function Body() {
   const [finished, setFinished] = useState<{ right: number; wrong: number } | null>(null);
   const [now] = useState(() => Date.now());
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
-  const { celebrate, shake, overlay } = useCelebration(scoreOf(learning, statusOf, skill?.target).points);
+  const points = useMemo(() => scoreOf(learning, statusOf, skill?.target).points, [learning, skill?.target]);
+  const { celebrate, shake, overlay } = useCelebration(points);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
   if (!skill) {
@@ -81,7 +82,8 @@ function Body() {
               <T size={14} color={colors.inkSoft} style={{ marginTop: 4, lineHeight: 21 }}>
                 {tr('A filler goes away with speaking practice, not translation. Record a new take and pause silently where you would say "{word}".', { word: skill.before })}
               </T>
-              <Button label={tr('Record now')} icon="mic" onPress={() => router.replace({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
+              {/* In a plan the card stays underneath, so the learner can come back to the next one. */}
+              <Button label={tr('Record now')} icon="mic" onPress={() => router[queueNext ? 'push' : 'replace']({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
               {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" variant="secondary" onPress={queueNext} style={{ marginTop: 8 }} /> : null}
             </Card>
           ) : (
@@ -101,7 +103,7 @@ function Body() {
       {overlay}
       {confident !== null ? (
         // After the celebration: the normal Record screen, with this target as a gentle reminder. The mic stays off until tapped.
-        <Achievement skill={skill} right={confident} onDone={() => router.replace({ pathname: '/practice', params: { focus: skill.id } })} />
+        <Achievement skill={skill} right={confident} onDone={() => { setConfident(null); if (queueNext) queueNext(); else router.replace({ pathname: '/practice', params: { focus: skill.id } }); }} />
       ) : null}
     </Screen>
   );

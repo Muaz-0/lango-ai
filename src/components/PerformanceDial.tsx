@@ -48,7 +48,9 @@ export function PerformanceDial({ rows, open, onOpen, found, target, example, no
     const x = n.locationX ?? n.offsetX;
     const y = n.locationY ?? n.offsetY;
     if (x == null || y == null) return;
-    const i = Math.round((SIZE / 2 - STROKE / 2 - Math.hypot(x - SIZE / 2, y - SIZE / 2)) / STEP);
+    const far = Math.hypot(x - SIZE / 2, y - SIZE / 2);
+    if (far > SIZE / 2) return;
+    const i = Math.round((SIZE / 2 - STROKE / 2 - far) / STEP);
     const row = rows[Math.max(0, i)];
     if (row) pick(row.key);
   };
@@ -80,7 +82,7 @@ export function PerformanceDial({ rows, open, onOpen, found, target, example, no
               <Pressable onPress={() => pick(r.key)} accessibilityRole="button" accessibilityState={{ expanded: shown }} accessibilityLabel={`${t(r.title)}: ${r.value ?? '-'} ${r.unit}`} style={styles.row}>
                 <View style={[styles.dot, { backgroundColor: r.color }]} />
                 <T w="semibold" size={14} style={{ flex: 1, minWidth: 0 }}>{t(r.title)}</T>
-                {r.change ? <T w="bold" size={11} color={r.change > 0 ? colors.good : colors.grammar}>{`${r.change > 0 ? '▲' : '▼'} ${Math.abs(r.change)}`}</T> : null}
+                {r.change && !narrow ? <T w="bold" size={11} color={r.change > 0 ? colors.good : colors.grammar}>{`${r.change > 0 ? '▲' : '▼'} ${Math.abs(r.change)}`}</T> : null}
                 <T w="extrabold" size={19} style={{ lineHeight: 24 }}>{r.value == null ? '-' : r.value}</T>
                 <T size={11} color={colors.inkFaint}>{r.unit}</T>
                 <Ionicons name={shown ? 'chevron-up' : 'chevron-down'} size={16} color={colors.inkFaint} />
@@ -119,6 +121,9 @@ function Detail({ kind, found, target, example }: { kind: DialKey; found: Found;
   const fixes: Fix[] = kind === 'grammar' ? found.grammar.slice(0, 4) : kind === 'clarity' ? found.clearer.slice(0, 4) : kind === 'confidence' ? found.grammar.slice(0, 2) : [];
   const more = kind === 'fillers' ? 'fillers' : kind === 'grammar' ? 'grammar' : kind === 'clarity' ? 'vocabulary' : null;
   const nothing = !chips.length && !fixes.length && !said.length;
+  // Praise only for a real zero. A score with no example to show says just that.
+  const clean = (kind === 'fillers' && found.fillerTotal === 0) || (kind === 'grammar' && !found.grammar.length);
+  const empty = !found.words ? 'Record something to see it here.' : clean ? 'Nothing found here. Nice job!' : 'No example to show for this one.';
 
   return (
     <View style={styles.detail}>
@@ -148,7 +153,7 @@ function Detail({ kind, found, target, example }: { kind: DialKey; found: Found;
           </T>
         </Pressable>
       ))}
-      {nothing ? <T size={13} color={colors.inkSoft}>{t(found.words ? 'Nothing found here. Nice job!' : 'Record something to see it here.')}</T> : null}
+      {nothing ? <T size={13} color={colors.inkSoft}>{t(empty)}</T> : null}
       {more && !nothing && !example ? (
         <Pressable onPress={() => { tap(); router.push({ pathname: '/mistakes/[kind]', params: { kind: more } }); }} accessibilityRole="button" style={styles.more}>
           <T w="bold" size={13} color={colors.brand}>{t('See all')}</T>

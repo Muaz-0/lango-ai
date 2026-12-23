@@ -43,7 +43,7 @@ export function ImproveCard({ target, now }: { target: string; now: number }) {
         </View>
       ) : (
         <View style={{ marginTop: 10, gap: 8 }}>
-          <T size={14} color={colors.inkSoft}>{t('From your last 30 days, these are the mistakes you say most. Practice them now, or add them to your plan?')}</T>
+          <T size={14} color={colors.inkSoft}>{t('You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?')}</T>
           {top.map((s) => {
             const on = !left[s.id];
             return (

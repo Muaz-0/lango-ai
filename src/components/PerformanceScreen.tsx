@@ -53,7 +53,8 @@ export default function PerformanceScreen() {
   const [picked, setSpan] = useState<Span | null>(null);
   const [open, setOpen] = useState<MetricKey | null>(null);
   const [ring, setRing] = useState<DialKey | null>(null);
-  const [now] = useState(() => Date.now());
+  // "Now" moves on each time the tab is opened, so "Today" is never yesterday.
+  const [now, setNow] = useState(() => Date.now());
   // "See an example": sample data held in memory only, for someone who has nothing recorded yet.
   const [showExample, setShowExample] = useState(false);
   const example = useMemo(() => (showExample ? exampleData(now) : null), [showExample, now]);
@@ -62,7 +63,11 @@ export default function PerformanceScreen() {
   const openExample = () => { tap('medium'); setShowExample(true); setSpan('half'); setOpen('overall'); toTop(); };
   const closeExample = () => { setShowExample(false); setSpan(null); setOpen(null); setRing(null); toTop(); };
   // Leaving the tab ends the example, so it is never taken for the learner's own page later.
-  useFocusEffect(useCallback(() => () => { setShowExample(false); setSpan(null); setOpen(null); setRing(null); }, []));
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    // Only the example is put away. The learner's own choice of period and ring is there when they come back.
+    return () => setShowExample((was) => { if (was) { setSpan(null); setOpen(null); setRing(null); } return false; });
+  }, []));
   const sessions = example?.sessions ?? store.sessions;
   const learning = example?.learning ?? store.learning;
   const target = example ? 'en' : practice.target;
@@ -228,7 +233,7 @@ const styles = StyleSheet.create({
   daily: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   dailyIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   spans: { flexDirection: 'row', backgroundColor: '#E6E6EE', borderRadius: 14, padding: 3, marginTop: 12 },
-  span: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  span: { flexGrow: 1, paddingHorizontal: 6, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   spanOn: { backgroundColor: colors.card },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, marginTop: 12, ...shadow },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -115,7 +115,8 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
     setResult({ ...v, answer, audio, span });
     setTally((t) => ({ right: t.right + (v.ok ? 1 : 0), wrong: t.wrong + (v.ok ? 0 : 1) }));
     if (!v.ok) setMisses((m) => m + 1);
-    tap(v.ok ? 'success' : 'light');
+    // A right answer in a celebrating screen already buzzes there.
+    if (!(v.ok && onRight)) tap(v.ok ? 'success' : 'light');
     // Every answer is kept with its target: what was asked, what was said, and the recording.
     recordSkill(skill.id, { id: `p-${stamp()}`, at: Date.now(), via: how, ok: v.ok, prompt: ch.prompt, answer, part: v.part || undefined, better: v.better || undefined, note: v.feedback || undefined, audio, span });
     if (v.ok) onRight?.();

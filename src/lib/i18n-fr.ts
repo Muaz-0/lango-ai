@@ -1685,7 +1685,6 @@ export const FR: Record<string, string> = {
   "Card {i} of {n}": "Carte {i} sur {n}",
   "How can I improve?": "Comment puis-je progresser ?",
   "No repeated mistakes in the last 30 days. Record something and Lango looks for them.": "Aucune erreur répétée ces 30 derniers jours. Enregistrez-vous et Lango les cherchera.",
-  "From your last 30 days, these are the mistakes you say most. Practice them now, or add them to your plan?": "Sur vos 30 derniers jours, voici les erreurs que vous dites le plus. Les travailler maintenant ou les ajouter à votre plan ?",
   "In your plan": "Dans votre plan",
   "Added to your plan. Open it in Practice.": "Ajouté à votre plan. Ouvrez-le dans Pratique.",
   "Add to my plan": "Ajouter à mon plan",
@@ -1699,4 +1698,6 @@ export const FR: Record<string, string> = {
   "Grammar mistakes in your presentations: {n}. Lango can help you fix them.": "Fautes de grammaire dans vos présentations : {n}. Lango peut vous aider à les corriger.",
   "Grammar mistakes in your study talk: {n}. Lango can help you fix them.": "Fautes de grammaire dans vos échanges d'études : {n}. Lango peut vous aider à les corriger.",
   "Grammar mistakes in your everyday talk: {n}. Lango can help you fix them.": "Fautes de grammaire au quotidien : {n}. Lango peut vous aider à les corriger.",
+  "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "Vous les avez faites ces 30 derniers jours et ce sont celles que vous répétez le plus. Les travailler maintenant ou les ajouter à votre plan ?",
+  "No example to show for this one.": "Pas d'exemple à montrer ici.",
 };

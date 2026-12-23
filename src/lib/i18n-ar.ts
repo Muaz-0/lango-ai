@@ -1722,7 +1722,6 @@ export const AR: Record<string, string> = {
   "Card {i} of {n}": "البطاقة {i} من {n}",
   "How can I improve?": "كيف ممكن أتحسّن؟",
   "No repeated mistakes in the last 30 days. Record something and Lango looks for them.": "لا توجد أخطاء متكررة في آخر 30 يوماً. سجّل شيئاً ليبحث Lango عنها.",
-  "From your last 30 days, these are the mistakes you say most. Practice them now, or add them to your plan?": "بناءً على أدائك في آخر 30 يوماً، هذه أكثر الأخطاء التي تقولها. تحب تتدرّب عليها الآن أو تضيفها لخطتك؟",
   "In your plan": "في خطتك",
   "Added to your plan. Open it in Practice.": "أُضيفت إلى خطتك. افتحها من صفحة التدريب.",
   "Add to my plan": "أضف إلى خطتي",
@@ -1736,4 +1735,6 @@ export const AR: Record<string, string> = {
   "Grammar mistakes in your presentations: {n}. Lango can help you fix them.": "لاحظنا في عروضك التقديمية {n} أخطاء قواعد. Lango بيساعدك تصلّحها.",
   "Grammar mistakes in your study talk: {n}. Lango can help you fix them.": "لاحظنا في كلامك الدراسي {n} أخطاء قواعد. Lango بيساعدك تصلّحها.",
   "Grammar mistakes in your everyday talk: {n}. Lango can help you fix them.": "لاحظنا في كلامك اليومي {n} أخطاء قواعد. Lango بيساعدك تصلّحها.",
+  "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "هذه أخطاء ظهرت في آخر 30 يوماً وهي أكثر ما تكرّره. تحب تتدرّب عليها الآن أو تضيفها لخطتك؟",
+  "No example to show for this one.": "لا يوجد مثال لعرضه هنا.",
 };

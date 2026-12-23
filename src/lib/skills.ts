@@ -223,19 +223,23 @@ export const inPlan = (s: Skill) => (s.planAt || 0) > (s.planOffAt || 0);
 /** Adds targets to the learner's training plan, or takes them out. Nothing about the learning itself changes. */
 export function setPlanned(l: Learning, ids: string[], on: boolean, now = Date.now()): Learning {
   const pick = new Set(ids);
-  return { ...l, skills: l.skills.map((s) => (pick.has(s.id) && inPlan(s) !== on ? { ...s, ...(on ? { planAt: now } : { planOffAt: now }), updatedAt: now } : s)) };
+  // Always later than the choice it replaces, even when the other device's clock runs ahead.
+  return { ...l, skills: l.skills.map((s) => (pick.has(s.id) && inPlan(s) !== on ? { ...s, ...(on ? { planAt: Math.max(now, (s.planOffAt || 0) + 1) } : { planOffAt: Math.max(now, s.planAt || 0) }), updatedAt: now } : s)) };
 }
 
 /** The plan in one language: what is still to be worked on, the most pressing first. Mastered ones leave it. */
 export function planOf(l: Learning, target: string, now = Date.now()): Skill[] {
-  return l.skills.filter((s) => s.target === target && s.status !== 'mastered' && inPlan(s)).sort((a, b) => priority(b, now) - priority(a, now));
+  return l.skills.filter((s) => s.target === target && s.status !== 'mastered' && inPlan(s)).sort((a, b) => fillerLast(a, b) || priority(b, now) - priority(a, now));
 }
 
-/** The mistakes said most among those heard in the last 30 days and not yet mastered. */
+/** Filler words are practised by recording, not on a card, so they come after the others. */
+const fillerLast = (a: Skill, b: Skill) => Number(a.category === 'filler') - Number(b.category === 'filler');
+
+/** Of the mistakes heard in the last 30 days and not yet mastered, the ones repeated in most recordings. */
 export function recurring(l: Learning, target: string, now = Date.now(), max = 4): Skill[] {
   return l.skills
     .filter((s) => s.target === target && s.status !== 'mastered' && now - s.lastAt <= 30 * DAY)
-    .sort((a, b) => b.count - a.count || priority(b, now) - priority(a, now))
+    .sort((a, b) => fillerLast(a, b) || b.from.length - a.from.length || b.count - a.count || priority(b, now) - priority(a, now))
     .slice(0, max);
 }
 

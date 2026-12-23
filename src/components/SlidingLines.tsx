@@ -18,6 +18,8 @@ export function SlidingLines({ lines, size = 24 }: { lines: string[]; size?: num
   const [slide] = useState(() => new Animated.Value(0));
   const busy = useRef(false);
   const width = useRef(260);
+  // A longer note stays longer, so it can be read to the end.
+  const every = Math.max(EVERY_MS, lines.reduce((a, b) => Math.max(a, b.length), 0) * 65);
   const next = useCallback(() => {
     if (busy.current || count < 2) return;
     // In a browser the new line slides in by CSS (below): no script runs on every frame while the page sits still.
@@ -34,9 +36,9 @@ export function SlidingLines({ lines, size = 24 }: { lines: string[]; size?: num
   useFocusEffect(
     useCallback(() => {
       if (reduced) return;
-      const id = setInterval(next, EVERY_MS);
+      const id = setInterval(next, every);
       return () => { clearInterval(id); slide.stopAnimation(); slide.setValue(0); busy.current = false; };
-    }, [next, reduced, slide]),
+    }, [next, every, reduced, slide]),
   );
   const line = lines[at % count];
   // The longest line, unseen, keeps the height, so the page below never jumps.

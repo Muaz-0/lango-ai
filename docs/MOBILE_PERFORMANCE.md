@@ -321,3 +321,24 @@ test on a real iPhone and a real Android phone, with a development or preview bu
 4. Play a recording in Records and start a practice take while it is on: does it pause and come back?
 5. Battery and storage after one hour on.
 6. On phones with a notch: the bar adds its own top space, so check that pages do not get a double gap.
+
+## Intro page 1 with three everyday scenes, and Santa's six questions (23 December 2026, later)
+
+- `IntroScenes.tsx` (in the intro's own chunk): a meeting, two friends in a park and a sales call, 3.2 s each,
+  then the example. One loop per scene on Animated values; a scene's loop stops when the next one opens. With
+  reduced motion the page opens on the example and nothing advances by itself.
+- Santa asks six short questions (small talk, work, last week, next year, an opinion, the goal). All his lines
+  in the conversation use the fast voice. The answers are coached once (`buildSession`, one analysis call
+  while he says goodbye, waited for at most 12 s) and saved as the first session; if the AI fails, no session
+  is saved.
+
+Measured on the build of this change (`scripts/perf/measure.cjs`, this container, AI mocked), two runs of 3:
+start bundle 663,294 bytes gzip (budget 680,000), start plus largest chunk 702,529, load 3,536 and 3,336 ms,
+tab switch 295 and 269 ms, Practice 204 ms (67 ms script), Records 292 ms, 10 s of recording 705 and 634 ms
+of script (budget 650; this change does not touch recording, and the same build gave both numbers), 0 long
+tasks, stop to results 1,339 and 1,281 ms, heap 15.5 MB, 0 page errors. `learning.cjs` 90 of 90 (AI mocked),
+`layout.cjs` 210 of 210. A scratch walkthrough of Santa with mocked AI passed, including the first session.
+
+Open: the sales-call scene says "Lango hears your side". That holds when Lango runs on a device whose
+microphone is free (a laptop beside the phone). On the same phone during a phone call it is not tested.
+Not tested: real phones, Safari, the phone apps, the real AI's wording, the real voice's speed.

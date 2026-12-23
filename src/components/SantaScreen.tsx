@@ -5,6 +5,7 @@
 // Every line he says comes from the live coach (api/agent.js, step "santa"), so he reacts to what was really
 // said and remembers the conversation. His voice is the Santa voice of the server (or the device's own voice
 // when that cannot be reached), and his mouth follows it.
+// The answers are really used: they are coached like any recording and become the person's first session.
 // When he is done, he says that he is putting the answers in his bag while the answers fly into it, boards
 // his sleigh and flies off saying goodbye (SantaFarewell); the Lango logo appears, his notes are saved to the
 // profile, and the introduction follows.
@@ -23,6 +24,8 @@ import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
 import { SantaFarewell } from '@/components/SantaFarewell';
 import { SnowFall } from '@/components/SnowFall';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
+import { buildSession } from '@/lib/pipeline';
+import type { Session } from '@/lib/types';
 import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
@@ -53,7 +56,7 @@ export default function SantaScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { t, lang } = useT();
-  const { profile, patchProfile } = useStore();
+  const { profile, patchProfile, addSession } = useStore();
   const { target, variety } = usePracticeLanguage();
   const reduced = useReducedMotion();
 
@@ -94,10 +97,11 @@ export default function SantaScreen() {
   };
 
   /**
-   * Santa says each line in turn, with the line shown as a caption. His welcome uses the expressive voice; his
-   * answers use the same voice on the fast model ("reply"), because the person is waiting for them.
+   * Santa says each line in turn, with the line shown as a caption. Every line of the conversation uses his
+   * voice on the fast model ("reply"), the first one too: the person has just tapped and is waiting. Only his
+   * goodbye from the sleigh, fetched ahead, uses the expressive voice.
    */
-  async function sayLines(lines: string[], mood: 'welcome' | 'reply') {
+  async function sayLines(lines: string[], mood: 'reply' = 'reply') {
     // The next line is fetched while he says this one, so he does not pause between lines.
     if (lines[0]) preloadSpeech(lines[0], target, 'santa', mood);
     for (const [i, text] of lines.entries()) {
@@ -111,6 +115,12 @@ export default function SantaScreen() {
     if (live.current) setBusy(null);
   }
 
+  // The answers as a first session, being coached while he says goodbye (null when there was too little, or it failed).
+  const firstSession = useRef<Promise<Session | null> | null>(null);
+  // How long the person spoke, added up answer by answer.
+  const spoken = useRef(0);
+  const spokenN = useRef(0);
+  const typedN = useRef(0);
   // What he says over the goodbye scene: that he is putting the answers in his bag, then his goodbye.
   const stage = useRef<{ bag: string; bye: string } | null>(null);
   const [stageLine, setStageLine] = useState<string | null>(null);
@@ -130,12 +140,25 @@ export default function SantaScreen() {
       const withSanta = [...next, ...r.lines.map((text) => ({ role: 'coach' as const, text }))];
       setHistory(withSanta);
       if (r.done) {
+        // What goes in his bag is really used: the answers are coached like any recording and become the
+        // person's first session. It runs while he says goodbye. If it fails, nothing is made up.
+        const said = next.filter((m) => m.role === 'me').map((m) => m.text.trim()).filter(Boolean);
+        if (countWords(said.join(' ')) >= 20) {
+          const goal = r.profile?.goal || 'casual';
+          // Typed answers are not speech: all typed is a text session, and a mix has no honest speaking time.
+          const allSpoken = typedN.current === 0;
+          const source = spokenN.current === 0 ? 'text' : 'voice';
+          firstSession.current = buildSession({ transcript: said.join('\n'), context: goal, source, durationSec: allSpoken ? Math.round(spoken.current) || null : null, target, variety })
+            // When the AI could not coach it, there is no first session (the on-device check alone is not one).
+            .then((x) => (x.aiError ? null : x))
+            .catch(() => null);
+        }
         // What he says over the goodbye scene is fetched now, while he says his last line.
         stage.current = { bag: r.bag || '', bye: r.bye || '' };
         if (r.bag) preloadSpeech(r.bag, target, 'santa', 'reply');
         if (r.bye) preloadSpeech(r.bye, target, 'santa', 'farewell');
       }
-      await sayLines(r.lines, next.length === 0 ? 'welcome' : 'reply');
+      await sayLines(r.lines);
       if (r.done && live.current) {
         setLearned(r.profile);
         setPhase('bag');
@@ -206,6 +229,8 @@ export default function SantaScreen() {
       const res = await transcribe(uri, target, true);
       if (!live.current) return;
       if (countWords(res.text) < 1) { setBusy(null); setError(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      spoken.current += res.duration ?? duration;
+      spokenN.current += 1;
       lock.current = false;
       await answer(res.text);
     } catch (e) {
@@ -252,14 +277,24 @@ export default function SantaScreen() {
         ...(learned.goal ? { goal: learned.goal } : null),
       });
       steps.push(t('Saved what Santa learned about you'));
+      if (learned.level?.cefr) steps.push(t('Your starting level: {level} (a first impression, not an exam)', { level: learned.level.cefr }));
       if (learned.goal) steps.push(t('Your focus: {goal}', { goal: t(CONTEXTS.find((c) => c.key === learned.goal)?.label || 'Casual') }));
     }
-    steps.push(t('Your first session is ready to record'));
-    for (const s of steps) {
-      await new Promise((r) => setTimeout(r, reduced ? 150 : 650));
-      if (!live.current) return;
-      setSaved((x) => [...x, s]);
-    }
+    const show = async (list: string[]) => {
+      for (const x of list) {
+        await new Promise((r) => setTimeout(r, reduced ? 150 : 650));
+        if (!live.current) return;
+        setSaved((v) => [...v, x]);
+      }
+    };
+    // What he learned is shown first, so the screen is never empty while the answers are being coached.
+    await show(steps);
+    // The answers from his bag, coached: the first session. Waited for briefly; never invented.
+    let session: Session | null = null;
+    if (firstSession.current) session = await Promise.race([firstSession.current, new Promise<null>((r) => setTimeout(() => r(null), 12000))]);
+    if (!live.current) return;
+    if (session) await addSession(session);
+    await show([t(session ? 'Your answers became your first session' : 'Your first session is ready to record')]);
     await new Promise((r) => setTimeout(r, reduced ? 200 : 900));
     if (live.current) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
   }
@@ -398,7 +433,7 @@ export default function SantaScreen() {
             ) : typing ? (
               <View style={styles.typeRow}>
                 <TextInput value={draft} onChangeText={setDraft} placeholder={t('Type your answer')} placeholderTextColor={colors.inkFaint} style={styles.input} autoFocus multiline maxLength={500} />
-                <Pressable onPress={() => answer(draft)} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                <Pressable onPress={() => { typedN.current += 1; answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
                   <Ionicons name="arrow-up" size={20} color={colors.brand} />
                 </Pressable>
               </View>
@@ -458,7 +493,7 @@ function LogoReveal({ reduced, saved, onShown, name, hasProfile }: { reduced: bo
           {hasProfile ? (name ? t('Preparing your communication profile, {name}...', { name }) : t('Preparing your communication profile...')) : t('Getting things ready...')}
         </T>
       </Animated.View>
-      <View style={{ marginTop: 26, gap: 10, minHeight: 90, alignSelf: 'stretch', maxWidth: 360, marginHorizontal: 'auto', width: '100%' }} accessibilityLiveRegion="polite">
+      <View style={{ marginTop: 26, gap: 10, minHeight: 140, alignSelf: 'stretch', maxWidth: 360, marginHorizontal: 'auto', width: '100%' }} accessibilityLiveRegion="polite">
         {saved.map((s) => (
           <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Ionicons name="checkmark-circle" size={20} color={colors.white} />

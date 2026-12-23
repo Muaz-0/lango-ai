@@ -1,4 +1,5 @@
-// How Lango works, in four pages: the Live Coach records the conversations you choose, the weekly report
+// How Lango works, in four pages: the Live Coach listens to your everyday conversations once you turn it on
+// (three moving scenes on the first page: a meeting, a friend, a sales call, then an example), the weekly report
 // shows what your words reveal, your mistakes become lessons, and your growth is tracked over time.
 // A fifth, optional page comes after them: voice recognition, with "Set Up Voice Recognition" and "Not Now"
 // (see VoiceSetup). It records nothing; "Not Now" only notes that the page was shown.
@@ -20,6 +21,7 @@ import { useT } from '@/lib/useT';
 import { dirIcon } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import { VOICE_ACCENT, VoiceIntro, VoiceprintAgreement } from './VoiceSetup';
+import { IntroScene, SCENES } from './IntroScenes';
 
 const NATIVE = Platform.OS !== 'web';
 
@@ -38,8 +40,8 @@ export const INTRO_PAGES: Page[] = [
   {
     key: 'coach',
     label: 'Live Coach',
-    title: 'Your conversations are where improvement begins.',
-    body: 'Turn on your Live Coach once. It listens to your meetings and work conversations, and Lango turns them into your weekly report.',
+    title: 'Your everyday conversations are where improvement begins.',
+    body: 'Turn on your Live Coach once. It listens to your meetings, your calls and your everyday conversations, and Lango turns them into your weekly report.',
     message: 'No need to press Record for every conversation. You turn it on, and off, when you choose.',
     icon: 'mic',
     bg: ['#FFF1F5', '#FCE4EC'],
@@ -171,7 +173,7 @@ function Mark({ text, on, color, bg }: { text: string; on: boolean; color: strin
 }
 
 /* ------------------------------------------------------------------ */
-/* Page 1: the Live Coach in a meeting                                 */
+/* Page 1: the Live Coach in your day, then what Lango makes of it     */
 /* ------------------------------------------------------------------ */
 
 const LINES: { who: 'you' | 'team'; parts: { text: string; kind?: 'filler' | 'grammar' | 'vocab' }[] }[] = [
@@ -192,7 +194,49 @@ function Clock({ run, reduced }: { run: boolean; reduced: boolean }) {
   return <T w="semibold" size={12} color="rgba(255,255,255,0.7)" style={{ fontVariant: ['tabular-nums'] }}>{`0:${String(sec * 3).padStart(2, '0')}`}</T>;
 }
 
+/** Which part of the first page's picture is showing: the three everyday scenes, then the example. Tap to see one again. */
+function ArtSteps({ step, onPick }: { step: number; onPick: (k: number) => void }) {
+  return (
+    <View style={styles.artSteps}>
+      {[...SCENES.map((x) => x.icon), 'analytics' as const].map((icon, k) => (
+        <Pressable key={icon} onPress={() => { tap(); onPick(k); }} hitSlop={10} style={[styles.artStep, k === step && { backgroundColor: colors.brand }]}>
+          <Ionicons name={icon} size={12} color={k === step ? colors.white : 'rgba(255,255,255,0.7)'} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The first page's picture, all on this one page: a meeting, a talk with a friend, a sales call (Lango
+ * listening in each), then an example of what Lango shows afterwards. With reduced motion it opens on the
+ * example and nothing moves by itself; the small icons still lead to each picture.
+ */
 function CoachArt({ run, reduced }: { run: boolean; reduced: boolean }) {
+  const [at, setAt] = useState(0);
+  // With reduced motion (which can turn true a moment after the page opens) the example shows, unless the
+  // person picked a picture themselves.
+  const [picked, setPicked] = useState(false);
+  const step = reduced && !picked ? SCENES.length : at;
+  const pick = (k: number) => { setPicked(true); setAt(k); };
+  useEffect(() => {
+    if (!run || reduced || at >= SCENES.length) return;
+    const id = setTimeout(() => setAt((v) => v + 1), 3200);
+    return () => clearTimeout(id);
+  }, [run, reduced, at]);
+  if (step >= SCENES.length) return <ExampleArt key="example" run={run} reduced={reduced} steps={<ArtSteps step={step} onPick={pick} />} />;
+  return (
+    <LinearGradient colors={['#161B33', '#232A4D']} style={[styles.art, styles.artDark]}>
+      <ExampleTag dark />
+      <ArtSteps step={step} onPick={pick} />
+      <View style={{ alignSelf: 'stretch', height: 300, marginTop: 28 }}>
+        <IntroScene key={step} scene={SCENES[step].key} run={!reduced} />
+      </View>
+    </LinearGradient>
+  );
+}
+
+function ExampleArt({ run, reduced, steps }: { run: boolean; reduced: boolean; steps: React.ReactNode }) {
   const { t } = useT();
   // 0-2: the conversation appears line by line. 3: recording stopped. 4: the analysis marks the words.
   const stage = useStage(5, 900, run, reduced);
@@ -201,8 +245,9 @@ function CoachArt({ run, reduced }: { run: boolean; reduced: boolean }) {
   const stopped = stage >= 3;
   const marked = stage >= 4;
   return (
-    <LinearGradient colors={['#161B33', '#232A4D']} style={[styles.art, styles.artDark]}>
+    <LinearGradient colors={['#161B33', '#232A4D']} style={[styles.art, styles.artDark, { minHeight: 360 }]}>
       <ExampleTag dark />
+      {steps}
       {/* The recording bar: always on screen while recording, with the time and the stop button. */}
       <View style={styles.recBar}>
         <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
@@ -659,6 +704,8 @@ const styles = StyleSheet.create({
   bodyWide: { maxWidth: 1000, flexDirection: 'row', alignItems: 'center', gap: 56, flexGrow: 1 },
   art: { borderRadius: radius.xl, padding: 16, alignItems: 'center', minHeight: 320, overflow: 'hidden', ...shadowLg },
   artDark: { paddingTop: 16 },
+  artSteps: { position: 'absolute', top: 9, left: 12, flexDirection: 'row', gap: 5, zIndex: 2 },
+  artStep: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   example: { position: 'absolute', top: 12, right: 12, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, zIndex: 2 },
 
   recBar: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7, marginTop: 24 },

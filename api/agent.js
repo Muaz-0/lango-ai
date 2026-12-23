@@ -125,15 +125,19 @@ function fixesFor(json, said) {
   };
 }
 
-// Santa: the onboarding character. He is not a teacher. A very short hello, then the owner's four questions,
-// one at a time and in few words (their day, their city, how long they have lived there, what they want to
-// say better), then a one-line goodbye. He says little: one short line a turn. Every reply is generated from
-// the conversation, so he reacts to what was really said and never asks for something he was already told.
-const SANTA_MIN_TURNS = 4;
-const SANTA_MAX_TURNS = 5; // the four questions and at most one short follow-up
+// Santa: the onboarding character. He is not a teacher. A very short hello, then six short questions, one at
+// a time. Each asks for a different kind of talking (small talk, explaining what you do, telling something
+// that happened, a plan, an opinion with a reason, and where they want to speak better), so the answers show
+// how the person really communicates. Then a one-line goodbye. He says little: one short line a turn. Every
+// reply is generated from the conversation, so he reacts to what was really said and never asks for something
+// he was already told. The answers are then used: the app turns them into the person's first session.
+const SANTA_MIN_TURNS = 6;
+const SANTA_MAX_TURNS = 7; // the six questions and at most one short follow-up
 // What he says while he puts the answers in his bag, and as he flies off. The owner's words; other languages
 // get the same meaning from the model.
-const SANTA_BAG = "I'm putting your answers in my bag, to take them to Lango.";
+const SANTA_BAG = 'Your answers go in my bag. Lango will find your level and first lessons in them.';
+// For native speakers and very short chats there is no level, so he does not promise one.
+const SANTA_BAG_NO_LEVEL = 'Your answers go in my bag. Lango will find your first lessons in them.';
 const SANTA_BYE = 'Have a good journey with Lango AI! Ho! Ho! Hooo!';
 const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -158,20 +162,22 @@ How you talk (this matters most):
 - Your laugh is written exactly "Ho! Ho! Hooo!". Use it only in the first line.
 - Do not explain Lango.
 
-The four questions, in this order, one a turn, in these words or shorter (translated naturally when you are not speaking English):
-  1. "How's your day going?"
-  2. "Which city do you live in?"
-  3. "How long have you lived there?"
-  4. ${p.nativeSpeaker ? '"When do you wish you spoke more clearly or confidently?"' : `"What do you want to say better in ${p.L}?"`}
+The six questions, in this order, one a turn, in these words or shorter (translated naturally when you are not speaking English). Each one asks for a different kind of talking, so do not merge two into one turn:
+  1. "How's your day going?"   (small talk)
+  2. "What do you do for work or study?"   (explaining what they do)
+  3. "Tell me one thing you did last week."   (telling something that happened)
+  4. "What is one thing you want to do next year?"   (a plan)
+  5. "Calls or messages: which do you prefer, and why?"   (an opinion with a reason)
+  6. ${p.nativeSpeaker ? '"Where do you most want to speak better: meetings, presentations or everyday talk?"' : `"Where do you most want better ${p.L}: meetings, presentations or everyday talk?"`}   (their goal)
 Skip a question they already answered. You may ask ONE short follow-up in the whole conversation, only if an answer was a single word or unclear.
 They have answered ${mine} time${mine === 1 ? '' : 's'} so far.
 ${history.length === 0
     ? `This is the start. Exactly two lines. Line 1, at most 12 words: your laugh, that you are Santa, and that this is a quick chat before they start${p.name ? `, using their name ${p.name}` : ''}. Line 2: question 1, nothing else.
 Reply with JSON only: {"lines": ["...", "..."], "done": false}`
-    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the four things are answered, say goodbye now. Only if one is still missing, ask it.' : 'Do not say goodbye yet. Ask the next question.'}
+    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the six questions are answered, say goodbye now. Only if one is still missing, ask it.' : 'Do not say goodbye yet. Ask the next question.'}
 The goodbye is ONE line of at most 10 words, with their name if you know it, like "Lovely, ${p.name || 'my friend'}. That's all I need!". Do not state a level.
 "lines": exactly 1 line (2 only if a follow-up really needs it), each at most 14 words.
-"bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${SANTA_BAG}" and "bye" means exactly "${SANTA_BYE}"${p.target === 'en' ? ' (use these exact words)' : ' (keep "Lango" and "Lango AI" and the laugh as written)'}.
+"bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${p.nativeSpeaker ? SANTA_BAG_NO_LEVEL : SANTA_BAG}"${p.nativeSpeaker ? '' : ' (if they said very little, leave out the level)'} and "bye" means exactly "${SANTA_BYE}"${p.target === 'en' ? ' (use these exact words)' : ' (keep "Lango" and "Lango AI" and the laugh as written)'}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
 {"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
 ${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
@@ -288,7 +294,7 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       } : null;
       // What he says over the bag and from the sleigh: in the practice language, or the owner's English words.
       const stage = (v, fallback) => (done ? (p.target === 'en' ? fallback : plain(v, 140) || fallback) : null);
-      return send(res, 200, { lines, done, profile, bag: stage(json.bag, SANTA_BAG), bye: stage(json.bye, SANTA_BYE) });
+      return send(res, 200, { lines, done, profile, bag: stage(json.bag, cefr ? SANTA_BAG : SANTA_BAG_NO_LEVEL), bye: stage(json.bye, SANTA_BYE) });
     }
 
     if (body.mode === 'wrap') {

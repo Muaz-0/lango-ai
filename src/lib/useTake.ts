@@ -8,6 +8,7 @@ import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { tr } from './i18n';
 import { LONG_BPS } from './recordingLimit';
+import { useMicHold } from '@/lib/liveCoach';
 
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
@@ -19,6 +20,7 @@ export type Take = { uri: string; duration: number };
 export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, long = false) {
   const recorder = useAudioRecorder((long ? LONG_PRESET : PRESET) as any);
   const [recording, setRecording] = useState(false);
+  useMicHold(recording); // the Live Coach stands aside while this records
   // Only the halo follows the loudness (an Animated value); the card redraws once a second while recording.
   const meter = useRecorderMeter(recorder, recording);
   const [error, setError] = useState('');

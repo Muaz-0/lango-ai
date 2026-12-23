@@ -46,6 +46,8 @@ export type Session = {
   context: ContextKey;
   /** talk: a conversation with the live coach. */
   source: 'voice' | 'text' | 'sample' | 'talk';
+  /** Heard by the Live Coach while it was on (not a take started with the Record button). Optional: older sessions have none. */
+  live?: boolean;
   durationSec: number | null;
   transcript: string;
   segments: Segment[];

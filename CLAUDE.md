@@ -32,6 +32,13 @@ session. The hook is only a reminder; the workflow applies even if it does not f
 - Never translate or explain a whole list in advance. One sentence, when its icon is tapped.
 - Recordings load only when their play button is pressed. Never preload a list of recordings.
 - Recording starts only after a tap. Never record in the background or in secret.
+- The one exception is the **Live Coach** (the owner's decision, 23 December 2026: it is the main idea of the
+  app). It is off until the person turns it on with a tap, and off again after the app is closed or reloaded.
+  While it is on it keeps listening and sends what it hears in short parts, so those calls need no further tap.
+  A sign must stay on screen on every page while it is on, with a way to turn it off. Its sound is deleted once
+  it is written down. Never turn it on by itself, never hide the sign, and never write that it listens where it
+  does not (a web page cannot listen after it is closed; say "in the background" only for builds where that
+  was tested on a real phone). Code: `src/components/LiveCoachAgent.tsx`, `src/lib/liveBuffer.ts`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.

@@ -276,3 +276,48 @@ switch 227 ms, Practice opens in 180 ms (59 ms script), Records 279 ms, 10 s of 
 Review notes left open: the frame rate of the goodbye scene was not timed on a real phone or on the web;
 `voice.ts` can start a clip a moment after Skip in the phone apps; the snow keeps four loops on the web.
 Not tested: real phones, Safari, the phone apps, the real AI's wording and the real voice's timing.
+
+## The Live Coach: on once, listening until it is turned off (23 December 2026)
+
+The owner's decision: the Live Coach is the main idea of the app. It has its own step after the introduction
+(`/live-coach`), it is the first card on Home, and the Record button is the second way in. CLAUDE.md carries the
+bounded exception to "a call needs a tap" and "never record in the background".
+
+How it works (`LiveCoachAgent.tsx`, loaded only on the tap that turns it on):
+- One recorder, parts of 2 minutes. A part is kept on the device only until the AI has written it down.
+- A part in which nothing as loud as a voice was heard (loudness read once a second, no React state) is not
+  uploaded. Parts are joined into conversations (`liveBuffer.ts`, unit tested); a conversation becomes a
+  session (`live: true`) after a quiet part, after 10 minutes of speech, or when it is turned off.
+- It stands aside while Record, a practice take, the talk or Santa uses the microphone.
+- A bar with "Turn off" sits above every page while it is on. It takes its own space.
+- It is never on after the app is closed or reloaded. Parts left unsent by a closed app are sent the next
+  time it is turned on.
+
+Measured on the build of this change (`scripts/perf/measure.cjs`, 3 runs, this container, AI mocked, Live
+Coach off): start bundle 662,913 bytes gzip (budget 680,000; 657,888 before), start plus largest chunk
+701,879, load 3,171 ms, tab switch 207 ms, Practice 177 ms (53 ms script), Records 252 ms, 10 s of recording
+486 ms of script, 0 long tasks, stop to results 1,158 ms, heap 15.5 MB, 0 page errors. `learning.cjs` 90 of
+90 (AI mocked), `layout.cjs` 210 of 210 (the new step included; the bar's on state is not in that script).
+A scratch walkthrough with mocked AI and a test sound passed: turn on from the step, two parts of speech and
+a quiet one become one session, silence uploads nothing, the bar stays on other tabs, the part being heard
+when it is turned off is still sent, no part of the sound is left on the device.
+
+Known limits, not solved here:
+- A web page cannot listen after it is closed, and phone browsers stop the microphone of a hidden page. The
+  app says "Keep this page open while it listens."
+- It cannot tell the owner's voice from other people's: everything it hears in the practice language is
+  coached as theirs.
+- Cost grows with use: about 30 transcription calls for every hour in which someone speaks, and one analysis
+  per conversation.
+- The store keeps 300 sessions; a heavy Live Coach user reaches that in about a week and the oldest drop out.
+- Not measured: memory and battery over hours, the frame rate with the Live Coach on.
+
+Before the phone apps may say "keeps listening in the background" (it says "while Lango is open" today),
+test on a real iPhone and a real Android phone, with a development or preview build of this branch:
+1. Turn it on, lock the phone for 10 minutes while talking: are parts still cut every 2 minutes, and are they
+   all sent after unlocking?
+2. The same with another app in front, and during and after a phone call.
+3. Is the system's own recording sign visible the whole time (orange dot on iPhone, notification on Android)?
+4. Play a recording in Records and start a practice take while it is on: does it pause and come back?
+5. Battery and storage after one hour on.
+6. On phones with a notch: the bar adds its own top space, so check that pages do not get a double gap.

@@ -23,6 +23,7 @@ import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
 import type { Target, Variety } from '@/lib/target';
 import type { Session } from '@/lib/types';
+import { useMicHold } from '@/lib/liveCoach';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
 const COACHES = [
@@ -827,6 +828,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   const { t } = useT();
   const recorder = useAudioRecorder(PRESET as any);
   const [recording, setRecording] = useState(false);
+  useMicHold(recording); // the Live Coach stands aside while this records
   const [hearing, setHearing] = useState(false);
   const busy = useRef(false);
   // Only the halo follows the loudness; the mic bar redraws once a second while recording.

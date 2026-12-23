@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
+import { LiveCoachCard } from '@/components/LiveCoachCard';
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { NextPractice } from '@/components/NextPractice';
@@ -99,8 +100,10 @@ export default function Home() {
               <T w="medium" size={15} style={{ flex: 1 }}>{profile?.santa?.focus || t(goalLine)}</T>
             </View>
           </FadeIn>
+          {/* The main idea first: the Live Coach. Recording one conversation yourself is the second way. */}
+          <FadeIn delay={150}><View style={{ marginTop: space.lg }}><LiveCoachCard /></View></FadeIn>
           <FadeIn delay={180}>
-            <RecordCta title={t('Start your first recording')} sub={t('Talk about anything for 30 seconds. Lango will show you one thing you did well and one thing to improve.')} onPress={() => router.push('/practice')} big />
+            <RecordCta second title={t('Start your first recording')} sub={t('Talk about anything for 30 seconds. Lango will show you one thing you did well and one thing to improve.')} onPress={() => router.push('/practice')} big />
           </FadeIn>
           {/* The week, empty for now: it says so and promises nothing. Under the one action, so that stays first. */}
           <FadeIn delay={210}>{yourWeek}</FadeIn>
@@ -127,12 +130,13 @@ export default function Home() {
         {header}
         <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t("Welcome back. Let's see how you've improved.")}</T>
 
-        {/* Your week: right under the greeting */}
-        <FadeIn delay={20}>{yourWeek}</FadeIn>
+        {/* 1. The main idea, first on Home: the Live Coach. Recording one conversation yourself is the second way. */}
+        <FadeIn delay={20}><View style={{ marginTop: space.lg }}><LiveCoachCard /></View></FadeIn>
 
-        {/* 1. The one main action */}
+        {/* Your week */}
+        <FadeIn delay={30}>{yourWeek}</FadeIn>
         <FadeIn delay={40}>
-          <RecordCta title={t('Start recording')} sub={t('Speak naturally. Lango finds what to improve next.')} onPress={() => router.push('/practice')} />
+          <RecordCta second title={t('Start recording')} sub={t('Speak naturally. Lango finds what to improve next.')} onPress={() => router.push('/practice')} />
         </FadeIn>
 
         {/* 2. One improvement suggestion */}
@@ -250,7 +254,19 @@ const GOAL_LINE: Record<string, string> = {
   presentation: "Let's work on presenting your ideas with confidence.",
 };
 
-function RecordCta({ title, sub, onPress, big }: { title: string; sub: string; onPress: () => void; big?: boolean }) {
+function RecordCta({ title, sub, onPress, big, second }: { title: string; sub: string; onPress: () => void; big?: boolean; second?: boolean }) {
+  // Under the Live Coach card it is the second way in: a plain white card, so the two do not compete.
+  if (second) {
+    return (
+      <Pressable onPress={() => { tap('medium'); onPress(); }} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.cta, styles.ctaSecond, { opacity: pressed ? 0.9 : 1 }]}>
+        <View style={[styles.ctaMic, { backgroundColor: colors.brandSoft }]}><Ionicons name="mic" size={24} color={colors.brand} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T w="bold" size={16} style={{ lineHeight: 22 }}>{title}</T>
+          <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{sub}</T>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={() => { tap('medium'); onPress(); }} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <LinearGradient colors={['#F4477A', colors.brand, '#D61F52']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cta, big && styles.ctaBig]}>
@@ -312,6 +328,7 @@ const styles = StyleSheet.create({
   roundIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   goalNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: space.xl, backgroundColor: colors.vocabSoft, borderRadius: radius.md, padding: 14 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: space.lg, borderRadius: radius.xl, padding: space.xl, ...shadow },
+  ctaSecond: { backgroundColor: colors.card, marginTop: 12 },
   ctaBig: { paddingVertical: 26 },
   ctaMic: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   ctaMicBig: { width: 64, height: 64, borderRadius: 32 },

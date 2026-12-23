@@ -16,6 +16,7 @@ import { asTarget, targetName, type Target } from '@/lib/target';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { langInText } from '@/lib/i18n';
+import { useMicHold } from '@/lib/liveCoach';
 
 const MAX_SEC = 30;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
@@ -184,6 +185,7 @@ function Recorder({ target, onHeard, onError, ensureConsent }: { target: Target;
   const { t } = useT();
   const recorder = useAudioRecorder(PRESET as any);
   const [recording, setRecording] = useState(false);
+  useMicHold(recording); // the Live Coach stands aside while this records
   const [checking, setChecking] = useState(false);
   const [denied, setDenied] = useState(false);
   const busy = useRef(false);

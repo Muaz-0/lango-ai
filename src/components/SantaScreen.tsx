@@ -27,6 +27,7 @@ import { grow, useRecorderMeter } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
 import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
+import { useMicHold } from '@/lib/liveCoach';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -69,6 +70,7 @@ export default function SantaScreen() {
   const lock = useRef(false);
   const recorder = useAudioRecorder(PRESET as any);
   const listening = busy === 'listening';
+  useMicHold(listening); // the Live Coach stands aside while Santa listens
   // However the screen is left (Skip, back button, browser back), the voice stops and the mic is released.
   const listeningRef = useRef(false);
   useEffect(() => { listeningRef.current = listening; }, [listening]);

@@ -1,7 +1,7 @@
 // The question asked before anything is recorded or sent to the AI services. One flow, two separate steps,
 // each with its own "I agree": the documents (Terms of Service and Privacy Policy), then recording and AI
 // processing. Only the steps the person has not agreed to yet are shown, so someone who already allowed AI
-// processing is asked for the documents alone. Voice recognition is never asked here (see VoiceSetup).
+// processing is asked for the documents alone. Voice recognition is never asked here (see VoiceScreen, the My voice page).
 import { Alert, Platform } from 'react-native';
 import type { Profile } from './types';
 import { tr } from './i18n';

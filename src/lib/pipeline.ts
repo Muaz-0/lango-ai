@@ -5,6 +5,7 @@ import type { Analysis, Segment, Session, Word } from './types';
 import { keepRecording } from './audioStore';
 import { findSpan } from './words';
 import type { ContextKey } from './theme';
+import type { VoiceNote } from './voiceId';
 import { asTarget, type Target, type Variety } from './target';
 
 /** Why the full AI coaching did not run, so the result can say so and offer another try. */
@@ -64,6 +65,8 @@ export async function buildSession(input: {
   rid?: string;
   /** The learning target this recording was made for. */
   skillId?: string;
+  /** What voice recognition did with this recording, when it was on. */
+  voiceId?: VoiceNote | null;
 }): Promise<Session> {
   const target: Target = asTarget(input.target);
   const variety = target === 'ar' ? input.variety || 'msa' : undefined;
@@ -91,6 +94,7 @@ export async function buildSession(input: {
     ...(words ? { words } : null),
     ...(aiError ? { aiError } : null),
     ...(input.skillId ? { skillId: input.skillId } : null),
+    ...(input.voiceId ? { voiceId: input.voiceId } : null),
     ...(analysis.engine === 'ai' ? { explainedIn: getNative() } : null),
   };
 }

@@ -10,6 +10,8 @@ const WINDOW_SEC = 600;
 export const LIMITS = {
   analyze: 60,
   transcribe: 80,
+  // Enrolling a voice and its check: a handful of requests even with several tries.
+  voice: 30,
   speak: 200,
   practice: 200,
   agent: 60,

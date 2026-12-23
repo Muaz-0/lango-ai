@@ -1,8 +1,8 @@
 // "Privacy and voice" on Profile: voice recognition and its real state, the documents and what was accepted,
 // how recording works, and the ways to delete data. Self-contained: mount it with <PrivacyControls />.
 //
-// Every state shown here is read from what is stored. Voice recognition is "off" or "agreed, not set up yet":
-// there is no voiceprint in this version, and nothing here pretends otherwise. Deleting says only what Lango
+// Every state shown here is read from what is stored. Voice recognition shows whether a voiceprint exists and
+// is on, and links to the My voice page, which holds the one voice agreement. Deleting says only what Lango
 // really deletes: this device and Lango's own account store, never the AI services.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -10,10 +10,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Card, T, tap } from '@/components/ui';
 import { DocumentLink, FactList, RECORDING_FACTS } from '@/components/ConsentHost';
-import { VOICE_ACCENT, VoiceprintAgreement } from '@/components/VoiceSetup';
 import { deleteAccount, signOut, useAccount } from '@/lib/account';
 import { FriendlyError } from '@/lib/api';
-import { hasDocuments, hasRecordingConsent, voiceprintAgreed, withdrawVoiceprint } from '@/lib/consentState';
+import { hasDocuments, hasRecordingConsent } from '@/lib/consentState';
 import { unregisterPush } from '@/lib/notifications';
 import { confirm } from '@/lib/share';
 import { useStore } from '@/lib/store';
@@ -25,22 +24,16 @@ export function PrivacyControls() {
   const router = useRouter();
   const { account } = useAccount();
   const { profile, sessions, patchProfile, removeAllRecordings, resetAll } = useStore();
-  const [agreement, setAgreement] = useState(false);
   const [facts, setFacts] = useState(false);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   if (!profile) return null;
 
   const day = (at: number) => new Date(at).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : lang, { year: 'numeric', month: 'long', day: 'numeric' });
-  const agreed = voiceprintAgreed(profile);
-  const vp = profile.voiceprint;
+  // The one voice agreement is on the My voice page (/voice). This card only shows what is really stored.
+  const voice = profile.voiceId;
   const withRecording = sessions.filter((s) => s.audio).length;
 
-  const withdraw = async () => {
-    if (!vp || !(await confirm('Withdraw your agreement?', 'Voice recognition goes back to off. No voiceprint was created, so there is none to delete. Recording and coaching stay as they are.', 'Withdraw'))) return;
-    patchProfile({ voiceprint: withdrawVoiceprint(vp, Date.now()) });
-    setNote({ text: 'Your agreement to voice recognition is withdrawn. There was no voiceprint to delete.' });
-  };
   const dropRecordings = async () => {
     if (!(await confirm('Delete all recordings?', 'Every recording on this device is deleted, including your practice answers and library recordings. Transcripts, feedback and progress stay. This cannot be undone.'))) return;
     await removeAllRecordings();
@@ -96,22 +89,14 @@ export function PrivacyControls() {
       {/* Voice recognition: the true state, never a made-up profile. */}
       <Card style={styles.block}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Ionicons name="finger-print" size={18} color={VOICE_ACCENT} />
+          <Ionicons name="finger-print" size={18} color={colors.accent} />
           <T w="semibold" size={15} style={{ flexShrink: 1 }}>{t('Voice recognition')}</T>
-          <View style={[styles.chip, { backgroundColor: agreed ? colors.goldSoft : colors.cardMuted }]}>
-            <T w="semibold" size={12} color={agreed ? '#8A6400' : colors.inkSoft}>{t(agreed ? 'Agreed, not set up yet' : 'Off')}</T>
-          </View>
         </View>
         <T size={13} color={colors.inkSoft} style={{ marginTop: 8, lineHeight: 19 }}>
-          {agreed && vp
-            ? t('You agreed on {date} (version {v}). Voice recognition is still being prepared: no voice sample was recorded and no voiceprint exists. Lango will ask you before it records one.', { date: day(vp.consentAt), v: vp.policyVersion })
-            : vp?.status === 'withdrawn' && vp.withdrawnAt
-              ? t('You withdrew your agreement on {date}. No voiceprint exists. Lango coaches everything it hears in a recording.', { date: day(vp.withdrawnAt) })
-              : t('Lango has no voiceprint of you and coaches everything it hears in a recording. Voice recognition is optional and needs its own agreement.')}
+          {t(voice ? (voice.on ? 'Voice recognition: on' : 'Voice recognition: off') : 'Teach Lango your voice, so it coaches only you')}
         </T>
         <View style={styles.actions}>
-          <Action label={t(agreed ? 'See where it stands' : 'Read the agreement')} icon={agreed ? 'hourglass' : 'document-text'} onPress={() => setAgreement(true)} />
-          {agreed ? <Action label={t('Withdraw agreement')} icon="close-circle" danger onPress={withdraw} /> : null}
+          <Action label={t('My voice')} icon="finger-print" onPress={() => router.push('/voice')} />
         </View>
       </Card>
 
@@ -144,7 +129,6 @@ export function PrivacyControls() {
         <View style={{ marginTop: 6 }}>
           <Delete title={t('Delete all recordings')} sub={t(withRecording ? 'Keeps your transcripts, feedback and progress' : 'No session recordings on this device right now')} icon="mic-off" onPress={dropRecordings} disabled={busy} />
           {profile.santa ? <Delete title={t('Delete what Santa learned')} sub={t('Goals, challenges and the first level estimate')} icon="sparkles" onPress={dropSanta} disabled={busy} /> : null}
-          {agreed ? <Delete title={t('Withdraw voice recognition')} sub={t('No voiceprint exists, so there is none to delete')} icon="finger-print" onPress={withdraw} disabled={busy} /> : null}
           {account ? <Delete title={t('Delete account')} sub={t('Removes the copy stored with {email}. This device keeps its history.', { email: account.email })} icon="person-remove" onPress={dropAccount} disabled={busy} /> : null}
           <Delete title={t('Delete everything')} sub={t(account ? 'Your account, profile, sessions, recordings and agreements' : 'Your profile, sessions, recordings and agreements on this device')} icon="trash" onPress={dropEverything} disabled={busy} last />
         </View>
@@ -154,7 +138,6 @@ export function PrivacyControls() {
           <T size={12} color={colors.inkSoft} style={{ flex: 1, lineHeight: 18 }}>{t('Deleting here removes data from this device and from your Lango account. Recordings and text that were sent to Groq, Nebius or Shelled AI for processing are handled under their own policies. Lango cannot delete them there or confirm that they were deleted.')}</T>
         </View>
       </Card>
-      <VoiceprintAgreement visible={agreement} onClose={() => setAgreement(false)} />
     </View>
   );
 }

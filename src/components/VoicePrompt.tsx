@@ -1,43 +1,56 @@
-// The offer on Home to set up voice recognition. It only links to the voice page (where the notice is read
-// and agreed to) and can be put away for good with "Not now". It calls nothing and records nothing.
-import { Pressable, StyleSheet, View } from 'react-native';
+// The voice recognition panel that comes up on Home, once, after the welcome. It only links to the voice page
+// (where the one consent line is read and agreed to) and is put away for good with "Not now" or "Set it up" (the page stays in Profile). It calls nothing
+// and records nothing.
+import { useCallback, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { T, tap } from '@/components/ui';
 import { hasApi } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { colors, radius, shadow, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 import { useT } from '@/lib/useT';
+
+// Closed with the back button: hidden until the app is opened again, not for good.
+let hidden = false;
 
 export function VoicePrompt() {
   const router = useRouter();
   const { t } = useT();
   const { profile, patchProfile } = useStore();
+  // Only while Home is the screen in front, so it never covers another tab or page.
+  const [front, setFront] = useState(false);
+  useFocusEffect(useCallback(() => { setFront(!hidden); return () => setFront(false); }, []));
   // Gone once a voiceprint exists (or was deleted: that learner knows where the page is) or the offer was skipped.
   if (!hasApi || !profile || profile.voiceId !== undefined || profile.voicePromptOff) return null;
+  const later = () => { tap(); patchProfile({ voicePromptOff: Date.now() }); };
   return (
-    <View style={styles.card}>
-      <View style={styles.icon}><Ionicons name="finger-print" size={22} color={colors.brand} /></View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T w="semibold" size={15}>{t('Teach Lango your voice')}</T>
-        <T size={13} color={colors.inkSoft}>{t('Read five short sentences. Then Lango coaches only you, even when other people talk.')}</T>
-        <View style={styles.actions}>
-          <Pressable onPress={() => { tap(); router.push('/voice'); }} style={({ pressed }) => [styles.go, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-            <T w="semibold" size={14} color={colors.white}>{t('Set it up')}</T>
+    <Modal visible={front} transparent animationType="fade" onRequestClose={() => { hidden = true; setFront(false); }} statusBarTranslucent>
+      <View style={styles.shade}>
+        <View style={styles.panel} accessibilityViewIsModal>
+          <ScrollView contentContainerStyle={styles.inside} showsVerticalScrollIndicator={false} bounces={false}>
+          <View style={styles.icon}><Ionicons name="finger-print" size={64} color={colors.white} /></View>
+          <T w="bold" size={24} style={styles.center} accessibilityRole="header">{t('Teach Lango your voice')}</T>
+          <T size={16} color={colors.inkSoft} style={[styles.center, { marginTop: space.sm, lineHeight: 22 }]}>{t('So Lango knows which voice is yours and coaches only you.')}</T>
+          <Pressable onPress={() => { tap(); setFront(false); patchProfile({ voicePromptOff: Date.now() }); router.push('/voice'); }} style={({ pressed }) => [styles.go, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+            <T w="semibold" size={16} color={colors.white}>{t('Set it up')}</T>
           </Pressable>
-          <Pressable onPress={() => { tap(); patchProfile({ voicePromptOff: Date.now() }); }} style={styles.skip} accessibilityRole="button">
-            <T w="semibold" size={14} color={colors.inkSoft}>{t('Not now')}</T>
+          <Pressable onPress={later} style={styles.skip} accessibilityRole="button">
+            <T w="semibold" size={15} color={colors.inkSoft}>{t('Not now')}</T>
           </Pressable>
+          </ScrollView>
         </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', backgroundColor: colors.card, borderRadius: radius.md, padding: space.lg, marginTop: space.md, ...shadow },
-  icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: space.md },
-  go: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  skip: { minHeight: 44, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center' },
+  shade: { flex: 1, backgroundColor: 'rgba(15,18,30,0.55)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  panel: { width: '100%', maxWidth: 380, maxHeight: '100%', backgroundColor: colors.card, borderRadius: radius.xl, overflow: 'hidden' },
+  inside: { paddingHorizontal: space.lg, paddingTop: 28, paddingBottom: space.md, alignItems: 'center' },
+  icon: { width: 120, height: 120, borderRadius: 60, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  center: { textAlign: 'center' },
+  go: { alignSelf: 'stretch', minHeight: 52, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  skip: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

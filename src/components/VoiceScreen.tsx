@@ -407,15 +407,11 @@ export default function VoiceScreen() {
   if (view === 'intro') {
     body = (
       <>
-        <Badge icon="finger-print" />
-        <T w="bold" size={24} style={styles.title} accessibilityRole="header">{t('Teach Lango your voice')}</T>
-        <T size={15} color={colors.inkSoft} style={styles.lead}>{t('Read five short sentences once. After that, Lango can tell your voice from other people in a recording and coach only what you said.')}</T>
-        <Card style={{ marginTop: 18 }}>
-          <Fact icon="cloud-upload-outline" text={t('Your voice sample goes to PyannoteAI, a voice recognition service, which makes a voiceprint from it. PyannoteAI says it deletes uploaded audio within 48 hours and does not use it for training.')} />
-          <Fact icon="phone-portrait-outline" text={t('The voiceprint is kept on this device only, sealed so that only Lango can use it. Lango keeps no copy on its servers, and the voice sample is not saved.')} />
-          <Fact icon="people-outline" text={t('While voice recognition is on, each new recording also goes to PyannoteAI so the voices can be told apart. Tell other people before you record them.')} />
-          <Fact icon="trash-outline" text={t('You can turn it off or delete your voiceprint on this page at any time.')} last />
-        </Card>
+        <Badge icon="finger-print" big />
+        <T w="bold" size={26} style={styles.title} accessibilityRole="header">{t('Teach Lango your voice')}</T>
+        <T size={16} color={colors.inkSoft} style={styles.lead}>{t('So Lango knows which voice is yours and coaches only you.')}</T>
+        {/* The one consent line that has to be read before a voiceprint exists. The long version is in the privacy policy. */}
+        <T size={13} color={colors.inkSoft} style={styles.consent}>{t('By continuing, you agree that your voice sample, and new recordings while voice recognition is on, are sent to PyannoteAI to make and match your voiceprint. A voiceprint is biometric data. It is kept on this device only, and you can delete it at any time.')}</T>
         <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} style={styles.link} accessibilityRole="link">
           <T w="semibold" size={13} color={colors.brand}>{t('Privacy policy')}</T>
         </Pressable>
@@ -591,8 +587,8 @@ export default function VoiceScreen() {
   );
 }
 
-function Badge({ icon, color = colors.brand }: { icon: keyof typeof Ionicons.glyphMap; color?: string }) {
-  return <View style={[styles.badge, { backgroundColor: color }]}><Ionicons name={icon} size={34} color={colors.white} /></View>;
+function Badge({ icon, color = colors.brand, big }: { icon: keyof typeof Ionicons.glyphMap; color?: string; big?: boolean }) {
+  return <View style={[styles.badge, big && styles.badgeBig, { backgroundColor: color }]}><Ionicons name={icon} size={big ? 64 : 34} color={colors.white} /></View>;
 }
 
 function Fact({ icon, text, last }: { icon: keyof typeof Ionicons.glyphMap; text: string; last?: boolean }) {
@@ -606,6 +602,8 @@ function Fact({ icon, text, last }: { icon: keyof typeof Ionicons.glyphMap; text
 
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  badgeBig: { width: 120, height: 120, borderRadius: 60, marginTop: 24 },
+  consent: { textAlign: 'center', marginTop: 20, lineHeight: 19 },
   badge: { alignSelf: 'center', width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   title: { textAlign: 'center', marginTop: 16, lineHeight: 32 },
   lead: { textAlign: 'center', marginTop: 8, lineHeight: 22 },

@@ -99,7 +99,7 @@ const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - 
   await p.getByLabel('My voice').click();
   await until(p, /Teach Lango your voice\n/);
   let t = await text(p);
-  check('the notice names PyannoteAI, where the voiceprint is kept, and how to delete it', /PyannoteAI/.test(t) && /kept on this device only/.test(t) && /delete your voiceprint/.test(t));
+  check('the short notice names PyannoteAI, says it is biometric data, where it is kept, and that it can be deleted', /PyannoteAI/.test(t) && /biometric data/.test(t) && /kept on this device only/.test(t) && /delete it at any time/.test(t));
   check('opening the page calls no server and opens no microphone', since(mark).length === 0 && !/The microphone is on/.test(t), since(mark));
   await shot(p, 'voice-1-notice');
   await btn(p, 'Not now').click();

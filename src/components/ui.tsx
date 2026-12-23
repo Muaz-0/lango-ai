@@ -87,13 +87,13 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
   );
 }
 
-export function Chip({ label, active, onPress, icon, color = colors.brand }: { label: string; active?: boolean; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap; color?: string }) {
+export function Chip({ label, active, onPress, icon, color = colors.brand, style }: { label: string; active?: boolean; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap; color?: string; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable
       onPress={() => { tap(); onPress?.(); }}
       accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
-      style={[styles.chip, { borderColor: active ? color : colors.line, backgroundColor: active ? color : colors.card }]}
+      style={[styles.chip, { borderColor: active ? color : colors.line, backgroundColor: active ? color : colors.card }, style]}
     >
       {icon ? <Ionicons name={icon} size={15} color={active ? colors.white : colors.inkSoft} /> : null}
       <T w="medium" size={14} color={active ? colors.white : colors.inkSoft}>{label}</T>

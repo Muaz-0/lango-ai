@@ -374,3 +374,23 @@ Not done from the review: focus is moved to the guide's card on the web but Tab 
 under it; no repo script covers the guide yet.
 Not tested: real phones (how fast `measureInWindow` follows the list on a slow Android phone, the notch,
 TalkBack and VoiceOver), Safari, text made larger by the system, rotation.
+
+## The Practice tab: score and three ways to practise (23 December 2026)
+
+- New screens (meeting hub, presentation, mistakes) are lazy chunks: 2.0, 8.5 and 3.5 KB gzip. Opening the
+  Practice tab or any of them calls no server.
+- Presentation stage: the drawn audience sways with a CSS animation on the web (from JavaScript it cost about
+  1,550 ms of script per 10 s of recording; now 353 to 377 ms, in the review's probe at 4x CPU slowdown).
+- Leaving a screen in the middle of a take now stops the recorder (`useTake`), on every screen that uses it.
+- Picking a meeting returns to the one tab navigator (`router.dismissTo`); before, each pick stacked a copy.
+- Desktop page beside the phone: four steps with the Live Coach first.
+
+Measured (`scripts/perf/measure.cjs`, this container, AI mocked), previous build and this one back to back:
+start bundle 668,250 to 676,543 bytes gzip (budget 680,000; **about 3,400 left**, so the next screens need
+text moved out of the start bundle), load 3,841 / 3,610 ms (budget 3,800), tab switch 387 / 359 ms (350),
+10 s of recording 781 / 789 ms of script (650), stop to results 1,452 / 1,523 ms (1,400). The last three are
+over budget in **both** builds in this session, and an earlier run of the new one gave 3,607 load, 352 tab
+switch, 802 recording and 1,479 stop to results. This machine reads slow today: measure again on a quiet one.
+`learning.cjs` 90 of 90 (AI mocked), `layout.cjs` 255 of 255 (now also the three new screens).
+
+Not tested: real phones, Safari, native builds, the real AI's answers for the two new prompts.

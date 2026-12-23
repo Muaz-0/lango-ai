@@ -6,10 +6,12 @@ import { Button, T } from './ui';
 import { colors } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
-export function LazyScreen<P extends object>({ load, props, background, onGiveUp }: {
+export function LazyScreen<P extends object>({ load, props, background, onGiveUp, light }: {
   load: () => Promise<ComponentType<P>>;
   props: P;
   background: string;
+  /** The background is light, so the failure message is written in dark ink. */
+  light?: boolean;
   /** Where to go if it still cannot load. */
   onGiveUp: () => void;
 }) {
@@ -29,7 +31,7 @@ export function LazyScreen<P extends object>({ load, props, background, onGiveUp
     <View style={{ flex: 1, backgroundColor: background, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
       {failed ? (
         <>
-          <T w="semibold" size={16} color={colors.white} style={{ textAlign: 'center' }}>{t('Something went wrong. Please try again.')}</T>
+          <T w="semibold" size={16} color={light ? colors.ink : colors.white} style={{ textAlign: 'center' }}>{t('Something went wrong. Please try again.')}</T>
           <Button label={t('Try again')} icon="refresh" onPress={() => { setFailed(false); setAttempt((n) => n + 1); }} style={{ alignSelf: 'stretch', maxWidth: 320, width: '100%' }} />
           <Button label={t('Skip')} variant="dark" onPress={onGiveUp} style={{ alignSelf: 'stretch', maxWidth: 320, width: '100%' }} />
         </>

@@ -28,6 +28,20 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
   const busy = useRef(false);
   const live = useRef(false);
   const resolver = useRef<((t: Take | null) => void) | null>(null);
+  // Leaving the screen ends the take and frees the microphone: nothing may keep recording out of sight.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (!live.current) return;
+      live.current = false;
+      try { recorder.stop().catch(() => {}); } catch {} // the apps release the recorder themselves first
+      resolver.current?.(null);
+      resolver.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => { live.current = recording; }, [recording]);
   const seconds = meter.status.seconds;
   const level = meter.level;
@@ -48,8 +62,10 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
+      if (gone.current) return false; // left while the microphone was being opened
       meter.reset();
       recorder.record();
+      live.current = true;
       setRecording(true);
       return true;
     } catch {

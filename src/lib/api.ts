@@ -193,7 +193,8 @@ export async function speakRemote(text: string, language: Target = 'en', coach?:
 /* Live coach (the Talk tab). */
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type ChatLine = { role: 'me' | 'coach'; text: string };
-type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string };
+/** `scene`: a meeting being rehearsed (a key of src/lib/meetings.ts). The coach then plays its part. */
+type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string };
 type LevelFixes = { correction?: CoachTurn['correction']; pronunciation?: CoachTurn['pronunciation'] };
 export type LevelResult =
   | ({ done: false; question: string } & LevelFixes)
@@ -216,6 +217,10 @@ export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
 }
 export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000, { retry: true });
+}
+/** The first line of a rehearsed meeting, said by the coach in its role. Sends no words of the learner. */
+export function agentScene(base: AgentBase & { scene: string }, level: Level) {
+  return post<{ reply: string }>('/api/agent', { mode: 'scene', ...base, level }, 40000, { retry: true }).then((r) => r.reply);
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });
@@ -286,6 +291,16 @@ export function practiceWord(base: PracticeBase, sentence: string, word: string)
 }
 export function practiceEvaluate(base: PracticeBase, body: { prompt: string; reference: string; answer: string; via: 'voice' | 'text' }) {
   return post<Verdict>('/api/practice', { mode: 'evaluate', ...base, ...body }, 45000, { retry: true });
+}
+
+/** Coaching for a practised presentation: how it went, sentences to say better, and the talk arranged better. */
+export type PresentCoach = {
+  verdict: string; strengths: string[]; improve: string[];
+  better: { said: string; better: string; why: string }[];
+  slides: { title: string; points: string[]; say: string }[];
+};
+export function practicePresent(body: { target: Target; native: string; variety?: string; transcript: string; slides?: string; topic?: string; audience?: string; seconds: number }) {
+  return post<PresentCoach>('/api/practice', { mode: 'present', skill: {}, ...body }, 58000, { retry: true });
 }
 
 const explanations = new Map<string, Promise<{ why: string; kind: string; lang: string }>>();

@@ -71,15 +71,42 @@ Reply with JSON only: {"done": false, "correction": ..., "pronunciation": ..., "
   ];
 }
 
-function chatPrompt(p, level, history) {
+/**
+ * The meetings that can be rehearsed (Practice your meeting). The app sends only the key; who the AI plays
+ * and what it pushes on is written here, never taken from the request. Same keys as src/lib/meetings.ts.
+ */
+const SCENES = {
+  standup: { role: 'the team lead running the daily stand-up meeting', push: 'They give their update: what they did, what comes next, what blocks them. Ask the short follow-up questions a real lead asks (when, who, what do you need).' },
+  manager: { role: "their manager, in a one-to-one meeting", push: 'They came to ask you for something: feedback, more time, support or a raise. Listen, ask for their reasons, push back a little before you agree to anything.' },
+  client: { role: 'a client on a call who is unhappy about a delay', push: 'They have to explain the delay and keep you on board. Be firm but fair: ask what went wrong, what happens next and by when.' },
+  disagree: { role: 'a colleague who has just proposed a plan in a team meeting', push: 'They do not agree with your plan. Defend it with reasonable arguments, so they have to disagree politely and offer another way.' },
+  idea: { role: 'a colleague in the team meeting where they present an idea', push: 'They pitch an idea. Ask practical questions one at a time: cost, time, risk, who would do it.' },
+};
+
+/** The first line of a rehearsed meeting, said by the AI in its role. Nothing the learner said is needed for it. */
+function scenePrompt(p, level, scene) {
+  const s = SCENES[scene];
+  return [
+    { role: 'system', content: `You are ${p.coach}. In the Lango app you are playing ${s.role}, so that a person${p.name ? ` called ${p.name}` : ''} can rehearse this meeting out loud in ${p.L}. They are around CEFR ${level}.
+Open the meeting now, in ${p.L}, in your role: one or two short spoken sentences, under 30 words, ending with the question or invitation that lets them start. Sound like a real person at work, not like a teacher. Do not explain the exercise.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}
+Reply with JSON only: {"reply": "..."}` },
+    { role: 'user', content: 'Start the meeting.' },
+  ];
+}
+
+function chatPrompt(p, level, history, scene) {
   const said = history[history.length - 1]?.text || '';
   const before = history.slice(0, -1).slice(-10)
     .map((m) => `${m.role === 'me' ? 'Learner' : p.coach}: ${m.text}`).join('\n');
-  const system = `You are ${p.coach}, a warm, curious ${p.L} conversation partner and speaking coach in the Lango app.
-The learner is around CEFR ${level}. Talk with them like a friend would, in ${p.L} at their level: short sentences for A1 and A2, natural speech for B2 and up.
+  const meeting = SCENES[scene];
+  const system = `${meeting
+    ? `You are ${p.coach}. In the Lango app you are playing ${meeting.role}, so the learner can rehearse this meeting out loud. Stay in that role the whole time. ${meeting.push}
+The learner is around CEFR ${level}. Speak ${p.L} the way people do at work, at their level: short sentences for A1 and A2, natural speech for B2 and up.`
+    : `You are ${p.coach}, a warm, curious ${p.L} conversation partner and speaking coach in the Lango app.
+The learner is around CEFR ${level}. Talk with them like a friend would, in ${p.L} at their level: short sentences for A1 and A2, natural speech for B2 and up.`}
 ${CHECK(p)}
 "phrase": null or {"better": "a more natural way to say one of their sentences in ${p.L}", "why": "one short reason in ${p.E}"}. Use it only when there is no correction and what they said is correct but sounds unnatural.
-"reply": your answer in ${p.L}: react to what they said and keep the talk going with one question. 1 to 3 sentences, under 45 words. Never repeat a question you already asked. ${RECAST(p)}
+"reply": your answer in ${p.L}: ${meeting ? 'in your role, react as that person would and move the meeting on, with at most one question' : 'react to what they said and keep the talk going with one question'}. 1 to 3 sentences, under 45 words. Never repeat a question you already asked. ${RECAST(p)}
 Reply with JSON only: {"correction": ..., "pronunciation": ..., "phrase": ..., "reply": "..."}
 Casual everyday speech (contractions, short answers, fillers) is fine and is not a mistake.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}`;
   return [
@@ -227,9 +254,20 @@ export default async function handler(req, res) {
       return send(res, 200, { done: false, question, correction, pronunciation });
     }
 
+    // A rehearsed meeting: only a key from the list above is accepted.
+    const scene = Object.prototype.hasOwnProperty.call(SCENES, body.scene) ? body.scene : null;
+
+    if (body.mode === 'scene') {
+      if (!scene) return send(res, 400, { error: 'Unknown meeting.' });
+      const { json } = await chatJSON(scenePrompt(p, level, scene), { maxTokens: 200, temperature: 0.6 });
+      const reply = plain(json.reply, 300);
+      if (!reply) throw new Error('no reply');
+      return send(res, 200, { reply });
+    }
+
     if (body.mode === 'chat') {
       if (!history.length || history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
-      const { json } = await chatJSON(chatPrompt(p, level, history), { maxTokens: 550, temperature: 0.4 });
+      const { json } = await chatJSON(chatPrompt(p, level, history, scene), { maxTokens: 550, temperature: 0.4 });
       const reply = plain(json.reply, 500);
       if (!reply) throw new Error('no reply');
       return send(res, 200, { reply, ...fixesFor(json, history[history.length - 1].text) });

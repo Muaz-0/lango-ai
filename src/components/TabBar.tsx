@@ -145,7 +145,6 @@ function RecordItem({ label, focused, small, onView, turn, onPress }: { label: s
     : { opacity: pulse.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.38, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.34] }) }] };
   return (
     <Pressable
-      ref={guideTarget('tab-practice')}
       onPress={onPress}
       role="tab"
       aria-selected={focused}
@@ -155,7 +154,8 @@ function RecordItem({ label, focused, small, onView, turn, onPress }: { label: s
       style={({ pressed }) => [styles.item, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}
     >
       <View style={styles.iconBox}>
-        <View style={[styles.raised, round, { left: (52 - size) / 2 }]}>
+        {/* The guide points at the round button itself. */}
+        <View ref={guideTarget('tab-practice')} collapsable={false} style={[styles.raised, round, { left: (52 - size) / 2 }]}>
           <Animated.View key={WEB ? turn : undefined} style={[StyleSheet.absoluteFill, styles.halo, { borderRadius: size / 2 }, halo]} />
           <View style={[styles.record, round]}>
             {recording ? (

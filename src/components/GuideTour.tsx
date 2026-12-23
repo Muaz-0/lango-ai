@@ -11,22 +11,23 @@ import { T, tap } from './ui';
 import { LIVE_WHERE } from './LiveCoachCard';
 import { closeGuide, guideListY, guideScrollTo, measureTarget, measureView, type Box, type GuideKey, type ViewNode } from '@/lib/guide';
 import { useStore } from '@/lib/store';
-import { colors, radius, shadowLg } from '@/lib/theme';
+import { colors, radius, shadowLg, space } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useT } from '@/lib/useT';
 import { dirIcon } from '@/lib/i18n';
 
-type Step = { key: GuideKey; icon: keyof typeof Ionicons.glyphMap; title: string; text: string; more?: string; inList?: boolean; up?: number };
+type Step = { key: GuideKey; icon: keyof typeof Ionicons.glyphMap; title: string; text: string; more?: string; inList?: boolean; round?: boolean; trim?: number };
 
 /**
- * `inList`: the part is inside Home's list, so the list is moved to bring it into view. `up`: the part
- * stands out above its own box by this much (the raised Record button). `more`: a second, smaller line.
+ * `inList`: the part is inside Home's list, so the list is moved to bring it into view. `round`: the part is a
+ * circle (the Record button). `trim`: empty space at the top of the measured box (the card's margin), which
+ * is not lit. `more`: a second, smaller line.
  */
 const STEPS: Step[] = [
   { key: 'live', icon: 'radio', inList: true, title: 'Your Live Coach', text: 'The main idea of Lango. Turn it on before a meeting or a conversation. It listens while you talk, and what you said goes into your report.', more: LIVE_WHERE },
-  { key: 'tab-practice', icon: 'mic', up: 20, title: 'Record one conversation', text: 'The second way. Tap Record, talk, then stop. Your analysis follows.' },
-  { key: 'week', icon: 'pie-chart', inList: true, title: 'Your week', text: 'Your last 7 days: speaking, sessions and practice. Tap the card to open your weekly report.' },
-  { key: 'today', icon: 'today', inList: true, title: 'Today', text: 'Your words today, the mistakes Lango found and your filler words.' },
+  { key: 'tab-practice', icon: 'mic', round: true, title: 'Record one conversation', text: 'The second way. Tap Record, talk, then stop. Your analysis follows.' },
+  { key: 'week', icon: 'pie-chart', inList: true, trim: space.lg, title: 'Your week', text: 'Your last 7 days: speaking, sessions and practice. Tap the card to open your weekly report.' },
+  { key: 'today', icon: 'today', inList: true, trim: space.md, title: 'Today', text: 'Your words today, the mistakes Lango found and your filler words.' },
   { key: 'tab-learn', icon: 'barbell', title: 'Practice', text: 'Short exercises made from your own mistakes, until you say them right.' },
   { key: 'tab-performance', icon: 'stats-chart', title: 'My performance', text: 'How you speak: today, this week and this month. Tap a colour to see your mistakes.' },
   { key: 'tab-profile', icon: 'person-circle', title: 'Profile', text: 'Your languages, your level and your settings.' },
@@ -35,6 +36,8 @@ const STEPS: Step[] = [
 
 const DIM = 'rgba(14,16,32,0.74)';
 const PAD = 6;
+/** Air around a round part. */
+const ROUND_PAD = 3;
 const WEB = Platform.OS === 'web';
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -49,7 +52,7 @@ export function GuideTour() {
   const cardRef = useRef<ViewNode>(null);
   const [at, setAt] = useState(0);
   /** The step whose place on screen is known. The card shows this one, so text and ring always match. */
-  const [shown, setShown] = useState<{ i: number; hole: Box; h: number } | null>(null);
+  const [shown, setShown] = useState<{ i: number; hole: Box; w: number; h: number } | null>(null);
   /** The card's real height, so its buttons stay on screen with any text size. */
   const [cardH, setCardH] = useState(236);
   const [fade] = useState(() => new Animated.Value(0));
@@ -101,7 +104,7 @@ export function GuideTour() {
         return;
       }
       sawOne.current = true;
-      setShown({ i: at, hole: { x: box.x - me.x, y: box.y - me.y, w: box.w, h: box.h }, h: me.h });
+      setShown({ i: at, hole: { x: box.x - me.x, y: box.y - me.y, w: box.w, h: box.h }, w: me.w, h: me.h });
       if (reduced) fade.setValue(1);
       else Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
       // Screen readers: say the step, and on the web put the keyboard on the card.
@@ -138,27 +141,45 @@ export function GuideTour() {
   const H = shown.h || winH;
   // The bright area: the part itself plus a little air, wherever it is. The card goes on the other side of it:
   // under a part in the upper half, over one in the lower half (the tabs at the very bottom).
-  const up = step.up || 0;
-  const x = Math.max(4, shown.hole.x - PAD);
-  const w = shown.hole.w + PAD * 2;
-  const y = Math.min(Math.max(insets.top + 4, shown.hole.y - PAD - up), Math.max(insets.top + 4, H - 40));
-  const full = shown.hole.h + PAD * 2 + up;
+  const W = shown.w || winW;
+  const trim = step.trim || 0;
+  const { hole } = shown;
+  /** A round part: the light is a circle around its middle. */
+  const d = step.round ? Math.max(hole.w, hole.h) + ROUND_PAD * 2 : 0;
+  const x = d ? hole.x + hole.w / 2 - d / 2 : Math.max(4, hole.x - PAD);
+  const w = d || hole.w + PAD * 2;
+  const y = d ? hole.y + hole.h / 2 - d / 2 : Math.min(Math.max(insets.top + 4, hole.y + trim - PAD), Math.max(insets.top + 4, H - 40));
+  const full = d || hole.h - trim + PAD * 2;
   // Below also when the card would not fit above the part without covering it (a tall part on a small screen).
   const below = y + Math.min(full, H - y) / 2 < H / 2 || y < cardH + insets.top + 22;
   // Never taller than the screen, nor, above the card, than the room the card leaves.
-  const h = Math.max(40, Math.min(full, below ? H - y - cardH - 26 : H - y - 4));
+  const h = d || Math.max(40, Math.min(full, below ? H - y - cardH - 26 : H - y - 4));
+  /** A border this wide around the circle dims the whole screen but the circle. */
+  const far = Math.ceil(Math.max(W, H));
+  // The card is centred and at most 520 wide; its pointer stays clear of the rounded corners.
+  const cardW = Math.min(520, W - 28);
+  const caretX = Math.min(Math.max(x + w / 2, (W - cardW) / 2 + 24), (W + cardW) / 2 - 24);
   const last = shown.i === STEPS.length - 1;
   const card = below ? { top: Math.max(insets.top + 8, Math.min(y + h + 14, H - cardH - 12)) } : { bottom: Math.max(Math.min(H - y + 14, H - cardH - insets.top - 8), 12) };
 
   return (
-    <View ref={root} collapsable={false} style={StyleSheet.absoluteFill} accessibilityViewIsModal role="dialog" aria-modal aria-label={t('Guide')}>
-      <View style={[styles.dim, { top: 0, left: 0, right: 0, height: y }]} />
-      <View style={[styles.dim, { top: y, left: 0, width: x, height: h }]} />
-      <View style={[styles.dim, { top: y, left: x + w, right: 0, height: h }]} />
-      <View style={[styles.dim, { top: y + h, left: 0, right: 0, bottom: 0 }]} />
-      {/* The ring. Its corners cover the square corners of the bright area. Tapping the part goes on; screen readers use the card's own buttons. */}
+    <View ref={root} collapsable={false} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityViewIsModal role="dialog" aria-modal aria-label={t('Guide')}>
+      {d ? (
+        <View style={[styles.roundDim, { top: y - far, left: x - far, width: d + far * 2, height: d + far * 2, borderWidth: far, borderRadius: d / 2 + far }]} />
+      ) : (
+        <>
+          <View style={[styles.dim, { top: 0, left: 0, right: 0, height: y }]} />
+          <View style={[styles.dim, { top: y, left: 0, width: x, height: h }]} />
+          <View style={[styles.dim, { top: y, left: x + w, right: 0, height: h }]} />
+          <View style={[styles.dim, { top: y + h, left: 0, right: 0, bottom: 0 }]} />
+        </>
+      )}
+      {/* The ring. Its corners cover the square corners of a square bright area. Tapping the part goes on; screen readers use the card's own buttons. */}
       <Animated.View style={[styles.ringBox, { top: y - 4, left: x - 4, width: w + 8, height: h + 8, opacity: fade }]} aria-hidden importantForAccessibility="no-hide-descendants">
-        <Pressable onPress={() => go(1)} accessible={false} tabIndex={-1} style={styles.ring} />
+        {/* Two lines, pink outside and white inside, so it shows on white parts and on pink ones. */}
+        <Pressable onPress={() => go(1)} accessible={false} tabIndex={-1} style={[styles.ring, d ? { borderRadius: d / 2 + 4 } : null]}>
+          <View style={[styles.ringIn, d ? { borderRadius: d / 2 + 1 } : null]} />
+        </Pressable>
       </Animated.View>
       <View style={[styles.cardRow, card]} pointerEvents="box-none">
         <Animated.View ref={cardRef} tabIndex={-1} onLayout={(e) => { const v = Math.round(e.nativeEvent.layout.height); if (Math.abs(v - cardH) > 1) setCardH(v); }} style={[styles.card, { opacity: fade }]} accessibilityLiveRegion="polite">
@@ -184,6 +205,8 @@ export function GuideTour() {
             </Pressable>
           </View>
         </Animated.View>
+        {/* The card's pointer, at the part it is about. */}
+        <Animated.View style={[styles.caret, below ? { top: -7 } : { bottom: -7 }, { left: caretX - 7, opacity: fade }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" />
       </View>
     </View>
   );
@@ -191,8 +214,13 @@ export function GuideTour() {
 
 const styles = StyleSheet.create({
   dim: { position: 'absolute', backgroundColor: DIM },
+  // `overflow: hidden` lets iOS draw this very wide border on the GPU; without it the whole square is
+  // painted into a picture in memory (over 100 MB on a phone). It has no children to clip.
+  roundDim: { position: 'absolute', borderColor: DIM, overflow: 'hidden' },
+  caret: { position: 'absolute', width: 14, height: 14, backgroundColor: colors.card, transform: [{ rotate: '45deg' }] },
   ringBox: { position: 'absolute' },
-  ring: { flex: 1, borderWidth: 4, borderColor: colors.white, borderRadius: 16 },
+  ring: { flex: 1, borderWidth: 3, borderColor: colors.brand, borderRadius: 16 },
+  ringIn: { flex: 1, borderWidth: 2, borderColor: colors.white, borderRadius: 13 },
   // A full-width row that centres the card, so on a wide screen it sits in the middle.
   cardRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 14 },
   card: { width: '100%', maxWidth: 520, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, ...shadowLg },

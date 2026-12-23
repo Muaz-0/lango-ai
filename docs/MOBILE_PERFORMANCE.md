@@ -342,3 +342,35 @@ tasks, stop to results 1,339 and 1,281 ms, heap 15.5 MB, 0 page errors. `learnin
 Open: the sales-call scene says "Lango hears your side". That holds when Lango runs on a device whose
 microphone is free (a laptop beside the phone). On the same phone during a phone call it is not tested.
 Not tested: real phones, Safari, the phone apps, the real AI's wording, the real voice's speed.
+
+## Home with the guide, today's numbers, and the intro pictures redrawn (23 December 2026, later still)
+
+- Home: a dark top panel (greeting, one line, the Guide button, notifications), the Live Coach card, recording
+  one conversation as the second way, the week, then **Today** in three numbers (`todayNumbers` in
+  `src/lib/home.ts`, memoised, unit tested; mistakes show "-" when the coach analysed none of today's sessions).
+- The guide (`src/lib/guide.ts`, `GuideHost`, `GuideTour`): eight steps over Home. Its code is its own chunk
+  (about 3 KB gzip), fetched on the tap. Closed, it costs one store read. It sits under the Live Coach bar, so
+  the bar and its "Turn off" are never covered. It closes if another page opens, on Skip, Escape and the
+  Android back button. It is offered once on Home (`profile.guideSeen`, optional, joined across devices).
+- Intro page 1: the three scenes are drawn as SVG pictures (`IntroScenes.tsx`, in the intro's chunk) and now
+  change by themselves, round and round, until one is picked by hand. With reduced motion they change without
+  movement.
+
+Measured on the build of this change (`scripts/perf/measure.cjs`, this container, AI mocked), four runs of 3:
+start bundle 668,136 bytes gzip (budget 680,000; 4,842 more than before, about 12,000 left), start plus
+largest chunk 708,215, load 3,500 / 3,788 / 3,537 / 3,653 ms (budget 3,800), tab switch 297 / 358 / 329 / 307 ms
+(budget 350; one run over), Practice 191 to 229 ms, Records 298 to 372 ms, stop to results 1,292 / 1,535 /
+1,282 / 1,329 ms (budget 1,400; one run over), heap 15.5 MB, 0 long tasks, 0 page errors.
+**10 s of recording: 668 / 787 / 633 / 674 ms of script (budget 650).** The reviewer's own run of the same
+change gave 607. Nothing in this change touches the Record screen, and the numbers moved together within one
+build, so this reads as noise of this machine, but it is over the budget in three runs of four and has to be
+measured again on a quiet machine or a real phone before it is called fine.
+`learning.cjs` 90 of 90 (AI mocked), `layout.cjs` 210 of 210. Scratch walkthroughs (not in the repo): Home and
+all eight guide steps at 390x844, 360x640 and 320x568 in en, ar, de, fr, es, for a new and a returning
+person (ring and buttons on screen, no server call); the guide open with the Live Coach on (the bar stays in
+reach); the intro pictures in order, also with reduced motion.
+
+Not done from the review: focus is moved to the guide's card on the web but Tab can still reach the page
+under it; no repo script covers the guide yet.
+Not tested: real phones (how fast `measureInWindow` follows the list on a slow Android phone, the notch,
+TalkBack and VoiceOver), Safari, text made larger by the system, rotation.

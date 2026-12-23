@@ -109,7 +109,7 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
 
   const winner = newer(local.profile, remote.profile);
   const profile = winner
-    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, ...consents(local.profile, remote.profile) }
+    ? { ...winner, reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
     : null;
   return { profile, sessions, mastery };
 }

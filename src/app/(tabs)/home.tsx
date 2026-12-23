@@ -1,10 +1,11 @@
-// Home: the starting point. A first-time learner sees one message and one action (start your first
-// recording). After that: the main action, one next step, the last session and a compact view of progress.
+// Home: the starting point. On top a dark panel with the greeting, one motivating line and the guide. Then
+// the Live Coach (the main idea), recording one conversation yourself (the second way), the week and today
+// in three numbers. After the first session: one next step, the last session and a compact view of progress.
 // Top areas, the coach plan and the records links live in Practice, so Home stays focused.
 // Everything is read from saved data (sessions and the learning profile) and memoised; nothing here
 // calls the network or opens a recording.
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -18,7 +19,8 @@ import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
 import { weekly } from '@/lib/insights';
-import { biggestImprovement, dayDetail, dayStart, todaysWin, weekDays } from '@/lib/home';
+import { biggestImprovement, dayDetail, dayStart, todayNumbers, todaysWin, weekDays, type TodayNumbers } from '@/lib/home';
+import { guideTarget, openGuide, setGuideScroller } from '@/lib/guide';
 import { weekCard } from '@/lib/week';
 import { skillTitle } from '@/lib/skillText';
 import { targetName } from '@/lib/target';
@@ -34,7 +36,7 @@ function greeting() {
 
 export default function Home() {
   const router = useRouter();
-  const { profile, sessions: all, mastery, learning } = useStore();
+  const { profile, sessions: all, mastery, learning, patchProfile } = useStore();
   const { target } = usePracticeLanguage();
   const { t } = useT();
   // "Now" moves on each time Home is opened, so today and this week are always current.
@@ -50,6 +52,24 @@ export default function Home() {
   const b = useMemo(() => board(learning, target, now), [learning, target, now]);
   const win = useMemo(() => todaysWin(all, learning, week.fillersPer100, now), [all, learning, week, now]);
   const best = useMemo(() => biggestImprovement(learning, target, week, now), [learning, target, week, now]);
+  const today = useMemo(() => todayNumbers(all, now), [all, now]);
+  // On a narrow phone the guide button is its icon alone, so the name keeps its room.
+  const narrow = useWindowDimensions().width < 360;
+  // The guide moves this list to the part it explains. Only while Home is mounted.
+  const list = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    setGuideScroller({ scrollTo: (o) => list.current?.scrollTo(o) });
+    return () => setGuideScroller(null);
+  }, []);
+  // The guide's code is fetched on this tap. If that fails (no connection), Home says so.
+  const [guideState, setGuideState] = useState<'' | 'loading' | 'failed'>('');
+  const guide = () => {
+    if (guideState === 'loading') return;
+    tap();
+    setGuideState('loading');
+    openGuide().then((ok) => setGuideState(ok ? '' : 'failed'));
+  };
+  const skipGuide = () => { tap(); patchProfile({ guideSeen: true }); };
   const [picked, setPicked] = useState<number | null>(null);
   const dayIdx = picked ?? Math.max(0, days.findIndex((d) => d.isToday));
   const day = days[dayIdx];
@@ -64,53 +84,94 @@ export default function Home() {
   const goalLine = GOAL_LINE[profile?.goal || 'casual'] || GOAL_LINE.casual;
   const yourWeek = <WeekRings rings={card.rings} days={card.days} started={card.started} hasBefore={card.hasBefore} onOpen={() => router.push('/weekly')} />;
 
+  // The top of Home: who is here, one line to get going, the guide and the notifications.
   const header = (
-    <FadeIn style={styles.header}>
-      <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6} style={styles.avatarRing}>
-        <Avatar name={profile?.name} photo={profile?.photo} size={48} />
-      </Pressable>
-      <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
-        <T w="medium" size={13} color={colors.inkSoft} numberOfLines={1} style={{ letterSpacing: 0.2 }}>{t(greeting())}</T>
-        <T w="bold" size={24} numberOfLines={1} style={{ lineHeight: 31, marginTop: -1 }}>{firstName}</T>
-      </View>
-      {/* Settings: small and quiet next to the bell. The touch area is 44 points; the picture is smaller. */}
-      <Pressable onPress={() => { tap(); router.navigate('/profile'); }} style={styles.gearBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Settings')}>
-        <Ionicons name="settings-outline" size={19} color={colors.inkSoft} />
-      </Pressable>
-      <Pressable onPress={() => { tap(); router.push('/notifications'); }} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Notifications')}>
-        <Ionicons name="notifications-outline" size={20} color={colors.ink} />
-      </Pressable>
+    <FadeIn>
+      <LinearGradient colors={['#1C2033', '#2B2F52']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={styles.heroGlow} pointerEvents="none" />
+        <View style={styles.heroTop}>
+          <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6} style={styles.avatarRing}>
+            <Avatar name={profile?.name} photo={profile?.photo} size={42} />
+          </Pressable>
+          <View style={[{ flex: 1, minWidth: 0 }, startSpace(10)]}>
+            <T w="medium" size={12} color="rgba(255,255,255,0.72)" numberOfLines={1}>{t(greeting())}</T>
+            <T w="bold" size={18} color={colors.white} numberOfLines={1} style={{ lineHeight: 24 }}>{firstName}</T>
+          </View>
+          <View ref={guideTarget('guide')} collapsable={false}>
+            <Pressable onPress={guide} style={({ pressed }) => [styles.heroPill, narrow && styles.heroPillNarrow, { opacity: pressed || guideState === 'loading' ? 0.6 : 1 }]} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Guide')}>
+              <Ionicons name="compass-outline" size={narrow ? 20 : 18} color={colors.white} />
+              {narrow ? null : <T w="semibold" size={13} color={colors.white}>{t('Guide')}</T>}
+            </Pressable>
+          </View>
+          <Pressable onPress={() => { tap(); router.push('/notifications'); }} style={({ pressed }) => [styles.heroIcon, { opacity: pressed ? 0.8 : 1 }]} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Notifications')}>
+            <Ionicons name="notifications-outline" size={19} color={colors.white} />
+          </Pressable>
+        </View>
+        <T w="extrabold" size={23} color={colors.white} style={{ marginTop: space.lg, lineHeight: 31 }} accessibilityRole="header">
+          {t(sessions.length ? "Welcome back. Let's see how you've improved." : 'Your next conversation is your next step up.')}
+        </T>
+        {sessions.length ? null : <T size={14} color="rgba(255,255,255,0.78)" style={{ marginTop: 4, lineHeight: 21 }}>{t('Every conversation is an opportunity to improve.')}</T>}
+      </LinearGradient>
     </FadeIn>
+  );
+  // Offered once, to someone who has not taken or skipped it. Part of the page, so it covers nothing.
+  const guideOffer = profile && !profile.guideSeen ? (
+    <FadeIn delay={40}>
+      <View style={styles.offer}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={[styles.roundIcon, { width: 38, height: 38, backgroundColor: colors.brandSoft }]}><Ionicons name="compass" size={20} color={colors.brand} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T w="bold" size={15}>{t(sessions.length ? 'Take a quick tour of Lango' : 'New here? Take the guide')}</T>
+            <T size={13} color={colors.inkSoft}>{t('See what each part of Lango does, one step at a time.')}</T>
+          </View>
+        </View>
+        <View style={styles.offerActions}>
+          <Pressable onPress={skipGuide} accessibilityRole="button" style={({ pressed }) => [styles.offerSkip, { opacity: pressed ? 0.8 : 1 }]}>
+            <T w="semibold" size={14} color={colors.inkSoft}>{t('Skip')}</T>
+          </Pressable>
+          <Pressable onPress={guide} accessibilityRole="button" style={({ pressed }) => [styles.offerGo, { opacity: pressed ? 0.9 : 1 }]}>
+            <T w="semibold" size={14} color={colors.white}>{t('Show me around')}</T>
+          </Pressable>
+        </View>
+      </View>
+    </FadeIn>
+  ) : null;
+  const guideFailed = guideState === 'failed' ? <T size={13} color={colors.brandDark} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{t('The guide could not be loaded. Check your connection and try again.')}</T> : null;
+  const liveCard = <View ref={guideTarget('live')} collapsable={false} style={{ marginTop: space.lg }}><LiveCoachCard /></View>;
+  const weekCardView = <View ref={guideTarget('week')} collapsable={false}>{yourWeek}</View>;
+  const todayCard = (
+    <View ref={guideTarget('today')} collapsable={false}>
+      <TodayCard n={today} onOpen={() => router.push({ pathname: '/daily', params: { day: String(dayStart(now)) } })} />
+    </View>
   );
 
   // First visit: one message, one action. Everything else appears once there is something to show.
   if (sessions.length === 0) {
     return (
       <Screen>
-        <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={list} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
           {header}
-          <FadeIn delay={60}>
-            <T w="extrabold" size={34} style={{ marginTop: space.xxl, lineHeight: 42 }} accessibilityRole="header">{t('Welcome to Lango.')}</T>
-            <T size={17} color={colors.inkSoft} style={{ marginTop: 6, lineHeight: 25 }}>{t('Every conversation is an opportunity to improve.')}</T>
-          </FadeIn>
+          {guideFailed}
+          {guideOffer}
+          {/* The main idea first: the Live Coach. Recording one conversation yourself is the second way. */}
+          <FadeIn delay={90}>{liveCard}</FadeIn>
           <FadeIn delay={120}>
+            <RecordCta second title={t('Or record one conversation yourself')} sub={t('Tap Record, talk for 30 seconds, then stop. Your analysis follows.')} onPress={() => router.push('/practice')} />
+          </FadeIn>
+          <FadeIn delay={150}>
             <View style={styles.goalNote}>
               <Ionicons name="sparkles" size={18} color={colors.violet1} />
               {/* Santa's own words for this person when they talked with him; otherwise the goal they picked. */}
               <T w="medium" size={15} style={{ flex: 1 }}>{profile?.santa?.focus || t(goalLine)}</T>
             </View>
           </FadeIn>
-          {/* The main idea first: the Live Coach. Recording one conversation yourself is the second way. */}
-          <FadeIn delay={150}><View style={{ marginTop: space.lg }}><LiveCoachCard /></View></FadeIn>
-          <FadeIn delay={180}>
-            <RecordCta second title={t('Start your first recording')} sub={t('Talk about anything for 30 seconds. Lango will show you one thing you did well and one thing to improve.')} onPress={() => router.push('/practice')} big />
-          </FadeIn>
           {/* The week, empty for now: it says so and promises nothing. Under the one action, so that stays first. */}
-          <FadeIn delay={210}>{yourWeek}</FadeIn>
+          <FadeIn delay={180}>{weekCardView}</FadeIn>
+          <FadeIn delay={210}>{todayCard}</FadeIn>
           <FadeIn delay={240}>
             <SectionTitle right={<Pressable onPress={() => { tap(); router.push('/intro'); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('See how it works')}</T></Pressable>}>{t('How Lango works')}</SectionTitle>
             <View style={styles.steps}>
-              <StepTile n={1} icon="mic" label={t('Record your voice')} />
+              <StepTile n={1} icon="radio" label={t('Turn on Live Coach')} />
               <StepTile n={2} icon="bulb" label={t('Understand your mistakes')} />
               <StepTile n={3} icon="trending-up" label={t('Practice and improve')} />
             </View>
@@ -126,18 +187,20 @@ export default function Home() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={list} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         {header}
-        <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t("Welcome back. Let's see how you've improved.")}</T>
+        {guideFailed}
+        {guideOffer}
 
         {/* 1. The main idea, first on Home: the Live Coach. Recording one conversation yourself is the second way. */}
-        <FadeIn delay={20}><View style={{ marginTop: space.lg }}><LiveCoachCard /></View></FadeIn>
-
-        {/* Your week */}
-        <FadeIn delay={30}>{yourWeek}</FadeIn>
-        <FadeIn delay={40}>
-          <RecordCta second title={t('Start recording')} sub={t('Speak naturally. Lango finds what to improve next.')} onPress={() => router.push('/practice')} />
+        <FadeIn delay={20}>{liveCard}</FadeIn>
+        <FadeIn delay={30}>
+          <RecordCta second title={t('Or record one conversation yourself')} sub={t('Speak naturally. Lango finds what to improve next.')} onPress={() => router.push('/practice')} />
         </FadeIn>
+
+        {/* Your week, then today in three numbers */}
+        <FadeIn delay={40}>{weekCardView}</FadeIn>
+        <FadeIn delay={50}>{todayCard}</FadeIn>
 
         {/* 2. One improvement suggestion */}
         {b.next && why ? (
@@ -280,6 +343,45 @@ function RecordCta({ title, sub, onPress, big, second }: { title: string; sub: s
   );
 }
 
+/**
+ * Today in three numbers, under the week. With nothing recorded today it says so: a "0 mistakes" there
+ * would read like praise for a day without a single word.
+ */
+function TodayCard({ n, onOpen }: { n: TodayNumbers; onOpen: () => void }) {
+  const { t } = useT();
+  const none = n.sessions === 0;
+  // No number for mistakes when the coach analysed none of today's sessions.
+  const mistakes = n.mistakes == null ? '-' : String(n.mistakes);
+  const said = none ? t('Nothing recorded today yet.') : `${t('{n} words', { n: n.words })}${n.mistakes == null ? '' : `, ${t('{n} mistakes', { n: n.mistakes })}`}, ${t('{n} filler words', { n: n.fillers })}`;
+  return (
+    <Pressable onPress={() => { tap(); onOpen(); }} accessibilityRole="button" accessibilityLabel={`${t('Today')}. ${said}`} style={({ pressed }) => [styles.today, { opacity: pressed ? 0.94 : 1 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T w="bold" size={17}>{t('Today')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <T w="semibold" size={13} color={colors.brand}>{t('My performance')}</T>
+          <Ionicons name={dirIcon('chevron-forward')} size={15} color={colors.brand} />
+        </View>
+      </View>
+      <View style={styles.todayRow}>
+        <TodayStat value={none ? '0' : String(n.words)} label={t('words')} color={colors.ink} soft={colors.cardMuted} icon="chatbubble-ellipses" />
+        <TodayStat value={none ? '-' : mistakes} label={t('mistakes')} color={colors.grammar} soft={colors.grammarSoft} icon="alert-circle" />
+        <TodayStat value={none ? '-' : String(n.fillers)} label={t('filler words')} color={colors.filler} soft={colors.fillerSoft} icon="ellipsis-horizontal-circle" />
+      </View>
+      {none ? <T size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: space.sm }}>{t('Nothing recorded today yet. Turn on Lango in your next conversation.')}</T> : null}
+    </Pressable>
+  );
+}
+
+function TodayStat({ value, label, color, soft, icon }: { value: string; label: string; color: string; soft: string; icon: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <View style={[styles.todayStat, { backgroundColor: soft }]}>
+      <Ionicons name={icon} size={16} color={color} />
+      <T w="extrabold" size={22} color={color} numberOfLines={1} style={{ lineHeight: 28, marginTop: 2 }}>{value}</T>
+      <T w="medium" size={11} color={colors.inkSoft} numberOfLines={2} style={{ maxWidth: '100%', textAlign: 'center', lineHeight: 14 }}>{label}</T>
+    </View>
+  );
+}
+
 function StepTile({ n, icon, label }: { n: number; icon: keyof typeof Ionicons.glyphMap; label: string }) {
   return (
     <View style={styles.step}>
@@ -304,10 +406,21 @@ function DayStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap;
 
 const styles = StyleSheet.create({
   page: { padding: space.xl, paddingBottom: space.xxxl, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, ...shadow },
-  gearBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: 2 },
-  avatarRing: { padding: 2.5, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(236,45,94,0.38)', backgroundColor: colors.card },
+  hero: { borderRadius: radius.xl, padding: space.lg, overflow: 'hidden' },
+  // A soft coral light in the corner of the dark panel. A plain circle: no image, no blur.
+  heroGlow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, top: -120, end: -70, backgroundColor: 'rgba(236,45,94,0.34)' },
+  heroTop: { flexDirection: 'row', alignItems: 'center' },
+  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
+  heroPillNarrow: { width: 44, paddingHorizontal: 0, justifyContent: 'center' },
+  heroIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginStart: 8 },
+  avatarRing: { padding: 2, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
+  offer: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },
+  offerActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 10 },
+  offerSkip: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' },
+  offerGo: { minHeight: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.brand, justifyContent: 'center' },
+  today: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, ...shadow },
+  todayRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  todayStat: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 4 },
   win: { borderRadius: radius.xl, padding: space.lg },
   winTop: { flexDirection: 'row', alignItems: 'center' },
   winIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
@@ -326,7 +439,7 @@ const styles = StyleSheet.create({
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   best: { marginTop: space.lg, borderWidth: 1.5, borderColor: colors.goodSoft },
   roundIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  goalNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: space.xl, backgroundColor: colors.vocabSoft, borderRadius: radius.md, padding: 14 },
+  goalNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: space.md, backgroundColor: colors.vocabSoft, borderRadius: radius.md, padding: 14 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: space.lg, borderRadius: radius.xl, padding: space.xl, ...shadow },
   ctaSecond: { backgroundColor: colors.card, marginTop: 12 },
   ctaBig: { paddingVertical: 26 },

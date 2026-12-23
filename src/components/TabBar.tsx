@@ -14,6 +14,7 @@ import { T, tap } from '@/components/ui';
 import { colors, motion, shadowLg } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useRecordingNow } from '@/lib/recordingSignal';
+import { guideTarget, type GuideKey } from '@/lib/guide';
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 type Route = BottomTabBarProps['state']['routes'][number];
@@ -77,6 +78,8 @@ function Item({ name, label, focused, small, onPress }: { name: string; label: s
   const pop = v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   return (
     <Pressable
+      // The guide points at this tab when it explains it.
+      ref={guideTarget(`tab-${name}` as GuideKey)}
       onPress={onPress}
       role="tab"
       // aria-selected reaches browsers and screen readers on every platform; accessibilityState alone did not on the web.
@@ -142,6 +145,7 @@ function RecordItem({ label, focused, small, onView, turn, onPress }: { label: s
     : { opacity: pulse.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.38, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.34] }) }] };
   return (
     <Pressable
+      ref={guideTarget('tab-practice')}
       onPress={onPress}
       role="tab"
       aria-selected={focused}

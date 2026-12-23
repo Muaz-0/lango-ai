@@ -28,8 +28,11 @@ export function LiveCoachCard() {
           <LinearGradient colors={['#F4477A', colors.brand, '#D61F52']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.off}>
             <View style={styles.icon}><Ionicons name="radio" size={26} color={colors.brand} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T w="bold" size={19} color={colors.white} style={{ lineHeight: 25 }}>{t('Turn on Live Coach')}</T>
-              <T size={13} color="rgba(255,255,255,0.92)" style={{ marginTop: 2 }}>{t('It listens to your meetings and work conversations, and turns them into your weekly report.')}</T>
+              <T w="bold" size={11} color="rgba(255,255,255,0.85)" style={{ letterSpacing: 1 }}>{t('LIVE COACH')}</T>
+              <T w="bold" size={18} color={colors.white} style={{ lineHeight: 24 }}>{t('Turn on Lango in your next meeting')}</T>
+              <T size={13} color="rgba(255,255,255,0.92)" style={{ marginTop: 2 }}>{t('It listens while you talk, then shows you how you performed.')}</T>
+              {/* Where it can listen, said before it is turned on. */}
+              <T size={11} color="rgba(255,255,255,0.8)" style={{ marginTop: 4 }}>{t(LIVE_WHERE)}</T>
             </View>
           </LinearGradient>
         </Pressable>

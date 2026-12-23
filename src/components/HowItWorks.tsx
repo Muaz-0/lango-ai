@@ -214,23 +214,23 @@ function ArtSteps({ step, onPick }: { step: number; onPick: (k: number) => void 
  */
 function CoachArt({ run, reduced }: { run: boolean; reduced: boolean }) {
   const [at, setAt] = useState(0);
-  // With reduced motion (which can turn true a moment after the page opens) the example shows, unless the
-  // person picked a picture themselves.
+  // The pictures change by themselves, round and round: three moments of a day, then the example. The
+  // example stays long enough to play to its end. Picking one by hand stops the turning, so it can be read.
+  // With reduced motion they still change, without any movement.
   const [picked, setPicked] = useState(false);
-  const step = reduced && !picked ? SCENES.length : at;
   const pick = (k: number) => { setPicked(true); setAt(k); };
   useEffect(() => {
-    if (!run || reduced || at >= SCENES.length) return;
-    const id = setTimeout(() => setAt((v) => v + 1), 3200);
+    if (!run || picked) return;
+    const id = setTimeout(() => setAt((v) => (v + 1) % (SCENES.length + 1)), at >= SCENES.length ? 7500 : reduced ? 4500 : 3800);
     return () => clearTimeout(id);
-  }, [run, reduced, at]);
-  if (step >= SCENES.length) return <ExampleArt key="example" run={run} reduced={reduced} steps={<ArtSteps step={step} onPick={pick} />} />;
+  }, [run, reduced, picked, at]);
+  if (at >= SCENES.length) return <ExampleArt key="example" run={run} reduced={reduced} steps={<ArtSteps step={at} onPick={pick} />} />;
   return (
-    <LinearGradient colors={['#161B33', '#232A4D']} style={[styles.art, styles.artDark]}>
+    <LinearGradient colors={['#161B33', '#232A4D']} style={[styles.art, styles.artDark, { minHeight: 360 }]}>
       <ExampleTag dark />
-      <ArtSteps step={step} onPick={pick} />
-      <View style={{ alignSelf: 'stretch', height: 300, marginTop: 28 }}>
-        <IntroScene key={step} scene={SCENES[step].key} run={!reduced} />
+      <ArtSteps step={at} onPick={pick} />
+      <View style={{ alignSelf: 'stretch', marginTop: 26, flex: 1, justifyContent: 'center' }}>
+        <IntroScene key={at} scene={SCENES[at].key} run={!reduced} />
       </View>
     </LinearGradient>
   );

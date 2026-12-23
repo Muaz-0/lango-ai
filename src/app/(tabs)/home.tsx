@@ -12,6 +12,7 @@ import { Card, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { NextPractice } from '@/components/NextPractice';
+import { VoicePrompt } from '@/components/VoicePrompt';
 import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
@@ -94,6 +95,7 @@ export default function Home() {
           </FadeIn>
           <FadeIn delay={180}>
             <RecordCta title={t('Start your first recording')} sub={t('Talk about anything for 30 seconds. Lango will show you one thing you did well and one thing to improve.')} onPress={() => router.push('/practice')} big />
+            <VoicePrompt />
           </FadeIn>
           <FadeIn delay={240}>
             <SectionTitle right={<Pressable onPress={() => { tap(); router.push('/intro'); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('See how it works')}</T></Pressable>}>{t('How Lango works')}</SectionTitle>
@@ -120,6 +122,7 @@ export default function Home() {
         {/* 1. The one main action */}
         <FadeIn delay={40}>
           <RecordCta title={t('Start recording')} sub={t('Speak naturally. Lango finds what to improve next.')} onPress={() => router.push('/practice')} />
+          <VoicePrompt />
         </FadeIn>
 
         {/* 2. One improvement suggestion */}

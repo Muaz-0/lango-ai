@@ -1,3 +1,4 @@
+import { VoiceNoteLine } from '@/components/VoiceNoteLine';
 import { useEffect, useState } from 'react';
 import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -279,6 +280,8 @@ export default function SessionScreen() {
             </Card>
           </>
         ) : null}
+
+        {s.voiceId ? <VoiceNoteLine note={s.voiceId} /> : null}
 
         <Collapse title={t('Transcript')} icon="document-text-outline" style={{ marginTop: 20 }}>
         <Card>

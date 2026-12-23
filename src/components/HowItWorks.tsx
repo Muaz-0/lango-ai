@@ -182,7 +182,7 @@ const LINES: { who: 'you' | 'team'; parts: { text: string; kind?: 'filler' | 'gr
   { who: 'you', parts: [{ text: 'We ' }, { text: 'was', kind: 'grammar' }, { text: ' ready, but we need to ' }, { text: 'discuss about', kind: 'vocab' }, { text: ' the budget.' }] },
 ];
 const KIND_STYLE = {
-  filler: { color: '#FFB547', bg: 'rgba(255,138,0,0.22)', label: 'Filler word' },
+  filler: { color: '#FFD84D', bg: 'rgba(245,188,0,0.24)', label: 'Filler word' },
   grammar: { color: '#FF7A7C', bg: 'rgba(229,56,59,0.25)', label: 'Grammar' },
   vocab: { color: '#7DB9FF', bg: 'rgba(30,136,229,0.25)', label: 'Word choice' },
 } as const;
@@ -382,7 +382,7 @@ function ReportArt({ run, reduced }: { run: boolean; reduced: boolean }) {
       <Appear on={stage >= 4 || reduced} reduced={reduced} style={styles.fillerRow}>
         {FILLERS.map((f) => (
           <View key={f.w} style={styles.fillerChip}>
-            <T w="semibold" size={11} color={colors.filler}>{f.w}</T>
+            <T w="semibold" size={11}>{f.w}</T>
             <T size={10} color={colors.inkSoft}>{`×${f.n}`}</T>
           </View>
         ))}
@@ -472,7 +472,7 @@ function LessonsArt({ run, reduced }: { run: boolean; reduced: boolean }) {
 
 const RINGS = [
   { label: 'Speaking time', value: '3h 20m', pct: 0.82, color: '#FF4F7B' },
-  { label: 'Sessions', value: '14', pct: 0.7, color: '#FFB547' },
+  { label: 'Sessions', value: '14', pct: 0.7, color: '#FFD84D' },
   { label: 'Practice days', value: '5/7', pct: 0.71, color: '#3DDC97' },
 ];
 // Filler words per 100 words over six weeks: falling.

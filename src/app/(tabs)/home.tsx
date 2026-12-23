@@ -348,7 +348,7 @@ function TodayStat({ value, label, color, soft, icon }: { value: string; label: 
   return (
     <View style={[styles.todayStat, { backgroundColor: soft }]}>
       <Ionicons name={icon} size={16} color={color} />
-      <T w="extrabold" size={22} color={color} numberOfLines={1} style={{ lineHeight: 28, marginTop: 2 }}>{value}</T>
+      <T w="extrabold" size={22} color={color === colors.filler ? colors.ink : color} numberOfLines={1} style={{ lineHeight: 28, marginTop: 2 }}>{value}</T>
       <T w="medium" size={11} color={colors.inkSoft} numberOfLines={2} style={{ maxWidth: '100%', textAlign: 'center', lineHeight: 14 }}>{label}</T>
     </View>
   );

@@ -212,7 +212,7 @@ function CompareView({ c }: { c: Comparison }) {
       <T w="bold" size={13} color={colors.brand}>{tr('YOUR SECOND ATTEMPT')}</T>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 }}>
         <Ionicons name={head.icon} size={22} color={head.color} />
-        <T w="semibold" size={15} color={head.color} style={{ flex: 1 }}>{tr(head.title, c.kind === 'filler' ? { word: c.word } : undefined)}</T>
+        <T w="semibold" size={15} color={head.color === colors.filler ? colors.ink : head.color} style={{ flex: 1 }}>{tr(head.title, c.kind === 'filler' ? { word: c.word } : undefined)}</T>
       </View>
       {c.kind === 'filler' ? (
         <View style={{ marginTop: 10, gap: 8 }}>

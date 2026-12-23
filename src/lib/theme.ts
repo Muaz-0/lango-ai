@@ -14,8 +14,10 @@ export const colors = {
   white: '#FFFFFF',
   accent: '#2563EB', // the second accent, always solid
   accentSoft: '#E8F0FE',
-  filler: '#FF8A00',
-  fillerSoft: '#FFF3E3',
+  // A light, bright yellow: for icons, bars and soft backgrounds. Words on it are written in `ink`, never in yellow.
+  filler: '#F5BC00',
+  fillerSoft: '#FFF7D6',
+  fillerMark: '#FFE58A',
   grammar: '#E5383B',
   grammarSoft: '#FDECEC',
   pron: '#A24FE0',

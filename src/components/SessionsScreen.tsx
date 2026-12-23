@@ -132,7 +132,7 @@ export default function SessionsScreen() {
 function Mini({ n, label, color, bg }: { n: number; label: string; color: string; bg: string }) {
   return (
     <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <T w="semibold" size={11} color={color}>{n} {label}</T>
+      <T w="semibold" size={11} color={color === colors.filler ? colors.ink : color}>{n} {label}</T>
     </View>
   );
 }

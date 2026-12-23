@@ -21,7 +21,7 @@ type Look = { title: string; icon: keyof typeof Ionicons.glyphMap; color: string
 const LOOK: Record<MetricKey, Look> = {
   overall: { title: 'Speaking score', icon: 'ribbon', color: colors.brand, unit: 'score', about: 'The score the AI gave each recording, averaged.' },
   fluency: { title: 'Fluency', icon: 'water', color: '#0F9D9A', unit: 'score', about: 'How smoothly your sentences run, judged by the AI from your words.' },
-  clarity: { title: 'Clarity', icon: 'sunny', color: colors.filler, unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
+  clarity: { title: 'Clarity', icon: 'sunny', color: '#00798A', unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
   grammar: { title: 'Grammar', icon: 'construct', color: colors.grammar, unit: 'score', about: 'How correct your sentences are, judged by the AI.' },
   vocabulary: { title: 'Vocabulary', icon: 'book', color: colors.vocab, unit: 'score', about: 'How well your words fit what you mean, judged by the AI.' },
   fillers: { title: 'Filler words', icon: 'ellipsis-horizontal-circle', color: colors.pron, unit: 'per100', about: 'Filler words in every 100 words. Fewer is better.' },

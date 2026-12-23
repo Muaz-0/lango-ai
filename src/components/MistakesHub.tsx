@@ -23,8 +23,9 @@ import type { Skill, SkillCategory } from '@/lib/types';
 type Group = { category: SkillCategory; times: number; skills: Skill[] };
 
 // One colour and one icon for each kind, so they can be told apart at a glance (the name is always there too).
-const KIND: Record<SkillCategory, { color: string; soft: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  filler: { color: '#D97706', soft: '#FDF1DC', icon: 'chatbubble-ellipses' },
+// `text`: what is written or drawn on a colour too light for white or coloured words.
+const KIND: Record<SkillCategory, { color: string; soft: string; icon: keyof typeof Ionicons.glyphMap; text?: string }> = {
+  filler: { color: colors.filler, soft: colors.fillerSoft, icon: 'chatbubble-ellipses', text: colors.ink },
   tense: { color: '#1C74C9', soft: '#E3F0FC', icon: 'time' },
   preposition: { color: '#0B8481', soft: '#DFF3F2', icon: 'navigate' },
   agreement: { color: '#D32F32', soft: '#FDE8E8', icon: 'link' },
@@ -139,8 +140,8 @@ export default function MistakesHub() {
                   return (
                     <Pressable key={g.category} onPress={() => { tap(); setPicked(g.category); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${categoryName(g.category)}: ${t('{n} times', { n: g.times })}`} style={[styles.tile, on && { borderColor: look.color, backgroundColor: look.soft }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <View style={[styles.kindIcon, { backgroundColor: look.color }]}><Ionicons name={look.icon} size={18} color={colors.white} /></View>
-                        <T w="bold" size={13} color={look.color}>{share}%</T>
+                        <View style={[styles.kindIcon, { backgroundColor: look.color }]}><Ionicons name={look.icon} size={18} color={look.text || colors.white} /></View>
+                        <T w="bold" size={13} color={look.text || look.color}>{share}%</T>
                       </View>
                       <T w="semibold" size={14} numberOfLines={2} style={{ marginTop: 10, lineHeight: 19 }}>{categoryName(g.category)}</T>
                       <T size={12} color={colors.inkSoft}>{t('{n} times', { n: g.times })}</T>

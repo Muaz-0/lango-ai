@@ -201,8 +201,8 @@ export default function SessionScreen() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {a.fillers.map((f) => (
                   <View key={f.word} style={[styles.fillerChip, sidePadding(12, 6)]}>
-                    <T w="semibold" size={14} color={colors.filler}>{f.word}</T>
-                    <View style={styles.fillerCount}><T w="bold" size={12} color={colors.filler}>{f.count}x</T></View>
+                    <T w="semibold" size={14}>{f.word}</T>
+                    <View style={styles.fillerCount}><T w="bold" size={12}>{f.count}x</T></View>
                   </View>
                 ))}
               </View>
@@ -333,7 +333,7 @@ function Count({ label, value, color, bg }: { label: string; value: number; colo
   return (
     // As wide as its own label first, then the spare room is shared: a long word like "Pronunciation" never leaves its tile.
     <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
-      <T w="bold" size={24} color={color} style={{ lineHeight: 30 }}>{value}</T>
+      <T w="bold" size={24} color={color === colors.filler ? colors.ink : color} style={{ lineHeight: 30 }}>{value}</T>
       {/* One word like "Prononciation" cannot wrap: a 11 px label fits it in a third of a 320 px phone. */}
       <T w="medium" size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
     </View>
@@ -366,7 +366,7 @@ function Transcript({ s }: { s: Session }) {
     return (
       <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
         {fillerSpans(s.transcript, s.target).map((p, i) =>
-          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: fonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
+          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: fonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
         )}
       </Text>
     );
@@ -375,7 +375,7 @@ function Transcript({ s }: { s: Session }) {
     return (
       <Text style={{ fontFamily: arFonts.regular, fontSize: 16, lineHeight: 30, color: colors.ink, textAlign: 'right', writingDirection: 'rtl' }}>
         {fillerSpans(s.transcript, 'ar').map((p, i) =>
-          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: arFonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
+          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: arFonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
         )}
       </Text>
     );
@@ -385,7 +385,7 @@ function Transcript({ s }: { s: Session }) {
     <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
       {parts.map((p, i) =>
         i % 2 === 1 ? (
-          <Text key={i} style={{ backgroundColor: colors.fillerSoft, color: colors.filler, fontFamily: fonts.semibold }}>{p}</Text>
+          <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: fonts.semibold }}>{p}</Text>
         ) : (
           <Text key={i}>{p}</Text>
         ),
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
   fillerChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fillerSoft, borderRadius: 12, height: 38 },
-  fillerCount: { backgroundColor: '#FFE3BF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  fillerCount: { backgroundColor: colors.fillerMark, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
 });
 
 /** Invites the learner into the full correction journey for this session. */

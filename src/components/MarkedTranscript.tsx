@@ -192,6 +192,8 @@ function Detail({ s, target, canSpeak, runs, picked, onPractice }: {
           <T w="semibold" size={11} color={colors.inkFaint}>{tr('YOU SAID')}</T>
           <T w="medium" size={15} content>{said}</T>
         </View>
+        {/* Red plays the learner's own voice; green is the AI voice saying it the better way. */}
+        <AudioButton compact id={`mine-${s.id}-${picked.kind}-${picked.ref}`} audio={span ? s.audio : null} start={span?.start} end={span?.end} label={tr('Hear yourself')} tone="bad" />
       </View>
       {better ? (
         <View style={[styles.pair, { marginTop: 8 }]}>
@@ -200,13 +202,10 @@ function Detail({ s, target, canSpeak, runs, picked, onPractice }: {
             <T w="semibold" size={11} color={colors.good}>{tr('SAY IT LIKE THIS')}</T>
             <T w="bold" size={15} content>{better}</T>
           </View>
+          {canSpeak ? <ListenButton compact id={`right-${s.id}-${picked.kind}-${picked.ref}`} text={better} target={target} label={tr('Hear the coach say it')} /> : null}
         </View>
       ) : null}
       {why ? <T size={13} color={colors.inkSoft} style={{ marginTop: 8 }}>{why}</T> : null}
-      <View style={styles.voices}>
-        {s.audio && span ? <AudioButton id={`mine-${s.id}-${picked.kind}-${picked.ref}`} audio={s.audio} start={span.start} end={span.end} label={tr('Hear yourself')} tone="bad" /> : null}
-        {better && canSpeak ? <ListenButton id={`right-${s.id}-${picked.kind}-${picked.ref}`} text={better} target={target} label={tr('Hear the coach say it')} /> : null}
-      </View>
       {picked.kind === 'grammar' && better ? (
         <Pressable onPress={() => { tap('medium'); onPractice(); }} accessibilityRole="button" style={({ pressed }) => [styles.practise, { opacity: pressed ? 0.9 : 1 }]}>
           <Ionicons name="mic" size={18} color={colors.white} />
@@ -246,7 +245,6 @@ const styles = StyleSheet.create({
   ring: { width: 62, height: 62, borderRadius: 31, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
   detail: { marginTop: 14, borderRadius: radius.md, borderWidth: 1.5, padding: 12 },
   pair: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  voices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' },
   practise: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, borderRadius: radius.md, backgroundColor: colors.brand },
   whole: { marginTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 12 },
 });

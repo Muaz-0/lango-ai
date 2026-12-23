@@ -10,7 +10,7 @@ import { tr } from '@/lib/i18n';
  * Plays one of the learner's own recordings (or the part between start and end).
  * When the recording is missing it says so instead of playing anything else.
  */
-export function AudioButton({ id, audio, start, end, label, tone = 'brand', missing, style }: {
+export function AudioButton({ id, audio, start, end, label, tone = 'brand', missing, style, compact }: {
   id: string;
   audio: string | null | undefined;
   start?: number | null;
@@ -20,6 +20,8 @@ export function AudioButton({ id, audio, start, end, label, tone = 'brand', miss
   /** Shown instead of the button when there is no recording. */
   missing?: string;
   style?: object;
+  /** A round speaker icon beside a sentence. Shows nothing when there is no recording. */
+  compact?: boolean;
 }) {
   const { playing, loading } = useClip();
   const [gone, setGone] = useState(false);
@@ -27,6 +29,20 @@ export function AudioButton({ id, audio, start, end, label, tone = 'brand', miss
   const busy = loading === id;
   const color = tone === 'bad' ? colors.grammar : tone === 'good' ? colors.good : colors.brand;
   const bg = tone === 'bad' ? colors.grammarSoft : tone === 'good' ? colors.goodSoft : colors.brandSoft;
+  if (compact) {
+    if (!audio || gone) return null;
+    return (
+      <Pressable
+        onPress={async () => { tap(); if (!(await playClip(id, audio, start, end))) setGone(true); }}
+        hitSlop={8}
+        style={({ pressed }) => [styles.round, { backgroundColor: on ? color : bg, opacity: pressed ? 0.8 : 1 }, style]}
+        accessibilityRole="button"
+        accessibilityLabel={on ? tr('Stop') : label}
+      >
+        {busy ? <ActivityIndicator size="small" color={on ? colors.white : color} /> : <Ionicons name={on ? 'stop' : 'volume-high'} size={18} color={on ? colors.white : color} />}
+      </Pressable>
+    );
+  }
   if (!audio || gone) {
     return (
       <View style={[styles.btn, styles.off, style]}>
@@ -54,5 +70,6 @@ export function AudioButton({ id, audio, start, end, label, tone = 'brand', miss
 
 const styles = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, alignSelf: 'flex-start', minHeight: 40 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   off: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
 });

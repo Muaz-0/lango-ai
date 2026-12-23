@@ -10,6 +10,9 @@ import { Loading } from '@/components/Loading';
 import { CorrectionCard } from '@/components/CorrectionCard';
 import { ParagraphChallenge, type ChallengeResult } from '@/components/ParagraphChallenge';
 import { Compare } from '@/components/Compare';
+import { useCelebration } from '@/components/Celebration';
+import { scoreOf } from '@/lib/score';
+import { statusOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
 import { allVerified, canMaster, newMastery } from '@/lib/mastery';
 import { dropRecording } from '@/lib/audioStore';
@@ -27,7 +30,7 @@ type Step = 'fix' | 'read' | 'done';
 function MasterBody() {
   const { id, again } = useLocalSearchParams<{ id: string; again?: string }>();
   const router = useRouter();
-  const { sessions, mastery, saveMastery } = useStore();
+  const { sessions, mastery, saveMastery, learning } = useStore();
   const session = sessions.find((s) => s.id === id);
   const saved = mastery.find((m) => m.sessionId === id);
   // A paragraph in the library can be repeated even if its session was deleted from history.
@@ -36,6 +39,10 @@ function MasterBody() {
   const [last, setLast] = useState<ChallengeResult | null>(null);
   const [step, setStep] = useState<Step>(() => (saved?.status === 'mastered' && !again ? 'done' : saved && allVerified(saved) ? 'read' : 'fix'));
   const scroller = useRef<ScrollViewInstance>(null);
+
+  // Points and league, counted from what was really said right.
+  const score = useMemo(() => scoreOf(learning, statusOf, source?.target || 'en'), [learning, source?.target]);
+  const { celebrate, shake, overlay } = useCelebration(score.points);
 
   // Create the record the first time this session is opened here, so progress is kept.
   useEffect(() => {
@@ -68,7 +75,9 @@ function MasterBody() {
       dropRecording(r.audio);
       return;
     }
-    tap('success');
+    // Live greens were celebrated as they were said; a checked recording is celebrated now.
+    if (!r.live) celebrate();
+    else tap('success');
     saveMastery(record!.sessionId, (m) => {
       const cur = m ?? record!;
       // The new final take replaces the old one only now that it passed too.
@@ -88,7 +97,12 @@ function MasterBody() {
   return (
     <Screen>
       <Header title={tr('Master this session')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+      <Animated.View style={{ flex: 1, transform: [{ translateX: shake }] }}>
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.points}>
+          <Ionicons name="trophy" size={16} color={colors.gold} />
+          <T w="bold" size={13}>{tr(score.league)} · {tr('{n} points', { n: score.points })}</T>
+        </View>
         <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => setStep(s)} />
 
         {step === 'fix' ? (
@@ -97,7 +111,7 @@ function MasterBody() {
               {tr('Hear how you said each one, then record the right version from memory. It turns green when we hear you say it right.')}
             </T>
             <SectionTitle>{tr('Your mistakes ({n} of {total} fixed)', { n: verified, total })}</SectionTitle>
-            {record.items.map((_, i) => <CorrectionCard key={i} session={source} index={i} mode="practice" />)}
+            {record.items.map((_, i) => <CorrectionCard key={i} session={source} index={i} mode="practice" onPass={celebrate} />)}
             {ready ? (
               <Button label={tr('Next: read the whole paragraph')} icon="document-text" onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
             ) : (
@@ -115,7 +129,7 @@ function MasterBody() {
               {tr('Read your whole paragraph out loud, from the first word to the last. Say each red part the right way and watch it turn green.')}
             </T>
             <View style={{ marginTop: 16 }}>
-              <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} />
+              <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} onGreen={celebrate} />
             </View>
             {last && !last.allGreen ? <TryAgain r={last} /> : null}
           </>
@@ -132,6 +146,8 @@ function MasterBody() {
           </>
         ) : null}
       </ScrollView>
+      </Animated.View>
+      {overlay}
     </Screen>
   );
 }
@@ -255,6 +271,7 @@ function Trophy({ rounds }: { rounds: number }) {
 }
 
 const styles = StyleSheet.create({
+  points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: colors.goldSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12 },
   steps: { flexDirection: 'row', gap: 8 },
   step: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   stepOn: { borderColor: colors.brand },

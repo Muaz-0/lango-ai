@@ -1639,4 +1639,7 @@ export const ES: Record<string, string> = {
   "Better words": "Palabras mejores",
   "Recordings": "Grabaciones",
   "Minutes spoken": "Minutos hablados",
+  "Great, that one is fixed!": "¡Genial, esa ya está!",
+  "Yes! Keep going.": "¡Sí! Sigue así.",
+  "+{n} points": "+{n} puntos",
 };

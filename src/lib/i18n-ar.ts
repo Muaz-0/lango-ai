@@ -1676,4 +1676,7 @@ export const AR: Record<string, string> = {
   "Better words": "كلمات أحسن",
   "Recordings": "التسجيلات",
   "Minutes spoken": "دقايق حكي",
+  "Great, that one is fixed!": "ممتاز، هاي تصلّحت!",
+  "Yes! Keep going.": "أيوا! كمّل.",
+  "+{n} points": "+{n} نقطة",
 };

@@ -149,7 +149,7 @@ export default function Profile() {
             <Metric icon="alert-circle" color={colors.grammar} title={t('Areas to improve')} value={b.top.length ? undefined : t('Not enough data yet')} explain={t('The mistakes that come back most often in your recordings.')}>
               {b.top.slice(0, 3).map((k) => <T key={k.id} size={14} style={{ marginTop: 2 }} content>• {skillTitle(k)}</T>)}
             </Metric>
-            <Metric icon="speedometer" color={colors.violet1} title={t('Speaking pace')} value={comm.pace != null ? t('{n} words per minute', { n: comm.pace }) : t('Not enough data yet')} explain={t('How many words you say in a minute, from recordings of 10 seconds or more.')} />
+            <Metric icon="speedometer" color={colors.orange} title={t('Speaking pace')} value={comm.pace != null ? t('{n} words per minute', { n: comm.pace }) : t('Not enough data yet')} explain={t('How many words you say in a minute, from recordings of 10 seconds or more.')} />
             <Metric icon="pulse" color={colors.filler} title={t('Fluency')} value={comm.fillersPer100 != null ? t('{n} filler words per 100 words', { n: comm.fillersPer100 }) : t('Not enough data yet')} explain={t('Words like "um" and "you know". Fewer usually sounds more confident.')} />
             <Metric icon="volume-high" color={colors.pron} title={t('Pronunciation')} value={t('Not measured')} explain={t('Lango works from a transcript of what you said, which cannot show exactly how you sound. It does not score your accent.')} />
             <Metric icon="compass" color={colors.brand} title={t('Coaching priority')} value={b.next ? undefined : t('Not enough data yet')} explain={t('What Lango suggests you practice next.')} last>
@@ -176,7 +176,8 @@ export default function Profile() {
             {st.improvement != null ? ` ${t('Your average score has changed by {d} since your first session.', { d: st.improvement > 0 ? `+${st.improvement}` : st.improvement })}` : ''}
           </T>
         </Card>
-        <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} sub={t('Your last 7 days next to the week before')} onPress={() => router.push('/weekly')} />
+        <Row icon="albums" color={colors.brand} bg={colors.brandSoft} title={t('Records')} sub={t('Every session: recording, transcript and corrections')} onPress={() => router.push('/sessions')} />
+        <Row icon="stats-chart" color={colors.orange} bg={colors.orangeSoft} title={t('Weekly report')} sub={t('Your last 7 days next to the week before')} onPress={() => router.push('/weekly')} />
         <Row icon="ribbon" color={colors.gold} bg={colors.goldSoft} title={t('Learning records')} sub={t('Everything you practiced, and how you sounded before and after')} onPress={() => router.push('/records')} />
         <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
 
@@ -207,7 +208,7 @@ export default function Profile() {
           <Guide icon="trending-up" title={t('Progress')} text={t('A mistake counts as mastered only after you get it right several times, on different days.')} last />
         </Card>
         <Row icon="book" color={colors.brand} bg={colors.brandSoft} title={t('How Lango works')} sub={t('Live Coach, weekly report, lessons and growth, in four short pages.')} onPress={() => router.push('/intro')} />
-        <Row icon="videocam" color={colors.violet1} bg={colors.vocabSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
+        <Row icon="videocam" color={colors.orange} bg={colors.orangeSoft} title={t('Watch the 1 minute tour')} sub={t('A short video of everything Lango does')} onPress={() => setTour(true)} />
 
         {/* 7. Privacy and settings */}
         <Section icon="shield-checkmark" title={t('Privacy and settings')} hint={t('Your microphone, your data and your account.')} />
@@ -218,7 +219,7 @@ export default function Profile() {
             <T size={13} color={colors.inkSoft}>{t('The mic is on only while the button shows stop. Recordings are used only to create your feedback and are not kept on our servers.')}</T>
           </View>
         </View>
-        <Box icon="language" color={colors.violet1} bg={colors.vocabSoft} title={t('App language')} sub={t('Menus and tips are shown in this language.')}>
+        <Box icon="language" color={colors.orange} bg={colors.orangeSoft} title={t('App language')} sub={t('Menus and tips are shown in this language.')}>
           <View style={{ alignItems: 'flex-start' }}><LangSwitch /></View>
         </Box>
         <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />

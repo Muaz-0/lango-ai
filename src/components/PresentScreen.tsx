@@ -337,7 +337,7 @@ function BackButton({ onPress, dark }: { onPress: () => void; dark?: boolean }) 
 function Choice({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.card, styles.choice, { opacity: pressed ? 0.9 : 1 }]}>
-      <LinearGradient colors={[colors.violet1, colors.violet2]} style={styles.choiceIcon}><Ionicons name={icon} size={24} color={colors.white} /></LinearGradient>
+      <View style={[styles.choiceIcon, { backgroundColor: colors.orange }]}><Ionicons name={icon} size={24} color={colors.white} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T w="bold" size={17}>{title}</T>
         <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{sub}</T>
@@ -449,6 +449,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   stat: { flex: 1, minWidth: 0, alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 4, ...shadow },
   slide: { flexDirection: 'row', gap: 12, marginTop: 10 },
-  slideNo: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.violet1, alignItems: 'center', justifyContent: 'center' },
+  slideNo: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
   say: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 10, backgroundColor: colors.brandSoft, borderRadius: radius.sm, padding: 10 },
 });

@@ -65,7 +65,7 @@ export const INTRO_PAGES: Page[] = [
     message: 'Don\'t just see your mistakes. Practice until you improve.',
     icon: 'school',
     bg: ['#F1F2FF', '#E3E6FD'],
-    accent: colors.violet1,
+    accent: colors.orange,
   },
   {
     key: 'growth',
@@ -399,7 +399,7 @@ const LOOP: { label: string; icon: keyof typeof Ionicons.glyphMap; color: string
   { label: 'Original speech', icon: 'play', color: colors.inkSoft },
   { label: 'Mistake identified', icon: 'alert', color: colors.grammar },
   { label: 'Explanation', icon: 'bulb', color: colors.gold },
-  { label: 'Better expression', icon: 'sparkles', color: colors.violet1 },
+  { label: 'Better expression', icon: 'sparkles', color: colors.orange },
   { label: 'Retry', icon: 'mic', color: colors.brand },
   { label: 'Improvement', icon: 'trending-up', color: colors.good },
 ];
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
   fillerChip: { flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: colors.fillerSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
 
   pathLine: { position: 'absolute', top: 14, bottom: 14, width: 3, borderRadius: 2, backgroundColor: colors.cardMuted },
-  pathFill: { position: 'absolute', top: 14, width: 3, borderRadius: 2, backgroundColor: colors.violet1, maxHeight: '90%' },
+  pathFill: { position: 'absolute', top: 14, width: 3, borderRadius: 2, backgroundColor: colors.orange, maxHeight: '90%' },
   node: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card },
   clip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 5 },
   playBtn: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },

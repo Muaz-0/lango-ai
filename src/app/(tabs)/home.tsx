@@ -141,7 +141,7 @@ export default function Home() {
   const weekCardView = <View ref={guideTarget('week')} collapsable={false}>{yourWeek}</View>;
   const todayCard = (
     <View ref={guideTarget('today')} collapsable={false}>
-      <TodayCard n={today} onOpen={() => router.push({ pathname: '/daily', params: { day: String(dayStart(now)) } })} />
+      <TodayCard n={today} onOpen={() => router.navigate('/performance')} />
     </View>
   );
 
@@ -160,7 +160,7 @@ export default function Home() {
           </FadeIn>
           <FadeIn delay={150}>
             <View style={styles.goalNote}>
-              <Ionicons name="sparkles" size={18} color={colors.violet1} />
+              <Ionicons name="sparkles" size={18} color={colors.orange} />
               {/* Santa's own words for this person when they talked with him; otherwise the goal they picked. */}
               <T w="medium" size={15} style={{ flex: 1 }}>{profile?.santa?.focus || t(goalLine)}</T>
             </View>
@@ -240,12 +240,12 @@ export default function Home() {
         {/* 4. Compact progress: today's win, then the week */}
         <SectionTitle>{t('Your progress')}</SectionTitle>
         <Pressable onPress={() => { tap(); router.push('/weekly'); }} accessibilityRole="button" accessibilityLabel={t(win.text, win.vars)}>
-          <LinearGradient colors={[colors.violet1, colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.win}>
+          <View style={[styles.win, { backgroundColor: colors.orange }]}>
             <View style={styles.winTop}>
               <View style={styles.winIcon}><Ionicons name={win.icon} size={18} color={colors.white} /></View>
               <T w="medium" size={15} color={colors.white} style={[{ flex: 1 }, startSpace(10)]}>{t(win.text, win.vars)}</T>
             </View>
-          </LinearGradient>
+          </View>
         </Pressable>
         <Card style={{ marginTop: space.md }}>
           <View style={styles.bars}>
@@ -255,7 +255,7 @@ export default function Home() {
                 <Pressable key={d.start} onPress={() => { tap(); setPicked(i); }} style={styles.barCol} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`${dayLetter(d.day)}: ${t('{n} words', { n: d.words })}`}>
                   <View style={[styles.barTrack, sel && { backgroundColor: colors.brandSoft }]}>
                     {d.words > 0 ? (
-                      <LinearGradient colors={sel ? ['#F4477A', colors.brand] : [colors.violet2, colors.violet1]} style={{ width: '100%', height: `${Math.max(8, (d.words / maxWords) * 100)}%`, borderRadius: 10 }} />
+                      <View style={{ width: '100%', height: `${Math.max(8, (d.words / maxWords) * 100)}%`, borderRadius: 10, backgroundColor: sel ? colors.brand : colors.orange }} />
                     ) : d.practiced > 0 ? <View style={styles.practiceDot} /> : null}
                   </View>
                   <T w={sel || d.isToday ? 'bold' : 'medium'} size={12} color={sel ? colors.brand : d.future ? colors.line : colors.inkFaint} style={{ marginTop: 6 }}>{dayLetter(d.day)}</T>
@@ -297,7 +297,7 @@ export default function Home() {
           ) : null}
         </Card>
         <Pressable onPress={() => { tap(); router.push('/weekly'); }} style={({ pressed }) => [styles.rowCard, { marginTop: space.md, opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Your weekly report')}>
-          <View style={[styles.roundIcon, { backgroundColor: colors.vocabSoft }]}><Ionicons name="stats-chart" size={18} color={colors.violet1} /></View>
+          <View style={[styles.roundIcon, { backgroundColor: colors.orangeSoft }]}><Ionicons name="stats-chart" size={18} color={colors.orange} /></View>
           <View style={{ flex: 1 }}>
             <T w="semibold" size={15}>{t('Your weekly report')}</T>
             <T size={12} color={colors.inkFaint}>{t('{n} sessions on {d} days', { n: week.sessions, d: week.days })}{best ? ` · ${t(best.text, best.vars)}` : ''}</T>
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   best: { marginTop: space.lg, borderWidth: 1.5, borderColor: colors.goodSoft },
   roundIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  goalNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: space.md, backgroundColor: colors.vocabSoft, borderRadius: radius.md, padding: 14 },
+  goalNote: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: space.md, backgroundColor: colors.orangeSoft, borderRadius: radius.md, padding: 14 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: space.lg, borderRadius: radius.xl, padding: space.xl, ...shadow },
   ctaSecond: { backgroundColor: colors.card, marginTop: 12 },
   ctaBig: { paddingVertical: 26 },

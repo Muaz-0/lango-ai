@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AudioButton } from '@/components/AudioButton';
@@ -115,7 +114,7 @@ export default function SessionScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         <View onLayout={(e) => setHeroW(Math.round(e.nativeEvent.layout.width))}>
         {/* Narrow screens stack the ring above the text, so the title never squeezes into one letter per line. */}
-        <LinearGradient colors={['#F0386A', '#B8327A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, stacked && styles.heroStacked]}>
+        <View style={[styles.hero, stacked && styles.heroStacked, { backgroundColor: colors.brand }]}>
           <View style={{ flexShrink: 0 }}><ScoreRing score={a.overall} size={ring} /></View>
           <View style={stacked ? styles.heroTextStacked : [styles.heroText, startSpace(16)]}>
             {a.level ? (
@@ -129,7 +128,7 @@ export default function SessionScreen() {
             </T>
             <T size={12} color="rgba(255,255,255,0.75)" style={{ textAlign: stacked ? 'center' : undefined }}>{fmtDate(s.createdAt)}</T>
           </View>
-        </LinearGradient>
+        </View>
         </View>
 
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
@@ -294,8 +293,8 @@ export default function SessionScreen() {
         <SectionTitle>{t('Transcript')}</SectionTitle>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.violet1 }} />
-            <T w="semibold" size={14} color={colors.violet1}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
+            <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.orange }} />
+            <T w="semibold" size={14} color={colors.orange}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
           </View>
           <Transcript s={s} />
           {s.audio && s.segments.length > 1 ? <Sentences s={s} /> : null}
@@ -426,7 +425,7 @@ function MasterCta({ session }: { session: import('@/lib/types').Session }) {
   const mastered = m?.status === 'mastered';
   return (
     <Pressable onPress={() => { tap(); router.push({ pathname: '/master/[id]', params: { id: session.id } }); }} style={({ pressed }) => [masterStyles.cta, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button">
-      <LinearGradient colors={mastered ? [colors.good, '#179A4E'] : ['#F4477A', colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={masterStyles.grad}>
+      <View style={[masterStyles.grad, { backgroundColor: mastered ? colors.good : colors.brand }]}>
         <Ionicons name={mastered ? 'trophy' : 'ribbon-outline'} size={26} color={colors.white} />
         <View style={{ flex: 1 }}>
           <T w="bold" size={16} color={colors.white}>{tr(mastered ? 'Paragraph mastered' : 'Master this session')}</T>
@@ -435,7 +434,7 @@ function MasterCta({ session }: { session: import('@/lib/types').Session }) {
           </T>
         </View>
         <Ionicons name={dirIcon('chevron-forward')} size={20} color={colors.white} />
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }

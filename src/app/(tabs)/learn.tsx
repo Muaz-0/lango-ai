@@ -48,7 +48,7 @@ export default function Learn() {
           onPress={() => router.push('/meeting')}
         />
         <WayCard
-          look="violet" icon="easel" title={t('Practice your presentation')} sub={t('Be more confident in your next presentation.')}
+          look="orange" icon="easel" title={t('Practice your presentation')} sub={t('Be more confident in your next presentation.')}
           onPress={() => router.push('/present')}
         />
         <WayCard
@@ -69,7 +69,7 @@ export default function Learn() {
           <>
             {b.today.length ? (
               <Pressable onPress={() => { tap(); open(b.today[0], b.today.slice(1)); }} accessibilityRole="button" accessibilityLabel={t("Practice today's weak spots")}>
-                <LinearGradient colors={[colors.violet1, colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+                <View style={[styles.hero, { backgroundColor: colors.orange }]}>
                   <T w="bold" size={19} color={colors.white}>{t("Practice today's weak spots")}</T>
                   <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>
                     {b.today.length === 1 ? t('1 target picked from your recordings') : t('{n} targets picked from your recordings', { n: b.today.length })}
@@ -83,10 +83,10 @@ export default function Learn() {
                     ))}
                   </View>
                   <View style={styles.heroBtn}>
-                    <T w="semibold" size={14} color={colors.violet2}>{t('Start')}</T>
-                    <Ionicons name={dirIcon('arrow-forward')} size={16} color={colors.violet2} />
+                    <T w="semibold" size={14} color={colors.orange}>{t('Start')}</T>
+                    <Ionicons name={dirIcon('arrow-forward')} size={16} color={colors.orange} />
                   </View>
-                </LinearGradient>
+                </View>
               </Pressable>
             ) : null}
 
@@ -129,7 +129,7 @@ export default function Learn() {
 
             <SectionTitle>{t('More ways to practice')}</SectionTitle>
             <MoreRow icon="ribbon" color={colors.gold} title={t('Learning records')} sub={t('Everything you practiced, and how you sounded before and after')} onPress={() => router.push('/records')} />
-            <MoreRow icon="trophy" color={colors.violet1} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
+            <MoreRow icon="trophy" color={colors.orange} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
           </>
         )}
         {/* The live coach lives here now: a conversation is practice too. */}
@@ -172,9 +172,9 @@ function ScoreCard({ score }: { score: Score }) {
 }
 
 const WAY = {
-  dark: { colors: ['#0E1020', '#23284A'] as const, tile: 'rgba(255,255,255,0.12)' },
-  violet: { colors: [colors.violet1, colors.violet2] as const, tile: 'rgba(255,255,255,0.2)' },
-  red: { colors: ['#F4477A', colors.brand, '#D61F52'] as const, tile: 'rgba(255,255,255,0.2)' },
+  dark: { color: '#171B35', tile: 'rgba(255,255,255,0.12)' },
+  orange: { color: colors.orange, tile: 'rgba(255,255,255,0.2)' },
+  red: { color: colors.brand, tile: 'rgba(255,255,255,0.2)' },
 };
 
 /** One way to practise, as a large card. The dark one carries a row of faces, like a meeting about to start. */
@@ -182,21 +182,21 @@ function WayCard({ look, icon, title, sub, onPress }: { look: keyof typeof WAY; 
   const w = WAY[look];
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-      <LinearGradient colors={w.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.way}>
+      <View style={[styles.way, { backgroundColor: w.color }]}>
         <View style={[styles.wayIcon, { backgroundColor: w.tile }]}><Ionicons name={icon} size={24} color={colors.white} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={18} color={colors.white} style={{ lineHeight: 24 }}>{title}</T>
           <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{sub}</T>
           {look === 'dark' ? (
             <View style={styles.faces}>
-              {['#EC2D5E', '#6A7DEB', '#22B55E', '#F5A623'].map((c, k) => (
+              {['#EC2D5E', '#1E88E5', '#22B55E', '#F5A623'].map((c, k) => (
                 <View key={c} style={[styles.face, { backgroundColor: c, marginStart: k ? -8 : 0 }]}><Ionicons name="person" size={12} color={colors.white} /></View>
               ))}
             </View>
           ) : null}
         </View>
         <Ionicons name={dirIcon('chevron-forward')} size={20} color="rgba(255,255,255,0.9)" />
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }

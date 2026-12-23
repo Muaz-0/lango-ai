@@ -28,7 +28,7 @@ const STEPS: Step[] = [
   { key: 'week', icon: 'pie-chart', inList: true, title: 'Your week', text: 'Your last 7 days: speaking, sessions and practice. Tap the card to open your weekly report.' },
   { key: 'today', icon: 'today', inList: true, title: 'Today', text: 'Your words today, the mistakes Lango found and your filler words.' },
   { key: 'tab-learn', icon: 'barbell', title: 'Practice', text: 'Short exercises made from your own mistakes, until you say them right.' },
-  { key: 'tab-sessions', icon: 'albums', title: 'Records', text: 'Every conversation you recorded, with its transcript and corrections.' },
+  { key: 'tab-performance', icon: 'stats-chart', title: 'My performance', text: 'Charts of how you speak, week by week. Your recordings are in Profile.' },
   { key: 'tab-profile', icon: 'person-circle', title: 'Profile', text: 'Your languages, your level and your settings.' },
   { key: 'guide', icon: 'compass', inList: true, title: 'This guide', text: 'Tap here any time to see it again.' },
 ];

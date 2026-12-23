@@ -75,7 +75,7 @@ function readDict(file, marker) {
 (async () => {
   let report;
   try { report = execSync('node scripts/check-i18n.cjs', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { report = String(e.stdout); }
-  const arFile = path.join(lib, 'i18n.ts');
+  const arFile = path.join(lib, 'i18n-ar.ts');
   const ar = readDict(arFile, 'export const AR');
   const missing = [...new Set([
     ...report.split(/\r?\n/).map((l) => l.match(/^Missing Arabic for "(.*)" \(/)).filter(Boolean).map((m) => m[1]),

@@ -7,7 +7,7 @@ import type { View } from 'react-native';
 /** A mounted View (what a ref to one holds). */
 export type ViewNode = ComponentRef<typeof View>;
 
-export type GuideKey = 'live' | 'week' | 'today' | 'guide' | 'tab-practice' | 'tab-learn' | 'tab-sessions' | 'tab-profile';
+export type GuideKey = 'live' | 'week' | 'today' | 'guide' | 'tab-practice' | 'tab-learn' | 'tab-performance' | 'tab-profile';
 export type Box = { x: number; y: number; w: number; h: number };
 type Scroller = { scrollTo: (o: { y: number; animated?: boolean }) => void };
 

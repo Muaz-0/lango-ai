@@ -80,7 +80,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   const key = apiKey();
-  const english = Object.keys(readDict(path.join(lib, 'i18n.ts'), 'export const AR'));
+  const english = Object.keys(readDict(path.join(lib, 'i18n-ar.ts'), 'export const AR'));
   for (const lang of Object.keys(LANGS)) {
     const file = path.join(lib, LANGS[lang].file);
     const have = readDict(file, `export const ${LANGS[lang].const}`);

@@ -219,7 +219,7 @@ function Meeting({ v, still }: { v: Animated.Value; still: boolean }) {
           <Rect x={76} y={91} width={82} height={55} rx={6} fill="#DDF5E3" />
           <Rect x={162} y={91} width={82} height={55} rx={6} fill="#EFE1FF" />
           <Person x={117} y={52} s={0.8} top={colors.brand} talk={!still} />
-          <Person x={203} y={52} s={0.8} top="#6A7DEB" hair="#8A4B2A" cut="bun" skin="#F7D3B5" />
+          <Person x={203} y={52} s={0.8} top="#1E88E5" hair="#8A4B2A" cut="bun" skin="#F7D3B5" />
           <Person x={117} y={111} s={0.8} top="#22B55E" hair="#1E1E24" cut="curly" skin="#B9794F" />
           <Person x={203} y={111} s={0.8} top="#F5A623" hair="#B8BCC8" skin="#E9BE9A" />
           <Rect x={76} y={32} width={82} height={55} rx={6} fill="none" stroke={colors.brand} strokeWidth={2.6} />
@@ -356,7 +356,7 @@ function Call({ v, still }: { v: Animated.Value; still: boolean }) {
           <Path d="M278 72 L306 72 L299 48 L285 48 Z" fill="#FFC857" />
           <Rect x={178} y={112} width={132} height={70} rx={18} fill="#7C8CE6" />
           <Person x={238} y={88} s={1.5} top="#F5A623" skin="#EBC4A0" hair="#C9CCD6" cut="bun" phone />
-          <Path d="M167 160 H320 V184 a16 16 0 0 1 -16 16 H183 a16 16 0 0 1 -16 -16 Z" fill="#6A7DEB" />
+          <Path d="M167 160 H320 V184 a16 16 0 0 1 -16 16 H183 a16 16 0 0 1 -16 -16 Z" fill="#1E88E5" />
           <Rect x={170} y={140} width={22} height={52} rx={10} fill="#5A6CD9" /><Rect x={296} y={140} width={22} height={52} rx={10} fill="#5A6CD9" />
           {/* The line between them */}
           <Path d="M108 58 C134 30 186 30 212 58" stroke="#FFFFFF" strokeWidth={2.2} strokeDasharray="3 6" strokeLinecap="round" fill="none" />

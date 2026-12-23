@@ -1,5 +1,6 @@
+// The Records list: every session, newest first. A tap opens one, a long press deletes it.
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { langInText, startSpace } from '@/lib/i18n';
+import { dirIcon, langInText, startSpace } from '@/lib/i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Button, Screen, T, fmtDate, fmtTime } from '@/components/ui';
@@ -11,7 +12,7 @@ import { confirm } from '@/lib/share';
 import { colors, CONTEXTS, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
-export default function Sessions() {
+export default function SessionsScreen() {
   const router = useRouter();
   const { sessions, removeSession } = useStore();
   const { t } = useT();
@@ -25,6 +26,9 @@ export default function Sessions() {
         contentContainerStyle={{ padding: 20, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={
           <View style={{ marginBottom: 16 }}>
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}>
+              <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
+            </Pressable>
             <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Records')}</T>
             <T size={14} color={colors.inkSoft}>{t('Every session: your recording, transcript, feedback and corrections. Open one to listen again or practice a mistake.')}</T>
             <T size={14} color={colors.inkSoft}>{sessions.length ? t(sessions.length === 1 ? '{n} practice session. Long press to delete.' : '{n} practice sessions. Long press to delete.', { n: sessions.length }) : t('Your practice history will show up here.')}</T>
@@ -59,8 +63,8 @@ export default function Sessions() {
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   {s.audio ? (
                     <View style={styles.audio}>
-                      <Ionicons name="headset" size={11} color={colors.violet1} />
-                      <T w="semibold" size={11} color={colors.violet1}>{t('Audio')}</T>
+                      <Ionicons name="headset" size={11} color={colors.orange} />
+                      <T w="semibold" size={11} color={colors.orange}>{t('Audio')}</T>
                     </View>
                   ) : null}
                   <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
@@ -85,8 +89,9 @@ function Mini({ n, label, color, bg }: { n: number; label: string; color: string
 }
 
 const styles = StyleSheet.create({
+  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', marginBottom: 10, ...shadow },
   row: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, marginBottom: 12, ...shadow },
-  audio: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.vocabSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  audio: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.orangeSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   score: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
 });

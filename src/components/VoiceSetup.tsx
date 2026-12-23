@@ -13,7 +13,7 @@ import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
-export const VOICE_ACCENT = colors.violet2;
+export const VOICE_ACCENT = colors.orange;
 
 const BENEFITS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: 'person', text: 'In a conversation with other people, your feedback stays on what you said.' },

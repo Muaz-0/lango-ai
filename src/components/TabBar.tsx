@@ -1,4 +1,4 @@
-// The bottom navigation: a floating bar with five places, Home, Practice, RECORD, Records and Profile.
+// The bottom navigation: a floating bar with five places, Home, Practice, RECORD, Progress and Profile.
 // Record is the middle one of five equal columns, so it sits exactly in the centre on every width. It is a
 // raised coral circle with a white microphone, part of this bar (not a button floating over the screen).
 // It only opens the Record screen: recording itself starts with a tap there.
@@ -22,7 +22,7 @@ type Icon = keyof typeof Ionicons.glyphMap;
 export const TAB_ICONS: Record<string, [Icon, Icon]> = {
   home: ['home-outline', 'home'],
   learn: ['barbell-outline', 'barbell'],
-  sessions: ['albums-outline', 'albums'],
+  performance: ['stats-chart-outline', 'stats-chart'],
   profile: ['person-circle-outline', 'person-circle'],
 };
 /** The route of the Record screen. Its URL stays /practice. */

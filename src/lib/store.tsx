@@ -123,7 +123,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [update]);
 
   const lang: Lang = data.lang ?? detected;
-  // French, Spanish and German text loads on demand (see i18n.ts). Until it is here the screens wait,
+  // The text of every language but English loads on demand (see i18n.ts). Until it is here the screens wait,
   // so nothing flashes in English. If it cannot load (offline), the app shows English instead of waiting.
   const [, setDictV] = useState(0);
   const [dictFailed, setDictFailed] = useState<Lang | null>(null);

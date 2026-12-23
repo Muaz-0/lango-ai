@@ -12,8 +12,8 @@ export const colors = {
   inkFaint: '#9A9EB0',
   line: '#E8E8EE',
   white: '#FFFFFF',
-  violet1: '#6A7DEB',
-  violet2: '#7A4DAE',
+  orange: '#E2650B', // the second accent, always solid
+  orangeSoft: '#FDEDE0',
   filler: '#FF8A00',
   fillerSoft: '#FFF3E3',
   grammar: '#E5383B',

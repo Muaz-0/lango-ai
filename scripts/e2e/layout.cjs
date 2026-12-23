@@ -22,7 +22,7 @@ const tx = 'We was playing football in the park. Yesterday I go to school by bus
 const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
   analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: [],
     grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
-const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/meeting', '/present', '/mistakes'];
+const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/meeting', '/present', '/mistakes', '/performance'];
 
 (async () => {
   const b = await chromium.launch();
@@ -50,11 +50,11 @@ const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/record
           return out;
         });
         n++;
-        const tabbed = ['/home', '/learn', '/practice', '/profile', '/sessions'].includes(page);
+        const tabbed = ['/home', '/learn', '/practice', '/profile', '/performance'].includes(page);
         const problems = [];
         if (r.sideways > 1) problems.push(`scrolls sideways by ${r.sideways}px`);
         if (tabbed) {
-          // Home, Practice, Record (the raised button in the middle), Records and Profile. Talk is opened from Practice.
+          // Home, Practice, Record (the raised button in the middle), Progress and Profile. Talk is opened from Practice.
           if (r.tabs.length !== 5) problems.push(`${r.tabs.length} tabs`);
           // Record must be the exact middle of the bar: as far from the left edge as from the right one.
           const mid = r.tabs[2];
@@ -63,7 +63,7 @@ const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/record
         }
         if (errs.length) problems.push('page error: ' + errs[0]);
         if (problems.length) { bad++; console.log('  FAIL', lang, width, page, problems.join('; ')); }
-        if (SHOTS && width === 360 && ['/intro', '/home', '/learn', '/practice', '/profile', '/sessions', '/session/s1', '/notifications'].includes(page)) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${lang}-${width}${page.replace(/\W/g, '-')}.png`) }); }
+        if (SHOTS && width === 360 && ['/intro', '/home', '/learn', '/practice', '/profile', '/sessions', '/performance', '/session/s1', '/notifications'].includes(page)) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${lang}-${width}${page.replace(/\W/g, '-')}.png`) }); }
         if (page === '/learn' && width === 320) console.log('  tabs', lang, width, r.tabs.map((t) => `${t.text}(${t.w})`).join(' '));
       }
       await ctx.close();

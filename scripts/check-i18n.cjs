@@ -5,7 +5,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const src = path.join(root, 'src');
-const i18n = fs.readFileSync(path.join(src, 'lib', 'i18n.ts'), 'utf8');
+const i18n = fs.readFileSync(path.join(src, 'lib', 'i18n-ar.ts'), 'utf8');
 
 // Read the dictionary.
 const dict = {};
@@ -19,7 +19,7 @@ const files = [];
   for (const f of fs.readdirSync(dir)) {
     const p = path.join(dir, f);
     if (fs.statSync(p).isDirectory()) walk(p);
-    else if (/\.(tsx?|jsx?)$/.test(f) && !p.endsWith('i18n.ts')) files.push(p);
+    else if (/\.(tsx?|jsx?)$/.test(f) && !p.endsWith('i18n.ts') && !p.endsWith('i18n-ar.ts')) files.push(p);
   }
 })(src);
 

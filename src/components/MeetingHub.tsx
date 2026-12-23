@@ -12,7 +12,7 @@ import { colors, radius } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
 
-const FACES = ['#EC2D5E', '#6A7DEB', '#22B55E', '#F5A623'];
+const FACES = ['#EC2D5E', '#1E88E5', '#22B55E', '#F5A623'];
 
 export default function MeetingHub() {
   const { t } = useT();

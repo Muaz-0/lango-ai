@@ -217,7 +217,7 @@ export function Exercise({ skill, example, queueNext, onConfident, onFinish, onO
         </View>
         {topics ? (
           <View style={[styles.tools, { marginTop: 8 }]}>
-            {TOPICS.map((tp) => <Chip key={tp} label={tr(tp)} color={colors.violet1} active={topic === tp} onPress={() => { if (busy) return; setTopic(tp); load({ change: 'topic', topic: tp }); }} />)}
+            {TOPICS.map((tp) => <Chip key={tp} label={tr(tp)} color={colors.orange} active={topic === tp} onPress={() => { if (busy) return; setTopic(tp); load({ change: 'topic', topic: tp }); }} />)}
           </View>
         ) : null}
         {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 12, alignSelf: 'flex-start' }} /> : null}

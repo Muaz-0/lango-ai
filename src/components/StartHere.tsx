@@ -68,7 +68,7 @@ export function StartHere({ s }: { s: Session }) {
                 </View>
                 {top.why ? (
                   <View style={styles.why}>
-                    <Ionicons name="bulb-outline" size={15} color={colors.violet1} />
+                    <Ionicons name="bulb-outline" size={15} color={colors.orange} />
                     <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{top.why}</T>
                   </View>
                 ) : null}

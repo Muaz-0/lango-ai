@@ -252,3 +252,27 @@ that the real models give good sentences or fair marks; that needs the deployed 
 - **Real network conditions** (weak signal, switching between Wi-Fi and mobile data).
 - **Native builds** (iOS and Android apps made with EAS). The measurements are of the web build.
 - **AI provider speed.** Measured separately against the live server when a change touches `api/`.
+
+## Santa in Lango's colours, brief, with a spoken goodbye (23 December 2026)
+
+Asked for by the owner: no night sky, Lango's colours with moving snow, a Santa who says little and asks
+short direct questions, who says that he is putting the answers in his bag, a more cinematic goodbye, and
+"Have a good journey with Lango AI" as he flies off.
+
+- `SnowFall.tsx`: two layers of flakes, each drawn twice and moved by exactly one screen, so the loop has no
+  jump. Animated values only. Four JS-driven loops on the web (two per layer); still with reduced motion.
+- `SantaFarewell.tsx`: the drawn 12.2 s scene on one clock is back, in Lango's colours. The cards are the
+  person's own answers (at most 5). On the web it draws 8 sparks and 5 letters (16 and 10 in the phone apps).
+- `api/agent.js`: one line a turn (14 words at most), at most 5 answers, and the last turn returns the two
+  lines he says over the scene. They are fetched while he says his last line, never before a tap.
+- The logo waits at most 2.5 s for his goodbye. If the app is left during the goodbye, he stops talking.
+
+Measured on the build of this change (`scripts/perf/measure.cjs`, 3 runs, this container, AI mocked):
+start bundle 657,888 bytes gzip (budget 680,000), start plus largest chunk 696,137, load 3,264 ms, tab
+switch 227 ms, Practice opens in 180 ms (59 ms script), Records 279 ms, 10 s of recording 571 ms of script,
+0 long tasks, stop to results 1,238 ms, heap 15.4 MB, 0 page errors. `learning.cjs` 90 of 90 (AI mocked) and
+`layout.cjs` 195 of 195 ran on the build just before the last review fixes.
+
+Review notes left open: the frame rate of the goodbye scene was not timed on a real phone or on the web;
+`voice.ts` can start a clip a moment after Skip in the phone apps; the snow keeps four loops on the web.
+Not tested: real phones, Safari, the phone apps, the real AI's wording and the real voice's timing.

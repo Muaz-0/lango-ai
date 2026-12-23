@@ -1370,4 +1370,6 @@ export const DE: Record<string, string> = {
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "Transkript, Feedback und Aufnahme werden von diesem Gerät gelöscht, und die Fehler dieser Sitzung verschwinden aus deinem Lernprofil. Das lässt sich nicht rückgängig machen.",
   "I did not catch that. I am listening again.": "Das habe ich nicht verstanden. Ich höre wieder zu.",
   "Santa is putting what he learned into his bag...": "Santa packt, was er erfahren hat, in seinen Sack...",
+  "Your answer": "Deine Antwort",
+  "A quick chat before you start. I ask, you answer.": "Ein kurzes Gespräch, bevor du startest. Ich frage, du antwortest.",
 };

@@ -1558,4 +1558,6 @@ export const AR: Record<string, string> = {
   "The transcript, the feedback and the recording are deleted from this device, and its mistakes leave your learning profile. This cannot be undone.": "يُحذف النص والملاحظات والتسجيل من هذا الجهاز، وتخرج أخطاء هذه الجلسة من ملف تعلّمك. لا يمكن التراجع عن ذلك.",
   "I did not catch that. I am listening again.": "لم أسمعك جيدًا. أنا أستمع إليك من جديد.",
   "Santa is putting what he learned into his bag...": "سانتا يضع ما عرفه في حقيبته...",
+  "Your answer": "إجابتك",
+  "A quick chat before you start. I ask, you answer.": "دردشة سريعة قبل ما تبدأ. أنا أسأل وأنت تجيب.",
 };

@@ -224,7 +224,8 @@ export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
 /** A first impression of the level from the words of the chat with Santa. Not an exam. `cefr` is null when too little was said. */
 export type SantaLevel = { cefr: Level | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number; /** The practice language is their first language: no level, only how they communicate. */ native?: boolean };
 export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string; level?: SantaLevel };
-export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null };
+/** `bag` and `bye` come with the last turn: what he says while he packs the answers, and as he flies off. */
+export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null; bag?: string | null; bye?: string | null };
 /** One turn of the onboarding conversation with Santa. An empty history starts it. */
 export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[]) {
   return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history }, 45000, { retry: true });

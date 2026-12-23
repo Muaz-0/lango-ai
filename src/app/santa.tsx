@@ -10,5 +10,5 @@ export default function Santa() {
   const router = useRouter();
   const { first } = useLocalSearchParams<{ first?: string }>();
   const giveUp = () => (first === '1' || !router.canGoBack() ? router.replace('/home') : router.back());
-  return <LazyScreen load={load} props={NONE} background="#0F1633" onGiveUp={giveUp} />;
+  return <LazyScreen load={load} props={NONE} background="#EC2D5E" onGiveUp={giveUp} />;
 }

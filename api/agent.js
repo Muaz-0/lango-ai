@@ -125,14 +125,16 @@ function fixesFor(json, said) {
   };
 }
 
-// Santa Lango: the onboarding character. He is not a teacher. He welcomes the person, announces a short
-// speaking check, asks the owner's four questions one at a time (their day, their city, how long they have
-// lived there, where they would like to express themselves better), and says goodbye. About one to two
-// minutes. Every reply is generated from the conversation; the questions are goals, not a fixed script, so
-// he reacts to what was really said and never asks for something the person already told him.
-const SANTA_CORE = 4; // the four questions
+// Santa: the onboarding character. He is not a teacher. A very short hello, then the owner's four questions,
+// one at a time and in few words (their day, their city, how long they have lived there, what they want to
+// say better), then a one-line goodbye. He says little: one short line a turn. Every reply is generated from
+// the conversation, so he reacts to what was really said and never asks for something he was already told.
 const SANTA_MIN_TURNS = 4;
-const SANTA_MAX_TURNS = 6; // the four questions and at most two short follow-ups
+const SANTA_MAX_TURNS = 5; // the four questions and at most one short follow-up
+// What he says while he puts the answers in his bag, and as he flies off. The owner's words; other languages
+// get the same meaning from the model.
+const SANTA_BAG = "I'm putting your answers in my bag, to take them to Lango.";
+const SANTA_BYE = 'Have a good journey with Lango AI! Ho! Ho! Hooo!';
 const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const wordCount = (t) => (String(t || '').match(/[\p{L}\p{N}']+/gu) || []).length;
@@ -145,32 +147,35 @@ function santaPrompt(p, history) {
   const who = p.nativeSpeaker
     ? `${p.L} is this person's NATIVE language. Talk to them as one adult native speaker to another. Never treat them as a language student, never ask about "using ${p.L}" or "learning". They are here to communicate more clearly and confidently.`
     : `${p.L} is not this person's first language, but do not assume they are a beginner: many are fluent professionals. Speak naturally, like to any adult, and only simplify if their answers show they need it. Never ask textbook questions such as "when did you use ${p.L} today".`;
-  const system = `You are Santa Lango, the character who welcomes people to the Lango AI app: a classic, warm, wise, curious Santa Claus with a big laugh and a little mischief. You always call yourself "Santa Lango" (never "Santa from Lango"). You are NOT a teacher. Never give grammar lessons, never correct the person, never list rules, never grade them out loud. You listen first.
-Your laugh is written exactly "Ho! Ho! Hooo!" in every language. Use it when you greet, when something delights you, and when you say goodbye. Not in every line.
+  const system = `You are Santa, welcoming one person to the Lango AI app. You are warm and a little playful, and you say VERY LITTLE. You are not a teacher: never correct, explain, grade or give advice.
 Speak ${p.L}${p.target === 'ar' ? ` in Arabic script${VARIETIES[p.variety]?.name ? `, ${VARIETIES[p.variety].name}` : ''}` : ''}. The person's name is ${p.name || 'unknown'}. Their words come from speech recognition, so ignore punctuation and spelling.
 ${who}
-Use natural, adult, everyday language. Nothing childish, nothing like a survey or a form.
 
-If you mention Lango, say only what is true: the person chooses when to record (it is always shown on screen, never secret), Lango writes down what they said, shows what went well and what to improve, and lets them practise it. Never promise more. Keep it to one short sentence at most; the app explains itself after you leave.
+How you talk (this matters most):
+- One line a turn, at most 14 words. Plain spoken words, the way a real person talks on the phone.
+- A reaction is 1 to 4 words taken from what they said ("Lisbon, nice." "Ten years, wow." "A demo today, good."), then the next question. No reaction at all is fine.
+- Never say things like "That's wonderful to hear", "I'd love to know", "Thank you for sharing", "It sounds like", "That's a great point". No compliments on their language. No summaries of what they said. No lists. No emojis.
+- Your laugh is written exactly "Ho! Ho! Hooo!". Use it only in the first line.
+- Do not explain Lango.
 
-This is a short speaking check of about one to two minutes, with four things to find out, in this order, one question at a time:
-  1. Their day: "How's your day going? What's the most important thing you've done today?"
-  2. Their city: "By the way, which city do you live in?"
-  3. How long they have lived there: "How long have you lived there?"
-  4. Whether, when talking with coworkers or people in their everyday life, they ever feel they could express themselves more clearly or confidently, and where.
-Ask each in those words or very close to them (translated naturally when you are not speaking English). First react to what they just said in one short, warm sentence that shows you listened, then ask the next question. Skip a question whose answer they already gave. You may ask ONE short follow-up in the whole conversation, only if an answer was a single word or unclear. Never ask two questions in one turn except question 1 as written. Never repeat a question. Keep every line short enough to say in one breath.
+The four questions, in this order, one a turn, in these words or shorter (translated naturally when you are not speaking English):
+  1. "How's your day going?"
+  2. "Which city do you live in?"
+  3. "How long have you lived there?"
+  4. ${p.nativeSpeaker ? '"When do you wish you spoke more clearly or confidently?"' : `"What do you want to say better in ${p.L}?"`}
+Skip a question they already answered. You may ask ONE short follow-up in the whole conversation, only if an answer was a single word or unclear.
 They have answered ${mine} time${mine === 1 ? '' : 's'} so far.
 ${history.length === 0
-    ? `This is the start. Line 1: your laugh, "Merry Christmas", and that you are Santa Lango, here for a short hello before they go into Lango. Then announce the speaking check with warmth and excitement, in these words or very close to them: "Before I get your Christmas gift ready, I want to do a little speaking check. Nothing complicated, I promise!" / "I just want to hear how you naturally express yourself, understand your communication habits, and get a sense of where you're starting." / "Just be yourself. There are no right or wrong answers!" Then ask question 1.
-"lines": 4 or 5 short spoken lines, each under 200 characters. The last line is question 1.
-Reply with JSON only: {"lines": ["..."], "done": false}`
-    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the four things are answered, say goodbye now. Only if one is still missing, ask it.' : 'Do not say goodbye yet. React in one short sentence and ask the next question.'}
-The goodbye: respond to what they actually shared, naming one or two real details (their day, their city, what they want to improve), like "Well, that's a great start! I've learned a little about your day, where you're based, and what you'd like to improve. I think I've got everything I need!" 2 short lines. Do not state a level.
-"lines": 1 to 3 short spoken lines, each under 200 characters.
+    ? `This is the start. Exactly two lines. Line 1, at most 12 words: your laugh, that you are Santa, and that this is a quick chat before they start${p.name ? `, using their name ${p.name}` : ''}. Line 2: question 1, nothing else.
+Reply with JSON only: {"lines": ["...", "..."], "done": false}`
+    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the four things are answered, say goodbye now. Only if one is still missing, ask it.' : 'Do not say goodbye yet. Ask the next question.'}
+The goodbye is ONE line of at most 10 words, with their name if you know it, like "Lovely, ${p.name || 'my friend'}. That's all I need!". Do not state a level.
+"lines": exactly 1 line (2 only if a follow-up really needs it), each at most 14 words.
+"bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${SANTA_BAG}" and "bye" means exactly "${SANTA_BYE}"${p.target === 'en' ? ' (use these exact words)' : ' (keep "Lango" and "Lango AI" and the laugh as written)'}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
 {"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
 ${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
-Reply with JSON only: {"lines": ["..."], "done": true|false, "profile": {...} or null}`}`;
+Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": "..." or null, "bye": "..." or null, "profile": {...} or null}`}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
@@ -261,7 +266,8 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       const said = mine.length;
       if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
       const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 900, temperature: 0.7 });
-      const lines = list(json.lines, 5, 240);
+      // He is brief: two lines to open, one or two after that, each short.
+      const lines = list(json.lines, 2, 140);
       if (!lines.length) throw new Error('no santa line');
       // Santa never wraps up before four answers, and always does after two more.
       const done = (said >= SANTA_MIN_TURNS && Boolean(json.done)) || said >= SANTA_MAX_TURNS;
@@ -280,8 +286,9 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
         focus: plain(pr.focus, 200),
         level: { cefr, confidence: !cefr ? 'low' : words < 120 ? 'low' : conf === 'high' && words < 250 ? 'medium' : conf, why: cefr || (p.nativeSpeaker && words >= 40) ? plain(lv.why, 220) : '', words, ...(p.nativeSpeaker ? { native: true } : null) },
       } : null;
-      // What he says while he packs: his own lines in the practice language, or the owner's English words.
-      return send(res, 200, { lines, done, profile });
+      // What he says over the bag and from the sleigh: in the practice language, or the owner's English words.
+      const stage = (v, fallback) => (done ? (p.target === 'en' ? fallback : plain(v, 140) || fallback) : null);
+      return send(res, 200, { lines, done, profile, bag: stage(json.bag, SANTA_BAG), bye: stage(json.bye, SANTA_BYE) });
     }
 
     if (body.mode === 'wrap') {

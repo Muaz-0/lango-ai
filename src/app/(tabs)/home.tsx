@@ -5,7 +5,7 @@
 // Everything is read from saved data (sessions and the learning profile) and memoised; nothing here
 // calls the network or opens a recording.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -42,6 +42,7 @@ export default function Home() {
   const { profile, sessions: all, mastery, learning, patchProfile } = useStore();
   const { target } = usePracticeLanguage();
   const { t } = useT();
+  const narrow = useWindowDimensions().width < 380;
   // "Now" moves on each time Home is opened, so today and this week are always current.
   const [now, setNow] = useState(() => Date.now());
   // Only a new day changes it, so switching back to Home does not recompute everything.
@@ -109,7 +110,7 @@ export default function Home() {
           <Logo size={44} />
           <View style={[{ flex: 1, minWidth: 0 }, startSpace(6)]}>
             <T w="extrabold" size={21} color={colors.white} numberOfLines={1} style={{ lineHeight: 26 }}>Lango AI</T>
-            <T w="semibold" size={11} color="rgba(255,255,255,0.88)" numberOfLines={2}>{t('Speak smarter. Learn faster.')}</T>
+            {narrow ? null : <T w="semibold" size={11} color="rgba(255,255,255,0.88)" numberOfLines={2}>{t('Speak smarter. Learn faster.')}</T>}
           </View>
           <View ref={guideTarget('guide')} collapsable={false}>
             <Pressable onPress={guide} style={({ pressed }) => [styles.heroIcon, { opacity: pressed || guideState === 'loading' ? 0.6 : 1 }]} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Guide')}>
@@ -120,6 +121,8 @@ export default function Home() {
             <Ionicons name="notifications-outline" size={19} color={colors.white} />
           </Pressable>
         </View>
+        {/* On a narrow phone the slogan gets a line of its own, so it is never cut. */}
+        {narrow ? <T w="semibold" size={12} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>{t('Speak smarter. Learn faster.')}</T> : null}
         <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} style={styles.hello}>
           <View style={styles.avatarRing}><Avatar name={profile?.name} photo={profile?.photo} size={30} /></View>
           <T w="medium" size={13} color="rgba(255,255,255,0.85)" numberOfLines={1}>{t(greeting())}</T>
@@ -179,11 +182,12 @@ export default function Home() {
           {/* The explanation comes last: what to do is above it. */}
           <FadeIn delay={210}>
             <SectionTitle right={<Pressable onPress={() => { tap(); router.push('/intro'); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('See how it works')}</T></Pressable>}>{t('How Lango works')}</SectionTitle>
-            <View style={styles.steps}>
-              <StepTile n={1} icon="radio" label={t('Turn on Live Coach')} />
-              <StepTile n={2} icon="stats-chart" label={t('See your mistakes')} />
-              <StepTile n={3} icon="barbell" label={t('Practice them')} />
-              <StepTile n={4} icon="trending-up" label={t('Level up')} />
+            {/* Two by two on a narrow phone: four across cuts the longer words. */}
+            <View style={[styles.steps, narrow && { flexWrap: 'wrap' }]}>
+              <StepTile wide={narrow} n={1} icon="radio" label={t('Turn on Live Coach')} />
+              <StepTile wide={narrow} n={2} icon="stats-chart" label={t('See your mistakes')} />
+              <StepTile wide={narrow} n={3} icon="barbell" label={t('Practice them')} />
+              <StepTile wide={narrow} n={4} icon="trending-up" label={t('Level up')} />
             </View>
             <Pressable onPress={() => { tap(); router.push('/demo'); }} style={({ pressed }) => [styles.textLink, { opacity: pressed ? 0.8 : 1 }]} accessibilityRole="button" accessibilityLabel={t('See a sample analysis')}>
               <Ionicons name="play-circle-outline" size={18} color={colors.brand} />
@@ -377,9 +381,9 @@ function TodayStat({ value, label, color, soft, icon }: { value: string; label: 
   );
 }
 
-function StepTile({ n, icon, label }: { n: number; icon: keyof typeof Ionicons.glyphMap; label: string }) {
+function StepTile({ n, icon, label, wide }: { n: number; icon: keyof typeof Ionicons.glyphMap; label: string; wide?: boolean }) {
   return (
-    <View style={styles.step}>
+    <View style={[styles.step, wide && { flexBasis: '46%' }]}>
       <View style={styles.stepIcon}><Ionicons name={icon} size={18} color={colors.brand} /></View>
       <T w="semibold" size={11} color={colors.inkFaint} style={{ marginTop: 6 }}>{n}</T>
       <T w="semibold" size={13} style={{ textAlign: 'center' }}>{label}</T>

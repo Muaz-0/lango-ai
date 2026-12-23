@@ -1,7 +1,7 @@
 // The top of My performance, the way a health app shows a week: one ring per measure with its number
 // beside it, then how much Lango looked at to get them. Every number is counted from the learner's own
 // recordings; a measure with nothing to go on shows an empty ring and a dash.
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle } from 'react-native-svg';
 import { T, tap } from './ui';
@@ -10,9 +10,6 @@ import { useT } from '@/lib/useT';
 
 export type Ring = { key: string; title: string; color: string; value: number | null; change: number | null };
 
-const SIZE = 148;
-const STROKE = 13;
-const STEP = 16;
 
 export function Rings({ rings, onPick, note, children }: {
   rings: Ring[];
@@ -22,6 +19,11 @@ export function Rings({ rings, onPick, note, children }: {
   children?: React.ReactNode;
 }) {
   const { t } = useT();
+  // Smaller rings on a narrow phone, so the names beside them are never cut.
+  const narrow = useWindowDimensions().width < 380;
+  const SIZE = narrow ? 120 : 148;
+  const STROKE = narrow ? 11 : 13;
+  const STEP = narrow ? 13 : 16;
   return (
     <View style={styles.card}>
       <View style={styles.row}>
@@ -73,12 +75,13 @@ const TILES: { key: keyof Checked; label: string; icon: keyof typeof Ionicons.gl
 
 export function Analyzed({ checked }: { checked: Checked }) {
   const { t } = useT();
+  const narrow = useWindowDimensions().width < 360;
   return (
     <View style={styles.card}>
       <T w="bold" size={16} accessibilityRole="header">{t('What Lango analyzed')}</T>
       <View style={styles.tiles}>
         {TILES.map((x) => (
-          <View key={x.key} style={[styles.tile, { backgroundColor: x.soft }]} accessible accessibilityLabel={`${t(x.label)}: ${checked[x.key]}`}>
+          <View key={x.key} style={[styles.tile, narrow && { width: '48.5%' }, { backgroundColor: x.soft }]} accessible accessibilityLabel={`${t(x.label)}: ${checked[x.key]}`}>
             <Ionicons name={x.icon} size={17} color={x.color} />
             <T w="extrabold" size={19} style={{ lineHeight: 25 }}>{checked[x.key]}</T>
             <T size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{t(x.label)}</T>

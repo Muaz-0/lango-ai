@@ -8,7 +8,10 @@ To make it again after the app changes, copy this folder to a scratch folder and
 1. `npx expo export --platform web --output-dir <scratch>/app` (the app the captures are taken from)
 2. `node data.cjs` (real analyses of the sample conversations, in English)
 3. `node capA.cjs`, `capB.cjs`, `capC.cjs`, `capD.cjs` (drive the app and capture its screens)
-4. `python3 cut.py` (cuts the captures into `stage/a/`: screen pictures, recording frames, `meta.json`)
+4. `python3 cut.py` (cuts the captures into `stage/a/`: screen pictures, recording frames, `meta.json`).
+   First put into `stage/a/`: the four `Poppins-*.ttf` files (from `@expo-google-fonts/poppins`, named
+   `Poppins-400Regular.ttf` and so on), `Ionicons.ttf` (from `@expo/vector-icons`) and `logo.png`
+   (a copy of `assets/icon.png`), and make an empty `stage/a/f/`. `mic.wav` is any short speech file.
 5. `node render.cjs v` and `node render.cjs w` (draws `stage/` frame by frame, 30 per second, about 9 minutes each)
 6. `node narrate.cjs <voice id> <name>` (the lines of `script.json`, read by the app's own voice provider,
    Shelled Voice Studio, model `eleven_v3`), then `python3 lines.py <name>` (where each line starts and ends)

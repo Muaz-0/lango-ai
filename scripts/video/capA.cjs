@@ -7,7 +7,7 @@ const { open, until, text, state, S, fs, path } = require('./lib.cjs');
   await p.goto(base + '/welcome');
   await p.evaluate((now) => {
     localStorage.setItem('lango:tourSeen', '1');
-    localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Lina', goal: 'casual', createdAt: now - 9 * 864e5, aiConsent: now, target: 'en', native: 'en', ratingAsked: now }, sessions: [], mastery: [], lang: 'en' }));
+    localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Lina', goal: 'casual', createdAt: now - 9 * 864e5, aiConsent: now, target: 'en', native: 'en', ratingAsked: now, guideSeen: now, legal: { version: '2026-12-22', at: now }, voice: false }, sessions: [], mastery: [], lang: 'en' }));
   }, Date.now());
   for (const which of ['d3', 'd1']) {
     state.which = which;

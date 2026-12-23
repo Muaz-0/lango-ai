@@ -19,8 +19,8 @@ let SCREENS = [], TAPS = [];
 function plan(M) {
   const k = M.marks;
   SCREENS = [
-    { id: 'reportA', in: 25.3, out: 29.35, pan: [[25.3, 0], [27.3, 70], [28.2, k.G - 8], [28.9, k.G + 27]] },
-    { id: 'reportB', in: 28.95, out: 33.45, pan: [[28.95, k.F - 108], [29.6, k.F], [30.9, k.F + 16], [31.8, 168], [33.2, 232]] },
+    { id: 'reportA', in: 25.3, out: 29.35, pan: [[25.3, 0], [26.2, 0], [26.9, k.S], [27.4, k.S + 20], [28.1, k.T], [29.3, k.T + 80]] },
+    { id: 'reportB', in: 28.95, out: 33.45, pan: [[28.95, k.T + 80], [30.1, k.T + 250], [30.6, k.T + 260], [31.4, k.N], [33.2, k.N + 140]] },
     { id: 'home', in: 33.05, out: 34.95, pan: [[33.05, 0], [34.8, 36]] },
     { id: 'master', in: 34.55, out: 37.05, pan: [[34.55, 0], [36.9, 44]] },
     { id: 'masterwhy', in: 36.65, out: 39.15, pan: [[36.6, 44], [38.9, 70]] },
@@ -40,13 +40,13 @@ const STEPS = [
   { n: 1, a: 5.4, b: 15.8, h: 'Turn on recording', sub: 'One tap when a conversation starts.',
     chips: [[11.2, 'f454', '#EC2D5E', 'Asks for your microphone first'], [13.6, 'f578', '#22B07D', 'Only listens after you tap']] },
   { n: 2, a: 15.8, b: 24.0, h: 'Talk like you normally do', sub: 'Let people know you’re recording. Stop whenever you like.',
-    chips: [[19.5, 'f2e6', '#6C4BD8', 'You always see when it’s on'], [21.4, 'f59f', '#1C2033', 'Stop or cancel anytime']] },
+    chips: [[19.5, 'f2e6', '#F5835A', 'You always see when it’s on'], [21.4, 'f59f', '#1C2033', 'Stop or cancel anytime']] },
   { n: 3, a: 24.0, b: 33.2, h: 'Get your report', sub: 'Ready seconds after each conversation.',
     chips: [[27.7, 'f24b', '#E5484D', 'Grammar mistakes'], [28.7, 'f1a5', '#3B82F6', 'Word choices'], [29.9, 'f212', '#F59E0B', 'Filler words'], [31.1, 'f58c', '#22B07D', 'More natural phrasing']] },
   { n: 4, a: 33.2, b: 42.0, h: 'Learn from your mistakes', sub: 'Lango shows what went wrong, and why.',
     chips: [[35.9, 'f1c0', '#F5B301', 'Clear explanations of why'], [38.6, 'f454', '#EC2D5E', 'New sentences to say out loud']] },
   { n: 5, a: 42.0, b: 51.4, h: 'Improve every day', sub: '',
-    chips: [[42.4, 'f24b', '#8B90A7', 'No hours of studying'], [43.8, 'f24b', '#8B90A7', 'No artificial exercises'], [45.9, 'f21e', '#22B07D', 'Just your real conversations'], [47.9, 'f2e6', '#6C4BD8', 'More confident every day']] },
+    chips: [[42.4, 'f24b', '#8B90A7', 'No hours of studying'], [43.8, 'f24b', '#8B90A7', 'No artificial exercises'], [45.9, 'f21e', '#22B07D', 'Just your real conversations'], [47.9, 'f2e6', '#F5835A', 'More confident every day']] },
 ];
 const HOOK_END = 5.2, END0 = 51.4;
 

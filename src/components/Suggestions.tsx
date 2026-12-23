@@ -12,7 +12,7 @@ import type { Rephrase, RephraseStyle } from '@/lib/types';
 
 const STYLE: Record<RephraseStyle, { label: string; icon: string; color: string; bg: string }> = {
   natural: { label: 'More natural', icon: 'leaf-outline', color: colors.good, bg: colors.goodSoft },
-  professional: { label: 'More professional', icon: 'briefcase-outline', color: colors.orange, bg: colors.orangeSoft },
+  professional: { label: 'More professional', icon: 'briefcase-outline', color: colors.accent, bg: colors.accentSoft },
   shorter: { label: 'Shorter', icon: 'cut-outline', color: colors.filler, bg: colors.fillerSoft },
   vocabulary: { label: 'Better vocabulary', icon: 'book-outline', color: colors.vocab, bg: colors.vocabSoft },
   fluent: { label: 'More fluent', icon: 'water-outline', color: colors.pron, bg: colors.pronSoft },

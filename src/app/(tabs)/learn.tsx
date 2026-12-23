@@ -10,6 +10,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
 import { CoachPlan } from '@/components/CoachPlan';
+import { SectionGuideButton } from '@/components/SectionGuide';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, statusOf, whyNext } from '@/lib/skills';
@@ -40,17 +41,20 @@ export default function Learn() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <T w="bold" size={27} style={{ lineHeight: 34 }}>{t('Practice')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <T w="bold" size={27} style={{ flex: 1, lineHeight: 34 }} accessibilityRole="header">{t('Practice')}</T>
+          <SectionGuideButton section="practice" />
+        </View>
         <T size={14} color={colors.inkSoft}>{t('Your own mistakes, turned into practice.')}</T>
         <ScoreCard score={score} />
 
         {/* Three ways to practise. Each opens its own screen; nothing starts until something is tapped there. */}
         <WayCard
-          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Rehearse a real meeting with an AI colleague before you walk in.')}
+          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Rehearse it with an AI colleague.')}
           onPress={() => router.push('/meeting')}
         />
         <WayCard
-          look="orange" icon="easel" title={t('Practice your presentation')} sub={t('Be more confident in your next presentation.')}
+          look="blue" icon="easel" title={t('Practice your presentation')} sub={t('Present with more confidence.')}
           onPress={() => router.push('/present')}
         />
         <WayCard
@@ -71,22 +75,19 @@ export default function Learn() {
           <>
             {b.today.length ? (
               <Pressable onPress={() => { tap(); open(b.today[0], b.today.slice(1)); }} accessibilityRole="button" accessibilityLabel={t("Practice today's weak spots")}>
-                <View style={[styles.hero, { backgroundColor: colors.orange }]}>
-                  <T w="bold" size={19} color={colors.white}>{t("Practice today's weak spots")}</T>
-                  <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>
-                    {b.today.length === 1 ? t('1 target picked from your recordings') : t('{n} targets picked from your recordings', { n: b.today.length })}
-                  </T>
-                  <View style={{ marginTop: 10, gap: 4 }}>
+                <View style={styles.hero}>
+                  <T w="bold" size={17}>{t("Practice today's weak spots")}</T>
+                  <View style={{ marginTop: 8, gap: 4 }}>
                     {b.today.map((s) => (
-                      <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Ionicons name="ellipse" size={6} color={colors.white} />
-                        <T w="medium" size={14} color={colors.white} numberOfLines={1} style={{ flexShrink: 1 }} content>{skillTitle(s)}</T>
+                      <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Ionicons name="ellipse" size={6} color={colors.brand} />
+                        <T w="medium" size={14} numberOfLines={1} style={{ flexShrink: 1 }} content>{skillTitle(s)}</T>
                       </View>
                     ))}
                   </View>
                   <View style={styles.heroBtn}>
-                    <T w="semibold" size={14} color={colors.orange}>{t('Start')}</T>
-                    <Ionicons name={dirIcon('arrow-forward')} size={16} color={colors.orange} />
+                    <T w="semibold" size={14} color={colors.white}>{t('Start')}</T>
+                    <Ionicons name={dirIcon('arrow-forward')} size={16} color={colors.white} />
                   </View>
                 </View>
               </Pressable>
@@ -165,7 +166,6 @@ function ScoreCard({ score }: { score: Score }) {
         <T size={12} color={colors.inkSoft} style={{ marginTop: 5 }}>
           {score.next ? t('{n} points to {league}', { n: score.toNext, league: t(score.next) }) : t('The top league.')}
         </T>
-        <T size={12} color={colors.inkFaint} style={{ marginTop: 2 }}>{t('10 points for each sentence you get right, 50 more while a mistake stays mastered.')}</T>
       </View>
     </View>
   );
@@ -173,7 +173,7 @@ function ScoreCard({ score }: { score: Score }) {
 
 const WAY = {
   dark: { color: '#171B35', tile: 'rgba(255,255,255,0.12)' },
-  orange: { color: colors.orange, tile: 'rgba(255,255,255,0.2)' },
+  blue: { color: colors.accent, tile: 'rgba(255,255,255,0.2)' },
   red: { color: colors.brand, tile: 'rgba(255,255,255,0.2)' },
 };
 
@@ -224,8 +224,8 @@ const styles = StyleSheet.create({
   wayIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   face: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#1A1E3A' },
-  hero: { borderRadius: radius.xl, padding: 20, marginTop: 16 },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.white },
+  hero: { borderRadius: radius.xl, padding: 18, marginTop: 16, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.brand },
   next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   nextIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   records: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, marginTop: 22, ...shadow },

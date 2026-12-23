@@ -95,14 +95,14 @@ export default function SessionsScreen() {
                 <T w="medium" size={15} numberOfLines={2} content>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
-                  {isSample(s) ? <View style={styles.sampleTag}><T w="semibold" size={11} color={colors.orange}>{t('Sample')}</T></View> : null}
+                  {isSample(s) ? <View style={styles.sampleTag}><T w="semibold" size={11} color={colors.accent}>{t('Sample')}</T></View> : null}
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {s.target && s.target !== 'en' ? `${t(s.target === 'ar' ? varietyLabel(s.variety) : targetName(s.target))} · ` : ''}{ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   {s.audio ? (
                     <View style={styles.audio}>
-                      <Ionicons name="headset" size={11} color={colors.orange} />
-                      <T w="semibold" size={11} color={colors.orange}>{t('Audio')}</T>
+                      <Ionicons name="headset" size={11} color={colors.accent} />
+                      <T w="semibold" size={11} color={colors.accent}>{t('Audio')}</T>
                     </View>
                   ) : null}
                   <Mini n={m.fillers} label={t('fillers')} color={colors.filler} bg={colors.fillerSoft} />
@@ -140,7 +140,7 @@ function Mini({ n, label, color, bg }: { n: number; label: string; color: string
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', marginBottom: 10, ...shadow },
   row: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, marginBottom: 12, ...shadow },
-  audio: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.orangeSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  audio: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accentSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   score: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   trash: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginEnd: -8 },
   sampleTag: { backgroundColor: 'rgba(106,125,235,0.12)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },

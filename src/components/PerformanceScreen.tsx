@@ -1,6 +1,7 @@
 // My performance: one card for each thing Lango really measures, with a small chart, the way a health app
 // shows a week. Everything comes from the learner's own recordings (see performance.ts). Nothing is asked
 // from the server, an empty day is drawn as empty, and confidence is not shown because it is not measured.
+import { SectionGuideButton } from '@/components/SectionGuide';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -48,7 +49,10 @@ export default function PerformanceScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-      <T w="extrabold" size={27} style={{ lineHeight: 34 }} accessibilityRole="header">{t('My performance')}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <T w="extrabold" size={27} style={{ flex: 1, lineHeight: 34 }} accessibilityRole="header">{t('My performance')}</T>
+        <SectionGuideButton section="performance" />
+      </View>
       <View style={styles.spans} accessibilityRole="tablist">
         {SPANS.map((x) => (
           <Pressable key={x.key} onPress={() => { tap(); setSpan(x.key); }} accessibilityRole="button" accessibilityState={{ selected: span === x.key }} style={[styles.span, span === x.key && styles.spanOn]}>
@@ -67,7 +71,7 @@ export default function PerformanceScreen() {
       ) : (
         <>
           <View style={styles.news}>
-            <Ionicons name={best ? 'trending-up' : 'sparkles'} size={20} color={best ? colors.good : colors.orange} />
+            <Ionicons name={best ? 'trending-up' : 'sparkles'} size={20} color={best ? colors.good : colors.accent} />
             <T w="medium" size={14} style={{ flex: 1, lineHeight: 21 }}>
               {best
                 ? t(best.key === 'fillers' ? 'You use fewer filler words than in the period before.' : '{name} went up by {n} compared with the period before.', { name: t(LOOK[best.key].title), n: Math.abs(best.change || 0).toFixed(1) })

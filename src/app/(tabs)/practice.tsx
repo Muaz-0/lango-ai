@@ -1,3 +1,4 @@
+import { SectionGuideButton } from '@/components/SectionGuide';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -267,6 +268,7 @@ export default function Practice() {
           <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
             <T w="extrabold" size={26} style={{ lineHeight: 32 }} accessibilityRole="header">{t("Let's hear you.")}</T>
           </View>
+          <SectionGuideButton section="record" disabled={recording} />
         </View>
 
         {/* What will be practiced: one line, opened only to change it. */}
@@ -300,8 +302,8 @@ export default function Practice() {
         {/* The stage: status, the mic, the time and the live waveform. */}
         <View style={[styles.stage, recording && styles.stageOn]}>
           <View style={[styles.status, state === 'recording' ? styles.statusRec : state === 'processing' ? styles.statusBusy : null]} accessibilityLiveRegion="polite">
-            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'hourglass-outline' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.orange : voiceReady === false ? colors.inkFaint : colors.good} />}
-            <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.orange : colors.inkSoft}>
+            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'hourglass-outline' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.accent : voiceReady === false ? colors.inkFaint : colors.good} />}
+            <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.accent : colors.inkSoft}>
               {t(state === 'recording' ? 'Recording' : state === 'processing' ? 'Analyzing' : voiceReady === false ? 'Voice coaching is offline right now' : 'Ready')}
             </T>
           </View>
@@ -476,7 +478,7 @@ const styles = StyleSheet.create({
   stageOn: { borderWidth: 1.5, borderColor: colors.brandSoft },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
   statusRec: { backgroundColor: colors.grammarSoft },
-  statusBusy: { backgroundColor: colors.orangeSoft },
+  statusBusy: { backgroundColor: colors.accentSoft },
   recStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },

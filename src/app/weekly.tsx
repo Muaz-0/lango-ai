@@ -73,7 +73,7 @@ export default function Weekly() {
 
             <View style={styles.grid}>
               <Tile icon="chatbubble-outline" color={colors.filler} value={num(cur.words)} label={t('Words spoken')} sub={w.hasBefore ? t('{x} last week', { x: num(prev.words) }) : undefined} />
-              <Tile icon="time-outline" color={colors.orange} value={mins ? t('{n} min', { n: mins }) : ltr(`${cur.seconds}s`)} label={t('Speaking time')} sub={w.hasBefore ? t('{x} last week', { x: time(prev.seconds) }) : undefined} />
+              <Tile icon="time-outline" color={colors.accent} value={mins ? t('{n} min', { n: mins }) : ltr(`${cur.seconds}s`)} label={t('Speaking time')} sub={w.hasBefore ? t('{x} last week', { x: time(prev.seconds) }) : undefined} />
               <Tile icon="mic" color={colors.brand} value={num(cur.sessions)} label={t('Sessions')} sub={[cur.typedSessions ? t('{n} typed', { n: cur.typedSessions }) : '', w.hasBefore ? t('{x} last week', { x: num(prev.sessions) }) : ''].filter(Boolean).join(' · ') || undefined} />
               <Tile icon="calendar" color={colors.good} value={ltr(`${cur.days}/7`)} label={t('Days practiced')} sub={w.hasBefore ? t('{x} last week', { x: ltr(`${prev.days}/7`) }) : undefined} />
             </View>

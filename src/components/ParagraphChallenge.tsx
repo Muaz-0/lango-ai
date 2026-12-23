@@ -13,6 +13,7 @@ import { liveSupport, startLive, type LiveTake } from '@/lib/liveSpeech';
 import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useTake } from '@/lib/useTake';
+import { useMicHold } from '@/lib/liveCoach';
 import { buildPlan, initialLive, trackLive, type LiveState, type Plan } from '@/lib/words';
 import { mostlyArabic, tr } from '@/lib/i18n';
 import { stopSpeaking } from '@/lib/voice';
@@ -59,6 +60,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
     const t = setInterval(() => setElapsed(Math.floor((now() - startedAt.current) / 1000)), 500);
     return () => clearInterval(t);
   }, [phase]);
+  useMicHold(phase === 'live'); // live following has its own mic: the Live Coach stands aside for it too
   // Leaving the screen ends the take without saving it.
   useEffect(() => () => { liveTake.current?.cancel(); }, []);
 

@@ -283,8 +283,8 @@ export default function SessionScreen() {
         <Collapse title={t('Transcript')} icon="document-text-outline" style={{ marginTop: 20 }}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.orange }} />
-            <T w="semibold" size={14} color={colors.orange}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
+            <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.accent }} />
+            <T w="semibold" size={14} color={colors.accent}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
           </View>
           <Transcript s={s} />
           {s.audio && s.segments.length > 1 ? <Sentences s={s} /> : null}

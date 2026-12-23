@@ -332,6 +332,8 @@ export default function TalkScreen() {
     stopSpeaking();
     hintSeq.current++;
     setIdeas(null);
+    // Back while the mic is on: the mic bar goes away and drops that take, so nothing is "listening" now.
+    setBusy((b) => (b === 'listening' ? null : b));
     setPaused(mode === 'level' || mode === 'chat' || mode === 'result' ? { mode, target } : null);
     setMode('intro');
   }

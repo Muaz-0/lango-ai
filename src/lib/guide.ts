@@ -79,3 +79,12 @@ export async function openGuide(): Promise<boolean> {
     return false;
   }
 }
+
+/** The short "how to use this page" card of one tab. Null while none is open. */
+export type Section = 'practice' | 'record' | 'performance' | 'profile';
+let section: Section | null = null;
+export const useSection = () => useSyncExternalStore(subscribe, () => section, () => null);
+export function openSection(s: Section | null) {
+  section = s;
+  listeners.forEach((f) => f());
+}

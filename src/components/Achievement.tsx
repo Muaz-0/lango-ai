@@ -39,7 +39,7 @@ export function Achievement({ skill, right, onDone }: { skill: Skill; right: num
 
   return (
     <View style={styles.cover} accessibilityViewIsModal accessibilityLiveRegion="polite">
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.orange }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }]} />
       <View style={styles.center}>
         <View style={styles.stage}>
           {SPARKS.map(([x, y], i) => (

@@ -14,9 +14,9 @@ const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/c
 // The idea of the app in four steps, in the order they happen.
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: 'radio', text: 'Turn on Live Coach. Lango listens while you talk.' },
-  { icon: 'sparkles', text: 'It analyses what you said and shows you your mistakes.' },
-  { icon: 'school', text: 'You learn from your own mistakes.' },
-  { icon: 'trending-up', text: 'You watch yourself get better.' },
+  { icon: 'sparkles', text: 'See your mistakes and your performance.' },
+  { icon: 'school', text: 'Practice your own mistakes.' },
+  { icon: 'trending-up', text: 'Raise your level.' },
 ];
 
 function StatusBarMock() {

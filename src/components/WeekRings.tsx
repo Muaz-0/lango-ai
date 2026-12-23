@@ -19,7 +19,7 @@ type Icon = keyof typeof Ionicons.glyphMap;
 
 const LOOK: Record<RingKey, { color: string; soft: string; icon: Icon; label: string }> = {
   speaking: { color: colors.brand, soft: colors.brandSoft, icon: 'mic', label: 'Speaking' },
-  sessions: { color: colors.orange, soft: colors.orangeSoft, icon: 'albums', label: 'Sessions' },
+  sessions: { color: colors.accent, soft: colors.accentSoft, icon: 'albums', label: 'Sessions' },
   practice: { color: colors.good, soft: colors.goodSoft, icon: 'barbell', label: 'Practice' },
 };
 

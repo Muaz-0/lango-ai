@@ -9,7 +9,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Card, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
+import { Card, Logo, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
 import { LiveCoachCard } from '@/components/LiveCoachCard';
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
@@ -83,8 +83,11 @@ export default function Home() {
   // The top of Home: who is here, one line to get going, the guide and the notifications.
   const header = (
     <FadeIn>
-      <LinearGradient colors={['#1C2033', '#2B2F52']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={styles.heroGlow} pointerEvents="none" />
+      <LinearGradient colors={['#F4477A', colors.brand, '#C71F55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        {/* The Lango mark, large and faint, so the top of Home is unmistakably Lango. */}
+        <View style={styles.heroMark} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Logo size={170} />
+        </View>
         <View style={styles.heroTop}>
           <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6} style={styles.avatarRing}>
             <Avatar name={profile?.name} photo={profile?.photo} size={42} />
@@ -103,9 +106,11 @@ export default function Home() {
             <Ionicons name="notifications-outline" size={19} color={colors.white} />
           </Pressable>
         </View>
-        <T w="extrabold" size={23} color={colors.white} style={{ marginTop: space.lg, lineHeight: 31 }} accessibilityRole="header">
+        <T w="bold" size={20} color={colors.white} style={{ marginTop: 14, lineHeight: 28 }} accessibilityRole="header">
           {t(sessions.length ? "Welcome back. Let's see how you've improved." : 'Your next conversation is your next step up.')}
         </T>
+        {/* The main idea, inside the top of Home: the Live Coach. */}
+        <View ref={guideTarget('live')} collapsable={false} style={{ marginTop: 14 }}><LiveCoachCard /></View>
       </LinearGradient>
     </FadeIn>
   );
@@ -131,7 +136,6 @@ export default function Home() {
     </FadeIn>
   ) : null;
   const guideFailed = guideState === 'failed' ? <T size={13} color={colors.brandDark} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{t('The guide could not be loaded. Check your connection and try again.')}</T> : null;
-  const liveCard = <View ref={guideTarget('live')} collapsable={false} style={{ marginTop: space.lg }}><LiveCoachCard /></View>;
   const weekCardView = <View ref={guideTarget('week')} collapsable={false}>{yourWeek}</View>;
   const todayCard = (
     <View ref={guideTarget('today')} collapsable={false}>
@@ -147,12 +151,15 @@ export default function Home() {
           {header}
           {guideFailed}
           {guideOffer}
-          {/* The main idea first: the Live Coach. Recording one conversation yourself is the second way. */}
-          <FadeIn delay={90}>{liveCard}</FadeIn>
+          {/* The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
           <FadeIn delay={120}>
             <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
           </FadeIn>
-          <FadeIn delay={150}>
+          {/* The week, empty for now: it says so and promises nothing. */}
+          <FadeIn delay={150}>{weekCardView}</FadeIn>
+          <FadeIn delay={180}>{todayCard}</FadeIn>
+          {/* The explanation comes last: what to do is above it. */}
+          <FadeIn delay={210}>
             <SectionTitle right={<Pressable onPress={() => { tap(); router.push('/intro'); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('See how it works')}</T></Pressable>}>{t('How Lango works')}</SectionTitle>
             <View style={styles.steps}>
               <StepTile n={1} icon="radio" label={t('Turn on Live Coach')} />
@@ -165,9 +172,6 @@ export default function Home() {
               <T w="semibold" size={14} color={colors.brand}>{t('Not ready to talk? See a sample analysis')}</T>
             </Pressable>
           </FadeIn>
-          {/* The week, empty for now: it says so and promises nothing. */}
-          <FadeIn delay={180}>{weekCardView}</FadeIn>
-          <FadeIn delay={210}>{todayCard}</FadeIn>
         </ScrollView>
       </Screen>
     );
@@ -180,8 +184,7 @@ export default function Home() {
         {guideFailed}
         {guideOffer}
 
-        {/* 1. The main idea, first on Home: the Live Coach. Recording one conversation yourself is the second way. */}
-        <FadeIn delay={20}>{liveCard}</FadeIn>
+        {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>
           <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
         </FadeIn>
@@ -380,9 +383,9 @@ const styles = StyleSheet.create({
   page: { padding: space.xl, paddingBottom: space.xxxl, width: '100%', maxWidth: 720, alignSelf: 'center' },
   hero: { borderRadius: radius.xl, padding: space.lg, overflow: 'hidden' },
   // A soft coral light in the corner of the dark panel. A plain circle: no image, no blur.
-  heroGlow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, top: -120, end: -70, backgroundColor: 'rgba(236,45,94,0.34)' },
+  heroMark: { position: 'absolute', top: -38, end: -34, opacity: 0.13 },
   heroTop: { flexDirection: 'row', alignItems: 'center' },
-  heroIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginStart: 8 },
+  heroIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginStart: 6 },
   avatarRing: { padding: 2, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   offer: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },
   offerActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 10 },

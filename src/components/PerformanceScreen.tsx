@@ -2,12 +2,14 @@
 // shows a week. Everything comes from the learner's own recordings (see performance.ts). Nothing is asked
 // from the server, an empty day is drawn as empty, and confidence is not shown because it is not measured.
 import { SectionGuideButton } from '@/components/SectionGuide';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, T, tap } from './ui';
+import { ExampleBanner, ExampleDetail } from './PerformanceExample';
+import { exampleData } from '@/lib/demoData';
 import { arDate, dayLetter, isRTL, latinDate } from '@/lib/i18n';
 import { highlight, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
 import { scoreOf } from '@/lib/score';
@@ -35,11 +37,23 @@ export default function PerformanceScreen() {
   const { t } = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { sessions, learning } = useStore();
-  const { target } = usePracticeLanguage();
+  const store = useStore();
+  const practice = usePracticeLanguage();
   const [span, setSpan] = useState<Span>('week');
   const [open, setOpen] = useState<MetricKey | null>(null);
   const [now] = useState(() => Date.now());
+  // "See an example": sample data held in memory only, for someone who has nothing recorded yet.
+  const [showExample, setShowExample] = useState(false);
+  const example = useMemo(() => (showExample ? exampleData(now) : null), [showExample, now]);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const toTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  const openExample = () => { tap('medium'); setShowExample(true); setSpan('half'); setOpen('overall'); toTop(); };
+  const closeExample = () => { setShowExample(false); setSpan('week'); setOpen(null); toTop(); };
+  // Leaving the tab ends the example, so it is never taken for the learner's own page later.
+  useFocusEffect(useCallback(() => () => { setShowExample(false); setSpan('week'); setOpen(null); }, []));
+  const sessions = example?.sessions ?? store.sessions;
+  const learning = example?.learning ?? store.learning;
+  const target = example ? 'en' : practice.target;
   // Sessions change after this screen first opened: count up to the newest one.
   const until = Math.max(now, sessions[0]?.createdAt || 0);
   const metrics = useMemo(() => performance(sessions, until, span, target), [sessions, until, span, target]);
@@ -48,11 +62,12 @@ export default function PerformanceScreen() {
   const any = metrics.some((m) => m.value != null || m.before != null);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <T w="extrabold" size={27} style={{ flex: 1, lineHeight: 34 }} accessibilityRole="header">{t('My performance')}</T>
         <SectionGuideButton section="performance" />
       </View>
+      {example ? <ExampleBanner onClose={closeExample} /> : null}
       <View style={styles.spans} accessibilityRole="tablist">
         {SPANS.map((x) => (
           <Pressable key={x.key} onPress={() => { tap(); setSpan(x.key); }} accessibilityRole="button" accessibilityState={{ selected: span === x.key }} style={[styles.span, span === x.key && styles.spanOn]}>
@@ -67,6 +82,7 @@ export default function PerformanceScreen() {
           <T w="semibold" size={16} style={{ marginTop: 10, textAlign: 'center' }}>{t('Nothing to show yet')}</T>
           <T size={13} color={colors.inkSoft} style={{ marginTop: 4, textAlign: 'center' }}>{t('Record yourself speaking, and your charts start here.')}</T>
           <Button label={t('Record a practice')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 16, alignSelf: 'stretch' }} />
+          <Button label={t('See an example')} icon="eye" variant="secondary" onPress={openExample} style={{ marginTop: 10, alignSelf: 'stretch' }} />
         </View>
       ) : (
         <>
@@ -82,7 +98,9 @@ export default function PerformanceScreen() {
         </>
       )}
 
-      <Pressable onPress={() => { tap(); router.push('/mistakes'); }} accessibilityRole="button" style={[styles.card, styles.row]}>
+      {example ? <ExampleDetail trends={example.trends} /> : null}
+
+      <Pressable onPress={example ? undefined : () => { tap(); router.push('/mistakes'); }} accessibilityRole={example ? undefined : 'button'} style={[styles.card, styles.row]}>
         <View style={[styles.dot, { backgroundColor: colors.goldSoft }]}><Ionicons name="trophy" size={20} color={colors.gold} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={15}>{t(score.league)} · {t('{n} points', { n: score.points })}</T>
@@ -92,6 +110,13 @@ export default function PerformanceScreen() {
       <T size={12} color={colors.inkFaint} style={{ marginTop: 14, textAlign: 'center', lineHeight: 18 }}>
         {t('Lango does not measure confidence: it cannot be read from your words. Fluency and clarity are the closest honest signs.')}
       </T>
+      {example ? (
+        <Button label={t('Record a practice')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 16 }} />
+      ) : any ? (
+        <Pressable onPress={openExample} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 8, padding: 10 }}>
+          <T w="semibold" size={13} color={colors.brand}>{t('See an example with sample data')}</T>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }

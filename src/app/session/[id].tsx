@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { dirIcon, isRTL, langInText, sidePadding, startBorder, startSpace, tr } from '@/lib/i18n';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { dirIcon, langInText, startBorder, startSpace, tr } from '@/lib/i18n';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AudioButton } from '@/components/AudioButton';
-import { SpeedControl } from '@/components/SpeedControl';
+import { MarkedTranscript } from '@/components/MarkedTranscript';
 import { Bar, Button, Card, Collapse, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
 import { stopSpeaking, useVoiceReady } from '@/lib/voice';
 import { scoreLabel, wasSpoken } from '@/lib/scoreLabel';
-import { fillerSpans, mistakeTotal } from '@/lib/analysis';
+import { mistakeTotal } from '@/lib/analysis';
 import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
@@ -18,18 +17,15 @@ import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { CorrectionCard } from '@/components/CorrectionCard';
 import { Suggestions } from '@/components/Suggestions';
 import { LearningLoopCard } from '@/components/LearningLoop';
-import { StartHere } from '@/components/StartHere';
 import { ProgressSince } from '@/components/ProgressSince';
 import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
 import { Loading } from '@/components/Loading';
 import { AiRetry } from '@/components/AiRetry';
-import { arFonts, colors, CONTEXTS, fonts, radius } from '@/lib/theme';
+import { colors, CONTEXTS, radius } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { SessionDelete } from '@/components/SessionDelete';
 import { useT } from '@/lib/useT';
-
-const FILLER_RE = /(\b(?:um+|uh+|erm|hmm+|mhm|basically|literally)\b|\blike,|, like\b|\byou know,|\bI mean,)/gi;
 
 export default function SessionScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -118,16 +114,9 @@ export default function SessionScreen() {
         </View>
         </View>
 
+        <MarkedTranscript key={s.id} s={s} target={target} canSpeak={canSpeak} />
         {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
-        <StartHere s={s} />
-
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 18 }}>
-          <Count label={t('Fillers')} value={m.fillers} color={colors.filler} bg={colors.fillerSoft} />
-          <Count label={t('Grammar')} value={m.grammar} color={colors.grammar} bg={colors.grammarSoft} />
-          {/* Typed text has no voice: no pronunciation count and no fluency score for it. */}
-          {spoken ? <Count label={t('Pronunciation')} value={m.pronunciation} color={colors.pron} bg={colors.pronSoft} /> : null}
-        </View>
 
         <SectionTitle>{t('Score breakdown')}</SectionTitle>
         <Card>
@@ -194,23 +183,6 @@ export default function SessionScreen() {
           </>
         ) : null}
 
-        {a.fillers.length ? (
-          <>
-            <SectionTitle>{t('Filler words')}</SectionTitle>
-            <Card>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {a.fillers.map((f) => (
-                  <View key={f.word} style={[styles.fillerChip, sidePadding(12, 6)]}>
-                    <T w="semibold" size={14}>{f.word}</T>
-                    <View style={styles.fillerCount}><T w="bold" size={12}>{f.count}x</T></View>
-                  </View>
-                ))}
-              </View>
-              <T size={13} color={colors.inkSoft} style={{ marginTop: 12 }}>{t('Tip: when you feel a filler coming, close your mouth and pause for half a second. Pauses sound confident.')}</T>
-            </Card>
-          </>
-        ) : null}
-
         {a.pronunciation.length ? (
           <>
             <SectionTitle>{t('Pronunciation')}</SectionTitle>
@@ -270,27 +242,6 @@ export default function SessionScreen() {
           </Card>
         ) : null}
 
-        {s.audio ? (
-          <>
-            <SectionTitle>{t('Your recording')}</SectionTitle>
-            <Card>
-              <AudioButton id={`whole-${s.id}`} audio={s.audio} label={t('Play the whole recording')} />
-              <View style={{ marginTop: 14 }}><SpeedControl /></View>
-            </Card>
-          </>
-        ) : null}
-
-        <Collapse title={t('Transcript')} icon="document-text-outline" style={{ marginTop: 20 }}>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.accent }} />
-            <T w="semibold" size={14} color={colors.accent}>{t(s.source === 'voice' || s.source === 'talk' ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
-          </View>
-          <Transcript s={s} />
-          {s.audio && s.segments.length > 1 ? <Sentences s={s} /> : null}
-        </Card>
-        </Collapse>
-
         <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
@@ -329,71 +280,6 @@ function ReportLink({ s }: { s: Session }) {
   );
 }
 
-function Count({ label, value, color, bg }: { label: string; value: number; color: string; bg: string }) {
-  return (
-    // As wide as its own label first, then the spare room is shared: a long word like "Pronunciation" never leaves its tile.
-    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: bg, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 4, alignItems: 'center' }}>
-      <T w="bold" size={24} color={color === colors.filler ? colors.ink : color} style={{ lineHeight: 30 }}>{value}</T>
-      {/* One word like "Prononciation" cannot wrap: a 11 px label fits it in a third of a 320 px phone. */}
-      <T w="medium" size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
-    </View>
-  );
-}
-
-/** Each sentence with its own play button, from the transcription's sentence times. Opened on a tap. */
-function Sentences({ s }: { s: Session }) {
-  const [open, setOpen] = useState(false);
-  const list = s.segments.filter((g) => g.text.trim() && g.end > g.start).slice(0, 60);
-  if (!list.length) return null;
-  return (
-    <View style={{ marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 10 }}>
-      <Pressable onPress={() => { tap(); setOpen((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.brand} />
-        <T w="semibold" size={13} color={colors.brand}>{tr(open ? 'Hide sentences' : 'Listen sentence by sentence')}</T>
-      </Pressable>
-      {open ? list.map((g, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
-          <AudioButton id={`seg-${s.id}-${i}`} audio={s.audio} start={g.start} end={g.end} label={fmtTime(g.start)} />
-          <T size={13} style={{ flex: 1 }} content>{g.text.trim()}</T>
-        </View>
-      )) : null}
-    </View>
-  );
-}
-
-function Transcript({ s }: { s: Session }) {
-  if (s.target === 'fr' || s.target === 'es' || s.target === 'de') {
-    return (
-      <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
-        {fillerSpans(s.transcript, s.target).map((p, i) =>
-          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: fonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
-        )}
-      </Text>
-    );
-  }
-  if (s.target === 'ar') {
-    return (
-      <Text style={{ fontFamily: arFonts.regular, fontSize: 16, lineHeight: 30, color: colors.ink, textAlign: 'right', writingDirection: 'rtl' }}>
-        {fillerSpans(s.transcript, 'ar').map((p, i) =>
-          p.filler ? <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: arFonts.semibold }}>{p.text}</Text> : <Text key={i}>{p.text}</Text>,
-        )}
-      </Text>
-    );
-  }
-  const parts = s.transcript.split(FILLER_RE);
-  return (
-    <Text style={[{ fontFamily: fonts.regular, fontSize: 15, lineHeight: 25, color: colors.ink }, isRTL() ? { textAlign: 'left', writingDirection: 'ltr' } : null]}>
-      {parts.map((p, i) =>
-        i % 2 === 1 ? (
-          <Text key={i} style={{ backgroundColor: colors.fillerMark, color: colors.ink, fontFamily: fonts.semibold }}>{p}</Text>
-        ) : (
-          <Text key={i}>{p}</Text>
-        ),
-      )}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 20, flexDirection: 'row', alignItems: 'center' },
   heroStacked: { flexDirection: 'column', paddingVertical: 22 },
@@ -403,8 +289,6 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.cardMuted, padding: 10, borderRadius: 12, marginTop: 12 },
   strike: { marginTop: 8, textDecorationLine: 'line-through' },
   fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
-  fillerChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.fillerSoft, borderRadius: 12, height: 38 },
-  fillerCount: { backgroundColor: colors.fillerMark, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
 });
 
 /** Invites the learner into the full correction journey for this session. */

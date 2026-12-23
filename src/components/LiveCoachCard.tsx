@@ -2,7 +2,6 @@
 // words, and the way to turn it off. Every sentence says only what is true and tested on this device.
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { T, tap } from './ui';
 import { useLiveCoach } from '@/lib/liveCoach';
 import { useLiveSwitch } from '@/lib/useLiveSwitch';
@@ -21,21 +20,22 @@ export function LiveCoachCard() {
   const turn = useLiveSwitch();
   const note = live.note === 'mic' ? t('Lango could not open the microphone. Allow it and try again.') : live.note === 'load' ? t('Live Coach could not be loaded. Check your connection and try again.') : live.note === 'lost' ? t('Part of what was heard could not be sent. Check your connection.') : '';
 
+  // It sits inside the brand-coloured top of Home, so it is a white card and its note is white.
+  const noteLine = note ? <T size={13} color={colors.white} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</T> : null;
+
   if (!live.on) {
     return (
       <View>
-        <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Live Coach')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <LinearGradient colors={['#F4477A', colors.brand, '#D61F52']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.off}>
-            <View style={styles.icon}><Ionicons name="radio" size={26} color={colors.brand} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <T w="bold" size={18} color={colors.white} style={{ lineHeight: 24 }}>{t('Turn on Live Coach')}</T>
-              <T size={13} color="rgba(255,255,255,0.92)" style={{ marginTop: 2 }}>{t('It listens, then shows your mistakes.')}</T>
-              {/* Where it can listen, said before it is turned on. */}
-              <T size={11} color="rgba(255,255,255,0.8)" style={{ marginTop: 4 }}>{t(LIVE_WHERE)}</T>
-            </View>
-          </LinearGradient>
+        <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Lango in your next meeting')} style={({ pressed }) => [styles.off, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+          <View style={styles.icon}><Ionicons name="radio" size={24} color={colors.white} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T w="bold" size={16} style={{ lineHeight: 22 }}>{t('Turn on Lango in your next meeting')}</T>
+            <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('Then see how you performed.')}</T>
+            {/* Where it can listen, said before it is turned on. */}
+            <T size={11} color={colors.inkFaint} style={{ marginTop: 3 }}>{t(LIVE_WHERE)}</T>
+          </View>
         </Pressable>
-        {note ? <T size={13} color={colors.brandDark} style={{ marginTop: 8 }}>{note}</T> : null}
+        {noteLine}
       </View>
     );
   }
@@ -63,8 +63,8 @@ export function LiveCoachCard() {
 }
 
 const styles = StyleSheet.create({
-  off: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.lg, padding: 18 },
-  icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, borderWidth: 1.5, borderColor: colors.brandSoft },
+  off: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 14, backgroundColor: colors.card },
+  icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  on: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
   stop: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: radius.pill, minHeight: 44, paddingHorizontal: 16 },
 });

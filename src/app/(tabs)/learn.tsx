@@ -46,9 +46,14 @@ export default function Learn() {
           <SectionGuideButton section="practice" />
         </View>
         <T size={14} color={colors.inkSoft}>{t('Your own mistakes, turned into practice.')}</T>
+        {/* Three ways to practise, the learner's own mistakes first. Nothing starts until something is tapped there. */}
+        <WayCard
+          look="red" icon="flash" title={t('Practice your mistakes')}
+          sub={toLearn ? (toLearn === 1 ? t('1 mistake of yours to work on') : t('{n} mistakes of yours to work on', { n: toLearn })) : t('Your most frequent mistakes, turned into short lessons.')}
+          onPress={() => router.push('/mistakes')}
+        />
         <ScoreCard score={score} />
 
-        {/* Three ways to practise. Each opens its own screen; nothing starts until something is tapped there. */}
         <WayCard
           look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Rehearse it with an AI colleague.')}
           onPress={() => router.push('/meeting')}
@@ -56,11 +61,6 @@ export default function Learn() {
         <WayCard
           look="blue" icon="easel" title={t('Practice your presentation')} sub={t('Present with more confidence.')}
           onPress={() => router.push('/present')}
-        />
-        <WayCard
-          look="red" icon="flash" title={t('Practice your mistakes')}
-          sub={toLearn ? (toLearn === 1 ? t('1 mistake of yours to work on') : t('{n} mistakes of yours to work on', { n: toLearn })) : t('Your most frequent mistakes, turned into short lessons.')}
-          onPress={() => router.push('/mistakes')}
         />
 
         {b.total === 0 ? (

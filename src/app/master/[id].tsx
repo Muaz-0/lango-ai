@@ -28,7 +28,8 @@ export default function MasterScreen() {
 type Step = 'fix' | 'read' | 'done';
 
 function MasterBody() {
-  const { id, again } = useLocalSearchParams<{ id: string; again?: string }>();
+  const { id, again, item } = useLocalSearchParams<{ id: string; again?: string; item?: string }>();
+  const jumped = useRef(false);
   const router = useRouter();
   const { sessions, mastery, saveMastery, learning } = useStore();
   const session = sessions.find((s) => s.id === id);
@@ -110,7 +111,12 @@ function MasterBody() {
               {tr('Hear how you said each one, then record the right version from memory. It turns green when we hear you say it right.')}
             </T>
             <SectionTitle>{tr('Your mistakes ({n} of {total} fixed)', { n: verified, total })}</SectionTitle>
-            {record.items.map((_, i) => <CorrectionCard key={i} session={source} index={i} mode="practice" onPass={() => celebrate()} />)}
+            {record.items.map((x, i) => (
+              // Opened from one mistake's card: go to that mistake, once.
+              <View key={i} onLayout={x.quote === item ? (e) => { if (jumped.current) return; jumped.current = true; scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); } : undefined}>
+                <CorrectionCard session={source} index={i} mode="practice" onPass={() => celebrate()} />
+              </View>
+            ))}
             {ready ? (
               <Button label={tr('Next: read the whole paragraph')} icon="document-text" onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
             ) : (

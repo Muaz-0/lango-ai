@@ -1,6 +1,6 @@
 // The guide on Home: which parts of the screen it can point at, and whether it is open.
 // A part registers itself with guideTarget('week') as its ref; the tour (GuideTour, loaded only when the
-// guide is opened) asks where that part is on screen. Nothing here runs until someone taps the guide.
+// guide is opened) asks where that part is on screen. It opens on a tap, and by itself once on a first visit.
 import { useSyncExternalStore, type ComponentRef, type ComponentType } from 'react';
 import type { View } from 'react-native';
 

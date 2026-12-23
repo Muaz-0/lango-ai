@@ -12,7 +12,7 @@
 // The answers are really used: they are coached like any recording and become the person's first session.
 // When he is done, he says that he is putting the answers in his bag while the answers fly into it, boards
 // his sleigh and flies off saying goodbye (SantaFarewell); the Lango logo appears, his notes are saved to the
-// profile, and the introduction follows.
+// profile, and the Live Coach step follows.
 // Skip is visible all the time. Skipping the conversation saves nothing: no profile is made up, and he can
 // be met later from Profile.
 // The route (src/app/santa.tsx) loads this file only when it opens.
@@ -106,8 +106,13 @@ export default function SantaScreen() {
     stopSpeaking();
     mic.cancel();
     if (mic.live()) mic.stop();
-    if (isFirst || !router.canGoBack()) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
-    else router.back();
+    away();
+  };
+  // Where the meeting leads: a new learner to the Live Coach step, anyone else back to where they were.
+  const away = () => {
+    if (isFirst) router.replace({ pathname: '/live-coach', params: { first: '1' } });
+    else if (router.canGoBack()) router.back();
+    else router.replace('/home');
   };
 
   /**
@@ -379,7 +384,7 @@ export default function SantaScreen() {
     if (session) await addSession(session);
     await show([t(session ? 'Your answers became your first session' : 'Your first session is ready to record')]);
     await new Promise((r) => setTimeout(r, reduced ? 200 : 900));
-    if (live.current) router.replace({ pathname: '/intro', params: { first: isFirst ? '1' : undefined } });
+    if (live.current) away();
   }
 
   // Stable callbacks, so a re-render during the flight or the logo never restarts those animations.

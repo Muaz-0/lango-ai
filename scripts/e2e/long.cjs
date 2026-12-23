@@ -61,7 +61,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
     let d = await store(p);
     check('the answer is saved in the profile (native: es)', d?.profile?.native === 'es', d?.profile);
     check('the language being learned is not changed by it (target: en)', (d?.profile?.target || 'en') === 'en', d?.profile);
-    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
+    await p.reload(); await until(p, /I am Santa Lango\.|conversations are where improvement begins/);
     d = await store(p);
     check('it is still there after closing and opening the app', d?.profile?.native === 'es' && d?.profile?.name === 'Sam', d?.profile);
     await p.goto(URL0 + '/profile'); await p.waitForTimeout(1500);
@@ -104,7 +104,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
       }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transcription: true }) });
     });
-    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
+    await p.reload(); await until(p, /I am Santa Lango\.|conversations are where improvement begins/);
     check('nothing on the Record screen mentions a 3-minute limit', !/3:00|3 minutes|three minutes/i.test(await text(p)));
     await btn(p, 'Start recording').click();
     check('recording starts after the tap', await until(p, /Stop and analyze/, 10000));

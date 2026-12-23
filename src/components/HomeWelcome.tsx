@@ -2,7 +2,7 @@
 // for a moment. A tap closes it sooner. It reads nothing and asks for nothing.
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { Logo, T } from './ui';
 import { colors } from '@/lib/theme';
 import { useStore } from '@/lib/store';
@@ -17,11 +17,12 @@ export function HomeWelcome() {
 }
 
 function Hello() {
-  const router = useRouter();
+  // Home's own navigation: if another tab is opened meanwhile, the clearing still lands on Home.
+  const navigation = useNavigation<any>();
   const { t } = useT();
   const { profile } = useStore();
   const [v] = useState(() => new Animated.Value(0));
-  const close = () => router.setParams({ welcome: undefined });
+  const close = () => navigation.setParams({ welcome: undefined });
   useEffect(() => {
     const a = Animated.timing(v, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE });
     a.start();

@@ -8,6 +8,7 @@ import { AudioButton } from './AudioButton';
 import { ListenButton } from './Voice';
 import { useMouseSwipe } from './useMouseSwipe';
 import { T, tap } from './ui';
+import { isRTL } from '@/lib/i18n';
 import { colors, radius, shadow } from '@/lib/theme';
 import { listenSpan } from '@/lib/words';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -23,7 +24,7 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
   canSpeak: boolean;
   /** Quotes already said right in practice. */
   fixed: Set<string>;
-  onPractice: () => void;
+  onPractice: (quote: string) => void;
 }) {
   const { t } = useT();
   const list = s.analysis.grammar;
@@ -41,7 +42,7 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
     scroller.current?.scrollTo({ x: to * width, animated: !reduced });
   };
   const go = (to: number) => { tap(); setTouched(true); show(Math.max(0, Math.min(n - 1, to))); };
-  useMouseSwipe(scroller, width, (by) => go(page + by));
+  useMouseSwipe(scroller, width, (by) => go(page + by), () => setTouched(true));
 
   const auto = !touched && !reduced && focused && n > 1 && width > 0;
   useEffect(() => {
@@ -82,7 +83,8 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
               const done = fixed.has(g.quote);
               return (
                 <View key={i} style={{ width, paddingHorizontal: 2, paddingBottom: 6 }}>
-                  <View style={styles.card}>
+                  {/* The pager runs left to right; the card itself reads in the app's direction. */}
+                  <View style={[styles.card, { direction: isRTL() ? 'rtl' : 'ltr' }]}>
                     <View style={styles.head}>
                       <Ionicons name={done ? 'checkmark-circle' : 'close-circle'} size={22} color={done ? colors.good : colors.grammar} />
                       <T w="bold" size={15} color={done ? colors.good : colors.grammar} style={{ flex: 1 }}>{g.issue}</T>
@@ -103,7 +105,7 @@ export function MistakeSlides({ s, target, canSpeak, fixed, onPractice }: {
                     </View>
                     {g.tr?.text || g.explanation ? <T size={13} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 20 }}>{g.tr?.text || g.explanation}</T> : null}
                     <View style={{ flex: 1 }} />
-                    <Pressable onPress={() => { tap('medium'); onPractice(); }} accessibilityRole="button" style={({ pressed }) => [styles.practise, { opacity: pressed ? 0.9 : 1 }]}>
+                    <Pressable onPress={() => { tap('medium'); onPractice(g.quote); }} accessibilityRole="button" style={({ pressed }) => [styles.practise, { opacity: pressed ? 0.9 : 1 }]}>
                       <Ionicons name="mic" size={18} color={colors.white} />
                       <T w="bold" size={15} color={colors.white}>{t('Practice this one')}</T>
                     </Pressable>

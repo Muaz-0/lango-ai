@@ -32,7 +32,8 @@ export function MethodSlides({ mastered, right }: { mastered: number; right: num
   const width = useRef(260);
   const next = useCallback(() => {
     if (busy.current) return;
-    if (reduced) { setAt((i) => (i + 1) % count); return; }
+    // In a browser the new line slides in by CSS (below): no script runs on every frame while Home sits still.
+    if (reduced || !NATIVE) { setAt((i) => (i + 1) % count); return; }
     busy.current = true;
     const out = isRTL() ? width.current : -width.current;
     const move = (to: number) => Animated.timing(slide, { toValue: to, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE });
@@ -57,7 +58,10 @@ export function MethodSlides({ mastered, right }: { mastered: number; right: num
     <Pressable onPress={() => { tap(); next(); }} accessibilityRole="button" accessibilityLabel={line} style={styles.wrap}>
       <View style={styles.window} onLayout={(e) => { width.current = e.nativeEvent.layout.width + 24; }}>
         <T w="extrabold" size={24} style={[styles.line, { opacity: 0 }]} aria-hidden>{longest}</T>
-        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: slide }] }]}>
+        <Animated.View
+          key={NATIVE ? 'line' : at}
+          style={[StyleSheet.absoluteFill, NATIVE ? { transform: [{ translateX: slide }] } : reduced ? null : isRTL() ? web.fromLeft : web.fromRight]}
+        >
           <T w="extrabold" size={24} color={colors.white} style={styles.line}>{line}</T>
         </Animated.View>
       </View>
@@ -76,3 +80,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotOn: { width: 18, backgroundColor: colors.white },
 });
+
+// Browsers only (react-native-web reads keyframes from a style sheet).
+const enter = (from: string) => ({ animationKeyframes: [{ '0%': { opacity: 0, transform: `translateX(${from})` }, '100%': { opacity: 1, transform: 'translateX(0px)' } }], animationDuration: '420ms', animationTimingFunction: 'ease-out' });
+const web = StyleSheet.create({ fromRight: enter('40px'), fromLeft: enter('-40px') } as Record<'fromRight' | 'fromLeft', object>);

@@ -253,7 +253,8 @@ function Mistakes({ s, target, canSpeak }: { s: Session; target: ReturnType<type
   const fixed = useMemo(() => new Set(m?.items.filter((i) => i.verified).map((i) => i.quote) ?? []), [m]);
   const sessionId = s.id;
   const whole = canMaster(s);
-  const practise = () => router.push(whole ? { pathname: '/master/[id]', params: { id: sessionId } } : { pathname: '/drill', params: { session: sessionId } });
+  // It opens on the mistake of the card that was tapped.
+  const practise = (quote: string) => router.push(whole ? { pathname: '/master/[id]', params: { id: sessionId, item: quote } } : { pathname: '/drill', params: { session: sessionId, start: quote } });
   return <MistakeSlides s={s} target={target} canSpeak={canSpeak} fixed={fixed} onPractice={practise} />;
 }
 

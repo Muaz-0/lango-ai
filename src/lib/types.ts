@@ -283,6 +283,9 @@ export type Skill = {
   lastRightAt?: number;
   /** When the learner said "I'm confident". Their own feeling, never proof of mastery. */
   confidentAt?: number | null;
+  /** When the learner last added it to their training plan, and last took it out. The later one counts. */
+  planAt?: number;
+  planOffAt?: number;
   /** The explanation in the learner's native language, kept so it is asked for only once. */
   why?: Translated;
   status: SkillStatus;

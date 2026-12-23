@@ -1,23 +1,17 @@
-// The top of My performance, the way a health app shows a week: one ring per measure with its number
-// beside it, then how much Lango looked at to get them. Every number is counted from the learner's own
-// recordings; a measure with nothing to go on shows an empty ring and a dash.
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+// Score rings with their numbers beside them (a session's page), and how much Lango looked at to get the
+// numbers on My performance. Every number is counted from the learner's own recordings; a measure with
+// nothing to go on shows an empty ring and a dash.
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle } from 'react-native-svg';
-import { T, tap } from './ui';
+import { T } from './ui';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
 export type Ring = { key: string; title: string; color: string; value: number | null; change: number | null };
 
 
-export function Rings({ rings, onPick, note, children }: {
-  rings: Ring[];
-  /** With it, a tap on a measure opens its story. Without it the rings only show. */
-  onPick?: (key: string) => void;
-  note?: string;
-  children?: React.ReactNode;
-}) {
+export function Rings({ rings, children }: { rings: Ring[]; children?: React.ReactNode }) {
   const { t } = useT();
   // Smaller rings on a narrow phone, so the names beside them are never cut.
   const narrow = useWindowDimensions().width < 380;
@@ -42,7 +36,7 @@ export function Rings({ rings, onPick, note, children }: {
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           {rings.map((r) => (
-            <Pressable key={r.key} disabled={!onPick} onPress={() => { tap(); onPick?.(r.key); }} accessibilityRole={onPick ? 'button' : undefined} accessibilityLabel={`${t(r.title)}: ${r.value ?? '-'} ${t('out of 10')}`} style={styles.legend}>
+            <View key={r.key} accessible accessibilityLabel={`${t(r.title)}: ${r.value ?? '-'} ${t('out of 10')}`} style={styles.legend}>
               <View style={[styles.dot, { backgroundColor: r.color }]} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T w="medium" size={12} color={colors.inkSoft} numberOfLines={1}>{t(r.title)}</T>
@@ -52,11 +46,10 @@ export function Rings({ rings, onPick, note, children }: {
                   {r.change ? <T w="bold" size={11} color={r.change > 0 ? colors.good : colors.grammar}>{`${r.change > 0 ? '▲' : '▼'} ${Math.abs(r.change)}`}</T> : null}
                 </View>
               </View>
-            </Pressable>
+            </View>
           ))}
         </View>
       </View>
-      {note ? <T size={11} color={colors.inkFaint} style={{ marginTop: 10, lineHeight: 16 }}>{note}</T> : null}
       {children}
     </View>
   );

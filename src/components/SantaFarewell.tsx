@@ -6,7 +6,8 @@
 //   6.8 s  the bag closes and goes into the sleigh, Santa climbs in
 //   8.0 s  the reindeer pull the sleigh up; the camera follows (the hills, mountains and sky move at
 //          different speeds for depth) and a trail of light follows the sleigh toward the light in the sky
-//  11.2 s  the screen fades to white for the Lango logo
+//  12.6 s  the sleigh disappears in a burst of sparkles, which keep twinkling until he has finished speaking
+//          (the screen that shows this scene moves to the Lango logo)
 // What Santa says meanwhile (that he is putting the answers in his bag, then his goodbye) is spoken and
 // captioned by the screen that shows this scene. The cards show the person's own answers, on their own
 // screen only. It is drawn in code (views and SVG): no video, no 3D engine, nothing to download. With
@@ -24,7 +25,7 @@ import { colors } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
 const NATIVE = Platform.OS !== 'web';
-const END = 12.2;
+const END = 14;
 // The web animates from JavaScript, so it gets a lighter scene: fewer sparks and no blurred shadows.
 const SPARKS = NATIVE ? 16 : 8;
 const LETTERS = NATIVE ? 10 : 5;
@@ -66,6 +67,39 @@ function Glow({ id, size, color }: { id: string; size: number; color: string }) 
   );
 }
 
+/** Magic: little stars that burst out from a point at `t0` and then twinkle for as long as the scene is shown. */
+function Sparkle({ clock, twinkle, x, y, t0, radius, count, stay }: { clock: Animated.Value; twinkle: Animated.Value; x: number; y: number; t0: number; radius: number; count: number; stay: number }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, k) => {
+        const angle = (k / count) * Math.PI * 2 + (k % 3) * 0.35;
+        const reach = radius * (0.55 + (k % 4) * 0.18);
+        const size = 12 + (k % 3) * 5;
+        const low = k % 2 ? 0.35 : 1;
+        return (
+          <Animated.View
+            key={k}
+            style={{
+              position: 'absolute', left: x - size / 2, top: y - size / 2,
+              opacity: kf(clock, [[t0, 0], [t0 + 0.12, 1], [t0 + 1.3, stay]]),
+              transform: [
+                { translateX: kf(clock, [[t0, 0], [t0 + 1.1, Math.cos(angle) * reach]]) },
+                { translateY: kf(clock, [[t0, 0], [t0 + 1.1, Math.sin(angle) * reach]]) },
+              ],
+            }}
+          >
+            <Animated.View style={{ opacity: twinkle.interpolate({ inputRange: [0, 0.5, 1], outputRange: [low, 1.35 - low, low] }) }}>
+              <Svg width={size} height={size} viewBox="0 0 20 20">
+                <Path d="M10 0 L12.4 7.6 L20 10 L12.4 12.4 L10 20 L7.6 12.4 L0 10 L7.6 7.6 Z" fill={k % 3 ? '#FFE9A8' : '#FFFFFF'} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+
 // Memoised: nothing re-renders the scene while it plays, so its animations are set up once.
 export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onDone, onSkip }: { answers: string[]; reduced: boolean; onDone: () => void; onSkip: () => void }) {
   const { t } = useT();
@@ -75,6 +109,7 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
   const [fade] = useState(() => new Animated.Value(0));
   const running = box.w > 0;
   const gallop = useLoop(running && !reduced, 420);
+  const twinkle = useLoop(running && !reduced, 900);
 
   useEffect(() => {
     if (!running) return;
@@ -124,10 +159,10 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
   const path: { t: number; x: number; y: number; s: number }[] = [
     { t: 8.0, x: 0, y: 0, s: 1 },
     { t: 8.6, x: w * 0.05, y: -h * 0.03, s: 1 },
-    { t: 9.4, x: w * 0.16, y: -h * 0.18, s: 0.78 },
-    { t: 10.2, x: E.x * 0.55, y: E.y * 0.58, s: 0.42 },
-    { t: 11.0, x: E.x * 0.93, y: E.y * 0.93, s: 0.12 },
-    { t: 11.4, x: E.x, y: E.y, s: 0.04 },
+    { t: 9.8, x: w * 0.16, y: -h * 0.18, s: 0.82 },
+    { t: 11.0, x: E.x * 0.55, y: E.y * 0.58, s: 0.52 },
+    { t: 12.3, x: E.x * 0.93, y: E.y * 0.93, s: 0.18 },
+    { t: 12.8, x: E.x, y: E.y, s: 0.04 },
   ];
 
   // Santa: laugh in place, walk to the bag, then climb into the sleigh.
@@ -149,14 +184,14 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
           <LinearGradient colors={['#F0386A', colors.brand, '#D61F52']} style={StyleSheet.absoluteFill} />
 
           {/* Far layer: a soft light in the sky, where the sleigh is heading. Moves least when the camera tilts up. */}
-          <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, farShift]]) }] }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: kf(clock, [[8.4, 0], [11.8, farShift]]) }] }]}>
             <View style={{ position: 'absolute', left: light.x - 110, top: light.y - 110 }}>
               <Glow id="skyLight" size={220} color="#FFFFFF" />
             </View>
           </Animated.View>
 
           {/* Middle layer: mountains. */}
-          <Animated.View style={[styles.layer, { top: G - h * 0.22, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, h * 0.2]]) }] }]}>
+          <Animated.View style={[styles.layer, { top: G - h * 0.22, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [11.8, h * 0.2]]) }] }]}>
             <Svg width={w} height={h * 0.6} viewBox="0 0 400 240" preserveAspectRatio="none">
               <Path d="M0 120 L60 60 L110 100 L170 30 L240 105 L300 50 L360 95 L400 70 L400 240 L0 240 Z" fill="#C81E4C" />
               <Path d="M170 30 L190 52 L178 50 L170 60 L160 48 L150 50 Z M300 50 L318 68 L306 66 L298 74 L290 64 L284 66 Z" fill="#FFFFFF" opacity={0.9} />
@@ -164,7 +199,7 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
           </Animated.View>
 
           {/* Near layer: snowy hills and trees. Moves most. */}
-          <Animated.View style={[styles.layer, { top: G - h * 0.06, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, h * 0.42]]) }] }]}>
+          <Animated.View style={[styles.layer, { top: G - h * 0.06, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [11.8, h * 0.42]]) }] }]}>
             <Svg width={w} height={h * 0.6} viewBox="0 0 400 240" preserveAspectRatio="none">
               <Path d="M0 30 Q100 0 200 22 T400 18 L400 240 L0 240 Z" fill="#FBD3DD" />
               <Path d="M0 44 Q120 18 230 40 T400 36 L400 240 L0 240 Z" fill="#FFFFFF" />
@@ -178,12 +213,12 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
           <Animated.View
             style={{
               position: 'absolute', left: cx, top: cy, width: 0, height: 0,
-              opacity: kf(clock, [[11.1, 1], [11.45, 0]]),
-              transform: [{ translateX: P((p) => p.x) }, { translateY: P((p) => p.y) }, { rotate: kfDeg(clock, [[8.6, 0], [9.0, -10], [10.2, -14], [11.4, -8]]) }, { scale: P((p) => p.s) }],
+              opacity: kf(clock, [[12.5, 1], [12.85, 0]]),
+              transform: [{ translateX: P((p) => p.x) }, { translateY: P((p) => p.y) }, { rotate: kfDeg(clock, [[8.6, 0], [9.4, -10], [11.0, -14], [12.8, -8]]) }, { scale: P((p) => p.s) }],
             }}
           >
             {/* Warm light from the sleigh, stronger as it takes off. */}
-            <Animated.View style={{ position: 'absolute', left: -sleighW * 0.9, top: -sleighW * 0.9, opacity: kf(clock, [[7.6, 0], [8.4, 0.7], [11, 1]]) }}>
+            <Animated.View style={{ position: 'absolute', left: -sleighW * 0.9, top: -sleighW * 0.9, opacity: kf(clock, [[7.6, 0], [8.4, 0.7], [12, 1]]) }}>
               <Glow id="sleighGlow" size={sleighW * 1.8} color="#FFD98A" />
             </Animated.View>
 
@@ -275,7 +310,7 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
                 style={[styles.spark, {
                   left: cx - 4, top: cy - 4,
                   backgroundColor: j % 3 === 0 ? '#FFE9A8' : '#FFFFFF',
-                  opacity: kf(clock, [[8.3 + lag, 0], [8.45 + lag, 1 - (j / SPARKS) * 0.7], [11.2 + lag, 0.5], [11.6 + lag, 0]]),
+                  opacity: kf(clock, [[8.3 + lag, 0], [8.45 + lag, 1 - (j / SPARKS) * 0.7], [12.4 + lag, 0.5], [12.9 + lag, 0]]),
                   transform: [
                     { translateX: kf(clock, path.map((p) => [p.t + lag, p.x + ox * p.s] as Key)) },
                     { translateY: kf(clock, path.map((p) => [p.t + lag, p.y + oy * p.s] as Key)) },
@@ -338,6 +373,14 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
             );
           })}
 
+          {/* Magic: from the bag as it closes on the words, and where the sleigh disappears into the sky. */}
+          {!reduced ? (
+            <>
+              <Sparkle clock={clock} twinkle={twinkle} x={mouth.x} y={mouth.y} t0={6.6} radius={sz * 0.6} count={NATIVE ? 10 : 7} stay={0} />
+              <Sparkle clock={clock} twinkle={twinkle} x={light.x} y={light.y + farShift} t0={12.5} radius={Math.min(w, h) * 0.2} count={NATIVE ? 14 : 10} stay={0.95} />
+            </>
+          ) : null}
+
           {/* Falling snow in front of everything. */}
           <SnowFall w={w} h={h} reduced={reduced} />
 
@@ -354,8 +397,8 @@ export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onD
             </Svg>
           </View>
 
-          {/* Fade to a clean white screen for the logo. */}
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: reduced ? fade : kf(clock, [[11.3, 0], [12.1, 1]]) }]} />
+          {/* With reduced motion, a calm fade to white takes the place of the flight. */}
+          {reduced ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: fade }]} /> : null}
         </View>
       ) : null}
 

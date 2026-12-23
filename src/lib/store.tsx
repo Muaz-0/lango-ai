@@ -3,7 +3,7 @@ import { ownSessions } from './sessionCount';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
-import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
+import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setPlanned, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
 import { recordingUsers, withoutRecordings } from './forget';
 import { mistakeTotal } from './analysis';
@@ -24,6 +24,8 @@ type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
   recordSkill: (skillId: string, attempt: SkillAttempt) => void;
   /** The learner says they feel confident about a target. */
   markConfident: (skillId: string) => void;
+  /** Adds mistakes to the training plan, or takes them out. */
+  planSkills: (ids: string[], on: boolean) => void;
   /** Keeps a target's explanation, so it is asked for only once. */
   keepWhy: (skillId: string, why: Translated) => void;
   /** Waits for the latest change to be written, reads it back, and says whether `check` holds on what is really stored. */
@@ -154,6 +156,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return learning === before ? d : { ...d, learning };
       }),
       markConfident: (skillId) => update((d) => ({ ...d, learning: setConfident(d.learning || EMPTY, skillId) })),
+      planSkills: (ids, on) => update((d) => ({ ...d, learning: setPlanned(d.learning || EMPTY, ids, on) })),
       keepWhy: (skillId, why) => update((d) => ({ ...d, learning: setWhy(d.learning || EMPTY, skillId, why) })),
       verifySaved: async (check) => {
         const want = io.asked;

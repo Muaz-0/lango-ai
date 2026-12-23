@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE } from '../src/lib/skills.ts';
+import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE, planOf, recurring, setPlanned } from '../src/lib/skills.ts';
 import type { Learning, Session, SkillAttempt } from '../src/lib/types.ts';
 
 const DAY = 86400000;
@@ -356,4 +356,19 @@ test('deleting a recording takes its sentences out of the learning profile', () 
   // A target that only that recording supported is gone, and other recordings are untouched.
   assert.equal(forgetSession(buildLearning([session('s1', 0, [{ quote: 'We was', fix: 'We were' }])]), 's1').skills.length, 0);
   assert.equal(forgetSession(l, 'nope'), l);
+});
+
+test('the training plan keeps what was chosen, across two devices, without touching the learning', () => {
+  const s = { id: 'a', target: 'en', status: 'learning', count: 3, from: ['x'], lastAt: T0, attempts: [], relapses: 0, streak: 0, category: 'tense', reviewAt: null, confidentAt: null, examples: [], rightPrompts: [], rightDays: [], updatedAt: T0, right: 0, wrong: 0, usedRight: 0, firstAt: T0, before: 'go', after: 'went', step: 0 } as never;
+  const l = { v: 1 as const, skills: [s], seen: [] };
+  const added = setPlanned(l, ['a'], true, T0 + 1);
+  assert.deepEqual(planOf(added, 'en', T0 + 2).map((x) => x.id), ['a']);
+  assert.equal(added.skills[0].count, 3);
+  const removed = setPlanned(added, ['a'], false, T0 + 3);
+  assert.equal(planOf(removed, 'en', T0 + 4).length, 0);
+  // The other device still has the older "added": the later removal wins.
+  assert.equal(planOf(mergeLearning(added, removed)!, 'en', T0 + 4).length, 0);
+  assert.equal(planOf(mergeLearning(removed, added)!, 'en', T0 + 4).length, 0);
+  assert.equal(recurring(l, 'en', T0 + 1).length, 1);
+  assert.equal(recurring(l, 'en', T0 + 40 * 864e5).length, 0);
 });

@@ -324,3 +324,19 @@ test('informal English is not a mistake: only making it formal is dropped, real 
   assert.equal(work.vocabulary.some((v: { quote: string }) => v.quote === 'gonna'), true);
   assert.match(system, /Informal and regional English is correct English, never a mistake/);
 });
+
+test('santa greets by name at once, without asking a model (his opening is fixed text)', async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => { calls++; throw new Error('no network in this test'); }) as typeof fetch;
+  const { default: handler } = await import('../api/agent.js');
+  const r = res();
+  capture();
+  try { await handler(req({ mode: 'santa', target: 'en', lang: 'en', name: 'Sam', history: [] }), r); } finally { release(); globalThis.fetch = realFetch; }
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls, 0);
+  const body = JSON.parse(r.body);
+  assert.match(body.lines[0], /Sam, I'm Lango Santa/);
+  assert.match(body.lines[1], /build your profile/);
+  assert.equal(body.done, false);
+});

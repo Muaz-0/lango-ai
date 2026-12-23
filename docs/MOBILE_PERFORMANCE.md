@@ -417,3 +417,12 @@ script while idle 18 ms in 6 s (20), 10 s of recording 691 ms of script (650: ov
 755 to 770 ms). `learning.cjs` 90 of 90, `layout.cjs` 270 of 270.
 
 Not tested: real phones, Safari, the real model's answers to the new Santa prompt, real voice latency.
+
+## Santa starts from the person's day (23 December 2026, not yet live)
+
+- The fixed questions above are replaced: he asks about the best thing today, then the AI answers each of the
+  person's first two answers and asks the next question (flow `day`, one try within about 10 s, a written
+  question if it fails), and after the third answer the wrap up runs as before. So one meeting makes 3 model
+  calls, all after a tap. A short listening sound is spoken while waiting, if it was already fetched.
+- Real voice and AI delay on a phone: not measured.
+

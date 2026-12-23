@@ -75,6 +75,14 @@ tab switch 229 ms, Practice 174 ms, Learning records 271 ms, 10 s of recording 4
 results 1,061 ms, 0 server calls on open, 0 page errors. The table above is the earlier run of this branch.
 The farewell scene itself (12 s, about 50 moving views) has no measurement in `measure.cjs` yet; on the web
 it animates from JavaScript and should be watched on a real mid-range phone.
+
+The UX transformation as released (23 December 2026). `measure.cjs`, 3 runs, the new build and the then
+live build (5ee867c) measured back to back on the same machine. New / live: start bundle 627,658 / 633,474
+bytes gzip (budget 680,000), load 3,731 / 3,590 ms, script while idle 18 / 0 ms in 6 s (budget 20; Home now
+slides one line every 4 s), tab switch 282 / 289 ms, Practice 270 / 161 ms (103 / 69 ms script), Records
+292 / 256 ms, stop to results 1,291 / 1,337 ms, heap 14.7 / 14.8 MB, 0 long tasks while recording and 0 page
+errors in both. The 10 s recording used 755 / 770 ms of script against a budget of 650 ms: not shown to be
+slower than the live build, and not met on this machine by either. Not measured: a real phone or Safari.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

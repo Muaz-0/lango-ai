@@ -18,10 +18,10 @@ const ENOUGH_VOICE = 3;
 /** Voice readings (about 3 seconds of speech) from which the shorter silence is enough. */
 const REAL_ANSWER = 15;
 
-export type Turn = { began: number; floor: number; voiced: number; quietSince: number | null; voice: number; lowSince: number | null };
+export type Turn = { began: number; floor: number; voiced: number; quietSince: number | null; voice: number; lowSince: number | null; /** The silence that ends this turn, when the question asked calls for its own. */ quiet?: number };
 export type Heard = 'wait' | 'done' | 'nothing';
 
-export const newTurn = (now: number): Turn => ({ began: now, floor: 0.25, voiced: 0, quietSince: null, voice: 0, lowSince: null });
+export const newTurn = (now: number, quiet?: number): Turn => ({ began: now, floor: 0.25, voiced: 0, quietSince: null, voice: 0, lowSince: null, quiet });
 
 /** Whether enough of a voice has been heard for this to be an answer. */
 export const spoke = (turn: Turn) => turn.voiced >= ENOUGH_VOICE;
@@ -47,7 +47,7 @@ export function hear(turn: Turn, level: number, now: number): Heard {
     turn.quietSince = null;
   }
   if (turn.voiced < ENOUGH_VOICE) return now - turn.began >= NOTHING_MS ? 'nothing' : 'wait';
-  const quiet = turn.voiced >= REAL_ANSWER ? END_QUIET_MS : SHORT_QUIET_MS;
+  const quiet = turn.quiet ?? (turn.voiced >= REAL_ANSWER ? END_QUIET_MS : SHORT_QUIET_MS);
   if (turn.quietSince != null && now - turn.quietSince >= quiet) return 'done';
   return turn.lowSince != null && now - turn.lowSince >= NOISY_END_MS ? 'done' : 'wait';
 }

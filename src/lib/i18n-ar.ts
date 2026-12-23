@@ -1591,7 +1591,6 @@ export const AR: Record<string, string> = {
   "Mistakes mastered: {n}": "أخطاء أتقنتها: {n}",
   "Lango does not measure confidence: it cannot be read from your words. Fluency and clarity are the closest honest signs.": "لانجو ما بقيس الثقة، لأنها ما بتنقرأ من الكلمات. الطلاقة والوضوح هم أقرب إشارة صادقة.",
   "The period before: {n}": "الفترة اللي قبلها: {n}",
-  "Charts of how you speak, week by week. Your recordings are in Profile.": "رسومات لطريقة كلامك أسبوع بأسبوع. وتسجيلاتك صارت بحسابي.",
   "Every session: recording, transcript and corrections": "كل جلساتك: التسجيل والنص والتصحيحات",
   "Saving…": "جارٍ الحفظ…",
   "Starting…": "جارٍ البدء…",
@@ -1739,4 +1738,5 @@ export const AR: Record<string, string> = {
   "No example to show for this one.": "لا يوجد مثال لعرضه هنا.",
   "Santa is adding it to your profile...": "سانتا عم يضيفها على ملفك...",
   "Please say that again.": "احكيها مرة ثانية لو سمحت.",
+  "How you speak: today, this week and this month. Tap a colour to see your mistakes.": "كيف بتحكي: اليوم وهالأسبوع وهالشهر. اضغط على أي لون لتشوف أخطاءك.",
 };

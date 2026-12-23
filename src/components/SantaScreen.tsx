@@ -31,10 +31,10 @@ import { SnowFall } from '@/components/SnowFall';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
 import { buildSession } from '@/lib/pipeline';
 import type { Session } from '@/lib/types';
-import type { Target } from '@/lib/target';
 import { grow, levelOf } from '@/lib/recorderMeter';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
+import { SANTA_LINES, santaNextLines, santaStep, type SantaLang } from '@/lib/santaScript';
 import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
@@ -57,17 +57,6 @@ type Busy = null | 'thinking' | 'speaking' | 'listening' | 'hearing';
 
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
-// What he says while he takes an answer in (after the first and the third), so there is no silence while the
-// next question is being made. Fetched when the call starts, in the language being spoken. Arabic is Levantine
-// for a learner of that variety and standard Arabic otherwise.
-const ACKS_LEVANT: [string, string] = ['ممم، هاي بحطها بملفك.', 'هو هو، ملفك عم يكبر!'];
-const ACKS: Record<Target, [string, string]> = {
-  en: ['Mm, into your profile it goes.', 'Ho ho, your profile is growing!'],
-  ar: ['ممم، سأضيف هذا إلى ملفك.', 'هو هو، ملفك يكبر!'],
-  fr: ['Mmm, je le note dans ton profil.', 'Ho ho, ton profil grandit !'],
-  es: ['Mmm, lo apunto en tu perfil.', '¡Jo jo, tu perfil va creciendo!'],
-  de: ['Mmm, das kommt in dein Profil.', 'Ho ho, dein Profil wächst!'],
-};
 
 export default function SantaScreen() {
   const router = useRouter();
@@ -115,7 +104,6 @@ export default function SantaScreen() {
   }, []);
   const seconds = meter.status.seconds;
 
-  const acks = target === 'ar' && variety === 'lev' ? ACKS_LEVANT : ACKS[target];
   const base = { target, lang, variety, name: (profile?.name || '').trim().split(/\s+/)[0], native: profile?.native };
   const leave = () => {
     stopSpeaking();
@@ -161,20 +149,34 @@ export default function SantaScreen() {
   const stageSaid = useRef(false);
   const wantLogo = useRef(false);
 
-  /** Sends the conversation so far; Santa answers, or wraps up. */
+  // How long a silence ends the answer to the question he just asked.
+  const quiet = useRef<number | undefined>(undefined);
+  const speakIn = (target in SANTA_LINES ? target : 'en') as SantaLang;
+
+  /** After each answer: his next question, at once. After the last one the AI wraps up. */
   // The turn that failed, so it can be sent again without recording again.
   const [failed, setFailed] = useState<ChatLine[] | null>(null);
-  async function turn(next: ChatLine[], ack?: string) {
+  async function turn(next: ChatLine[]) {
     setBusy('thinking');
     setError('');
     setFailed(null);
     try {
+      const answers = next.filter((m) => m.role === 'me').map((m) => m.text);
+      const step = santaStep(speakIn, base.name, answers);
+      if (step) {
+        setHistory([...next, ...step.lines.map((text) => ({ role: 'coach' as const, text }))]);
+        quiet.current = step.quietMs;
+        // What he may say next is fetched while this question is asked and answered.
+        for (const x of santaNextLines(speakIn, step)) preloadSpeech(x, target, 'santa', 'reply');
+        await sayLines(step.lines);
+        if (live.current) yourTurn();
+        return;
+      }
       const reply = santaTurn(base, next);
-      // His next line's voice is fetched the moment the words arrive, even while he is still saying his word.
-      // (A failure is handled below.)
-      reply.then((r) => { if (live.current && r.lines[0]) preloadSpeech(r.lines[0], target, 'santa', 'reply'); }, () => {});
-      // Only a word that can start at once is said: a slow voice must not hold back the next question.
-      if (ack && speechReady(ack, target, 'santa', 'reply')) {
+      reply.catch(() => {}); // handled below, after he has said his word
+      // While the AI reads the answers he says what he is doing, if that line can start at once.
+      const ack = SANTA_LINES[speakIn].packing;
+      if (speechReady(ack, target, 'santa', 'reply')) {
         const key = keyFor();
         setLine({ text: ack, key });
         setBusy('speaking');
@@ -239,7 +241,6 @@ export default function SantaScreen() {
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       tap('medium');
       if (!(await askForMic())) { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
-      else for (const x of acks) preloadSpeech(x, target, 'santa', 'reply');
       if (!live.current) return;
       setPhase('talk');
     } finally {
@@ -253,13 +254,13 @@ export default function SantaScreen() {
     setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, after);
   }
 
-  async function answer(text: string, ack?: string) {
+  async function answer(text: string) {
     const said = text.trim();
     if (!said) return;
     setHeard(said);
     setTyping(false);
     setDraft('');
-    await turn([...history, { role: 'me', text: said }], ack);
+    await turn([...history, { role: 'me', text: said }]);
   }
 
   async function listen(fromCall = false) {
@@ -306,8 +307,7 @@ export default function SantaScreen() {
       spoken.current += res.duration ?? duration;
       spokenN.current += 1;
       lock.current = false;
-      const before = history.filter((m) => m.role === 'me').length;
-      await answer(res.text, before === 0 ? acks[0] : before === 2 ? acks[1] : undefined);
+      await answer(res.text);
     } catch (e) {
       // One lost answer does not end the hands-free call: he listens once more, and says it must be repeated.
       // Not when the server asks to wait: then the next try is the person's tap.
@@ -342,7 +342,7 @@ export default function SantaScreen() {
   // a second into plain variables, so the screen is not redrawn by it.
   useEffect(() => {
     if (!listening || !handsFree) return;
-    const turnState = newTurn(Date.now());
+    const turnState = newTurn(Date.now(), quiet.current);
     let peak = 0;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);

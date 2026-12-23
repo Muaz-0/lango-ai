@@ -61,3 +61,19 @@ test('silence alone turns the microphone off, never sends it', () => {
 test('a room that never goes quiet waits for the tap', () => {
   assert.equal(run([[0.6, 30000]]).r, 'wait');
 });
+
+test('a question can ask for a shorter or longer silence', () => {
+  const run2 = (quiet: number) => {
+    const turn = newTurn(0, quiet);
+    let now = 0;
+    for (const [level, ms] of [[0.05, 600], [0.6, 1200], [0.05, 6000]]) {
+      for (let t = 0; t < ms; t += 200) {
+        now += 200;
+        if (hear(turn, level, now) === 'done') return now - 1800;
+      }
+    }
+    return Infinity;
+  };
+  assert.ok(run2(1400) <= 1600 && run2(1400) >= 1400);
+  assert.ok(run2(2200) >= 2200);
+});

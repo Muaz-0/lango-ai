@@ -185,10 +185,10 @@ const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const wordCount = (t) => (String(t || '').match(/[\p{L}\p{N}']+/gu) || []).length;
 
-function santaPrompt(p, history) {
+function santaPrompt(p, history, wrap = false) {
   const mine = history.filter((m) => m.role === 'me').length;
   const lines = history.slice(-20).map((m) => `${m.role === 'me' ? (p.name || 'Person') : 'Santa'}: ${m.text}`).join('\n');
-  const last = mine >= SANTA_MAX_TURNS;
+  const last = wrap || mine >= SANTA_MAX_TURNS;
   const mayEnd = mine >= SANTA_MIN_TURNS;
   const who = p.nativeSpeaker
     ? `${p.L} is this person's NATIVE language. Talk to them as one adult native speaker to another. Never treat them as a language student, never ask about "using ${p.L}" or "learning". They are here to communicate more clearly and confidently.`
@@ -327,12 +327,14 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       const said = mine.length;
       if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
       if (!history.length) return send(res, 200, { lines: (SANTA_HELLO[p.target] || SANTA_HELLO.en)(p.name, p.variety), done: false, profile: null, bag: null, bye: null });
-      const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 900, temperature: 0.7 });
+      // `last`: the app asked its own questions (src/lib/santaScript.ts) and wants the wrap up now.
+      const wrap = body.last === true && said >= 1;
+      const { json } = await chatJSON(santaPrompt(p, history, wrap), { maxTokens: 900, temperature: 0.7 });
       // He is brief: one short turn at a time.
       const lines = list(json.lines, 2, 180);
       if (!lines.length) throw new Error('no santa line');
       // Santa never wraps up before four answers, and always does after two more.
-      const done = (said >= SANTA_MIN_TURNS && Boolean(json.done)) || said >= SANTA_MAX_TURNS;
+      const done = wrap || (said >= SANTA_MIN_TURNS && Boolean(json.done)) || said >= SANTA_MAX_TURNS;
       const pr = json.profile || {};
       // The level is only kept when the person really said enough for one, and never with more
       // confidence than a short chat allows.

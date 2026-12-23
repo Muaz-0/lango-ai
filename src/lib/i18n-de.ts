@@ -1554,7 +1554,6 @@ export const DE: Record<string, string> = {
   "Mistakes mastered: {n}": "Gemeisterte Fehler: {n}",
   "Lango does not measure confidence: it cannot be read from your words. Fluency and clarity are the closest honest signs.": "Lango misst kein Selbstvertrauen: Es lässt sich nicht aus deinen Wörtern lesen. Sprachfluss und Klarheit kommen dem ehrlich am nächsten.",
   "The period before: {n}": "Der Zeitraum davor: {n}",
-  "Charts of how you speak, week by week. Your recordings are in Profile.": "Diagramme, wie du sprichst, Woche für Woche. Deine Aufnahmen findest du im Profil.",
   "Every session: recording, transcript and corrections": "Jede Sitzung: Aufnahme, Text und Korrekturen",
   "Saving…": "Wird gespeichert…",
   "Starting…": "Wird gestartet…",
@@ -1702,4 +1701,5 @@ export const DE: Record<string, string> = {
   "No example to show for this one.": "Hier gibt es kein Beispiel.",
   "Santa is adding it to your profile...": "Santa trägt das in dein Profil ein...",
   "Please say that again.": "Sag das bitte noch einmal.",
+  "How you speak: today, this week and this month. Tap a colour to see your mistakes.": "So sprichst du: heute, diese Woche und diesen Monat. Tippe auf eine Farbe, um deine Fehler zu sehen.",
 };

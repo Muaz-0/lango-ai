@@ -28,7 +28,7 @@ const STEPS: Step[] = [
   { key: 'week', icon: 'pie-chart', inList: true, title: 'Your week', text: 'Your last 7 days: speaking, sessions and practice. Tap the card to open your weekly report.' },
   { key: 'today', icon: 'today', inList: true, title: 'Today', text: 'Your words today, the mistakes Lango found and your filler words.' },
   { key: 'tab-learn', icon: 'barbell', title: 'Practice', text: 'Short exercises made from your own mistakes, until you say them right.' },
-  { key: 'tab-performance', icon: 'stats-chart', title: 'My performance', text: 'Charts of how you speak, week by week. Your recordings are in Profile.' },
+  { key: 'tab-performance', icon: 'stats-chart', title: 'My performance', text: 'How you speak: today, this week and this month. Tap a colour to see your mistakes.' },
   { key: 'tab-profile', icon: 'person-circle', title: 'Profile', text: 'Your languages, your level and your settings.' },
   { key: 'guide', icon: 'compass', inList: true, title: 'This guide', text: 'Tap here any time to see it again.' },
 ];
@@ -136,14 +136,16 @@ export function GuideTour() {
 
   const step = STEPS[shown.i];
   const H = shown.h || winH;
-  // The bright area: the part plus a little air, kept inside the screen and never taller than the room
-  // left beside the card.
+  // The bright area: the part itself plus a little air, wherever it is. The card goes on the other side of it:
+  // under a part in the upper half, over one in the lower half (the tabs at the very bottom).
   const up = step.up || 0;
   const x = Math.max(4, shown.hole.x - PAD);
-  const y = Math.min(Math.max(insets.top + 4, shown.hole.y - PAD - up), Math.max(insets.top + 4, H - 120));
   const w = shown.hole.w + PAD * 2;
-  const h = Math.max(40, Math.min(shown.hole.h + PAD * 2 + up, H - y - cardH - 26));
-  const below = y + h / 2 < H / 2;
+  const y = Math.min(Math.max(insets.top + 4, shown.hole.y - PAD - up), Math.max(insets.top + 4, H - 40));
+  const full = shown.hole.h + PAD * 2 + up;
+  const below = y + Math.min(full, H - y) / 2 < H / 2;
+  // Never taller than the screen, nor, above the card, than the room the card leaves.
+  const h = Math.max(40, Math.min(full, below ? H - y - cardH - 26 : H - y - 4));
   const last = shown.i === STEPS.length - 1;
   const card = below ? { top: Math.max(insets.top + 8, Math.min(y + h + 14, H - cardH - 12)) } : { bottom: Math.max(Math.min(H - y + 14, H - cardH - insets.top - 8), 12) };
 

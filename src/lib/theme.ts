@@ -15,9 +15,9 @@ export const colors = {
   accent: '#2563EB', // the second accent, always solid
   accentSoft: '#E8F0FE',
   // A light, warm orange: for icons, bars and soft backgrounds. Words on it are written in `ink`, never in orange.
-  filler: '#FF9A3D',
-  fillerSoft: '#FFF1E4',
-  fillerMark: '#FFD4AD',
+  filler: '#F5835A',
+  fillerSoft: '#FEEDE6',
+  fillerMark: '#FFCBAE',
   grammar: '#E5383B',
   grammarSoft: '#FDECEC',
   pron: '#0E938F',

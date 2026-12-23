@@ -1,6 +1,7 @@
 // My performance: one card for each thing Lango really measures, with a small chart, the way a health app
 // shows a week. Everything comes from the learner's own recordings (see performance.ts). Nothing is asked
-// from the server, an empty day is drawn as empty, and confidence is not shown because it is not measured.
+// from the server, and an empty day is drawn as empty. Confidence is defined and labelled as a count of clean
+// speech (see performance.ts), never as something heard in the voice.
 import { SectionGuideButton } from '@/components/SectionGuide';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -11,7 +12,8 @@ import { Button, T, tap } from './ui';
 import { ExampleBanner, ExampleDetail } from './PerformanceExample';
 import { exampleData } from '@/lib/demoData';
 import { arDate, dayLetter, isRTL, latinDate } from '@/lib/i18n';
-import { highlight, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
+import { checked, highlight, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
+import { Analyzed, Rings } from './PerformanceRings';
 import { scoreOf } from '@/lib/score';
 import { statusOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
@@ -21,13 +23,14 @@ import { useT } from '@/lib/useT';
 
 type Look = { title: string; icon: keyof typeof Ionicons.glyphMap; color: string; about: string; unit: 'score' | 'per100' | 'min' };
 const LOOK: Record<MetricKey, Look> = {
-  overall: { title: 'Speaking score', icon: 'ribbon', color: colors.brand, unit: 'score', about: 'The score the AI gave each recording, averaged.' },
-  fluency: { title: 'Fluency', icon: 'water', color: '#0F9D9A', unit: 'score', about: 'How smoothly your sentences run, judged by the AI from your words.' },
-  clarity: { title: 'Clarity', icon: 'sunny', color: '#00798A', unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
-  grammar: { title: 'Grammar', icon: 'construct', color: colors.grammar, unit: 'score', about: 'How correct your sentences are, judged by the AI.' },
+  confidence: { title: 'Confidence', icon: 'flame', color: colors.brand, unit: 'score', about: 'Counted from your words: the fewer mistakes and filler words, the higher it is. It is not heard in your voice.' },
+  overall: { title: 'Speaking score', icon: 'ribbon', color: '#B3184B', unit: 'score', about: 'The score the AI gave each recording, averaged.' },
+  fluency: { title: 'Fluency', icon: 'water', color: colors.good, unit: 'score', about: 'How smoothly your sentences run, judged by the AI from your words.' },
+  clarity: { title: 'Clarity', icon: 'sunny', color: colors.pron, unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
+  grammar: { title: 'Grammar', icon: 'construct', color: colors.accent, unit: 'score', about: 'How correct your sentences are, judged by the AI.' },
   vocabulary: { title: 'Vocabulary', icon: 'book', color: colors.vocab, unit: 'score', about: 'How well your words fit what you mean, judged by the AI.' },
-  fillers: { title: 'Filler words', icon: 'ellipsis-horizontal-circle', color: colors.pron, unit: 'per100', about: 'Filler words in every 100 words. Fewer is better.' },
-  minutes: { title: 'Speaking time', icon: 'mic', color: colors.good, unit: 'min', about: 'Minutes you spoke in your recordings and conversations.' },
+  fillers: { title: 'Filler words', icon: 'ellipsis-horizontal-circle', color: colors.filler, unit: 'per100', about: 'Filler words in every 100 words. Fewer is better.' },
+  minutes: { title: 'Speaking time', icon: 'mic', color: '#00798A', unit: 'min', about: 'Minutes you spoke in your recordings and conversations.' },
 };
 // The day alone: a time of day means nothing under a chart.
 const day = (t: number) => (isRTL() ? arDate(new Date(t)) : latinDate(new Date(t))?.date ?? new Date(t).toLocaleDateString('en', { month: 'short', day: 'numeric' }));
@@ -58,6 +61,7 @@ export default function PerformanceScreen() {
   const until = Math.max(now, sessions[0]?.createdAt || 0);
   const metrics = useMemo(() => performance(sessions, until, span, target), [sessions, until, span, target]);
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
+  const totals = useMemo(() => checked(sessions, until, span, target), [sessions, until, span, target]);
   const best = highlight(metrics);
   const any = metrics.some((m) => m.value != null || m.before != null);
 
@@ -86,6 +90,14 @@ export default function PerformanceScreen() {
         </View>
       ) : (
         <>
+          <Rings
+            rings={(['confidence', 'fluency', 'grammar', 'clarity'] as const).map((key) => {
+              const m = metrics.find((x) => x.key === key)!;
+              return { key, title: LOOK[key].title, color: LOOK[key].color, value: m.value, change: m.change };
+            })}
+            onPick={(key) => setOpen(key as MetricKey)}
+          />
+          <Analyzed checked={totals} />
           <View style={styles.news}>
             <Ionicons name={best ? 'trending-up' : 'sparkles'} size={20} color={best ? colors.good : colors.accent} />
             <T w="medium" size={14} style={{ flex: 1, lineHeight: 21 }}>
@@ -107,9 +119,6 @@ export default function PerformanceScreen() {
           <T size={13} color={colors.inkSoft}>{t('Mistakes mastered: {n}', { n: score.mastered })}</T>
         </View>
       </Pressable>
-      <T size={12} color={colors.inkFaint} style={{ marginTop: 14, textAlign: 'center', lineHeight: 18 }}>
-        {t('Lango does not measure confidence: it cannot be read from your words. Fluency and clarity are the closest honest signs.')}
-      </T>
       {example ? (
         <Button label={t('Record a practice')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 16 }} />
       ) : any ? (

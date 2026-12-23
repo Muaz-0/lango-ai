@@ -54,7 +54,10 @@ export function exampleData(now: number): Example {
       analysis: {
         engine: 'ai', overall: score(5, 3.1, 1), level: null,
         scores: { grammar: score(4.6, 3.6, 2), vocabulary: score(5.4, 2.4, 4), fluency: score(4.8, 3.3, 5), clarity: score(5.6, 2.7, 6) },
-        summary: '', fillers: [{ word: 'um', count: fillers }], grammar: [], vocabulary: [], pronunciation: [], strengths: [], nextStep: '', improved: '',
+        summary: '', fillers: [{ word: 'um', count: fillers }],
+        // Only their number is read: the kinds are counted separately above.
+        grammar: Array.from({ length: mistakes }, () => ({ quote: '', issue: '', fix: '', explanation: '', time: null })),
+        vocabulary: Array.from({ length: mistakes > 2 ? 2 : 1 }, () => ({ quote: '', better: '', explanation: '', time: null })), pronunciation: [], strengths: [], nextStep: '', improved: '',
       },
     });
   }

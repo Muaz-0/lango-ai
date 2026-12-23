@@ -11,13 +11,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Logo, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
 import { LiveCoachCard } from '@/components/LiveCoachCard';
+import { MethodSlides } from '@/components/MethodSlides';
+import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { NextPractice } from '@/components/NextPractice';
 import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { board, whyNext } from '@/lib/skills';
+import { board, statusOf, whyNext } from '@/lib/skills';
 import { weekly } from '@/lib/insights';
 import { dayDetail, dayStart, todayNumbers, todaysWin, weekDays, type TodayNumbers } from '@/lib/home';
 import { guideTarget, openGuide, setGuideScroller } from '@/lib/guide';
@@ -73,6 +75,7 @@ export default function Home() {
   const detail = useMemo(() => (day ? dayDetail(all, learning, day.start) : null), [all, learning, day]);
   const maxWords = Math.max(1, ...days.map((d) => d.words));
   const why = b.next ? whyNext(b.next, now) : null;
+  const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
   const firstName = (profile?.name || '').trim().split(/\s+/)[0] || t('there');
   const open = (id: string) => router.push({ pathname: '/skill', params: { id } });
 
@@ -106,9 +109,7 @@ export default function Home() {
             <Ionicons name="notifications-outline" size={19} color={colors.white} />
           </Pressable>
         </View>
-        <T w="bold" size={20} color={colors.white} style={{ marginTop: 14, lineHeight: 28 }} accessibilityRole="header">
-          {t(sessions.length ? "Welcome back. Let's see how you've improved." : 'Your next conversation is your next step up.')}
-        </T>
+        <MethodSlides mastered={score.mastered} right={score.right} />
         {/* The main idea, inside the top of Home: the Live Coach. */}
         <View ref={guideTarget('live')} collapsable={false} style={{ marginTop: 14 }}><LiveCoachCard /></View>
       </LinearGradient>

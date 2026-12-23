@@ -20,3 +20,12 @@ test('the sample year shows improvement in every period, through the same code a
   assert.equal(score.mastered, 12);
   assert.ok(score.points > 0);
 });
+
+test('confidence is 10 with nothing wrong, falls with mistakes, and is empty with too little speech', () => {
+  const one = (words: number, grammar: number, fillers: number) => ({ id: 'x', createdAt: NOW - 3600e3, source: 'voice', wordCount: words, durationSec: 20, analysis: { engine: 'ai', overall: 7, scores: {}, fillers: fillers ? [{ word: 'um', count: fillers }] : [], grammar: Array(grammar).fill({}), vocabulary: [] } }) as never;
+  const value = (s: never) => performance([s], NOW, 'week', 'en').find((m) => m.key === 'confidence')!.value;
+  assert.equal(value(one(100, 0, 0)), 10);
+  assert.equal(value(one(100, 4, 6)), 5);
+  assert.equal(value(one(100, 40, 40)), 1);
+  assert.equal(value(one(10, 0, 0)), null);
+});

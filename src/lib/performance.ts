@@ -5,8 +5,8 @@
 import type { Session } from './types';
 
 export type Span = 'week' | 'month' | 'half';
-export type MetricKey = 'overall' | 'fluency' | 'clarity' | 'grammar' | 'vocabulary' | 'fillers' | 'minutes';
-export const METRICS: MetricKey[] = ['overall', 'fluency', 'clarity', 'grammar', 'vocabulary', 'fillers', 'minutes'];
+export type MetricKey = 'confidence' | 'overall' | 'fluency' | 'clarity' | 'grammar' | 'vocabulary' | 'fillers' | 'minutes';
+export const METRICS: MetricKey[] = ['confidence', 'overall', 'fluency', 'clarity', 'grammar', 'vocabulary', 'fillers', 'minutes'];
 
 /** Bars in the chart and days in each bar. */
 const SHAPE: Record<Span, { bars: number; days: number }> = { week: { bars: 7, days: 1 }, month: { bars: 30, days: 1 }, half: { bars: 26, days: 7 } };
@@ -33,6 +33,17 @@ function measure(key: MetricKey, list: Session[]): number | null {
     const secs = list.reduce((a, s) => a + (s.durationSec || 0), 0);
     return secs ? r1(secs / 60) : null;
   }
+  // Confidence, as Lango defines it: how much of what was said came out clean. No mistakes and no filler
+  // words is 10; every mistake in a hundred words takes half a point, never below 1. It is counted from the
+  // words, not heard in the voice, and the screen says so.
+  if (key === 'confidence') {
+    const scored = list.filter((s) => s.analysis.engine === 'ai' || s.source === 'talk');
+    const words = scored.reduce((a, s) => a + (s.wordCount || 0), 0);
+    // A couple of sentences are enough to count clean speech.
+    if (words < 15) return null;
+    const slips = scored.reduce((a, s) => a + (s.analysis.grammar?.length || 0) + s.analysis.fillers.reduce((b, f) => b + (f.count || 0), 0), 0);
+    return r1(Math.min(10, Math.max(1, 10 - (slips / words) * 50)));
+  }
   if (key === 'fillers') {
     const scored = list.filter((s) => s.analysis.engine === 'ai' || s.source === 'talk');
     const words = scored.reduce((a, s) => a + (s.wordCount || 0), 0);
@@ -52,6 +63,21 @@ function dayBack(now: number, back: number): number {
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - back);
   return d.getTime();
+}
+
+/** Everything Lango looked at in this period: the size of the analysis, counted, never estimated. */
+export function checked(sessions: Session[], now: number, span: Span, target: string) {
+  const { bars, days } = SHAPE[span];
+  const list = sessions.filter((s) => (s.source === 'voice' || s.source === 'talk') && (s.target || 'en') === target && s.createdAt >= dayBack(now, bars * days - 1) && s.createdAt < dayBack(now, -1));
+  const sum = (f: (s: Session) => number) => list.reduce((a, s) => a + f(s), 0);
+  return {
+    recordings: list.length,
+    words: sum((s) => s.wordCount || 0),
+    grammar: sum((s) => s.analysis.grammar?.length || 0),
+    fillers: sum((s) => s.analysis.fillers.reduce((a, f) => a + (f.count || 0), 0)),
+    vocabulary: sum((s) => s.analysis.vocabulary?.length || 0),
+    minutes: r1(sum((s) => s.durationSec || 0) / 60),
+  };
 }
 
 export function performance(sessions: Session[], now: number, span: Span, target: string): Metric[] {
@@ -82,6 +108,6 @@ export function performance(sessions: Session[], now: number, span: Span, target
 
 /** The one change worth saying first: the score that rose the most, else fewer fillers. Null if nothing got better. */
 export function highlight(metrics: Metric[]): Metric | null {
-  const up = metrics.filter((m) => m.better && m.key !== 'minutes' && m.key !== 'fillers').sort((a, b) => (b.change || 0) - (a.change || 0));
+  const up = metrics.filter((m) => m.better && m.key !== 'minutes' && m.key !== 'fillers' && m.key !== 'confidence').sort((a, b) => (b.change || 0) - (a.change || 0));
   return up[0] || metrics.find((m) => m.key === 'fillers' && m.better) || null;
 }

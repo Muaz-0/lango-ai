@@ -9,7 +9,7 @@ import { colors, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
 const META = {
-  fillers: { title: 'Filler Words', desc: 'Words or sounds used to fill pauses in speech', icon: 'chatbox-ellipses', grad: ['#E8812A', '#E8812A'], color: colors.filler, soft: colors.fillerSoft },
+  fillers: { title: 'Filler Words', desc: 'Words or sounds used to fill pauses in speech', icon: 'chatbox-ellipses', grad: ['#D96C45', '#D96C45'], color: colors.filler, soft: colors.fillerSoft },
   grammar: { title: 'Grammar Errors', desc: 'Grammatical mistakes in your speech', icon: 'document-text', grad: ['#F2453D', '#D7322E'], color: colors.grammar, soft: colors.grammarSoft },
   pronunciation: { title: 'Pronunciation', desc: 'Words that were hard to understand', icon: 'mic-circle', grad: ['#B25BEF', '#8A3BD1'], color: colors.pron, soft: colors.pronSoft },
   vocabulary: { title: 'Word Choice', desc: 'Places where a better word would shine', icon: 'book', grad: ['#3A9BF0', '#1E6FD8'], color: colors.vocab, soft: colors.vocabSoft },

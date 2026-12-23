@@ -1,6 +1,6 @@
 // Meeting Santa: the first conversation. A drawn Santa in Lango's colours with snow and Christmas lights,
 // and a short call. The person taps "Call Santa" once; then the microphone opens by itself on their turn and
-// closes after a long silence (src/lib/turnEnd.ts), so nothing has to be pressed. It never opens while he is
+// closes after they have gone quiet (src/lib/turnEnd.ts), so nothing has to be pressed. It never opens while he is
 // talking or while the app is not in front, a sign shows it is on, and "End call" is always there. A tap
 // still ends a turn at once, and typing instead works.
 // (The owner chose this drawn version on 22 December 2026 over the later 3D ones; on 23 December asked for
@@ -31,8 +31,10 @@ import { SnowFall } from '@/components/SnowFall';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
 import { buildSession } from '@/lib/pipeline';
 import type { Session } from '@/lib/types';
+import type { Target } from '@/lib/target';
 import { grow, levelOf } from '@/lib/recorderMeter';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
+import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
 import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
@@ -55,6 +57,15 @@ type Busy = null | 'thinking' | 'speaking' | 'listening' | 'hearing';
 
 let seq = 0;
 const keyFor = () => `santa-${Date.now().toString(36)}-${seq++}`;
+// What he says while he takes an answer in (after the first and the third), so there is no silence while the
+// next question is being made. Fetched when the call starts, in the language being spoken.
+const ACKS: Record<Target, [string, string]> = {
+  en: ['Mm, into your profile it goes.', 'Ho ho, your profile is growing!'],
+  ar: ['ممم، هاي بحطها بملفك.', 'هو هو، ملفك عم يكبر!'],
+  fr: ['Mmm, je le note dans ton profil.', 'Ho ho, ton profil grandit !'],
+  es: ['Mmm, lo apunto en tu perfil.', '¡Jo jo, tu perfil va creciendo!'],
+  de: ['Mmm, das kommt in dein Profil.', 'Ho ho, dein Profil wächst!'],
+};
 
 export default function SantaScreen() {
   const router = useRouter();
@@ -98,6 +109,7 @@ export default function SantaScreen() {
   useEffect(() => () => {
     live.current = false;
     stopSpeaking();
+    restCallMeter();
   }, []);
   const seconds = meter.status.seconds;
 
@@ -149,12 +161,22 @@ export default function SantaScreen() {
   /** Sends the conversation so far; Santa answers, or wraps up. */
   // The turn that failed, so it can be sent again without recording again.
   const [failed, setFailed] = useState<ChatLine[] | null>(null);
-  async function turn(next: ChatLine[]) {
+  async function turn(next: ChatLine[], ack?: string) {
     setBusy('thinking');
     setError('');
     setFailed(null);
     try {
-      const r = await santaTurn(base, next);
+      const reply = santaTurn(base, next);
+      reply.catch(() => {}); // handled below, after he has said his word
+      if (ack) {
+        const key = keyFor();
+        setLine({ text: ack, key });
+        setBusy('speaking');
+        await speakAndWait(key, ack, target, 'santa', () => live.current, 'reply').catch(() => {});
+        if (!live.current) return;
+        setBusy('thinking');
+      }
+      const r = await reply;
       if (!live.current) return;
       const withSanta = [...next, ...r.lines.map((text) => ({ role: 'coach' as const, text }))];
       setHistory(withSanta);
@@ -203,12 +225,14 @@ export default function SantaScreen() {
   }
 
   async function begin() {
+    wakeCallMeter(); // inside the tap, before anything is awaited
     if (lock.current) return;
     lock.current = true;
     try {
       // Nothing the person says goes to the AI before they agree.
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       tap('medium');
+      for (const x of ACKS[target]) preloadSpeech(x, target, 'santa', 'reply');
       if (!(await askForMic())) { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
       if (!live.current) return;
       setPhase('talk');
@@ -220,24 +244,23 @@ export default function SantaScreen() {
 
   /** The person's turn: the microphone opens a moment after Santa stops talking. */
   function yourTurn() {
-    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, 350);
+    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, 150);
   }
 
-  async function answer(text: string) {
+  async function answer(text: string, ack?: string) {
     const said = text.trim();
     if (!said) return;
     setHeard(said);
     setTyping(false);
     setDraft('');
-    await turn([...history, { role: 'me', text: said }]);
+    await turn([...history, { role: 'me', text: said }], ack);
   }
 
   async function listen(fromCall = false) {
     if (lock.current || (busy && !fromCall)) return;
     // The call never opens the microphone while the app is not in front.
     if (fromCall && AppState.currentState !== 'active') { setAuto(false); return; }
-    if (!fromCall) { setAuto(true); misses.current = 0; }
-    setError('');
+    if (!fromCall) { wakeCallMeter(); setAuto(true); misses.current = 0; setError(''); }
     // A second tap while the mic is starting answers 'busy' and changes nothing.
     const r = await mic.start();
     if (!live.current) return;
@@ -249,6 +272,8 @@ export default function SantaScreen() {
       setBusy('listening');
       tap('medium');
     } else if (r === 'denied') { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
+    // Right after his voice a phone can refuse the microphone for a moment: the call tries once more.
+    else if (r === 'failed' && fromCall && misses.current < 1) { misses.current++; yourTurn(); }
     else if (r === 'failed') { setAuto(false); setError(t('Could not start the microphone. You can type instead.')); }
   }
 
@@ -275,11 +300,11 @@ export default function SantaScreen() {
       spoken.current += res.duration ?? duration;
       spokenN.current += 1;
       lock.current = false;
-      await answer(res.text);
+      const before = history.filter((m) => m.role === 'me').length;
+      await answer(res.text, before === 0 ? ACKS[target][0] : before === 2 ? ACKS[target][1] : undefined);
     } catch (e) {
-      setBusy(null);
-      setAuto(false);
-      setError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+      // One lost answer does not end the hands-free call: he listens once more.
+      if (live.current) missed(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
     } finally {
       lock.current = false;
     }
@@ -310,12 +335,14 @@ export default function SantaScreen() {
     const turnState = newTurn(Date.now());
     let peak = 0;
     onlyNoise.current = false;
+    const own = openCallMeter(mic.recorder);
     const id = setInterval(() => {
       let st;
       try { st = mic.recorder.getStatus(); } catch { return; }
-      // No loudness reported (or the meter is not running): this turn ends with a tap.
-      if (st.metering == null || st.metering <= -159) return;
-      const level = levelOf(st.metering);
+      const db = own?.read() ?? st.metering;
+      // No loudness reported (or no meter is running): this turn ends with a tap.
+      if (db == null || db <= -159) return;
+      const level = levelOf(db);
       peak = Math.max(peak, level);
       const heardNow = hear(turnState, level, Date.now());
       onlyNoise.current = !spoke(turnState);
@@ -324,7 +351,7 @@ export default function SantaScreen() {
       // a quiet voice, so then it stays on for the tap (or the time limit).
       else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
     }, 200);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); own?.close(); };
   }, [listening, handsFree, mic.recorder, t]);
 
   // Leaving the app while he listens closes the microphone. That take is thrown away: nothing is sent, and he
@@ -423,11 +450,12 @@ export default function SantaScreen() {
     const sub = AppState.addEventListener('change', (st) => { if (st !== 'active') { stageOff.current = true; stopSpeaking(); } });
     return () => sub.remove();
   }, [phase]);
-  // The scene can end a moment before he has finished speaking: the logo waits for him, but only briefly.
+  // The scene can end before he has finished speaking: the logo waits until he has. The timer is only a net
+  // for a voice that never reports its end.
   const afterScene = useCallback(() => {
     if (stageSaid.current || stageOff.current) return toLogo();
     wantLogo.current = true;
-    logoTimer.current = setTimeout(() => { if (live.current) { stageOff.current = true; stopSpeaking(); toLogo(); } }, 2500);
+    logoTimer.current = setTimeout(() => { if (live.current) { stageOff.current = true; stopSpeaking(); toLogo(); } }, 12000);
   }, [toLogo]);
   const skipScene = useCallback(() => { stageOff.current = true; stopSpeaking(); toLogo(); }, [toLogo]);
   // The real size of the screen area (inside the phone frame on a computer, not the browser window).
@@ -562,7 +590,7 @@ export default function SantaScreen() {
                   </Pressable>
                 </View>
                 <T w="semibold" size={14} color={colors.white} style={{ marginTop: 10, textAlign: 'center' }} accessibilityLiveRegion="polite">
-                  {t(listening ? (handsFree ? 'Listening. Take your time.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
+                  {t(listening ? (handsFree ? 'Listening. Take your time.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? (heard ? 'Santa is adding it to your profile...' : 'Santa is thinking...') : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
                 </T>
                 {listening && handsFree ? <T size={12} color="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>{t('Or tap the microphone when you are done.')}</T> : null}
               </>

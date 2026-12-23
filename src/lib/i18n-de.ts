@@ -1700,4 +1700,5 @@ export const DE: Record<string, string> = {
   "Grammar mistakes in your everyday talk: {n}. Lango can help you fix them.": "Grammatikfehler im Alltag: {n}. Lango hilft dir, sie zu korrigieren.",
   "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "Diese kamen in den letzten 30 Tagen vor und du wiederholst sie am häufigsten. Jetzt üben oder zum Plan hinzufügen?",
   "No example to show for this one.": "Hier gibt es kein Beispiel.",
+  "Santa is adding it to your profile...": "Santa trägt das in dein Profil ein...",
 };

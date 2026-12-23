@@ -1737,4 +1737,5 @@ export const AR: Record<string, string> = {
   "Grammar mistakes in your everyday talk: {n}. Lango can help you fix them.": "لاحظنا في كلامك اليومي {n} أخطاء قواعد. Lango بيساعدك تصلّحها.",
   "You made these in the last 30 days, and they are the ones you repeat most. Practice them now, or add them to your plan?": "هذه أخطاء ظهرت في آخر 30 يوماً وهي أكثر ما تكرّره. تحب تتدرّب عليها الآن أو تضيفها لخطتك؟",
   "No example to show for this one.": "لا يوجد مثال لعرضه هنا.",
+  "Santa is adding it to your profile...": "سانتا عم يضيفها على ملفك...",
 };

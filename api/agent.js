@@ -163,9 +163,17 @@ const SANTA_MIN_TURNS = 4;
 const SANTA_MAX_TURNS = 6;
 // What he says while he puts the answers in his bag, and as he flies off. The owner's words; other languages
 // get the same meaning from the model.
-const SANTA_BAG = 'Into my bag it goes. At Lango we listen, study how you speak, and turn your mistakes into confidence.';
+const SANTA_BAG = 'Your words go into my bag. I am building your profile now, so we can turn your mistakes into confidence.';
 // For a native speaker it is not about mistakes in a language.
-const SANTA_BAG_NATIVE = 'Into my bag it goes. At Lango we listen, study how you speak, and help you sound even more confident.';
+const SANTA_BAG_NATIVE = 'Your words go into my bag. I am building your profile now, so you can sound even more confident.';
+// His opening is the owner's own words, so it needs no model call and he can start at once.
+const SANTA_HELLO = {
+  en: (n) => [`Ho! Ho! Hooo! Hello ${n || 'my friend'}, I'm Lango Santa!`, 'I need a little info to build your profile better. So, what keeps you busy: work or study?'],
+  ar: (n) => [`هو! هو! هووو! أهلا ${n || 'يا صاحبي'}، أنا لانجو سانتا!`, 'بدي آخد منك شوية معلومات عشان أبني ملفك أحسن. شو شاغلك هالأيام، شغل ولا دراسة؟'],
+  fr: (n) => [`Ho ! Ho ! Hooo ! Salut ${n || 'mon ami'}, je suis Lango Santa !`, 'Il me faut quelques infos pour mieux créer ton profil. Tu fais quoi en ce moment, travail ou études ?'],
+  es: (n) => [`¡Jo, jo, jo! Hola ${n || 'amigo'}, ¡soy Lango Santa!`, 'Necesito unos datos para crear mejor tu perfil. ¿Qué te tiene ocupado, trabajo o estudios?'],
+  de: (n) => [`Ho! Ho! Hooo! Hallo ${n || 'mein Freund'}, ich bin Lango Santa!`, 'Ich brauche ein paar Infos für dein Profil. Was beschäftigt dich gerade, Arbeit oder Studium?'],
+};
 const santaBye = (name) => `Merry Christmas, ${name || 'my friend'}! Have a good journey with Lango AI! Ho! Ho! Hooo!`;
 const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -184,34 +192,31 @@ Speak ${p.L}${p.target === 'ar' ? ` in Arabic script${VARIETIES[p.variety]?.name
 ${who}
 
 How you talk (this matters most):
-- One line a turn: a question of at most 12 words, with at most 4 words of reaction before it. Plain spoken words, the way a real person talks on the phone.
-- The reaction is taken from what they said ("Nursing, respect." "A demo, nice."). No reaction at all is fine.
+- One line a turn: a short reaction that shows you really heard them, then one question. At most 24 words in all. Plain spoken words, the way a real person talks on the phone.
+- The reaction is taken from what they said ("Nursing, respect, that's long days." "A demo to a new client, brave."). Never repeat the same opening words twice.
 - Never say things like "That's wonderful to hear", "I'd love to know", "Thank you for sharing", "It sounds like", "That's a great point". No compliments on their language. No summaries. No lists. No emojis.
-- Your laugh is written exactly "Ho! Ho! Hooo!". Use it only in the first line.
+- Your laugh is written exactly "Ho! Ho! Hooo!". You already laughed in your hello: do not laugh again until the goodbye.
 - Do not explain Lango.
 
 What you want to learn, to build their profile:
   a. what they do (work or study) and who they speak with there;
-  b. one real, recent moment when they had to speak: let them tell it as a little story;
-  c. what felt hard in it, or what feels hard when they speak;
-  d. what they most want to be able to do in the next few months, and where (meetings, presentations or everyday talk).
+  b. whether they want to feel more confident when they speak in meetings or with the people in their life. This one needs a clear answer: ask it in your own words, tied to what they just told you, no later than your second question;
+  c. if they do, their goal: what they want to gain in their everyday conversations. Ask it as a warm follow-up to their yes. If they do not, ask what they would like to get from Lango instead;
+  d. one real, recent moment when speaking felt hard, or what feels hard when they speak.
 
 How you choose each question:
 - Follow up on their last answer, like a smart friend. A nurse is asked about talking with patients or doctors; a student about a class or a presentation; someone with a demo about how it went. Get to what is still missing through what they just said.
-- Never ask something they already told you, even in passing. Never ask a generic or childish question (the weather, favourite things, "how are you doing today" after the opening, calls or messages). One thing per question, never two joined by "and" or "or", except to offer a choice for d. Avoid questions answered by just yes or no.
-- If an answer was very short, ask one easy, specific follow-up that gets them talking.
+- Never ask something they already told you, even in passing. Never ask a generic or childish question (the weather, favourite things, "how are you doing today", calls or messages). One thing per question, never two joined by "and". Apart from b, avoid questions answered by just yes or no.
+- If an answer was very short or unclear, ask once more in an easier, specific way, so you end up with a clear answer.
 They have answered ${mine} time${mine === 1 ? '' : 's'} so far.
-${history.length === 0
-    ? `This is the start. Exactly two lines. Line 1, at most 12 words: your laugh, that you are Santa, and a hello${p.name ? ` using their name ${p.name}` : ''}. Line 2: an easy, open first question about what fills their days, such as "So, what keeps you busy these days: work or study?".
-Reply with JSON only: {"lines": ["...", "..."], "done": false}`
-    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If you know a, b, c and d well enough, say goodbye now. Otherwise ask for the one most important thing still missing.' : 'Do not say goodbye yet. Ask the next question.'}
-The goodbye is ONE line of at most 10 words, with their name if you know it, like "Lovely, ${p.name || 'my friend'}. That's all I need!". Do not state a level. Do not say Merry Christmas yet: that comes later.
-"lines": exactly 1 line, at most 16 words.
+${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If you know a, b, c and d, say goodbye now. Otherwise ask for the one most important thing still missing.' : 'Do not say goodbye yet. Ask the next question.'}
+The goodbye is ONE funny, kind line of at most 20 words, with their name if you know it, that makes a little Santa joke about something they really said (for someone in sales: "Sam, you sell so well my reindeer just bought a sleigh!"). Do not state a level. Do not say Merry Christmas yet: that comes later.
+"lines": exactly 1 line, at most 24 words.
 "bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${p.nativeSpeaker ? SANTA_BAG_NATIVE : SANTA_BAG}" and "bye" means exactly "${santaBye(p.name)}"${p.target === 'en' ? ' (use these exact words)' : ' (keep the name, "Lango", "Lango AI" and the laugh as written)'}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
 {"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
 ${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
-Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": "..." or null, "bye": "..." or null, "profile": {...} or null}`}`;
+Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": "..." or null, "bye": "..." or null, "profile": {...} or null}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
@@ -315,9 +320,10 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       const mine = history.filter((m) => m.role === 'me');
       const said = mine.length;
       if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
+      if (!history.length) return send(res, 200, { lines: (SANTA_HELLO[p.target] || SANTA_HELLO.en)(p.name), done: false, profile: null, bag: null, bye: null });
       const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 900, temperature: 0.7 });
-      // He is brief: two lines to open, one or two after that, each short.
-      const lines = list(json.lines, 2, 140);
+      // He is brief: one short turn at a time.
+      const lines = list(json.lines, 2, 180);
       if (!lines.length) throw new Error('no santa line');
       // Santa never wraps up before four answers, and always does after two more.
       const done = (said >= SANTA_MIN_TURNS && Boolean(json.done)) || said >= SANTA_MAX_TURNS;

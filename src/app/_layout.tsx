@@ -17,6 +17,7 @@ import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
 import { ConsentHost } from '@/components/ConsentHost';
 import { NotificationAgent } from '@/components/NotificationAgent';
+import { CalendarAgent } from '@/components/CalendarAgent';
 import { LiveCoachBar, LiveCoachHost } from '@/components/LiveCoachHost';
 import { GuideHost } from '@/components/GuideHost';
 
@@ -94,6 +95,7 @@ export default function RootLayout() {
       </View>
       <ConsentHost />
       <NotificationAgent />
+      <CalendarAgent />
       <LiveCoachHost />
       </LangRoot>
     </>

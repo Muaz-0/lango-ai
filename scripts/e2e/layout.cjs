@@ -22,7 +22,7 @@ const tx = 'We was playing football in the park. Yesterday I go to school by bus
 const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
   analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: [],
     grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
-const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/meeting', '/present', '/mistakes', '/performance'];
+const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/calendar', '/meeting', '/present', '/mistakes', '/performance'];
 
 (async () => {
   const b = await chromium.launch();

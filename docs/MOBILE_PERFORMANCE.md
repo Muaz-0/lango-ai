@@ -83,6 +83,12 @@ slides one line every 4 s), tab switch 282 / 289 ms, Practice 270 / 161 ms (103 
 292 / 256 ms, stop to results 1,291 / 1,337 ms, heap 14.7 / 14.8 MB, 0 long tasks while recording and 0 page
 errors in both. The 10 s recording used 755 / 770 ms of script against a budget of 650 ms: not shown to be
 slower than the live build, and not met on this machine by either. Not measured: a real phone or Safari.
+Create your own scenario (23 December 2026, branch `claude/project-thread-5xcul3`). `measure.cjs`, 3 runs,
+this branch only (master was not measured next to it): start bundle 632,874 bytes gzip (budget 680,000), with
+the largest language chunk (48,658) 681,532, load 3,241 ms, script while idle 14 ms in 6 s, tab switch 197 ms,
+Practice 159 ms with 0 server calls and 0 long tasks, Learning records 229 ms, 10 s of recording 480 ms script,
+stop to results 1,125 ms, 0 page errors. The scenario chat is its own chunk, loaded when it opens.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

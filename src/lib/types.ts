@@ -205,6 +205,8 @@ export type Profile = {
     /** Words per minute over the answers given by voice, when there were enough of them. Measured, not guessed. */
     pace?: number;
   } | null;
+  /** Conversations the learner described to rehearse with an AI (Practice your meeting, "Create your own scenario"). */
+  scenarios?: import('./scenarios').Scenario[];
   updatedAt?: number;
 };
 

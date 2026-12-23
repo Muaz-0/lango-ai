@@ -3,6 +3,7 @@ import type { Target } from './target';
 import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
+import type { Brief } from './scenarios';
 import { getLang, getNative, tr } from './i18n';
 import { fromResponse, fromThrown, MAX_BODY_BYTES, MESSAGES, newRequestId, refLine, retryable } from './netError';
 
@@ -184,7 +185,7 @@ export async function speakRemote(text: string, language: Target = 'en', coach?:
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type ChatLine = { role: 'me' | 'coach'; text: string };
 /** `scene`: a meeting being rehearsed (a key of src/lib/meetings.ts). The coach then plays its part. */
-type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string };
+type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string; /** With scene "custom": the conversation the learner described. */ custom?: Brief };
 type LevelFixes = { correction?: CoachTurn['correction']; pronunciation?: CoachTurn['pronunciation'] };
 export type LevelResult =
   | ({ done: false; question: string } & LevelFixes)
@@ -211,6 +212,12 @@ export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
 /** The first line of a rehearsed meeting, said by the coach in its role. Sends no words of the learner. */
 export function agentScene(base: AgentBase & { scene: string }, level: Level) {
   return post<{ reply: string }>('/api/agent', { mode: 'scene', ...base, level }, 40000, { retry: true }).then((r) => r.reply);
+}
+/** What the scenario helper answers: the brief so far, whether it is enough to start, and one question about what is missing. */
+export type BriefAnswer = { brief: Brief; ready: boolean; ask: string; gender: 'male' | 'female' | null };
+/** Turns the learner's own description of a conversation into a brief (and adds to one already started). Sent only on a tap. */
+export function agentBrief(lang: string, text: string, brief: Brief | null) {
+  return post<BriefAnswer>('/api/agent', { mode: 'brief', lang, text, ...(brief ? { custom: brief } : null) }, 40000, { retry: true });
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });

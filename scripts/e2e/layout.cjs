@@ -22,7 +22,12 @@ const tx = 'We was playing football in the park. Yesterday I go to school by bus
 const S1 = { id: 's1', createdAt: Date.now() - DAY, context: 'casual', source: 'voice', durationSec: 9, transcript: tx, segments: [{ start: 0, end: 9, text: tx }], words: [], wordCount: 14, target: 'en',
   analysis: { engine: 'ai', overall: 6, level: 'B1', scores: { grammar: 5, vocabulary: 6, fluency: 7, clarity: 7 }, summary: 'Clear.', fillers: [], vocabulary: [], pronunciation: [], strengths: ['Clear'], nextStep: 'Agreement', improved: 'We were playing football in the park.', alternatives: [],
     grammar: [{ quote: 'We was playing football', fix: 'We were playing football', issue: 'Agreement', explanation: 'Plural.', time: 0 }, { quote: 'Yesterday I go to school', fix: 'Yesterday I went to school', issue: 'Past tense', explanation: 'Finished.', time: 3 }] } };
-const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/meeting', '/present', '/mistakes', '/performance'];
+const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/records', '/skill?id=' + encodeURIComponent('en:agreement:was>were'), '/progress?id=' + encodeURIComponent('en:agreement:was>were'), '/profile', '/sessions', '/session/s1', '/weekly', '/daily', '/notifications', '/meeting', '/present', '/mistakes', '/performance', '/scenario', '/scenario?id=sc1', '/talk?scene=custom&sid=sc2'];
+// Two scenarios the learner described (Create your own scenario), one with long Arabic text.
+const SCENARIOS = [
+  { id: 'sc1', at: Date.now() - 1000, voice: 'leo', kind: 'meeting', title: 'Selling my car to John', name: 'John', role: 'a buyer who wants a lower price', traits: 'Bargains hard, always in a hurry, friendly but stubborn.', topic: 'Selling my 2019 car', wants: 'A big discount', goal: 'Sell for 9,000 without losing him', notes: 'He already saw the car last week.' },
+  { id: 'sc2', at: Date.now() - 2000, voice: 'sara', kind: 'interview', title: 'مقابلة عمل طويلة العنوان مع مديرة التوظيف في الشركة', name: 'الأستاذة سارة عبد الرحمن', role: 'مديرة التوظيف في شركة برمجيات كبيرة', traits: 'هادئة ودقيقة وتسأل أسئلة متابعة كثيرة', topic: 'وظيفة مهندس برمجيات', wants: '', goal: 'أن أشرح خبرتي بثقة', notes: '' },
+];
 
 (async () => {
   const b = await chromium.launch();
@@ -32,7 +37,7 @@ const PAGES = ['/intro', '/live-coach', '/home', '/learn', '/practice', '/record
       const ctx = await b.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
       const p = await ctx.newPage();
       const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-      await p.addInitScript(([s, l]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), native: l }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang]);
+      await p.addInitScript(([s, l, sc]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), native: l, scenarios: sc }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang, SCENARIOS]);
       await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));
       for (const page of PAGES) {
         await p.goto(`http://localhost:${PORT}${page}`);

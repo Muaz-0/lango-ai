@@ -57,7 +57,7 @@ export default function Learn() {
         <ScoreCard score={score} />
 
         <WayCard
-          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Rehearse it with an AI colleague.')}
+          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Describe your own meeting, interview or call, or pick a ready one.')}
           onPress={() => router.push('/meeting')}
         />
         <WayCard

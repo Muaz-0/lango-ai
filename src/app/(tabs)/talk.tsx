@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -25,6 +25,7 @@ import { dirIcon, tr } from '@/lib/i18n';
 import type { Target, Variety } from '@/lib/target';
 import type { Session } from '@/lib/types';
 import { meetingOf, type MeetingKey } from '@/lib/meetings';
+import { briefOf, initial, liveScenarios, type Scenario } from '@/lib/scenarios';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
 const COACHES = [
@@ -34,6 +35,16 @@ const COACHES = [
   { key: 'omar', name: 'Omar', about: 'Direct and focused', colors: ['#2EC07A', '#159A5B'] },
 ] as const;
 type CoachKey = (typeof COACHES)[number]['key'];
+/** Who is talking in the chat: a coach, or the person of a scenario the learner described (with a coach's voice). */
+type Coach = { key: CoachKey; name: string; about: string; colors: readonly [string, string] };
+/** What the brief of a rehearsal shows: a ready-made meeting, or the learner's own scenario. */
+type Offer = { key: MeetingKey | 'custom'; title: string; with: string; you: string; custom?: Scenario };
+
+/** A described scenario as the person the learner talks to. The voice is the app voice they picked for it. */
+function persona(s: Scenario): Coach {
+  const voice = COACHES.find((c) => c.key === s.voice) || COACHES[0];
+  return { key: voice.key, name: (s.name || s.role || tr('The other person')).slice(0, 20), about: s.role, colors: ['#3A4070', '#171B35'] };
+}
 
 /** Languages a coach message can be translated into, each in its own name. */
 const TRANSLATE: { key: Target; label: string }[] = [
@@ -79,7 +90,7 @@ export default function TalkScreen() {
   const voiceReady = useVoiceReady(target);
 
   const coachKey: CoachKey = (COACHES.some((c) => c.key === profile?.coach) ? profile?.coach : 'maya') as CoachKey;
-  const coach = COACHES.find((c) => c.key === coachKey)!;
+  const host: Coach = COACHES.find((c) => c.key === coachKey)!;
   const savedLevel = profile?.levels?.[target];
   // Translating into the language being practiced would show the same words twice.
   const translateTo: TranslateTo = profile?.translateTo && profile.translateTo !== target ? profile.translateTo : 'off';
@@ -87,10 +98,22 @@ export default function TalkScreen() {
 
   // Opened from "Practice your meeting" with ?scene=...: the coach plays a part in that meeting. `scene`
   // is the one being talked right now (kept when the link changes), `offered` the one the link asks for.
-  const { scene: sceneParam, pick } = useLocalSearchParams<{ scene?: string; pick?: string }>();
-  const offered = meetingOf(sceneParam);
-  const [scene, setScene] = useState<MeetingKey | null>(null);
-  const meeting = meetingOf(scene);
+  // "custom" with ?sid=...: a conversation the learner described; the AI plays the person described.
+  const { scene: sceneParam, pick, sid } = useLocalSearchParams<{ scene?: string; pick?: string; sid?: string }>();
+  const scenarios = profile?.scenarios;
+  const offered: Offer | null = useMemo(() => {
+    if (sceneParam !== 'custom') return meetingOf(sceneParam);
+    const s = liveScenarios(scenarios).find((x) => x.id === sid);
+    return s ? { key: 'custom', title: s.title || s.topic, with: s.role, you: s.goal || s.topic, custom: s } : null;
+  }, [sceneParam, sid, scenarios]);
+  const [scene, setScene] = useState<MeetingKey | 'custom' | null>(null);
+  // The scenario being talked right now, as it was when the conversation started.
+  const [custom, setCustom] = useState<Scenario | null>(null);
+  const playing = scene === 'custom' ? custom : null;
+  const meeting: Offer | null = playing ? { key: 'custom', title: playing.title || playing.topic, with: playing.role, you: playing.goal || playing.topic, custom: playing } : scene === 'custom' ? null : meetingOf(scene);
+  const coach: Coach = useMemo(() => (playing ? persona(playing) : host), [playing, host]);
+  // Who would play the meeting on offer (before it starts).
+  const offerCoach: Coach = useMemo(() => (offered?.custom ? persona(offered.custom) : host), [offered, host]);
   const [mode, setMode] = useState<Mode>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [turns, setTurns] = useState<{ q: string; a: string }[]>([]);
@@ -139,10 +162,10 @@ export default function TalkScreen() {
     return () => { focused.current = false; stopSpeaking(); };
   }, []));
 
-  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(scene ? { scene } : null) };
+  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(playing ? { scene: 'custom', custom: briefOf(playing) } : scene && scene !== 'custom' ? { scene } : null) };
 
-  function say(text: string) {
-    if (voice.on && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, coach.key);
+  function say(text: string, voiceKey: CoachKey = coach.key) {
+    if (voice.on && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, voiceKey);
   }
 
   function addCoach(text: string) {
@@ -159,6 +182,7 @@ export default function TalkScreen() {
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
     setScene(null);
+    setCustom(null);
     setMeasured(true);
     setError('');
     setWrap(null);
@@ -169,22 +193,23 @@ export default function TalkScreen() {
     setSavedId(null);
     talkSecs.current = 0;
     if (check || !savedLevel) {
-      const q = FIRST_QUESTION[target](coach.name);
+      // A normal talk is always with the chosen coach, also right after a scenario with someone else.
+      const q = FIRST_QUESTION[target](host.name);
       setTurns([]);
       setQuestion(q);
       setMessages([{ id: newId(), role: 'coach', text: q }]);
       setMode('level');
-      say(q);
+      say(q, host.key);
     } else {
       setLevel(savedLevel);
       setMessages([{ id: newId(), role: 'coach', text: OPENERS[target] }]);
       setMode('chat');
-      say(OPENERS[target]);
+      say(OPENERS[target], host.key);
     }
   }
 
   /** Starts a rehearsed meeting: the coach opens it in its role. The level is the last one known, never a guess shown as a result. */
-  async function beginMeeting(key: MeetingKey) {
+  async function beginMeeting(offer: Offer) {
     if (busy) return;
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
@@ -201,12 +226,15 @@ export default function TalkScreen() {
     setMeasured(!!savedLevel);
     setBusy('thinking');
     try {
-      const opener = await agentScene({ target, lang, variety, coach: coach.name, name: profile?.name || '', scene: key }, lv);
+      // A ready-made meeting is played by the coach; the learner's own scenario by the person they described.
+      const who = offer.custom ? persona(offer.custom) : host;
+      const opener = await agentScene({ target, lang, variety, coach: who.name, name: profile?.name || '', scene: offer.key, ...(offer.custom ? { custom: briefOf(offer.custom) } : null) }, lv);
       if (!live.current) return;
-      setScene(key);
+      setCustom(offer.custom || null);
+      setScene(offer.key);
       setMessages([{ id: newId(), role: 'coach', text: opener }]);
       setMode('chat');
-      say(opener);
+      say(opener, who.key);
     } catch (e) {
       setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + refOf(e));
     } finally {
@@ -363,29 +391,34 @@ export default function TalkScreen() {
             <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
           </Pressable>
           <LinearGradient colors={['#0E1020', '#23284A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.meet}>
-            <View style={styles.meetTag}><View style={styles.meetDot} /><T w="semibold" size={11} color={colors.white}>{t('MEETING REHEARSAL')}</T></View>
-            <T w="extrabold" size={24} color={colors.white} style={{ marginTop: 12, lineHeight: 31 }}>{t(offered.title)}</T>
+            <View style={styles.meetTag}><View style={styles.meetDot} /><T w="semibold" size={11} color={colors.white}>{t(offered.custom ? 'YOUR SCENARIO' : 'MEETING REHEARSAL')}</T></View>
+            {/* A scenario's words are the learner's own: shown as written, never translated. */}
+            <T w="extrabold" size={24} color={colors.white} style={{ marginTop: 12, lineHeight: 31 }} content={!!offered.custom}>{offered.custom ? offered.title : t(offered.title)}</T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-              <Avatar coach={coach} size={44} />
+              <Avatar coach={offerCoach} size={44} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T w="semibold" size={15} color={colors.white}>{coach.name}</T>
-                <T size={12} color="rgba(255,255,255,0.75)">{t(offered.with)} · {t('AI')}</T>
+                <T w="semibold" size={15} color={colors.white} content={!!offered.custom}>{offerCoach.name}</T>
+                <T size={12} color="rgba(255,255,255,0.75)" content={!!offered.custom}>{offered.custom ? (offered.with ? `${offered.with} · ${t('AI')}` : t('AI')) : `${t(offered.with)} · ${t('AI')}`}</T>
               </View>
             </View>
+            {offered.custom?.traits ? <T size={13} color="rgba(255,255,255,0.8)" style={{ marginTop: 12, lineHeight: 20 }} numberOfLines={4} content>{offered.custom.traits}</T> : null}
             <View style={styles.meetYou}>
-              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t('YOUR PART')}</T>
-              <T w="medium" size={15} color={colors.white} style={{ marginTop: 2, lineHeight: 22 }}>{t(offered.you)}</T>
+              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t(offered.custom && !offered.custom.goal ? 'ABOUT' : 'YOUR PART')}</T>
+              <T w="medium" size={15} color={colors.white} style={{ marginTop: 2, lineHeight: 22 }} content={!!offered.custom}>{offered.custom ? offered.you : t(offered.you)}</T>
             </View>
           </LinearGradient>
           <T size={13} color={colors.inkSoft} style={{ marginTop: 12 }}>
-            {t('{name} is an AI playing this part. You talk out loud, it answers like the other person would, and it corrects you as you go. At the end you get a summary.', { name: coach.name })}
+            {t('{name} is an AI playing this part. You talk out loud, it answers like the other person would, and it corrects you as you go. At the end you get a summary.', { name: offerCoach.name })}
           </T>
           {error ? <T size={13} color={colors.brandDark} style={{ marginTop: 10 }}>{error}</T> : null}
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
           ) : (
-            <Button label={t('Join the meeting')} icon="videocam" variant="dark" loading={busy === 'thinking'} onPress={() => beginMeeting(offered.key)} style={{ marginTop: 18 }} />
+            <Button label={t('Join the meeting')} icon="videocam" variant="dark" loading={busy === 'thinking'} onPress={() => beginMeeting(offered)} style={{ marginTop: 18 }} />
           )}
+          {offered.custom ? (
+            <Button label={t('Change this scenario')} icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: '/scenario', params: { id: offered.custom!.id } })} style={{ marginTop: 10 }} />
+          ) : null}
           {paused && paused.target === target ? (
             <Button label={t(paused.mode === 'wrap' ? 'See the summary' : 'Continue the conversation')} icon="chatbubbles" variant="secondary" onPress={resume} style={{ marginTop: 10 }} />
           ) : null}
@@ -495,7 +528,7 @@ export default function TalkScreen() {
           <T w="semibold" size={15}>{meeting ? `${coach.name} · ${t('AI')}` : coach.name}</T>
           <T size={12} color={colors.inkSoft}>
             {mode === 'level' ? t('Level check: question {n} of {total}', { n: Math.min(turns.length + 1, QUESTIONS), total: QUESTIONS })
-              : mode === 'chat' && meeting ? `${t('Meeting rehearsal')} · ${t(meeting.title)}`
+              : mode === 'chat' && meeting ? `${t('Meeting rehearsal')} · ${meeting.custom ? meeting.title : t(meeting.title)}`
               : mode === 'chat' ? t('Talking at level {level}', { level })
               : mode === 'result' ? t('Level check done') : t('Conversation summary')}
           </T>
@@ -749,10 +782,10 @@ function talkSession(msgs: Msg[], w: Wrap, level: Level | null, target: Target, 
 
 /* ---------------- Pieces ---------------- */
 
-function Avatar({ coach, size }: { coach: (typeof COACHES)[number]; size: number }) {
+function Avatar({ coach, size }: { coach: Coach; size: number }) {
   return (
     <LinearGradient colors={coach.colors as unknown as [string, string]} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <T w="bold" size={size * 0.42} color={colors.white}>{coach.name[0]}</T>
+      <T w="bold" size={size * 0.42} color={colors.white}>{initial(coach.name)}</T>
     </LinearGradient>
   );
 }
@@ -805,7 +838,7 @@ function TranslateBar({ target, value, onChange }: { target: Target; value: Tran
   );
 }
 
-function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: string; target: Target; coach: (typeof COACHES)[number]; autoTo: TranslateTo }) {
+function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: string; target: Target; coach: Coach; autoTo: TranslateTo }) {
   const { t } = useT();
   const { playingKey } = useSpeaker();
   const ready = useVoiceReady(target);

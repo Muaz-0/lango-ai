@@ -143,7 +143,8 @@ export function GuideTour() {
   const w = shown.hole.w + PAD * 2;
   const y = Math.min(Math.max(insets.top + 4, shown.hole.y - PAD - up), Math.max(insets.top + 4, H - 40));
   const full = shown.hole.h + PAD * 2 + up;
-  const below = y + Math.min(full, H - y) / 2 < H / 2;
+  // Below also when the card would not fit above the part without covering it (a tall part on a small screen).
+  const below = y + Math.min(full, H - y) / 2 < H / 2 || y < cardH + insets.top + 22;
   // Never taller than the screen, nor, above the card, than the room the card leaves.
   const h = Math.max(40, Math.min(full, below ? H - y - cardH - 26 : H - y - 4));
   const last = shown.i === STEPS.length - 1;

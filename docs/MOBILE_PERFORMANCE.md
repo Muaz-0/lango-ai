@@ -407,8 +407,8 @@ Not tested: real phones, Safari, native builds, the real AI's answers for the tw
 
 - My performance: the rings, the Feedback card and the training plan are worked out from saved sessions on the
   phone. Opening the tabs calls no server.
-- Santa: the end of a turn is noticed after 2 s of silence (2.6 s after only a few words), his opening lines
-  are fixed text (no model call), and the next line's voice is fetched as soon as the words arrive. On the web
+- Santa: four fixed questions (no model call between them), their voice fetched one step ahead; a turn ends
+  after 1.9 to 2.6 s of silence, by question. The model is called once, for the wrap up. On the web
   a second loudness meter, woken by the person's tap, reads the recorder's open microphone.
 
 Measured (`scripts/perf/measure.cjs`, this container, AI mocked, nothing else running): start bundle 630,641

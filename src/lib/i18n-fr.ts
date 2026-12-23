@@ -1701,5 +1701,5 @@ export const FR: Record<string, string> = {
   "No example to show for this one.": "Pas d'exemple à montrer ici.",
   "Santa is adding it to your profile...": "Le Père Noël l'ajoute à ton profil...",
   "Please say that again.": "Répète, s'il te plaît.",
-  "How you speak: today, this week and this month. Tap a colour to see your mistakes.": "Votre façon de parler : aujourd'hui, cette semaine et ce mois. Touchez une couleur pour voir vos erreurs.",
+  "How you speak: today, this week and this month. Tap a colour to see your mistakes.": "Ta façon de parler : aujourd'hui, cette semaine et ce mois. Touche une couleur pour voir tes erreurs.",
 };

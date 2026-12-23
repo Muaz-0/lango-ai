@@ -34,6 +34,20 @@ test('yes and no are heard in every language', () => {
   assert.equal(yesOrNo('when I present to the board'), null);
 });
 
+test('a no said another way is not taken for a yes, and why not is a yes', () => {
+  for (const s of ['ما بدي', 'ما بحب', "I don't want to", 'I would rather not']) assert.notEqual(yesOrNo(s), 'yes', s);
+  for (const s of ['Why not', 'ليش لا', 'I do', 'okay', 'ماشي']) assert.equal(yesOrNo(s), 'yes', s);
+});
+
+test('a mixed or negated answer gets the neutral reply, never a wrong guess', () => {
+  for (const s of ["I work, I don't study", 'بشتغل ما بدرس', 'I work at a design studio', 'I teach at a school', 'أنا مدرس', 'I found a new job']) assert.equal(kindOf(s), 'other', s);
+});
+
+test('Arabic follows the variety: Levantine for that choice, standard otherwise', () => {
+  assert.match(santaStep('ar', '', [], 'lev')!.lines[1], /بتشتغل/);
+  assert.match(santaStep('ar', '', [], 'msa')!.lines[1], /تعمل أم تدرس/);
+});
+
 test('what they do picks what he says back', () => {
   assert.equal(kindOf("I'm a student at the university"), 'student');
   assert.equal(kindOf('I talk to customers all day'), 'customers');
@@ -53,7 +67,7 @@ test('the lines of the next step are ready before the answer ends', () => {
       const ready = santaNextLines('en', santaStep('en', 'Sam', answers.slice(0, n))!);
       const next = santaStep('en', 'Sam', answers.slice(0, n + 1));
       // The one question asked again is the only line that is not fetched ahead.
-      if (next && next.lines[0] !== L.again && !(answers[1] === 'um' && n === 2)) for (const line of next.lines) assert.ok(ready.includes(line), `${answers} ${n}: ${line}`);
+      if (next && next.lines[0] !== L.again) for (const line of next.lines) assert.ok(ready.includes(line), `${answers} ${n}: ${line}`);
       if (!next) assert.ok(ready.includes(L.packing));
     }
   }

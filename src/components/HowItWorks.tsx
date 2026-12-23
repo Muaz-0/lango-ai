@@ -1,8 +1,7 @@
 // How Lango works, in four pages: the Live Coach listens to your everyday conversations once you turn it on
 // (three moving scenes on the first page: a meeting, a friend, a sales call, then an example), the weekly report
 // shows what your words reveal, your mistakes become lessons, and your growth is tracked over time.
-// A fifth, optional page comes after them: voice recognition, with "Set Up Voice Recognition" and "Not Now"
-// (see VoiceSetup). It records nothing; "Not Now" only notes that the page was shown.
+// A fifth page closes it: the Lango mark and slogan, with the idea in a few moving words (IntroSlogan).
 // Every page has its own animated illustration, built from views (no images or video). The illustrations
 // are clearly marked as examples: they show how the app works, never the learner's own data.
 // Only the page on screen animates. With reduced motion on, every illustration shows its finished state.
@@ -19,8 +18,7 @@ import { colors, radius, shadowLg } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useT } from '@/lib/useT';
 import { dirIcon } from '@/lib/i18n';
-import { useStore } from '@/lib/store';
-import { VOICE_ACCENT, VoiceIntro, VoiceprintAgreement } from './VoiceSetup';
+import { IntroSlogan } from './IntroSlogan';
 import { IntroScene, SCENES } from './IntroScenes';
 
 const NATIVE = Platform.OS !== 'web';
@@ -404,9 +402,52 @@ const LOOP: { label: string; icon: keyof typeof Ionicons.glyphMap; color: string
   { label: 'Improvement', icon: 'trending-up', color: colors.good },
 ];
 
+/** Steps of the second example, after the grammar one: a word in a meeting, and a stronger one for next time. */
+const WORD_STEPS = 5;
+
 function LessonsArt({ run, reduced }: { run: boolean; reduced: boolean }) {
+  const step = useCycle(LOOP.length + 1 + WORD_STEPS, 1500, run, reduced);
+  const word = step - LOOP.length - 1;
+  // With motion reduced both examples are shown, one under the other.
+  if (reduced) return <View style={{ alignSelf: 'stretch', gap: 10 }}><GrammarLesson step={LOOP.length} run={false} reduced /><WordLesson at={WORD_STEPS - 1} reduced /></View>;
+  return word >= 0 ? <WordLesson at={word} reduced={false} /> : <GrammarLesson step={step} run={run} reduced={false} />;
+}
+
+/** In a meeting someone says "beautiful"; Lango offers "magnificent" for next time. */
+function WordLesson({ at, reduced }: { at: number; reduced: boolean }) {
   const { t } = useT();
-  const step = useCycle(LOOP.length + 1, 1500, run, reduced);
+  const marked = at >= 1;
+  return (
+    <View style={[styles.art, { backgroundColor: colors.card, justifyContent: 'center', gap: 12 }]}>
+      <ExampleTag />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}>
+        <Ionicons name="videocam" size={16} color={colors.accent} />
+        <T w="bold" size={13} color={colors.accent}>{t('In a meeting')}</T>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
+        {[colors.brand, '#1E88E5', '#22B55E', '#F5A623'].map((c, k) => (
+          <View key={c} style={[styles.avatar, { backgroundColor: c, borderWidth: 3, borderColor: k === 0 ? colors.brandSoft : 'transparent' }]}><Ionicons name="person" size={16} color={colors.white} /></View>
+        ))}
+      </View>
+      <View style={[styles.sentence, { alignSelf: 'stretch' }]}>
+        <T size={16} content>
+          The design looks{' '}
+          <T size={16} w={marked ? 'bold' : 'regular'} color={marked ? colors.vocab : colors.ink} style={marked ? { backgroundColor: colors.vocabSoft } : null}>beautiful</T>.
+        </T>
+      </View>
+      <Appear on={at >= 2} reduced={reduced} style={[styles.why, { alignSelf: 'stretch', backgroundColor: colors.vocabSoft }]}>
+        <Ionicons name="sparkles" size={15} color={colors.vocab} />
+        <T size={12.5} color={colors.ink} style={{ flex: 1 }}>{t('Next time, say “magnificent”. It sounds more professional in a meeting.')}</T>
+      </Appear>
+      <Appear on={at >= 3} reduced={reduced} style={[styles.sentence, styles.better, { alignSelf: 'stretch' }]}>
+        <T w="semibold" size={16} color="#137A45" content>The design looks magnificent.</T>
+      </Appear>
+    </View>
+  );
+}
+
+function GrammarLesson({ step, run, reduced }: { step: number; run: boolean; reduced: boolean }) {
+  const { t } = useT();
   const at = Math.min(step, LOOP.length - 1);
   const wave = useLoop(run && !reduced && (at === 0 || at === 4), 900);
   const pulse = useLoop(run && !reduced && at === 4, 1100);
@@ -567,8 +608,8 @@ function GrowthArt({ run, reduced }: { run: boolean; reduced: boolean }) {
 /* The pages                                                           */
 /* ------------------------------------------------------------------ */
 
-/** The fifth, optional page. Its words and its agreement live in VoiceSetup. */
-const VOICE_PAGE = { key: 'voice', bg: ['#F4EEFB', '#E9DDF7'] as [string, string], accent: VOICE_ACCENT } as const;
+/** The fifth page: the slogan, on the brand colour. */
+const SLOGAN_PAGE = { key: 'slogan', bg: [colors.brand, colors.brand] as [string, string], accent: colors.white } as const;
 
 export function HowItWorks({ onFinish, onSkip, finishLabel = "Let's Start" }: { onFinish: () => void; onSkip?: () => void; finishLabel?: string }) {
   const { t } = useT();
@@ -578,15 +619,10 @@ export function HowItWorks({ onFinish, onSkip, finishLabel = "Let's Start" }: { 
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [shown] = useState(() => new Animated.Value(1));
-  // The optional voice recognition page comes after the four pages.
+  // The slogan page comes after the four pages.
   const total = INTRO_PAGES.length + 1;
-  const voice = i === INTRO_PAGES.length;
-  const page = voice ? VOICE_PAGE : INTRO_PAGES[i];
-  const { profile, patchProfile } = useStore();
-  const [agreement, setAgreement] = useState(false);
-  const canNote = !!profile && !profile.voiceAsked;
-  // That the page was shown is all that is kept when the person says "Not Now".
-  useEffect(() => { if (voice && canNote) patchProfile({ voiceAsked: Date.now() }); }, [voice, canNote, patchProfile]);
+  const slogan = i === INTRO_PAGES.length;
+  const page = slogan ? SLOGAN_PAGE : INTRO_PAGES[i];
   // The width of the screen the intro is in. On a laptop that is the phone frame, not the window.
   const wide = boxW >= 760;
   const narrow = boxW > 0 && boxW < 360;
@@ -612,24 +648,22 @@ export function HowItWorks({ onFinish, onSkip, finishLabel = "Let's Start" }: { 
     <LinearGradient colors={page.bg} style={{ flex: 1 }} onLayout={(e: LayoutChangeEvent) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
         <View style={styles.steps} accessibilityRole="progressbar" accessibilityLabel={t('Step {n} of {total}', { n: i + 1, total })}>
-          {[...INTRO_PAGES, VOICE_PAGE].map((p, k) => (
-            <View key={p.key} style={[styles.stepBar, { backgroundColor: k <= i ? page.accent : 'rgba(28,32,51,0.12)' }]} />
+          {[...INTRO_PAGES, SLOGAN_PAGE].map((p, k) => (
+            <View key={p.key} style={[styles.stepBar, { backgroundColor: k <= i ? page.accent : slogan ? 'rgba(255,255,255,0.35)' : 'rgba(28,32,51,0.12)' }]} />
           ))}
         </View>
-        <T w="bold" size={13} color={colors.ink} style={{ fontVariant: ['tabular-nums'], minWidth: 38, textAlign: 'center' }}>{`${i + 1} / ${total}`}</T>
+        <T w="bold" size={13} color={slogan ? colors.white : colors.ink} style={{ fontVariant: ['tabular-nums'], minWidth: 38, textAlign: 'center' }}>{`${i + 1} / ${total}`}</T>
         {onSkip ? (
           <Pressable onPress={() => { tap(); onSkip(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
-            <T w="semibold" size={14} color={colors.inkSoft}>{t('Skip')}</T>
+            <T w="semibold" size={14} color={slogan ? colors.white : colors.inkSoft}>{t('Skip')}</T>
           </Pressable>
         ) : null}
       </View>
-      {boxW && voice ? (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 12 }]} bounces={false} showsVerticalScrollIndicator={false}>
-          <Animated.View style={[{ alignSelf: 'stretch' }, textIn]}>
-            <VoiceIntro titleSize={titleSize} />
-          </Animated.View>
+      {boxW && slogan ? (
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false} showsVerticalScrollIndicator={false}>
+          <IntroSlogan />
         </ScrollView>
-      ) : boxW && page.key !== 'voice' ? (
+      ) : boxW && page.key !== 'slogan' ? (
         <ScrollView contentContainerStyle={[styles.body, wide && styles.bodyWide, { paddingBottom: 12 }]} bounces={false} showsVerticalScrollIndicator={false}>
           <Animated.View style={[wide ? { flex: 1, maxWidth: 440 } : { alignSelf: 'stretch' }, artIn]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Art key={page.key} run reduced={reduced} />
@@ -659,26 +693,6 @@ export function HowItWorks({ onFinish, onSkip, finishLabel = "Let's Start" }: { 
         </ScrollView>
       ) : <View style={{ flex: 1 }} />}
       {/* Next and Back stay on screen on every page, however long the page is. */}
-      {voice ? (
-        <View style={[styles.nav, styles.navVoice, { paddingBottom: insets.bottom + 14 }]}>
-          {/* Two clear answers. Someone who already agreed sees where things stand and simply finishes. */}
-          {profile?.voiceprint?.status === 'waiting'
-            ? <Button label={t(finishLabel)} icon="checkmark" onPress={onFinish} style={{ backgroundColor: page.accent }} />
-            : <Button label={t('Set Up Voice Recognition')} icon="finger-print" onPress={() => setAgreement(true)} disabled={!profile} style={{ backgroundColor: page.accent }} />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => go(i - 1)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}>
-              <Ionicons name={dirIcon('chevron-back')} size={16} color={colors.ink} />
-              <T w="semibold" size={15} color={colors.ink}>{t('Back')}</T>
-            </Pressable>
-            {profile?.voiceprint?.status === 'waiting' ? <View style={{ flex: 1 }} /> : (
-              <Pressable onPress={() => { tap(); onFinish(); }} accessibilityRole="button" accessibilityLabel={t('Not Now')} style={[styles.back, styles.notNow]}>
-                <T w="semibold" size={15} color={colors.ink}>{t('Not Now')}</T>
-              </Pressable>
-            )}
-          </View>
-          <VoiceprintAgreement visible={agreement} onClose={(agreed) => { setAgreement(false); if (agreed) onFinish(); }} />
-        </View>
-      ) : (
       <View style={[styles.nav, { paddingBottom: insets.bottom + 14 }]}>
         {i > 0 ? (
           <Pressable onPress={() => go(i - 1)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}>
@@ -686,9 +700,13 @@ export function HowItWorks({ onFinish, onSkip, finishLabel = "Let's Start" }: { 
             <T w="semibold" size={15} color={colors.ink}>{t('Back')}</T>
           </Pressable>
         ) : null}
-        <Button label={t('Next')} icon={dirIcon('arrow-forward')} onPress={next} style={{ flex: 1, backgroundColor: page.accent }} />
+        {slogan ? (
+          <Pressable onPress={() => { tap('medium'); onFinish(); }} accessibilityRole="button" style={({ pressed }) => [styles.finish, { opacity: pressed ? 0.9 : 1 }]}>
+            <T w="bold" size={16} color={colors.brand}>{t(finishLabel)}</T>
+            <Ionicons name={dirIcon('arrow-forward')} size={18} color={colors.brand} />
+          </Pressable>
+        ) : <Button label={t('Next')} icon={dirIcon('arrow-forward')} onPress={next} style={{ flex: 1, backgroundColor: page.accent }} />}
       </View>
-      )}
     </LinearGradient>
   );
 }
@@ -697,8 +715,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 8, width: '100%', maxWidth: 1000, alignSelf: 'center' },
   steps: { flex: 1, flexDirection: 'row', gap: 6 },
   stepBar: { flex: 1, height: 5, borderRadius: 3 },
-  navVoice: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
-  notNow: { flex: 1, justifyContent: 'center' },
+  finish: { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, backgroundColor: colors.white },
   skip: { minWidth: 44, alignItems: 'flex-end', paddingVertical: 6 },
   body: { padding: 20, paddingTop: 10, width: '100%', maxWidth: 520, alignSelf: 'center' },
   bodyWide: { maxWidth: 1000, flexDirection: 'row', alignItems: 'center', gap: 56, flexGrow: 1 },

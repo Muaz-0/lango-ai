@@ -76,6 +76,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
           <Logo size={58} />
           <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
         </View>
+        <T w="semibold" size={compact ? 14 : 16} color="rgba(255,255,255,0.92)" style={{ marginTop: 4 }}>{t('Speak smarter. Learn faster.')}</T>
         <T w="bold" size={short ? 26 : compact ? 30 : 36} color={colors.white} style={{ marginTop: compact ? 14 : 26, lineHeight: short ? 33 : compact ? 38 : 46 }}>
           {t('Turn daily conversations into fluency.')}
         </T>

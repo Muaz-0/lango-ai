@@ -8,13 +8,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, Logo, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
 import { LiveCoachCard } from '@/components/LiveCoachCard';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
+import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
 import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
@@ -69,6 +70,18 @@ export default function Home() {
     openGuide().then((ok) => setGuideState(ok ? '' : 'failed'));
   };
   const skipGuide = () => { tap(); patchProfile({ guideSeen: true }); };
+  // Someone new gets the tour by itself on their first visit, after the welcome. It can be closed at any step.
+  const { welcome } = useLocalSearchParams<{ welcome?: string }>();
+  const firstVisit = !!profile && !profile.guideSeen && sessions.length === 0 && welcome !== '1';
+  const toured = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!firstVisit || toured.current) return;
+    const id = setTimeout(() => {
+      toured.current = true;
+      openGuide().then((ok) => setGuideState(ok ? '' : 'failed'));
+    }, 700);
+    return () => clearTimeout(id);
+  }, [firstVisit]));
   const [picked, setPicked] = useState<number | null>(null);
   const dayIdx = picked ?? Math.max(0, days.findIndex((d) => d.isToday));
   const day = days[dayIdx];
@@ -89,16 +102,14 @@ export default function Home() {
       <LinearGradient colors={['#F4477A', colors.brand, '#C71F55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         {/* The Lango mark, large and faint, so the top of Home is unmistakably Lango. */}
         <View style={styles.heroMark} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Logo size={170} />
+          <Logo size={150} />
         </View>
+        {/* The brand first: the mark, the name and the slogan. Then who is here. */}
         <View style={styles.heroTop}>
-          <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6} style={styles.avatarRing}>
-            <Avatar name={profile?.name} photo={profile?.photo} size={42} />
-          </Pressable>
-          <View style={[{ flex: 1, minWidth: 0 }, startSpace(10)]}>
-            <T w="medium" size={12} color="rgba(255,255,255,0.72)" numberOfLines={1}>{t(greeting())}</T>
-            {/* Aligned with the page, not with the name's own script: an Arabic name stays under the greeting on an English page. */}
-            <T w="bold" size={18} color={colors.white} numberOfLines={1} style={{ lineHeight: 26, textAlign: isRTL() ? 'right' : 'left' }}>{firstName}</T>
+          <Logo size={44} />
+          <View style={[{ flex: 1, minWidth: 0 }, startSpace(6)]}>
+            <T w="extrabold" size={21} color={colors.white} numberOfLines={1} style={{ lineHeight: 26 }}>Lango AI</T>
+            <T w="semibold" size={11} color="rgba(255,255,255,0.88)" numberOfLines={2}>{t('Speak smarter. Learn faster.')}</T>
           </View>
           <View ref={guideTarget('guide')} collapsable={false}>
             <Pressable onPress={guide} style={({ pressed }) => [styles.heroIcon, { opacity: pressed || guideState === 'loading' ? 0.6 : 1 }]} hitSlop={4} accessibilityRole="button" accessibilityLabel={t('Guide')}>
@@ -109,6 +120,12 @@ export default function Home() {
             <Ionicons name="notifications-outline" size={19} color={colors.white} />
           </Pressable>
         </View>
+        <Pressable onPress={() => { tap(); router.navigate('/profile'); }} accessibilityRole="button" accessibilityLabel={t('Profile')} style={styles.hello}>
+          <View style={styles.avatarRing}><Avatar name={profile?.name} photo={profile?.photo} size={30} /></View>
+          <T w="medium" size={13} color="rgba(255,255,255,0.85)" numberOfLines={1}>{t(greeting())}</T>
+          {/* Aligned with the page, not with the name's own script: an Arabic name stays in line on an English page. */}
+          <T w="bold" size={14} color={colors.white} numberOfLines={1} style={{ flexShrink: 1, textAlign: isRTL() ? 'right' : 'left' }}>{firstName}</T>
+        </Pressable>
         <MethodSlides mastered={score.mastered} right={score.right} />
         {/* The main idea, inside the top of Home: the Live Coach. */}
         <View ref={guideTarget('live')} collapsable={false} style={{ marginTop: 14 }}><LiveCoachCard /></View>
@@ -174,6 +191,7 @@ export default function Home() {
             </Pressable>
           </FadeIn>
         </ScrollView>
+        <HomeWelcome />
       </Screen>
     );
   }
@@ -289,6 +307,7 @@ export default function Home() {
           ) : null}
         </Card>
       </ScrollView>
+      <HomeWelcome />
     </Screen>
   );
 }
@@ -383,9 +402,10 @@ function DayStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap;
 const styles = StyleSheet.create({
   page: { padding: space.xl, paddingBottom: space.xxxl, width: '100%', maxWidth: 720, alignSelf: 'center' },
   hero: { borderRadius: radius.xl, padding: space.lg, overflow: 'hidden' },
-  // A soft coral light in the corner of the dark panel. A plain circle: no image, no blur.
-  heroMark: { position: 'absolute', top: -38, end: -34, opacity: 0.13 },
+  // The mark again, large and faint, beside the sliding line: clear of the buttons above it.
+  heroMark: { position: 'absolute', top: 78, end: -36, opacity: 0.11 },
   heroTop: { flexDirection: 'row', alignItems: 'center' },
+  hello: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingVertical: 4, paddingStart: 4, paddingEnd: 14 },
   heroIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginStart: 6 },
   avatarRing: { padding: 2, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   offer: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },

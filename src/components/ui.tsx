@@ -169,7 +169,7 @@ export function Logo({ size = 64, color = colors.white, accent = colors.brand }:
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Rect x="10" y="4" width="27" height="88" rx="13.5" fill={color} />
-      <Path d="M40 92 L46 80 L52 92 Z" fill={color} />
+      <Path d="M43 75 C43.6 82.5 42.6 87.5 39.6 91.4 C38.8 92.5 39.5 93.2 40.8 93.1 C47.5 92.7 53.5 90.8 58 87.6 L52 80 Z" fill={color} />
       <Rect x="41" y="50" width="54" height="38" rx="19" fill={color} />
       <Circle cx="56" cy="69" r="4.2" fill={accent} />
       <Circle cx="68" cy="69" r="4.2" fill={accent} />

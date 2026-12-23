@@ -56,9 +56,9 @@ export function MethodSlides({ mastered, right }: { mastered: number; right: num
   return (
     <Pressable onPress={() => { tap(); next(); }} accessibilityRole="button" accessibilityLabel={line} style={styles.wrap}>
       <View style={styles.window} onLayout={(e) => { width.current = e.nativeEvent.layout.width + 24; }}>
-        <T w="bold" size={20} style={[styles.line, { opacity: 0 }]} aria-hidden>{longest}</T>
+        <T w="extrabold" size={24} style={[styles.line, { opacity: 0 }]} aria-hidden>{longest}</T>
         <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: slide }] }]}>
-          <T w="bold" size={20} color={colors.white} style={styles.line}>{line}</T>
+          <T w="extrabold" size={24} color={colors.white} style={styles.line}>{line}</T>
         </Animated.View>
       </View>
       <View style={styles.dots}>
@@ -69,9 +69,9 @@ export function MethodSlides({ mastered, right }: { mastered: number; right: num
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 14 },
+  wrap: { marginTop: 16 },
   window: { overflow: 'hidden' },
-  line: { lineHeight: 28 },
+  line: { lineHeight: 33 },
   dots: { flexDirection: 'row', gap: 6, marginTop: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotOn: { width: 18, backgroundColor: colors.white },

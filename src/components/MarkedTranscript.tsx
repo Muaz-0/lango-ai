@@ -59,7 +59,7 @@ export function MarkedText({ runs, target, picked, onPick }: {
 }
 
 /** Longer than this, the transcript opens on a tap: the counts stay in reach. */
-const SHORT = 520;
+const SHORT = 360;
 
 export function MarkedTranscript({ s, target, canSpeak }: { s: Session; target: Target; canSpeak: boolean }) {
   const router = useRouter();
@@ -110,10 +110,11 @@ export function MarkedTranscript({ s, target, canSpeak }: { s: Session; target: 
         <T w="bold" size={16} style={{ flex: 1 }} accessibilityRole="header">{tr(spoken ? 'You said' : s.source === 'sample' ? 'Sample' : 'You wrote')}</T>
       </View>
       <T size={12} color={colors.inkFaint} style={{ marginBottom: 8 }}>{tr('Tap a colour to fix it.')}</T>
+      {s.audio ? <View style={{ marginBottom: 10 }}><AudioButton id={`whole-${s.id}`} audio={s.audio} label={tr('Play the whole recording')} /></View> : null}
       <MarkedText runs={shown} target={target} picked={picked} onPick={(kind, ref) => { tap(); setPicked({ kind, ref }); }} />
       {long ? (
         <Pressable onPress={() => { tap(); setAll((v) => !v); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-          <T w="semibold" size={13} color={colors.brand}>{tr(open ? 'Show less' : 'Show all')}</T>
+          <T w="semibold" size={13} color={colors.brand}>{tr(open ? 'Show less' : 'Read more')}</T>
         </Pressable>
       ) : null}
 
@@ -137,8 +138,7 @@ export function MarkedTranscript({ s, target, canSpeak }: { s: Session; target: 
 
       {s.audio ? (
         <View style={styles.whole}>
-          <AudioButton id={`whole-${s.id}`} audio={s.audio} label={tr('Play the whole recording')} />
-          <View style={{ marginTop: 12 }}><SpeedControl /></View>
+          <SpeedControl />
           {s.segments.length > 1 ? <Sentences s={s} /> : null}
         </View>
       ) : null}

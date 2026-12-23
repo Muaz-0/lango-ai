@@ -15,6 +15,9 @@ export type Heard = 'wait' | 'done' | 'nothing';
 
 export const newTurn = (now: number): Turn => ({ began: now, floor: 0.25, voiced: 0, quietSince: null });
 
+/** Whether enough of a voice has been heard for this to be an answer. */
+export const spoke = (turn: Turn) => turn.voiced >= ENOUGH_VOICE;
+
 /** One loudness reading (0 to 1). Call about five times a second. Changes `turn`. */
 export function hear(turn: Turn, level: number, now: number): Heard {
   // The room's own noise: the quietest heard, rising very slowly, so a quiet voice is not learned as noise.

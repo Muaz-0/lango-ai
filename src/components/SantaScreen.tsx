@@ -32,8 +32,9 @@ import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile 
 import { buildSession } from '@/lib/pipeline';
 import type { Session } from '@/lib/types';
 import { grow, levelOf } from '@/lib/recorderMeter';
-import { hear, newTurn } from '@/lib/turnEnd';
+import { hear, newTurn, spoke } from '@/lib/turnEnd';
 import { useMic } from '@/lib/useMic';
+import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
 import { preloadSpeech, speakAndWait, stopSpeaking, useSpeaker } from '@/lib/voice';
@@ -91,6 +92,9 @@ export default function SantaScreen() {
   const mic = useMic(PRESET);
   const { meter } = mic;
   const listening = busy === 'listening';
+  useMicHold(phase !== 'hello'); // no Live Coach during the call, so it never records Santa or the answers
+  // The loudness was read and no voice was in it: such a take is never sent.
+  const onlyNoise = useRef(false);
   useEffect(() => () => {
     live.current = false;
     stopSpeaking();
@@ -235,6 +239,8 @@ export default function SantaScreen() {
     if (r === 'recording') {
       // Chosen to type while it was starting: close it again and send nothing.
       if (typingNow.current) { await mic.stop(); return; }
+      // The phone was locked or the app left while it was starting: close it, send nothing.
+      if (AppState.currentState !== 'active') { await mic.stop(); setAuto(false); return; }
       setBusy('listening');
       tap('medium');
     } else if (r === 'denied') { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
@@ -298,6 +304,7 @@ export default function SantaScreen() {
     if (!listening || !handsFree) return;
     const turnState = newTurn(Date.now());
     let peak = 0;
+    onlyNoise.current = false;
     const id = setInterval(() => {
       let st;
       try { st = mic.recorder.getStatus(); } catch { return; }
@@ -306,6 +313,7 @@ export default function SantaScreen() {
       const level = levelOf(st.metering);
       peak = Math.max(peak, level);
       const heardNow = hear(turnState, level, Date.now());
+      onlyNoise.current = !spoke(turnState);
       if (heardNow === 'done') { clearInterval(id); doneRef.current(); }
       // Real silence for a long while: the microphone is closed and nothing is sent. A faint sound may be
       // a quiet voice, so then it stays on for the tap (or the time limit).
@@ -333,8 +341,10 @@ export default function SantaScreen() {
   // An answer has no fixed limit in the conversation, but a minute is plenty; it then ends by itself.
   useEffect(() => {
     // done() is async: it stops the recorder first and only then updates state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (listening && seconds >= MAX_SEC) done();
+    if (listening && seconds >= MAX_SEC) {
+      if (handsFree && onlyNoise.current) micOff(t('I did not hear you, so the microphone is off. Tap it when you are ready.'));
+      else done();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, listening]);
 

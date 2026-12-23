@@ -75,9 +75,8 @@ function MasterBody() {
       dropRecording(r.audio);
       return;
     }
-    // Live greens were celebrated as they were said; a checked recording is celebrated now.
-    if (!r.live) celebrate();
-    else tap('success');
+    // Each live green had its small cheer as it was said; finishing the whole paragraph gets the big one.
+    celebrate(false, true);
     saveMastery(record!.sessionId, (m) => {
       const cur = m ?? record!;
       // The new final take replaces the old one only now that it passed too.
@@ -111,7 +110,7 @@ function MasterBody() {
               {tr('Hear how you said each one, then record the right version from memory. It turns green when we hear you say it right.')}
             </T>
             <SectionTitle>{tr('Your mistakes ({n} of {total} fixed)', { n: verified, total })}</SectionTitle>
-            {record.items.map((_, i) => <CorrectionCard key={i} session={source} index={i} mode="practice" onPass={celebrate} />)}
+            {record.items.map((_, i) => <CorrectionCard key={i} session={source} index={i} mode="practice" onPass={() => celebrate()} />)}
             {ready ? (
               <Button label={tr('Next: read the whole paragraph')} icon="document-text" onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
             ) : (
@@ -129,7 +128,7 @@ function MasterBody() {
               {tr('Read your whole paragraph out loud, from the first word to the last. Say each red part the right way and watch it turn green.')}
             </T>
             <View style={{ marginTop: 16 }}>
-              <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} onGreen={celebrate} />
+              <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} onGreen={() => celebrate(true)} />
             </View>
             {last && !last.allGreen ? <TryAgain r={last} /> : null}
           </>

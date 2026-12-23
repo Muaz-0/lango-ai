@@ -11,7 +11,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, T, tap } from './ui';
 import { ExampleBanner, ExampleDetail } from './PerformanceExample';
 import { exampleData } from '@/lib/demoData';
-import { arDate, dayLetter, isRTL, latinDate } from '@/lib/i18n';
+import { arDate, dayLetter, dirIcon, isRTL, latinDate } from '@/lib/i18n';
+import { dayDetail, dayStart } from '@/lib/home';
+import type { Learning, Session } from '@/lib/types';
 import { checked, highlight, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
 import { Analyzed, Rings } from './PerformanceRings';
 import { scoreOf } from '@/lib/score';
@@ -96,8 +98,10 @@ export default function PerformanceScreen() {
               return { key, title: LOOK[key].title, color: LOOK[key].color, value: m.value, change: m.change };
             })}
             onPick={(key) => setOpen(key as MetricKey)}
+            note={t('Confidence is counted from your words: the fewer mistakes and filler words, the higher it is. It is not heard in your voice.')}
           />
           <Analyzed checked={totals} />
+          {example ? null : <DailyCard sessions={sessions} learning={learning} now={until} onOpen={() => { tap(); router.push('/daily'); }} />}
           <View style={styles.news}>
             <Ionicons name={best ? 'trending-up' : 'sparkles'} size={20} color={best ? colors.good : colors.accent} />
             <T w="medium" size={14} style={{ flex: 1, lineHeight: 21 }}>
@@ -127,6 +131,28 @@ export default function PerformanceScreen() {
         </Pressable>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** Today's report in short, from saved recordings only; a tap opens the whole day. */
+function DailyCard({ sessions, learning, now, onOpen }: { sessions: Session[]; learning: Learning; now: number; onOpen: () => void }) {
+  const { t } = useT();
+  const d = useMemo(() => dayDetail(sessions, learning, dayStart(now)), [sessions, learning, now]);
+  const words = d.sessions.reduce((a, x) => a + x.wordCount, 0);
+  const fillers = d.sessions.reduce((a, x) => a + x.analysis.fillers.reduce((y, f) => y + (f.count || 0), 0), 0);
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.daily, { opacity: pressed ? 0.9 : 1 }]}>
+      <View style={styles.dailyIcon}><Ionicons name="today" size={20} color={colors.white} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T w="bold" size={16}>{t('Daily report')}</T>
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>
+          {d.sessions.length
+            ? `${t('Words spoken')}: ${words} · ${t('Filler Words')}: ${fillers} · ${t('Sessions')}: ${d.sessions.length}`
+            : t('Nothing recorded today yet.')}
+        </T>
+      </View>
+      <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
+    </Pressable>
   );
 }
 
@@ -189,6 +215,8 @@ function Card({ m, span, open, onPress }: { m: Metric; span: Span; open: boolean
 }
 
 const styles = StyleSheet.create({
+  daily: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dailyIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   spans: { flexDirection: 'row', backgroundColor: '#E6E6EE', borderRadius: 14, padding: 3, marginTop: 12 },
   span: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   spanOn: { backgroundColor: colors.card },

@@ -14,7 +14,13 @@ const SIZE = 148;
 const STROKE = 13;
 const STEP = 16;
 
-export function Rings({ rings, onPick }: { rings: Ring[]; onPick: (key: string) => void }) {
+export function Rings({ rings, onPick, note, children }: {
+  rings: Ring[];
+  /** With it, a tap on a measure opens its story. Without it the rings only show. */
+  onPick?: (key: string) => void;
+  note?: string;
+  children?: React.ReactNode;
+}) {
   const { t } = useT();
   return (
     <View style={styles.card}>
@@ -34,7 +40,7 @@ export function Rings({ rings, onPick }: { rings: Ring[]; onPick: (key: string) 
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           {rings.map((r) => (
-            <Pressable key={r.key} onPress={() => { tap(); onPick(r.key); }} accessibilityRole="button" accessibilityLabel={`${t(r.title)}: ${r.value ?? '-'} ${t('out of 10')}`} style={styles.legend}>
+            <Pressable key={r.key} disabled={!onPick} onPress={() => { tap(); onPick?.(r.key); }} accessibilityRole={onPick ? 'button' : undefined} accessibilityLabel={`${t(r.title)}: ${r.value ?? '-'} ${t('out of 10')}`} style={styles.legend}>
               <View style={[styles.dot, { backgroundColor: r.color }]} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T w="medium" size={12} color={colors.inkSoft} numberOfLines={1}>{t(r.title)}</T>
@@ -48,9 +54,8 @@ export function Rings({ rings, onPick }: { rings: Ring[]; onPick: (key: string) 
           ))}
         </View>
       </View>
-      <T size={11} color={colors.inkFaint} style={{ marginTop: 10, lineHeight: 16 }}>
-        {t('Confidence is counted from your words: the fewer mistakes and filler words, the higher it is. It is not heard in your voice.')}
-      </T>
+      {note ? <T size={11} color={colors.inkFaint} style={{ marginTop: 10, lineHeight: 16 }}>{note}</T> : null}
+      {children}
     </View>
   );
 }

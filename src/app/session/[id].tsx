@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
-import { dirIcon, langInText, startBorder, startSpace, tr } from '@/lib/i18n';
+import { useEffect, useMemo, useState } from 'react';
+import { dirIcon, langInText, startBorder, tr } from '@/lib/i18n';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MarkedTranscript } from '@/components/MarkedTranscript';
-import { Bar, Button, Card, Collapse, Header, IconBadge, Screen, ScoreRing, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
+import { Button, Card, Header, IconBadge, Screen, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
 import { stopSpeaking, useVoiceReady } from '@/lib/voice';
@@ -14,7 +14,9 @@ import { asTarget, targetName, varietyLabel } from '@/lib/target';
 import { shareText, shareUrl } from '@/lib/share';
 import { reportFeedback } from '@/lib/api';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
-import { CorrectionCard } from '@/components/CorrectionCard';
+import { MistakeSlides } from '@/components/MistakeSlides';
+import { Rings } from '@/components/PerformanceRings';
+import { ScoreHero } from '@/components/ScoreHero';
 import { Suggestions } from '@/components/Suggestions';
 import { LearningLoopCard } from '@/components/LearningLoop';
 import { ProgressSince } from '@/components/ProgressSince';
@@ -22,7 +24,7 @@ import { canMaster, fixesOf } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
 import { Loading } from '@/components/Loading';
 import { AiRetry } from '@/components/AiRetry';
-import { colors, CONTEXTS, radius } from '@/lib/theme';
+import { colors, CONTEXTS } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { SessionDelete } from '@/components/SessionDelete';
 import { useT } from '@/lib/useT';
@@ -35,10 +37,6 @@ export default function SessionScreen() {
   const s = sessions.find((x) => x.id === id);
   // Once the learner has finished a few sessions, ask once for a star rating, after the score lands.
   const rating = useRatingPrompt(fresh && s ? s.id : null);
-  const [heroW, setHeroW] = useState(0);
-  // Below this width the ring and the text no longer fit side by side.
-  const stacked = heroW > 0 && heroW < 330;
-  const ring = heroW > 0 && heroW < 380 ? 112 : 132;
   useEffect(() => () => stopClip(), []);
 
   const voice = useVoiceSetting();
@@ -95,36 +93,59 @@ export default function SessionScreen() {
         right={<Pressable onPress={share} hitSlop={10} accessibilityLabel={t('Share result')}><Ionicons name="share-outline" size={23} color={colors.ink} /></Pressable>}
       />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        <View onLayout={(e) => setHeroW(Math.round(e.nativeEvent.layout.width))}>
-        {/* Narrow screens stack the ring above the text, so the title never squeezes into one letter per line. */}
-        <View style={[styles.hero, stacked && styles.heroStacked, { backgroundColor: colors.brand }]}>
-          <View style={{ flexShrink: 0 }}><ScoreRing score={a.overall} size={ring} /></View>
-          <View style={stacked ? styles.heroTextStacked : [styles.heroText, startSpace(16)]}>
-            {a.level ? (
-              <View style={[styles.level, stacked && { alignSelf: 'center' }]}><T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('Level {level}', { level: a.level })}</T></View>
-            ) : null}
-            <T w="bold" size={20} color={colors.white} style={{ marginTop: 8, lineHeight: 26, textAlign: stacked ? 'center' : undefined }}>
-              {t(scoreLabel(a.overall))}
-            </T>
-            <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 4, textAlign: stacked ? 'center' : undefined }}>
-              {target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}{ctx ? t(ctx.label) : ''} · {t('{n} words', { n: s.wordCount })}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}
-            </T>
-            <T size={12} color="rgba(255,255,255,0.75)" style={{ textAlign: stacked ? 'center' : undefined }}>{fmtDate(s.createdAt)}</T>
-          </View>
-        </View>
-        </View>
+        <ScoreHero
+          score={a.overall}
+          level={a.level}
+          label={t(scoreLabel(a.overall))}
+          chips={[
+            ...(ctx ? [{ icon: 'chatbubbles-outline' as const, text: `${target === 'ar' ? `${t(varietyLabel(s.variety))} · ` : target !== 'en' ? `${t(targetName(target))} · ` : ''}${t(ctx.label)}` }] : []),
+            { icon: 'text-outline' as const, text: t('{n} words', { n: s.wordCount }) },
+            ...(s.durationSec ? [{ icon: 'time-outline' as const, text: fmtTime(s.durationSec) }] : []),
+          ]}
+          date={fmtDate(s.createdAt)}
+        />
 
-        <MarkedTranscript key={s.id} s={s} target={target} canSpeak={canSpeak} />
-        {a.summary ? <T size={15} color={colors.inkSoft} style={{ marginTop: 16, lineHeight: 23 }}>{a.summary}</T> : null}
+        {a.summary ? (
+          <Card style={styles.summary}>
+            <IconBadge icon="sparkles" color={colors.brand} bg={colors.brandSoft} size={40} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T w="bold" size={14} accessibilityRole="header">{t('How you did')}</T>
+              <T size={14} color={colors.inkSoft} style={{ marginTop: 2, lineHeight: 21 }}>{a.summary}</T>
+            </View>
+          </Card>
+        ) : null}
         {a.engine === 'offline' ? <AiRetry session={s} /> : null}
 
         <SectionTitle>{t('Score breakdown')}</SectionTitle>
-        <Card>
-          <Bar label={t('Grammar')} value={a.scores.grammar} color={colors.grammar} />
-          {spoken ? <Bar label={t('Fluency')} value={a.scores.fluency} color={colors.filler} /> : null}
-          <Bar label={t('Vocabulary')} value={a.scores.vocabulary} color={colors.vocab} />
-          <Bar label={t('Clarity')} value={a.scores.clarity} color={colors.pron} />
-        </Card>
+        <Rings
+          rings={[
+            { key: 'grammar', title: 'Grammar', color: colors.grammar, value: a.scores.grammar, change: null },
+            ...(spoken ? [{ key: 'fluency', title: 'Fluency', color: colors.filler, value: a.scores.fluency, change: null }] : []),
+            { key: 'vocabulary', title: 'Vocabulary', color: colors.vocab, value: a.scores.vocabulary, change: null },
+            { key: 'clarity', title: 'Clarity', color: colors.pron, value: a.scores.clarity, change: null },
+          ]}
+        >
+          {spoken ? (
+            <View style={styles.fillers}>
+              <Ionicons name="chatbubble-ellipses" size={18} color={colors.filler} />
+              <T w="extrabold" size={20} style={{ lineHeight: 26 }}>{m.fillers}</T>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T w="semibold" size={13}>{t('Filler words')}</T>
+                <T size={12} color={colors.inkSoft} numberOfLines={2} content>{a.fillers.length ? a.fillers.map((f) => `${f.word} ×${f.count}`).join('   ') : t('None this time. Clean speaking!')}</T>
+              </View>
+            </View>
+          ) : null}
+        </Rings>
+
+        <MarkedTranscript key={s.id} s={s} target={target} canSpeak={canSpeak} />
+
+        {a.grammar.length ? (
+          <>
+            <SectionTitle right={a.grammar.some((g) => g.quote && g.fix) ? <Pressable onPress={() => { tap(); router.push({ pathname: '/drill', params: { session: s.id } }); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('Practice them')}</T></Pressable> : undefined}>{t('My mistakes')}</SectionTitle>
+            <Mistakes key={s.id} s={s} target={target} canSpeak={canSpeak} />
+            {canMaster(s) ? <MasterCta session={s} /> : null}
+          </>
+        ) : null}
 
         {a.improved ? (
           <>
@@ -148,38 +169,28 @@ export default function SessionScreen() {
           </>
         ) : null}
 
-        {a.grammar.length ? (
+        {a.rephrase?.length ? (
           <>
-            <SectionTitle right={a.grammar.some((g) => g.quote && g.fix) ? <Pressable onPress={() => { tap(); router.push({ pathname: '/drill', params: { session: s.id } }); }} hitSlop={8} accessibilityRole="button"><T w="semibold" size={14} color={colors.brand}>{t('Practice them')}</T></Pressable> : undefined}>{t('Grammar fixes')}</SectionTitle>
-            {a.grammar.map((g, i) => {
-              const at = fixesOf(s).indexOf(g);
-              // Fixes the learner can practice get their own voice: the mistake, a recording, before and after.
-              if (at >= 0) {
-                return <CorrectionCard key={i} session={s} index={at} mode="report" coachVoice={canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the coach say it')} compact /> : null} />;
-              }
-              return (
-                <Card key={i} style={{ marginBottom: 10 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <T w="semibold" size={15} color={colors.grammar} style={{ flex: 1 }}>{g.issue}</T>
-                    {g.time != null ? <T size={12} color={colors.inkFaint}>{fmtTime(g.time)}</T> : null}
-                  </View>
-                  {g.quote ? <T size={14} color={colors.inkSoft} style={styles.strike} content>{g.quote}</T> : null}
-                  <View style={styles.fix}><Ionicons name="checkmark" size={16} color={colors.good} /><T w="medium" size={14} style={{ flex: 1 }} content>{g.fix}</T>{canSpeak ? <ListenButton id={`fix-${id}-${i}`} text={g.fix} target={target} label={t('Hear the fix')} compact /> : null}</View>
-                  {g.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 6 }}>{g.explanation}</T> : null}
-                </Card>
-              );
-            })}
-            {canMaster(s) ? <MasterCta session={s} /> : null}
+            <SectionTitle>{t('More ways to say it')}</SectionTitle>
+            <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Your own sentences, said other ways. Swipe to compare.')}</T>
+            <Suggestions list={a.rephrase} target={target} canSpeak={canSpeak} idBase={`re-${id}`} />
           </>
         ) : null}
 
-        {a.rephrase?.length ? (
+        {a.vocabulary.length ? (
           <>
-            {/* Optional extras open on tap, so the results page is not one long scroll. */}
-            <Collapse title={t('More ways to say it')} icon="swap-horizontal" summary={String(a.rephrase.length)} style={{ marginTop: 20 }}>
-              <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Your own sentences, said other ways. Swipe to compare.')}</T>
-              <Suggestions list={a.rephrase} target={target} canSpeak={canSpeak} idBase={`re-${id}`} />
-            </Collapse>
+            <SectionTitle>{t('Better word choices')}</SectionTitle>
+            <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
+            {a.vocabulary.map((v, i) => (
+              <Card key={i} style={{ marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <T w="medium" size={14} color={colors.inkSoft}>{`"${v.quote}"`}</T>
+                  <Ionicons name={dirIcon('arrow-forward')} size={14} color={colors.inkFaint} />
+                  <T w="semibold" size={14} color={colors.vocab}>{v.better}</T>
+                </View>
+                {v.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 4 }}>{v.explanation}</T> : null}
+              </Card>
+            ))}
           </>
         ) : null}
 
@@ -195,24 +206,6 @@ export default function SessionScreen() {
                 </View>
               </Card>
             ))}
-          </>
-        ) : null}
-
-        {a.vocabulary.length ? (
-          <>
-            <Collapse title={t('Better word choices')} icon="book-outline" summary={t('Optional')} style={{ marginTop: 12 }}>
-            <T size={13} color={colors.inkSoft} style={{ marginBottom: 10 }}>{t('Not mistakes: these words would sound more natural or precise.')}</T>
-            {a.vocabulary.map((v, i) => (
-              <Card key={i} style={{ marginBottom: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <T w="medium" size={14} color={colors.inkSoft}>{`"${v.quote}"`}</T>
-                  <Ionicons name={dirIcon('arrow-forward')} size={14} color={colors.inkFaint} />
-                  <T w="semibold" size={14} color={colors.vocab}>{v.better}</T>
-                </View>
-                {v.explanation ? <T size={13} color={colors.inkFaint} style={{ marginTop: 4 }}>{v.explanation}</T> : null}
-              </Card>
-            ))}
-            </Collapse>
           </>
         ) : null}
 
@@ -252,6 +245,18 @@ export default function SessionScreen() {
   );
 }
 
+/** The mistakes as cards that turn, with the ones already said right marked. */
+function Mistakes({ s, target, canSpeak }: { s: Session; target: ReturnType<typeof asTarget>; canSpeak: boolean }) {
+  const router = useRouter();
+  const { mastery } = useStore();
+  const m = mastery.find((x) => x.sessionId === s.id);
+  const fixed = useMemo(() => new Set(m?.items.filter((i) => i.verified).map((i) => i.quote) ?? []), [m]);
+  const sessionId = s.id;
+  const whole = canMaster(s);
+  const practise = () => router.push(whole ? { pathname: '/master/[id]', params: { id: sessionId } } : { pathname: '/drill', params: { session: sessionId } });
+  return <MistakeSlides s={s} target={target} canSpeak={canSpeak} fixed={fixed} onPractice={practise} />;
+}
+
 /** Lets people flag feedback that looks wrong or inappropriate. Only the AI's output is sent. */
 function ReportLink({ s }: { s: Session }) {
   const [done, setDone] = useState(false);
@@ -281,14 +286,8 @@ function ReportLink({ s }: { s: Session }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: 20, flexDirection: 'row', alignItems: 'center' },
-  heroStacked: { flexDirection: 'column', paddingVertical: 22 },
-  heroText: { flex: 1, minWidth: 0, flexShrink: 1 },
-  heroTextStacked: { alignSelf: 'stretch', alignItems: 'center', marginTop: 14 },
-  level: { alignSelf: 'flex-start', flexShrink: 0, backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, overflow: 'visible' },
-  note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.cardMuted, padding: 10, borderRadius: 12, marginTop: 12 },
-  strike: { marginTop: 8, textDecorationLine: 'line-through' },
-  fix: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6, backgroundColor: colors.goodSoft, borderRadius: 10, padding: 8 },
+  summary: { marginTop: 12, flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  fillers: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.fillerSoft, borderRadius: 14, padding: 12 },
 });
 
 /** Invites the learner into the full correction journey for this session. */

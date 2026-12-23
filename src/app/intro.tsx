@@ -11,6 +11,6 @@ export default function Intro() {
   const { first } = useLocalSearchParams<{ first?: string }>();
   const isFirst = first === '1';
   // A new learner goes on to the Live Coach step, then Home. Anyone replaying it goes back to where they came from.
-  const done = () => (isFirst ? router.replace('/live-coach') : !router.canGoBack() ? router.replace('/home') : router.back());
+  const done = () => (isFirst ? router.replace({ pathname: '/live-coach', params: { first: '1' } }) : !router.canGoBack() ? router.replace('/home') : router.back());
   return <LazyScreen load={load} props={{ onFinish: done, onSkip: done, finishLabel: isFirst ? "Let's Start" : 'Done' }} background="#3A3F5C" onGiveUp={done} />;
 }

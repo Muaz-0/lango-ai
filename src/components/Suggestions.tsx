@@ -1,10 +1,11 @@
 // Other ways to say each of the learner's sentences, one card at a time. Swipe left and right
 // (or use the arrows) to see how the same idea sounds more natural, shorter, more professional...
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card, T, tap } from './ui';
 import { ListenButton } from './Voice';
+import { useMouseSwipe } from './useMouseSwipe';
 import { colors, radius } from '@/lib/theme';
 import { tr } from '@/lib/i18n';
 import type { Target } from '@/lib/target';
@@ -43,28 +44,7 @@ function SentenceSwiper({ r, target, canSpeak, id }: { r: Rephrase; target: Targ
     setPage(to);
     scroller.current?.scrollTo({ x: to * width, animated: true });
   };
-  // Touch screens swipe natively. With a mouse, a drag left or right turns the page too.
-  const goRef = useRef(go);
-  useEffect(() => { goRef.current = go; });
-  const pageRef = useRef(page);
-  useEffect(() => { pageRef.current = page; }, [page]);
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !width) return;
-    const node = (scroller.current as any)?.getScrollableNode?.() as HTMLElement | undefined;
-    if (!node) return;
-    let startX: number | null = null;
-    const down = (e: PointerEvent) => { if (e.pointerType === 'mouse') startX = e.clientX; };
-    const up = (e: PointerEvent) => {
-      if (startX == null) return;
-      const dx = e.clientX - startX;
-      startX = null;
-      if (Math.abs(dx) > 40) goRef.current(pageRef.current + (dx < 0 ? 1 : -1));
-    };
-    node.style.userSelect = 'none';
-    node.addEventListener('pointerdown', down);
-    window.addEventListener('pointerup', up);
-    return () => { node.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up); };
-  }, [width]);
+  useMouseSwipe(scroller, width, (by) => go(page + by));
   return (
     <Card style={{ marginBottom: 12, padding: 0, overflow: 'hidden' }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>

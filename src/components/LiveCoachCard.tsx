@@ -27,7 +27,8 @@ export function LiveCoachCard() {
     return (
       <View>
         <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Lango in your next meeting')} style={({ pressed }) => [styles.off, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-          <View style={styles.icon}><Ionicons name="radio" size={24} color={colors.white} /></View>
+          {/* A still ring around the button says "this one listens" without an animation that never ends. */}
+          <View style={styles.halo}><View style={styles.icon}><Ionicons name="radio" size={24} color={colors.white} /></View></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T w="bold" size={16} style={{ lineHeight: 22 }}>{t('Turn on Lango in your next meeting')}</T>
             <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('Then see how you performed.')}</T>
@@ -65,6 +66,7 @@ export function LiveCoachCard() {
 const styles = StyleSheet.create({
   off: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 14, backgroundColor: colors.card },
   icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  halo: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
   stop: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: radius.pill, minHeight: 44, paddingHorizontal: 16 },
 });

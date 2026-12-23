@@ -30,7 +30,8 @@ export function AudioButton({ id, audio, start, end, label, tone = 'brand', miss
   const color = tone === 'bad' ? colors.grammar : tone === 'good' ? colors.good : colors.brand;
   const bg = tone === 'bad' ? colors.grammarSoft : tone === 'good' ? colors.goodSoft : colors.brandSoft;
   if (compact) {
-    if (!audio || gone) return null;
+    if (!audio) return null;
+    if (gone) return <T size={11} color={colors.inkFaint} style={{ maxWidth: 130 }}>{tr('This recording is no longer on this device.')}</T>;
     return (
       <Pressable
         onPress={async () => { tap(); if (!(await playClip(id, audio, start, end))) setGone(true); }}
@@ -70,6 +71,6 @@ export function AudioButton({ id, audio, start, end, label, tone = 'brand', miss
 
 const styles = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, alignSelf: 'flex-start', minHeight: 40 },
-  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   off: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
 });

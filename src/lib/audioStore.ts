@@ -148,6 +148,21 @@ export async function dropRecording(ref: AudioRef | null | undefined) {
   } catch {}
 }
 
+/** Kept recordings whose name starts with `prefix` (the Live Coach's parts that were never sent). */
+export async function recordingsNamed(prefix: string): Promise<AudioRef[]> {
+  try {
+    if (Platform.OS === 'web') {
+      const keys = await within(idb<IDBValidKey[]>('readonly', (s) => s.getAllKeys()), 5000);
+      return keys.map(String).filter((k) => k.startsWith(prefix)).map((k) => `idb:${k}`);
+    }
+    const dir = new Directory(Paths.document, 'recordings');
+    if (!dir.exists) return [];
+    return dir.list().filter((f): f is File => f instanceof File && f.name.startsWith(prefix)).map((f) => `file:${f.uri}`);
+  } catch {
+    return [];
+  }
+}
+
 /** Erases every kept recording (used by "Delete all my data"). */
 export async function dropAllRecordings() {
   try {

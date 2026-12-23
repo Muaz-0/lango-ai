@@ -16,7 +16,7 @@ const { open, until, state, tall, S, fs, path } = require('./lib.cjs');
   await p.mouse.move(195, 500);
   const tp = Date.now();
   for (let k = 0; k < 26; k++) {
-    if (k >= 4 && k < 20) await p.mouse.wheel(0, 9);
+    // the new Record screen shows the mic without scrolling
     const name = `pre-${String(i++).padStart(3, '0')}.jpg`;
     await p.screenshot({ path: path.join(F, name), type: 'jpeg', quality: 90 });
     index.pre.push({ t: Date.now() - tp, name });
@@ -46,7 +46,7 @@ const { open, until, state, tall, S, fs, path } = require('./lib.cjs');
   console.log('today saved:', ok, index.session, 'frames', index.frames.length, 'busy', index.busy.length);
   await p.waitForTimeout(2000);
   await p.screenshot({ path: path.join(S, 'shots', 'report-top.png') });
-  await tall(p, 'report', ['Score breakdown', 'Say it better', 'Grammar fixes', 'More ways to say it', 'Filler words', 'Pronunciation', 'Better word choices', 'What you did well', 'Transcript', 'Master this session']);
+  await tall(p, 'report', ['How you did', 'Score breakdown', 'My mistakes', 'Say it better', 'More ways to say it', 'Better word choices', 'Pronunciation', 'Filler words', 'What you did well', 'Tap a colour to fix it.']);
   fs.writeFileSync(path.join(S, 'frames', 'index.json'), JSON.stringify(index, null, 1));
   console.log('page errors:', p.errs.length, p.errs.slice(0, 2));
   await ctx.close(); srv.close();

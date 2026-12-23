@@ -49,8 +49,8 @@ export default function Welcome() {
 
   const start = async () => {
     await saveProfile(info());
-    // A new learner meets Santa, then sees how Lango works (three short pages), then lands on Home.
-    router.replace(profile ? '/home' : { pathname: '/santa', params: { first: '1' } });
+    // A new learner sees how Lango works (short slides), then meets Santa, then turns on the Live Coach.
+    router.replace(profile ? '/home' : { pathname: '/intro', params: { first: '1' } });
   };
 
   const seeSample = async () => {

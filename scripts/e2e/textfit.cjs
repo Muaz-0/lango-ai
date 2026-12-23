@@ -76,8 +76,9 @@ function audit(ownWords) {
     const cutAcross = el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible';
     const cutDown = el.scrollHeight > el.clientHeight + 2 && cs.overflowY !== 'visible';
     if ((cutAcross || cutDown) && !own.test(t.text)) add('cut', t, cutAcross ? `${el.scrollWidth - el.clientWidth}px too wide` : 'lines hidden');
-    // Off the screen sideways.
-    if (r.right > vw + 1 || r.left < -1) add('off screen', t, `${Math.round(r.left)} to ${Math.round(r.right)} of ${vw}`);
+    // Off the screen sideways. The next card of a row that is swiped sideways waits off screen by design.
+    const swiped = (() => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e).overflowX; if ((o === 'auto' || o === 'scroll') && e.scrollWidth > e.clientWidth + 1) return true; } return false; })();
+    if (!swiped && (r.right > vw + 1 || r.left < -1)) add('off screen', t, `${Math.round(r.left)} to ${Math.round(r.right)} of ${vw}`);
     // Outside its box: the nearest parent that draws a background, a border or clips.
     for (let b = el.parentElement; b && b !== document.body; b = b.parentElement) {
       const bs = getComputedStyle(b);
@@ -121,7 +122,7 @@ function audit(ownWords) {
       const p = await ctx.newPage();
       await p.addInitScript(([s, l, w]) => {
         if (w === 'fresh') localStorage.setItem('lango:v1', JSON.stringify({ profile: null, sessions: [], mastery: [], lang: l }));
-        else localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), native: l }, sessions: w === 'used' ? [s] : [], mastery: [], lang: l }));
+        else localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1, native: l }, sessions: w === 'used' ? [s] : [], mastery: [], lang: l }));
         localStorage.setItem('lango:tourSeen', '1');
       }, [S1, lang, who]);
       await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));

@@ -31,7 +31,7 @@ const near = (a, b, tol = 0.03) => typeof a === 'number' && typeof b === 'number
 
 const QUOTE = 'grow the amount of money that we actually get to keep';
 const BETTER = 'increase the amount of money we retain';
-const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', native: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
+const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', native: 'en', ratingAsked: Date.now(), voicePromptOff: 1 }, sessions: [], mastery: [], lang: 'en' };
 const calls = [];
 const reply = (r, obj, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
 async function handle(r) {

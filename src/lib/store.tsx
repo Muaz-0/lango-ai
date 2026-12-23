@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
 import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
+import { recordingUsers, withoutRecordings } from './forget';
 import { mistakeTotal } from './analysis';
 import { deviceLang, hasDict, loadDictWithin, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
@@ -44,6 +45,10 @@ type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
   /** Changes some fields of a saved session, on top of the latest saved state. */
   updateSession: (id: string, patch: Partial<Session>) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
+  /** Deletes one session's recording and keeps its transcript and feedback. A library paragraph that plays the same file loses it too. */
+  removeRecording: (id: string) => Promise<void>;
+  /** Deletes every recording on this device and keeps all text, scores and practice results. */
+  removeAllRecordings: () => Promise<void>;
   resetAll: () => Promise<void>;
 };
 
@@ -119,7 +124,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [update]);
 
   const lang: Lang = data.lang ?? detected;
-  // French, Spanish and German text loads on demand (see i18n.ts). Until it is here the screens wait,
+  // The text of every language but English loads on demand (see i18n.ts). Until it is here the screens wait,
   // so nothing flashes in English. If it cannot load (offline), the app shows English instead of waiting.
   const [, setDictV] = useState(0);
   const [dictFailed, setDictFailed] = useState<Lang | null>(null);
@@ -211,8 +216,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The deleted recording's sentences leave the learning profile too.
         return { ...d, sessions: d.sessions.filter((s) => s.id !== id), mastery, learning: forgetSession(d.learning || EMPTY, id) };
       }),
+      removeRecording: async (id) => update((d) => {
+        const { ref } = recordingUsers(d, id);
+        if (!ref) return d;
+        // Everything that played this file lets go of it first (see forget.ts), so nothing points at a deleted recording.
+        dropRecording(ref);
+        return withoutRecordings(d, new Set([ref]));
+      }),
+      removeAllRecordings: async () => {
+        // The records let go of every recording, then the recordings folder is emptied in one go.
+        update((d) => withoutRecordings(d, 'all'));
+        await dropAllRecordings();
+      },
       resetAll: async () => {
         try { await AsyncStorage.removeItem(KEY); } catch {}
+        // The saved practice plan was made from the learner's results, so it goes too.
+        try { await AsyncStorage.removeItem('lango:plan'); } catch {}
         await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {

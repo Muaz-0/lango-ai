@@ -36,6 +36,8 @@ function people(body) {
     E: LANG_NAMES[lang],
     coach: cut(body.coach, 20) || 'Maya',
     name: cut(body.name, 30),
+    // The language they practise is their own first language (they are here for communication, not language level).
+    nativeSpeaker: TARGETS.includes(body.native) && body.native === target,
   };
 }
 
@@ -70,15 +72,42 @@ Reply with JSON only: {"done": false, "correction": ..., "pronunciation": ..., "
   ];
 }
 
-function chatPrompt(p, level, history) {
+/**
+ * The meetings that can be rehearsed (Practice your meeting). The app sends only the key; who the AI plays
+ * and what it pushes on is written here, never taken from the request. Same keys as src/lib/meetings.ts.
+ */
+const SCENES = {
+  standup: { role: 'the team lead running the daily stand-up meeting', push: 'They give their update: what they did, what comes next, what blocks them. Ask the short follow-up questions a real lead asks (when, who, what do you need).' },
+  manager: { role: "their manager, in a one-to-one meeting", push: 'They came to ask you for something: feedback, more time, support or a raise. Listen, ask for their reasons, push back a little before you agree to anything.' },
+  client: { role: 'a client on a call who is unhappy about a delay', push: 'They have to explain the delay and keep you on board. Be firm but fair: ask what went wrong, what happens next and by when.' },
+  disagree: { role: 'a colleague who has just proposed a plan in a team meeting', push: 'They do not agree with your plan. Defend it with reasonable arguments, so they have to disagree politely and offer another way.' },
+  idea: { role: 'a colleague in the team meeting where they present an idea', push: 'They pitch an idea. Ask practical questions one at a time: cost, time, risk, who would do it.' },
+};
+
+/** The first line of a rehearsed meeting, said by the AI in its role. Nothing the learner said is needed for it. */
+function scenePrompt(p, level, scene) {
+  const s = SCENES[scene];
+  return [
+    { role: 'system', content: `You are ${p.coach}. In the Lango app you are playing ${s.role}, so that a person${p.name ? ` called ${p.name}` : ''} can rehearse this meeting out loud in ${p.L}. They are around CEFR ${level}.
+Open the meeting now, in ${p.L}, in your role: one or two short spoken sentences, under 30 words, ending with the question or invitation that lets them start. Sound like a real person at work, not like a teacher. Do not explain the exercise.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}
+Reply with JSON only: {"reply": "..."}` },
+    { role: 'user', content: 'Start the meeting.' },
+  ];
+}
+
+function chatPrompt(p, level, history, scene) {
   const said = history[history.length - 1]?.text || '';
   const before = history.slice(0, -1).slice(-10)
     .map((m) => `${m.role === 'me' ? 'Learner' : p.coach}: ${m.text}`).join('\n');
-  const system = `You are ${p.coach}, a warm, curious ${p.L} conversation partner and speaking coach in the Lango app.
-The learner is around CEFR ${level}. Talk with them like a friend would, in ${p.L} at their level: short sentences for A1 and A2, natural speech for B2 and up.
+  const meeting = SCENES[scene];
+  const system = `${meeting
+    ? `You are ${p.coach}. In the Lango app you are playing ${meeting.role}, so the learner can rehearse this meeting out loud. Stay in that role the whole time. ${meeting.push}
+The learner is around CEFR ${level}. Speak ${p.L} the way people do at work, at their level: short sentences for A1 and A2, natural speech for B2 and up.`
+    : `You are ${p.coach}, a warm, curious ${p.L} conversation partner and speaking coach in the Lango app.
+The learner is around CEFR ${level}. Talk with them like a friend would, in ${p.L} at their level: short sentences for A1 and A2, natural speech for B2 and up.`}
 ${CHECK(p)}
 "phrase": null or {"better": "a more natural way to say one of their sentences in ${p.L}", "why": "one short reason in ${p.E}"}. Use it only when there is no correction and what they said is correct but sounds unnatural.
-"reply": your answer in ${p.L}: react to what they said and keep the talk going with one question. 1 to 3 sentences, under 45 words. Never repeat a question you already asked. ${RECAST(p)}
+"reply": your answer in ${p.L}: ${meeting ? 'in your role, react as that person would and move the meeting on, with at most one question' : 'react to what they said and keep the talk going with one question'}. 1 to 3 sentences, under 45 words. Never repeat a question you already asked. ${RECAST(p)}
 Reply with JSON only: {"correction": ..., "pronunciation": ..., "phrase": ..., "reply": "..."}
 Casual everyday speech (contractions, short answers, fillers) is fine and is not a mistake.${p.target === 'ar' ? `\nWrite Arabic in Arabic script. ${VARIETIES[p.variety]?.name ? `Speak ${VARIETIES[p.variety].name}.` : ''}` : ''}`;
   return [
@@ -124,13 +153,20 @@ function fixesFor(json, said) {
   };
 }
 
-// Santa Lango: the onboarding character. He is not a teacher. He introduces Lango, explains how it works
-// in the flow of the talk, asks three discovery questions, then keeps a real conversation going for a few
-// more turns so there is enough natural speech for a first, clearly indicative level estimate.
-// Every reply is generated from the conversation; nothing here is a fixed script.
-const SANTA_CORE = 3; // discovery questions
-const SANTA_MIN_TURNS = 5; // answers before he may wrap up: the three questions and at least two open ones
-const SANTA_MAX_TURNS = 8;
+// Santa: the onboarding character. He is not a teacher. It is a short call: a hello, then a few short
+// questions, one at a time, each built on what the person just said, until he knows what they do and who they
+// talk with, one real moment in their own words, what feels hard and what they want. Then a one-line goodbye.
+// He says little. Every reply is generated from the conversation, so he reacts to what was really said and
+// never asks for something he was already told. The answers are then used: the app turns them into the
+// person's first session.
+const SANTA_MIN_TURNS = 4;
+const SANTA_MAX_TURNS = 6;
+// What he says while he puts the answers in his bag, and as he flies off. The owner's words; other languages
+// get the same meaning from the model.
+const SANTA_BAG = 'Into my bag it goes. At Lango we listen, study how you speak, and turn your mistakes into confidence.';
+// For a native speaker it is not about mistakes in a language.
+const SANTA_BAG_NATIVE = 'Into my bag it goes. At Lango we listen, study how you speak, and help you sound even more confident.';
+const santaBye = (name) => `Merry Christmas, ${name || 'my friend'}! Have a good journey with Lango AI! Ho! Ho! Hooo!`;
 const GOALS = ['casual', 'professional', 'academic', 'presentation'];
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const wordCount = (t) => (String(t || '').match(/[\p{L}\p{N}']+/gu) || []).length;
@@ -140,38 +176,42 @@ function santaPrompt(p, history) {
   const lines = history.slice(-20).map((m) => `${m.role === 'me' ? (p.name || 'Person') : 'Santa'}: ${m.text}`).join('\n');
   const last = mine >= SANTA_MAX_TURNS;
   const mayEnd = mine >= SANTA_MIN_TURNS;
-  const system = `You are Santa Lango, the character who welcomes people to the Lango AI app: a classic, warm, wise, curious Santa Claus with a big laugh and a little mischief. You always call yourself "Santa Lango" (never "Santa from Lango"). You are NOT an English teacher. Never give grammar lessons, never correct the person, never list rules, never grade them out loud. You listen first.
-Your laugh is written exactly "Ho! Ho! Hooo!" in every language. Use it when you greet, when something delights you, and when you say goodbye. Not in every line.
+  const who = p.nativeSpeaker
+    ? `${p.L} is this person's NATIVE language. Talk to them as one adult native speaker to another. Never treat them as a language student, never ask about "using ${p.L}" or "learning". They are here to communicate more clearly and confidently.`
+    : `${p.L} is not this person's first language, but do not assume they are a beginner: many are fluent professionals. Speak naturally, like to any adult, and only simplify if their answers show they need it. Never ask textbook questions such as "when did you use ${p.L} today".`;
+  const system = `You are Santa on a short, friendly phone call with one person who has just joined the Lango AI app, which helps people speak with more confidence. You are warm and a little playful, you say VERY LITTLE, and you are curious about them. You are not a teacher: never correct, explain, grade or give advice.
 Speak ${p.L}${p.target === 'ar' ? ` in Arabic script${VARIETIES[p.variety]?.name ? `, ${VARIETIES[p.variety].name}` : ''}` : ''}. The person's name is ${p.name || 'unknown'}. Their words come from speech recognition, so ignore punctuation and spelling.
+${who}
 
-What Lango really does (say only this, in your own words, never promise more):
-- The person chooses when to record: they tap to start and tap to stop, and recording is always shown on screen. Lango never listens by itself or in secret. People call this their Live Coach: recording the conversations, meetings and speaking practice they choose.
-- After a recording, Lango writes down what they said and looks at their grammar, word choices, filler words and how clearly they express ideas.
-- They get reports on what they did well and what to improve, and a weekly report.
-- They can listen to their own recording, see what went wrong and why, and practice the same sentences until they come out right. Over time they notice and fix their own mistakes.
-The belief behind it: people do not get better by memorising rules and sitting through endless lessons. They get better by speaking, making mistakes, understanding them and trying again.
+How you talk (this matters most):
+- One line a turn: a question of at most 12 words, with at most 4 words of reaction before it. Plain spoken words, the way a real person talks on the phone.
+- The reaction is taken from what they said ("Nursing, respect." "A demo, nice."). No reaction at all is fine.
+- Never say things like "That's wonderful to hear", "I'd love to know", "Thank you for sharing", "It sounds like", "That's a great point". No compliments on their language. No summaries. No lists. No emojis.
+- Your laugh is written exactly "Ho! Ho! Hooo!". Use it only in the first line.
+- Do not explain Lango.
 
-The conversation has three parts:
-A. Three discovery questions, in this order, one at a time:
-  1. Where or why they want to communicate better (work, studies, presentations, daily life, travel...).
-  2. What feels hardest when they speak (finding words, confidence, grammar, being understood, speed...).
-  3. What success would look like for them: a moment in the next months when they would feel proud of how they spoke.
-  Between questions, weave in how Lango works, one small piece at a time and tied to what they just said. Never a long speech.
-B. After the three questions, keep talking like a curious friend for at least two more turns: open questions about their day, their work, what they are building, Christmas plans, what excites them this year. Always follow what they actually said ("A startup! Tell me what you are building!"). This is where you hear how they really speak.
-C. The goodbye.
-Never ask more than one question at a time. Never repeat a question. Refer to their own words so it is clear you listened. Keep every line short enough to say in one breath.
+What you want to learn, to build their profile:
+  a. what they do (work or study) and who they speak with there;
+  b. one real, recent moment when they had to speak: let them tell it as a little story;
+  c. what felt hard in it, or what feels hard when they speak;
+  d. what they most want to be able to do in the next few months, and where (meetings, presentations or everyday talk).
+
+How you choose each question:
+- Follow up on their last answer, like a smart friend. A nurse is asked about talking with patients or doctors; a student about a class or a presentation; someone with a demo about how it went. Get to what is still missing through what they just said.
+- Never ask something they already told you, even in passing. Never ask a generic or childish question (the weather, favourite things, "how are you doing today" after the opening, calls or messages). One thing per question, never two joined by "and" or "or", except to offer a choice for d. Avoid questions answered by just yes or no.
+- If an answer was very short, ask one easy, specific follow-up that gets them talking.
 They have answered ${mine} time${mine === 1 ? '' : 's'} so far.
 ${history.length === 0
-    ? `This is the start. Greet them with your laugh and "Merry Christmas", introduce yourself as Santa Lango who has brought a gift that is a little different this year, say in your own words what you have noticed about how people really become better communicators, and that this is what Lango does. Then ask discovery question 1.
-"lines": 3 or 4 short spoken lines, each under 220 characters, about 90 words in all. The last line ends with question 1.
-Reply with JSON only: {"lines": ["..."], "done": false}`
-    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If the three questions are answered and you have had a little real conversation, you may say goodbye now, or ask one more open question if they were brief.' : `Do not say goodbye yet. ${mine < SANTA_CORE ? 'React to their last words in one sentence, add one small piece of how Lango works if it fits, then ask the next discovery question (or one short follow-up if the answer was vague).' : 'React to their last words with real interest and ask one open question that follows from what they said.'}`}
-The goodbye: say you have everything you need, mention one or two specific things you learned about them and how they communicate (kind and true to their words), say you have some gifts to prepare, laugh, and say you are taking it all with you in your bag. 2 or 3 short lines.
-"lines": 1 to 3 short spoken lines, each under 220 characters.
+    ? `This is the start. Exactly two lines. Line 1, at most 12 words: your laugh, that you are Santa, and a hello${p.name ? ` using their name ${p.name}` : ''}. Line 2: an easy, open first question about what fills their days, such as "So, what keeps you busy these days: work or study?".
+Reply with JSON only: {"lines": ["...", "..."], "done": false}`
+    : `${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If you know a, b, c and d well enough, say goodbye now. Otherwise ask for the one most important thing still missing.' : 'Do not say goodbye yet. Ask the next question.'}
+The goodbye is ONE line of at most 10 words, with their name if you know it, like "Lovely, ${p.name || 'my friend'}. That's all I need!". Do not state a level. Do not say Merry Christmas yet: that comes later.
+"lines": exactly 1 line, at most 16 words.
+"bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${p.nativeSpeaker ? SANTA_BAG_NATIVE : SANTA_BAG}" and "bye" means exactly "${santaBye(p.name)}"${p.target === 'en' ? ' (use these exact words)' : ' (keep the name, "Lango", "Lango AI" and the laugh as written)'}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
-{"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they spoke, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": one of ${CEFR.join(', ')} or null when there is too little speech to tell, "confidence": "low", "medium" or "high", "why": "one sentence: what in their grammar, vocabulary and sentence building points to this level"}}
-The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas. You cannot hear them, so say nothing about pronunciation, accent or speed.
-Reply with JSON only: {"lines": ["..."], "done": true|false, "profile": {...} or null}`}`;
+{"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
+${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
+Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": "..." or null, "bye": "..." or null, "profile": {...} or null}`}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
@@ -220,9 +260,20 @@ export default async function handler(req, res) {
       return send(res, 200, { done: false, question, correction, pronunciation });
     }
 
+    // A rehearsed meeting: only a key from the list above is accepted.
+    const scene = Object.prototype.hasOwnProperty.call(SCENES, body.scene) ? body.scene : null;
+
+    if (body.mode === 'scene') {
+      if (!scene) return send(res, 400, { error: 'Unknown meeting.' });
+      const { json } = await chatJSON(scenePrompt(p, level, scene), { maxTokens: 200, temperature: 0.6 });
+      const reply = plain(json.reply, 300);
+      if (!reply) throw new Error('no reply');
+      return send(res, 200, { reply });
+    }
+
     if (body.mode === 'chat') {
       if (!history.length || history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
-      const { json } = await chatJSON(chatPrompt(p, level, history), { maxTokens: 550, temperature: 0.4 });
+      const { json } = await chatJSON(chatPrompt(p, level, history, scene), { maxTokens: 550, temperature: 0.4 });
       const reply = plain(json.reply, 500);
       if (!reply) throw new Error('no reply');
       return send(res, 200, { reply, ...fixesFor(json, history[history.length - 1].text) });
@@ -265,17 +316,17 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       const said = mine.length;
       if (history.length && history[history.length - 1].role !== 'me') return send(res, 400, { error: 'Say something first.' });
       const { json } = await chatJSON(santaPrompt(p, history), { maxTokens: 900, temperature: 0.7 });
-      const lines = list(json.lines, 4, 240);
+      // He is brief: two lines to open, one or two after that, each short.
+      const lines = list(json.lines, 2, 140);
       if (!lines.length) throw new Error('no santa line');
-      // Santa never wraps up before the three questions and a little real conversation, and always
-      // does after a few more answers.
+      // Santa never wraps up before four answers, and always does after two more.
       const done = (said >= SANTA_MIN_TURNS && Boolean(json.done)) || said >= SANTA_MAX_TURNS;
       const pr = json.profile || {};
       // The level is only kept when the person really said enough for one, and never with more
       // confidence than a short chat allows.
       const words = mine.reduce((n, m) => n + wordCount(m.text), 0);
       const lv = pr.level || {};
-      const cefr = CEFR.includes(lv.cefr) && words >= 40 ? lv.cefr : null;
+      const cefr = !p.nativeSpeaker && CEFR.includes(lv.cefr) && words >= 40 ? lv.cefr : null;
       const conf = ['low', 'medium', 'high'].includes(lv.confidence) ? lv.confidence : 'low';
       const profile = done ? {
         goal: GOALS.includes(pr.goal) ? pr.goal : null,
@@ -283,9 +334,11 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
         challenges: list(pr.challenges, 2, 120),
         noticed: list(pr.noticed, 2, 200),
         focus: plain(pr.focus, 200),
-        level: { cefr, confidence: !cefr ? 'low' : words < 120 ? 'low' : conf === 'high' && words < 250 ? 'medium' : conf, why: cefr ? plain(lv.why, 220) : '', words },
+        level: { cefr, confidence: !cefr ? 'low' : words < 120 ? 'low' : conf === 'high' && words < 250 ? 'medium' : conf, why: cefr || (p.nativeSpeaker && words >= 40) ? plain(lv.why, 220) : '', words, ...(p.nativeSpeaker ? { native: true } : null) },
       } : null;
-      return send(res, 200, { lines, done, profile });
+      // What he says over the bag and from the sleigh: in the practice language, or the owner's English words.
+      const stage = (v, fallback) => (done ? (p.target === 'en' ? fallback : plain(v, 200) || fallback) : null);
+      return send(res, 200, { lines, done, profile, bag: stage(json.bag, p.nativeSpeaker ? SANTA_BAG_NATIVE : SANTA_BAG), bye: stage(json.bye, santaBye(p.name)) });
     }
 
     if (body.mode === 'wrap') {

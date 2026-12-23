@@ -6,9 +6,9 @@ import { TabBar } from '@/components/TabBar';
 import { useT } from '@/lib/useT';
 
 /**
- * Four tabs, one purpose each: Home (start here), Practice (improve), Records (past sessions) and Profile.
- * Record (/practice) and Talk stay routes in this group, so their links keep working, but they are opened
- * from Home's main button and from Practice rather than from the bar.
+ * Four tabs, one purpose each: Home (start here), Practice (improve), Progress (My performance) and Profile,
+ * with Record (/practice) as the raised button in the middle of the bar (the bar itself puts it there; see
+ * TabBar). Talk stays a route in this group, so its links keep working, and is opened from Practice.
  */
 export default function TabsLayout() {
   // A link straight to a tab (like /profile) from someone new: wait for saved data, then start at the welcome screen.
@@ -23,7 +23,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="home" options={{ title: t('Home') }} />
       <Tabs.Screen name="learn" options={{ title: t('Practice') }} />
-      <Tabs.Screen name="sessions" options={{ title: t('Records') }} />
+      <Tabs.Screen name="performance" options={{ title: t('Progress') }} />
       <Tabs.Screen name="profile" options={{ title: t('Profile') }} />
       <Tabs.Screen name="practice" options={{ title: t('Record'), href: null }} />
       <Tabs.Screen name="talk" options={{ title: t('Talk'), href: null }} />

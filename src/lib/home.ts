@@ -95,6 +95,32 @@ export function dayDetail(sessions: Session[], l: Learning, start: number) {
   return { sessions: list, fixes, improved };
 }
 
+/** Sessions the coach really analysed (the same test as the week's numbers): only these can count mistakes. */
+const analysed = (s: Session) => s.analysis?.engine === 'ai' || s.source === 'talk';
+
+export type TodayNumbers = { sessions: number; words: number; mistakes: number | null; fillers: number };
+
+/**
+ * Today in three numbers: words, corrections (grammar and word choice) and filler words. From today's
+ * saved sessions only. With no session today every number is 0 and `sessions` says so, so the screen can
+ * show "nothing yet" instead of a proud "0 mistakes". `mistakes` is null when none of today's sessions was
+ * analysed by the coach (the on-device check after a failed analysis finds no grammar).
+ */
+export function todayNumbers(sessions: Session[], now: number): TodayNumbers {
+  const start = dayStart(now);
+  const next = new Date(start);
+  next.setDate(next.getDate() + 1);
+  const end = next.getTime();
+  const list = own(sessions).filter((s) => s.createdAt >= start && s.createdAt < end);
+  const checked = list.filter(analysed);
+  return {
+    sessions: list.length,
+    words: list.reduce((a, s) => a + s.wordCount, 0),
+    mistakes: checked.length ? checked.reduce((a, s) => a + s.analysis.grammar.length + s.analysis.vocabulary.length, 0) : null,
+    fillers: list.reduce((a, s) => a + fillersIn(s), 0),
+  };
+}
+
 export type Win = Line & { icon: 'trophy' | 'trending-down' | 'sparkles' | 'chatbubbles' | 'mic'; welcome?: boolean };
 
 /**

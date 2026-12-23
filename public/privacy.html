@@ -24,38 +24,65 @@
 <body>
 <header><div class="wrap">
   <h1>Privacy Policy</h1>
-  <p>Lango AI, your personal speaking coach. Last updated 18 December 2026.</p>
+  <p>Lango AI, your personal speaking coach. Version 2026-12-22, last updated 23 December 2026.</p>
 </div></header>
 <main class="wrap">
   <div class="card">
-    <strong>The short version.</strong> Lango has no accounts. Your name, goal and practice history are saved only on your own device.
-    When you ask for feedback, your recording or text is sent securely to our AI service to create that feedback, and Lango does not keep it on its servers.
+    <strong>The short version.</strong> Lango works without an account. Your name, goal, recordings and practice history are saved on your own device.
+    When you ask for feedback, your recording or text is sent securely to AI services to create that feedback, and the Lango server does not keep your audio.
+    If you choose to create an account, your practice results (not your recordings) are stored with it so they follow you to your other devices.
     We do not sell your data, show ads, or track you across other apps.
   </div>
 
   <h2>What stays on your device</h2>
   <ul>
     <li>The first name, practice goal, practice language and app language you choose.</li>
-    <li>Your sessions: transcripts, scores and feedback.</li>
+    <li>Your sessions: transcripts, scores and feedback. Lango keeps your latest 300 sessions.</li>
+    <li>Your recordings, so you can listen again. They are never uploaded to an account.</li>
     <li>Your settings, such as the voice coach switch.</li>
+    <li>What you agreed to: the version and date of the Terms of Service and Privacy Policy you accepted, the date you allowed recording and AI processing, and, if you gave it, your agreement to voice recognition.</li>
   </ul>
-  <p>You can delete all of it at any time in <strong>Profile, Erase my data</strong>. Deleting the app removes it too.</p>
+  <p>These stay until you delete them. See <a href="#delete">Deleting your data</a>.</p>
+
+  <h2>Optional account</h2>
+  <p>
+    If you create an account, we store your email address, a scrambled (hashed) form of your password, and a copy of your profile, sessions (transcripts, scores, feedback),
+    practice results and the agreements listed above, in our database (Upstash Redis). Recordings are removed from this copy before it is sent: they stay on your device.
+    The copy is kept until you delete the account.
+  </p>
 
   <h2>What is sent to create your feedback</h2>
   <ul>
     <li><strong>Voice practice:</strong> the audio you record, so it can be turned into text and coached.</li>
     <li><strong>Typed practice:</strong> the text you write or paste.</li>
     <li><strong>Voice coach:</strong> the corrected sentence, so it can be read aloud to you. If that voice is not available, French, Spanish and German are read by the speech voice built into your phone or browser instead, under its own terms.</li>
+    <li><strong>Live Coach:</strong> it is off until you turn it on, and off again whenever the app is closed or reloaded. While it is on, a sign stays on screen and the microphone stays open: what it hears, including the people you are talking with, is sent in short parts to the AI to be written down. Each part's sound is deleted from your device once it is written down. Conversations in the language you are practicing become sessions like any other recording. Tell the people you talk with, and use it only where recording is allowed.</li>
+    <li><strong>Your first conversation with Santa:</strong> each answer you say (the recording, then its text) and the conversation so far, so he can answer and set up your goals. What he learned is kept on your device, and in your account if you have one.</li>
+    <li><strong>Practice exercises, explanations and translations:</strong> the sentence being practiced, explained or translated, and your answer.</li>
     <li><strong>Live coach (Talk tab):</strong> what you say in the conversation (your recording, then its text) and the conversation so far, so the coach can answer and correct you. Your level result is kept on your device only.</li>
     <li><strong>Today's plan (only when you tap Make today's plan):</strong> a short summary of your recent results in one language: the grammar points the coach flagged with one example each, your filler word counts, words that were hard to pronounce, your average scores and level. Never your recordings or whole transcripts.</li>
   </ul>
   <p>
-    These are sent over an encrypted connection to our server, which passes them to <strong>Groq</strong>, the AI service that powers transcription
-    and the backup voice. Coaching runs on <strong>Nebius Token Factory</strong>, with Groq as a backup. Sentences read aloud are voiced by
-    <strong>Shelled AI</strong> (its Voice Studio, built on ElevenLabs), which receives only the text being read. Today's plan is made by <strong>Shelled AI</strong> (Shelled LLM), with Nebius and Groq as backups. The result comes straight back to your device.
-    Our server does not save your audio, transcripts or text. Groq, Nebius and Shelled AI process them under their own privacy terms. Lango asks for your permission before the first time anything is sent.
+    These are sent over an encrypted connection to our server. Recordings are passed only to <strong>Groq</strong>, which writes them down as text (transcription).
+    The text is coached by AI models at <strong>Nebius Token Factory</strong>, <strong>Shelled AI</strong> or <strong>Groq</strong>, whichever is available. Sentences read aloud are voiced by
+    <strong>Shelled AI</strong> (its Voice Studio, which uses ElevenLabs voices), with Groq as a backup; both receive only the text being read. Today's plan is made by <strong>Shelled AI</strong> (Shelled LLM), with Nebius and Groq as backups. The result comes straight back to your device.
+    While it handles a request, our server does not save your audio, transcripts or text. Groq, Nebius and Shelled AI process and keep what they receive under their own privacy terms;
+    we cannot see how long they keep it, so please read their policies. Lango asks for your permission before the first time anything is sent.
     If we change AI provider, we will update this page.
   </p>
+  <p>
+    <strong>Speech recognition on your device.</strong> In the paragraph challenge, Lango follows your words as you speak with the speech recognition built into your phone or browser.
+    Depending on the phone or browser, that recognition may send audio to its maker (for example Apple or Google) under their terms. Lango does not control this.
+  </p>
+
+  <h2>Microphone and recording</h2>
+  <ul>
+    <li>Recording starts only after you tap. In the call with Santa, after you tap Call Santa, the microphone turns on by itself each time it is your turn to answer and turns off after a silence, only while that screen is open. A sign shows it is on, and you can end the call at any time, or type instead.</li>
+    <li>While the microphone is on, the screen shows that Lango is recording, with a way to stop.</li>
+    <li>A recording captures everything the microphone hears, including other people near you. Ask them before you record.</li>
+    <li>If you leave the app or lock the screen during a practice recording that you started, the recording stops or, where your phone or browser allows it, continues until you stop it. Apart from your turns in the Santa call and the Live Coach that you turn on, Lango never starts a recording by itself.</li>
+    <li>A recording ends by itself when it reaches the size of one upload (about 6 to 12 minutes).</li>
+  </ul>
 
   <h2>Voice recognition (optional)</h2>
   <p>
@@ -70,8 +97,8 @@
     your voiceprint on the My voice page at any time, and Erase my data deletes it too.
   </p>
 
-  <h2>Microphone</h2>
-  <p>Lango uses the microphone only while you are recording a practice answer, after you tap the mic. It never listens in the background.</p>
+  <h2>Notifications</h2>
+  <p>If you turn on push notifications in an app build that supports them, we store your device's push token, your time zone offset and your notification choices so we can send them. Turning them off or deleting everything removes this record.</p>
 
   <h2>Coaching over iMessage or text message</h2>
   <p>
@@ -94,12 +121,27 @@
   <h2>Children</h2>
   <p>Lango is not made for children under 13 and we do not knowingly collect information from them.</p>
 
+  <h2 id="delete">Deleting your data</h2>
+  <ul>
+    <li><strong>One recording:</strong> open the session and choose <strong>Delete recording</strong>. The transcript and feedback stay.</li>
+    <li><strong>One session with its transcript and feedback:</strong> open the session and choose <strong>Delete session</strong>, or long press it in Records.</li>
+    <li><strong>All recordings, what Santa learned, your voice recognition agreement, your account, or everything:</strong> in <strong>Profile, Privacy and voice</strong>.</li>
+    <li>Deleting the app, or clearing the site's data in your browser, removes what is stored on that device.</li>
+  </ul>
+  <p>
+    Deleting removes the data from your device and, for an account, from our database. It does not reach recordings or text that were already sent to Groq, Nebius or Shelled AI for processing:
+    we cannot delete them there or confirm that they were deleted. Their own policies apply.
+  </p>
+
   <h2>Your choices</h2>
   <ul>
-    <li>Say "Not now" when Lango asks for permission, and nothing is sent.</li>
+    <li>Say "Not now" when Lango asks for permission, and nothing is recorded or sent.</li>
+    <li>Say "Not Now" to voice recognition. Nothing about your voice is stored.</li>
     <li>Turn off microphone access in your phone settings at any time.</li>
-    <li>Erase your data in Profile at any time.</li>
+    <li>Delete your data at any time, as described above.</li>
   </ul>
+
+  <p>See also the <a href="/terms">Terms of Service</a>.</p>
 
   <h2>Contact</h2>
   <p>Questions or requests: open an issue at <a href="https://github.com/Muaz-0/lango-ai/issues">github.com/Muaz-0/lango-ai/issues</a>.</p>

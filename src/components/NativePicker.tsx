@@ -29,7 +29,7 @@ export function NativeQuestion({ value, onChange }: { value: Lang | null; onChan
         <>
           <T w="semibold" size={14} style={{ marginTop: 14, marginBottom: 8 }}>{t('What is your native language?')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
-            {OTHERS.map((l) => <Chip key={l} label={NATIVE_NAMES[l]} active={value === l} color={colors.violet1} onPress={() => onChange(l)} />)}
+            {OTHERS.map((l) => <Chip key={l} label={NATIVE_NAMES[l]} active={value === l} color={colors.accent} onPress={() => onChange(l)} />)}
           </View>
         </>
       ) : null}
@@ -41,7 +41,7 @@ export function NativeQuestion({ value, onChange }: { value: Lang | null; onChan
 export function NativePicker({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
-      {(['en', ...OTHERS] as Lang[]).map((l) => <Chip key={l} label={NATIVE_NAMES[l]} active={value === l} color={colors.violet1} onPress={() => onChange(l)} />)}
+      {(['en', ...OTHERS] as Lang[]).map((l) => <Chip key={l} label={NATIVE_NAMES[l]} active={value === l} color={colors.accent} onPress={() => onChange(l)} />)}
     </View>
   );
 }

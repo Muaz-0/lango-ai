@@ -258,3 +258,87 @@ export function trackLive(plan: Plan, transcript: string, prev: LiveState, final
 
 /** Joins the words of a plan back into the paragraph text. */
 export const planText = (plan: Plan) => plan.words.map((w) => w.text).join(' ');
+
+/* ------------------------------------------------------------------ */
+/* Where each mistake sits in what was said, so the transcript can be coloured by kind and tapped. */
+/* A quote that cannot be found in the text is left unmarked: nothing is highlighted by guesswork. */
+/* ------------------------------------------------------------------ */
+
+export type MarkKind = 'grammar' | 'vocabulary' | 'filler';
+/** A piece of the transcript. `ref` is the item it belongs to: the index in the list of its kind, or the number of the filler. */
+export type Run = { text: string; kind: MarkKind | null; ref: number; start: number };
+
+/** The words of a text with where each one starts and ends, in the shape the matcher reads. */
+export function textWords(text: string): { w: string; s: number; e: number }[] {
+  const out: { w: string; s: number; e: number }[] = [];
+  const re = /[\p{L}\p{M}\p{N}'\u2019]+/gu;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push({ w: m[0], s: m.index, e: m.index + m[0].length });
+  return out;
+}
+
+/**
+ * The transcript as coloured pieces. Grammar wins over word choice where the two overlap, and a filler
+ * keeps its own colour inside either. `fillers` is the text split by the filler counter.
+ */
+export function markRuns(text: string, grammar: { quote: string }[], vocabulary: { quote: string }[], fillers: { text: string; filler: boolean }[]): Run[] {
+  const words = textWords(text);
+  const kinds: (MarkKind | null)[] = new Array(text.length).fill(null);
+  const refs: number[] = new Array(text.length).fill(-1);
+  const paint = (from: number, to: number, kind: MarkKind, ref: number) => {
+    for (let i = from; i < to && i < text.length; i++) { kinds[i] = kind; refs[i] = ref; }
+  };
+  const quotes = (list: { quote: string }[], kind: MarkKind) => {
+    const after = new Map<string, number>();
+    list.forEach((item, ref) => {
+      const quote = String(item.quote || '').trim();
+      if (!quote) return;
+      // The same words quoted twice were said twice: the second one marks the second place.
+      const hit = findSpan(words, quote, after.get(quote) ?? 0) ?? findSpan(words, quote);
+      if (!hit) return;
+      after.set(quote, hit.index + 1);
+      paint(hit.start, hit.end, kind, ref);
+    });
+  };
+  quotes(vocabulary, 'vocabulary');
+  quotes(grammar, 'grammar');
+  let pos = 0;
+  let n = 0;
+  for (const piece of fillers) {
+    if (piece.filler) paint(pos, pos + piece.text.length, 'filler', n++);
+    pos += piece.text.length;
+  }
+
+  const out: Run[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const last = out[out.length - 1];
+    if (last && last.kind === kinds[i] && last.ref === refs[i]) last.text += text[i];
+    else out.push({ text: text[i], kind: kinds[i], ref: refs[i], start: i });
+  }
+  return out;
+}
+
+/** The filler at this place with a few words around it: enough to find the same moment in the recording. */
+export function around(text: string, start: number, length: number, by = 2): string {
+  const words = textWords(text);
+  const first = words.findIndex((w) => w.e > start);
+  if (first < 0) return '';
+  let last = first;
+  while (last + 1 < words.length && words[last + 1].s < start + length) last++;
+  return words.slice(Math.max(0, first - by), last + by + 1).map((w) => w.w).join(' ');
+}
+
+/** The first `limit` characters of the pieces, cut at a space so no word is halved. */
+export function shorten(runs: Run[], limit: number): Run[] {
+  const out: Run[] = [];
+  for (const run of runs) {
+    if (run.start >= limit) break;
+    if (run.start + run.text.length <= limit) { out.push(run); continue; }
+    const room = limit - run.start;
+    const space = run.text.lastIndexOf(' ', room);
+    const cut = run.text.slice(0, space >= 0 ? space : room);
+    if (cut) out.push({ ...run, text: cut });
+    break;
+  }
+  return out;
+}

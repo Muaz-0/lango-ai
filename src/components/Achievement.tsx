@@ -2,7 +2,6 @@
 // lightly, and then the learner moves on to a normal recording. One animated value drives everything.
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, T, tap } from './ui';
 import { useStore } from '@/lib/store';
@@ -40,7 +39,7 @@ export function Achievement({ skill, right, onDone }: { skill: Skill; right: num
 
   return (
     <View style={styles.cover} accessibilityViewIsModal accessibilityLiveRegion="polite">
-      <LinearGradient colors={[colors.violet1, colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }]} />
       <View style={styles.center}>
         <View style={styles.stage}>
           {SPARKS.map(([x, y], i) => (

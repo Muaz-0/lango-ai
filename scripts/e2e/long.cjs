@@ -61,7 +61,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
     let d = await store(p);
     check('the answer is saved in the profile (native: es)', d?.profile?.native === 'es', d?.profile);
     check('the language being learned is not changed by it (target: en)', (d?.profile?.target || 'en') === 'en', d?.profile);
-    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
+    await p.reload(); await until(p, /I am Santa Lango\.|conversations are where improvement begins/);
     d = await store(p);
     check('it is still there after closing and opening the app', d?.profile?.native === 'es' && d?.profile?.name === 'Sam', d?.profile);
     await p.goto(URL0 + '/profile'); await p.waitForTimeout(1500);
@@ -92,7 +92,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
   if (ONLY.includes('C')) {
     const { p } = yes;
     // Consent to send speech to the AI, as the learner would give it on the first recording.
-    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); d.profile.aiConsent = Date.now(); d.profile.ratingAsked = Date.now(); localStorage.setItem('lango:v1', JSON.stringify(d)); });
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); d.profile.aiConsent = Date.now(); d.profile.legal = { version: '2026-12-22', at: Date.now() }; d.profile.ratingAsked = Date.now(); localStorage.setItem('lango:v1', JSON.stringify(d)); });
     const sent = { bytes: 0, analyze: 0, status: {} };
     await p.route(/\/api\//, async (r) => {
       const u = new URL(r.request().url()).pathname.replace('/api/', '');
@@ -104,7 +104,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
       }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transcription: true }) });
     });
-    await p.reload(); await until(p, /I am Santa Lango\.|Your conversations are where improvement begins/);
+    await p.reload(); await until(p, /I am Santa Lango\.|conversations are where improvement begins/);
     check('nothing on the Record screen mentions a 3-minute limit', !/3:00|3 minutes|three minutes/i.test(await text(p)));
     await btn(p, 'Start recording').click();
     check('recording starts after the tap', await until(p, /Stop and analyze/, 10000));
@@ -137,7 +137,7 @@ const btn = (p, name) => p.getByRole('button', { name }).filter({ visible: true 
 
   if (ONLY.includes('D')) console.log('D. The safety ceiling (MOCKED speech-to-text and analysis, clock moved forward)');
   if (ONLY.includes('D')) {
-    const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), target: 'en', native: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
+    const USER = { profile: { name: 'Lina', goal: 'professional', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, target: 'en', native: 'en', ratingAsked: Date.now(), voicePromptOff: 1 }, sessions: [], mastery: [], lang: 'en' };
     const { ctx, p } = await fresh(USER);
     const QUOTE = 'the amount of money', BETTER = 'the sum';
     await p.route(/\/api\//, (r) => {

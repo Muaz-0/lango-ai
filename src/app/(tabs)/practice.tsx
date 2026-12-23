@@ -1,3 +1,4 @@
+import { SectionGuideButton } from '@/components/SectionGuide';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +23,7 @@ import { targetName, varietyLabel, type Target } from '@/lib/target';
 import { useStore } from '@/lib/store';
 import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
+import { setRecordingNow } from '@/lib/recordingSignal';
 import { colors, CONTEXTS, ContextKey, radius, shadow, shadowLg } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
@@ -84,6 +86,8 @@ export default function Practice() {
   // the loudness: the screen itself redraws once a second, so the page stays smooth on slower phones.
   const mic = useMic(PRESET, { background: BACKGROUND_OK });
   const { recorder, meter, recording, starting, stopping } = mic;
+  // Tells the Record button in the bottom bar. Leaving the screen always clears it.
+  useEffect(() => { setRecordingNow(recording); return () => setRecordingNow(false); }, [recording]);
   const rs = meter.status;
   // A slow breathing glow around the idle mic says "tap me" (the button itself stays still, so it is easy to tap). Off while recording and with reduced motion.
   const reduced = useReducedMotion();
@@ -277,6 +281,7 @@ export default function Practice() {
           <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
             <T w="extrabold" size={26} style={{ lineHeight: 32 }} accessibilityRole="header">{t("Let's hear you.")}</T>
           </View>
+          <SectionGuideButton section="record" disabled={recording} />
         </View>
 
         {/* What will be practiced: one line, opened only to change it. */}
@@ -310,8 +315,8 @@ export default function Practice() {
         {/* The stage: status, the mic, the time and the live waveform. */}
         <View style={[styles.stage, recording && styles.stageOn]}>
           <View style={[styles.status, state === 'recording' ? styles.statusRec : state === 'processing' ? styles.statusBusy : null]} accessibilityLiveRegion="polite">
-            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'hourglass-outline' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.violet1 : voiceReady === false ? colors.inkFaint : colors.good} />}
-            <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.violet1 : colors.inkSoft}>
+            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'hourglass-outline' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.accent : voiceReady === false ? colors.inkFaint : colors.good} />}
+            <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.accent : colors.inkSoft}>
               {t(state === 'recording' ? 'Recording' : state === 'processing' ? 'Analyzing' : voiceReady === false ? 'Voice coaching is offline right now' : 'Ready')}
             </T>
           </View>
@@ -486,7 +491,7 @@ const styles = StyleSheet.create({
   stageOn: { borderWidth: 1.5, borderColor: colors.brandSoft },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
   statusRec: { backgroundColor: colors.grammarSoft },
-  statusBusy: { backgroundColor: colors.vocabSoft },
+  statusBusy: { backgroundColor: colors.accentSoft },
   recStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, backgroundColor: colors.cardMuted, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   shuffle: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },

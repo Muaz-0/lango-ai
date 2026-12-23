@@ -27,7 +27,7 @@ const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recu
 let bad = 0, n = 0;
 const check = (name, ok, detail) => { n++; if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail).slice(0, 700)); };
 const DAY = 864e5;
-const USER = (lang = 'en', extra = {}) => ({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * DAY, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), ...extra }, sessions: [], mastery: [], lang });
+const USER = (lang = 'en', extra = {}) => ({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * DAY, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), ...extra }, sessions: [], mastery: [], lang });
 
 const MINE1 = 'Yesterday I goed to the market with my brother.';
 const THEIRS = 'Did you buy anything nice over there?';

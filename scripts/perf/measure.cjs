@@ -58,7 +58,7 @@ function sessionAt(i) {
 const sessions = Array.from({ length: COUNT }, (_, i) => sessionAt(i));
 // What the mocked server answers for the recording made during the run.
 const FRESH = sessionAt(1);
-const seed = JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 864e5 * 30, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1 }, sessions, mastery: [], lang: 'en' });
+const seed = JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 864e5 * 30, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1 }, sessions, mastery: [], lang: 'en' });
 
 async function once() {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(VOICE ? [`--use-file-for-fake-audio-capture=${VOICE}`] : []), '--enable-precise-memory-info', '--js-flags=--expose-gc'] });

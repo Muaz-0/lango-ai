@@ -1,15 +1,16 @@
-// Santa's farewell, played once when his conversation ends. One clock drives the whole scene, so on phones
-// every movement runs on the native thread and a re-render can never restart it:
-//   0.0 s  Santa laughs ("Ho! Ho! Ho!") and what he learned appears above him as glowing cards
+// Santa's farewell, played once when his conversation ends, in Lango's colours. One clock drives the whole
+// scene, so on phones every movement runs on the native thread and a re-render can never restart it:
+//   0.0 s  Santa laughs ("Ho! Ho! Ho!") and the person's answers appear above him as cards
 //   1.5 s  he walks to his bag by the sleigh, and the bag opens and glows
-//   3.2 s  what he learned (short summaries, never the transcript) flies into the bag as glowing cards
-//          and letters, one by one
+//   3.2 s  the answers fly into the bag one by one, with a few glowing letters
 //   6.8 s  the bag closes and goes into the sleigh, Santa climbs in
 //   8.0 s  the reindeer pull the sleigh up; the camera follows (the hills, mountains and sky move at
-//          different speeds for depth) and a trail of light follows the sleigh toward the moon
+//          different speeds for depth) and a trail of light follows the sleigh toward the light in the sky
 //  11.2 s  the screen fades to white for the Lango logo
-// It is drawn in code (views and SVG): no video, no 3D engine, nothing to download. With reduced motion on,
-// the scene is shown still and fades out. Skip is always on screen.
+// What Santa says meanwhile (that he is putting the answers in his bag, then his goodbye) is spoken and
+// captioned by the screen that shows this scene. The cards show the person's own answers, on their own
+// screen only. It is drawn in code (views and SVG): no video, no 3D engine, nothing to download. With
+// reduced motion on, the scene is shown still and fades out. Skip is always on screen.
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -17,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SantaCharacter, Bag, Sleigh, Reindeer } from './SantaCharacter';
+import { SnowFall } from './SnowFall';
 import { T, tap } from './ui';
 import { colors } from '@/lib/theme';
 import { useT } from '@/lib/useT';
@@ -25,14 +27,7 @@ const NATIVE = Platform.OS !== 'web';
 const END = 12.2;
 // The web animates from JavaScript, so it gets a lighter scene: fewer sparks and no blurred shadows.
 const SPARKS = NATIVE ? 16 : 8;
-
-export type Insight = { kind: 'goal' | 'challenge' | 'noticed' | 'focus'; text: string };
-export const KIND: Record<Insight['kind'], { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
-  goal: { label: 'Goal', icon: 'flag', color: '#FFD36E' },
-  challenge: { label: 'Challenge', icon: 'barbell', color: '#FF9BB3' },
-  noticed: { label: 'Noticed', icon: 'eye', color: '#9FD8FF' },
-  focus: { label: 'Focus', icon: 'compass', color: '#A6F0C6' },
-};
+const LETTERS = NATIVE ? 10 : 5;
 
 type Key = [number, number];
 /** A keyframed value on the scene clock (seconds). */
@@ -52,10 +47,8 @@ function useLoop(run: boolean, ms: number) {
   return v;
 }
 
-// Fixed, so the sky looks the same every time.
-const STARS = Array.from({ length: 42 }, (_, i) => ({ x: ((i * 61) % 100) / 100, y: ((i * 37) % 62) / 100, r: 0.8 + (i % 3) * 0.6, g: i % 2 }));
-const FLAKES = Array.from({ length: 22 }, (_, i) => ({ x: ((i * 47) % 100) / 100, y: ((i * 29) % 100) / 100, r: 1.5 + (i % 4) * 0.8 }));
-const CARD_SPOTS: [number, number][] = [[0.05, 0.13], [0.5, 0.19], [0.1, 0.29], [0.53, 0.35], [0.27, 0.45]];
+// Below the caption of what he says, above his head.
+const CARD_SPOTS: [number, number][] = [[0.05, 0.2], [0.5, 0.25], [0.1, 0.33], [0.53, 0.39], [0.27, 0.47]];
 
 /** A soft round light that fades to nothing at its edge. */
 function Glow({ id, size, color }: { id: string; size: number; color: string }) {
@@ -74,15 +67,13 @@ function Glow({ id, size, color }: { id: string; size: number; color: string }) 
 }
 
 // Memoised: nothing re-renders the scene while it plays, so its animations are set up once.
-export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, onDone }: { insights: Insight[]; reduced: boolean; onDone: () => void }) {
+export const SantaFarewell = memo(function SantaFarewell({ answers, reduced, onDone, onSkip }: { answers: string[]; reduced: boolean; onDone: () => void; onSkip: () => void }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [clock] = useState(() => new Animated.Value(0));
   const [fade] = useState(() => new Animated.Value(0));
   const running = box.w > 0;
-  const twinkle = useLoop(running && !reduced, 2600);
-  const snow = useLoop(running && !reduced, 9000);
   const gallop = useLoop(running && !reduced, 420);
 
   useEffect(() => {
@@ -90,9 +81,9 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
     let done = false;
     const finish = () => { if (!done) { done = true; onDone(); } };
     if (reduced) {
-      // A still picture of Santa in his sleigh, then a calm fade. Nothing flies.
-      clock.setValue(7.6);
-      const a = Animated.timing(fade, { toValue: 1, duration: 900, delay: 1400, easing: Easing.linear, useNativeDriver: NATIVE });
+      // A still picture of Santa seated in his sleigh while he speaks, then a calm fade. Nothing flies.
+      clock.setValue(8.0);
+      const a = Animated.timing(fade, { toValue: 1, duration: 900, delay: 6500, easing: Easing.linear, useNativeDriver: NATIVE });
       a.start(({ finished }) => { if (finished) finish(); });
       return () => a.stop();
     }
@@ -101,11 +92,11 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
     return () => a.stop();
   }, [running, reduced, clock, fade, onDone]);
 
-  const cards = insights.slice(0, 5);
+  const cards = useMemo(() => answers.filter(Boolean).slice(0, 5), [answers]);
   const letters = useMemo(() => {
     const out: string[] = [];
-    for (const c of cards) for (const ch of c.text.replace(/[^\p{L}]/gu, '')) { if (out.length < 10 && !out.includes(ch.toUpperCase())) out.push(ch.toUpperCase()); }
-    for (const ch of 'LANGOVICE') if (out.length < 10 && !out.includes(ch)) out.push(ch);
+    for (const c of cards) for (const ch of c.replace(/[^\p{L}]/gu, '')) { if (out.length < LETTERS && !out.includes(ch.toUpperCase())) out.push(ch.toUpperCase()); }
+    for (const ch of 'LANGOVICE') if (out.length < LETTERS && !out.includes(ch)) out.push(ch);
     return out;
   }, [cards]);
 
@@ -123,13 +114,13 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
   const bagTop = G - bw * 0.92;
   const mouth = { x: bagLeft + bw / 2, y: bagTop + bw * 0.3 };
   const cardW = Math.min(150, w * 0.42);
-  const moon = { x: w * 0.8, y: h * 0.15 };
+  const light = { x: w * 0.8, y: h * 0.15 };
 
   // The rig (Santa, bag, sleigh, reindeer) takes off together around the sleigh's center.
   const cx = sx + sleighW / 2;
   const cy = G - sleighH * 0.45;
   const farShift = h * 0.06;
-  const E = { x: moon.x - cx, y: moon.y + farShift - cy };
+  const E = { x: light.x - cx, y: light.y + farShift - cy };
   const path: { t: number; x: number; y: number; s: number }[] = [
     { t: 8.0, x: 0, y: 0, s: 1 },
     { t: 8.6, x: w * 0.05, y: -h * 0.03, s: 1 },
@@ -151,52 +142,34 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
   const P = (keys: (p: (typeof path)[number]) => number, lag = 0) => kf(clock, path.map((p) => [p.t + lag, keys(p)] as Key));
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0B1030' }} onLayout={(e: LayoutChangeEvent) => { const { width, height } = e.nativeEvent.layout; setBox((b) => (b.w === width && b.h === height ? b : { w: width, h: height })); }}>
+    <View style={{ flex: 1, backgroundColor: colors.brand }} onLayout={(e: LayoutChangeEvent) => { const { width, height } = e.nativeEvent.layout; setBox((b) => (b.w === width && b.h === height ? b : { w: width, h: height })); }}>
       {running ? (
         <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {/* Sky */}
-          <LinearGradient colors={['#070B24', '#1A1F52', '#3B2C6B', '#6B3A73']} locations={[0, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['#F0386A', colors.brand, '#D61F52']} style={StyleSheet.absoluteFill} />
 
-          {/* Far layer: stars and the moon. Moves least when the camera tilts up. */}
+          {/* Far layer: a soft light in the sky, where the sleigh is heading. Moves least when the camera tilts up. */}
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, farShift]]) }] }]}>
-            {[0, 1].map((g) => (
-              <Animated.View key={g} style={[StyleSheet.absoluteFill, { opacity: twinkle.interpolate({ inputRange: [0, 0.5, 1], outputRange: g ? [0.35, 1, 0.35] : [1, 0.35, 1] }) }]}>
-                {STARS.filter((s) => s.g === g).map((s, i) => (
-                  <View key={i} style={{ position: 'absolute', left: s.x * w, top: s.y * h, width: s.r * 2, height: s.r * 2, borderRadius: s.r, backgroundColor: '#FFFFFF' }} />
-                ))}
-              </Animated.View>
-            ))}
-            <View style={{ position: 'absolute', left: moon.x - 90, top: moon.y - 90 }}>
-              <Svg width={180} height={180}>
-                <Defs>
-                  <RadialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0" stopColor="#FFF6D8" stopOpacity="0.55" />
-                    <Stop offset="1" stopColor="#FFF6D8" stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx={90} cy={90} r={90} fill="url(#moonGlow)" />
-                <Circle cx={90} cy={90} r={30} fill="#FFF4D0" />
-                <Circle cx={80} cy={84} r={5} fill="#F1E2B4" />
-                <Circle cx={98} cy={98} r={3.5} fill="#F1E2B4" />
-              </Svg>
+            <View style={{ position: 'absolute', left: light.x - 110, top: light.y - 110 }}>
+              <Glow id="skyLight" size={220} color="#FFFFFF" />
             </View>
           </Animated.View>
 
           {/* Middle layer: mountains. */}
           <Animated.View style={[styles.layer, { top: G - h * 0.22, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, h * 0.2]]) }] }]}>
             <Svg width={w} height={h * 0.6} viewBox="0 0 400 240" preserveAspectRatio="none">
-              <Path d="M0 120 L60 60 L110 100 L170 30 L240 105 L300 50 L360 95 L400 70 L400 240 L0 240 Z" fill="#2A2F63" />
-              <Path d="M170 30 L190 52 L178 50 L170 60 L160 48 L150 50 Z M300 50 L318 68 L306 66 L298 74 L290 64 L284 66 Z" fill="#DDE3F5" opacity={0.85} />
+              <Path d="M0 120 L60 60 L110 100 L170 30 L240 105 L300 50 L360 95 L400 70 L400 240 L0 240 Z" fill="#C81E4C" />
+              <Path d="M170 30 L190 52 L178 50 L170 60 L160 48 L150 50 Z M300 50 L318 68 L306 66 L298 74 L290 64 L284 66 Z" fill="#FFFFFF" opacity={0.9} />
             </Svg>
           </Animated.View>
 
           {/* Near layer: snowy hills and trees. Moves most. */}
           <Animated.View style={[styles.layer, { top: G - h * 0.06, height: h * 0.6, transform: [{ translateY: kf(clock, [[8.4, 0], [10.6, h * 0.42]]) }] }]}>
             <Svg width={w} height={h * 0.6} viewBox="0 0 400 240" preserveAspectRatio="none">
-              <Path d="M0 30 Q100 0 200 22 T400 18 L400 240 L0 240 Z" fill="#C9D3EE" />
-              <Path d="M0 44 Q120 18 230 40 T400 36 L400 240 L0 240 Z" fill="#EEF2FB" />
+              <Path d="M0 30 Q100 0 200 22 T400 18 L400 240 L0 240 Z" fill="#FBD3DD" />
+              <Path d="M0 44 Q120 18 230 40 T400 36 L400 240 L0 240 Z" fill="#FFFFFF" />
               {[20, 52, 350, 378].map((x, i) => (
-                <Path key={i} d={`M${x} ${36 - (i % 2) * 6} l12 -34 l12 34 Z`} fill="#1E2550" />
+                <Path key={i} d={`M${x} ${36 - (i % 2) * 6} l12 -34 l12 34 Z`} fill="#9E1640" />
               ))}
             </Svg>
           </Animated.View>
@@ -316,7 +289,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
           {/* Glowing letters, then the cards: what Santa learned, flying into the bag one by one. */}
           {letters.map((ch, j) => {
             const x0 = ((j * 71) % 86) / 100 * w + w * 0.05;
-            const y0 = h * (0.1 + ((j * 23) % 40) / 100);
+            const y0 = h * (0.18 + ((j * 23) % 34) / 100);
             const t0 = 3.4 + j * 0.28;
             return (
               <Animated.View
@@ -331,7 +304,7 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
                   ],
                 }]}
               >
-                <T w="extrabold" size={18} color="#FFE7A0" style={styles.glowText}>{ch}</T>
+                <T w="extrabold" size={18} color="#FFF3C4" style={styles.glowText}>{ch}</T>
               </Animated.View>
             );
           })}
@@ -342,12 +315,11 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
             const t0 = 3.2 + k * 0.6;
             const dx = mouth.x - (left + cardW / 2);
             const dy = mouth.y - (top + 24);
-            const kind = KIND[c.kind];
             return (
               <Animated.View
                 key={`c${k}`}
                 style={[styles.card, {
-                  left, top, width: cardW, borderColor: kind.color,
+                  left, top, width: cardW,
                   opacity: kf(clock, [[0.5 + k * 0.15, 0], [1.2 + k * 0.15, 1], [t0 + 0.8, 1], [t0 + 1.0, 0]]),
                   transform: [
                     { translateX: kf(clock, [[t0, 0], [t0 + 0.5, dx * 0.45], [t0 + 1.0, dx]]) },
@@ -358,26 +330,24 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
                 }]}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Ionicons name={kind.icon} size={11} color={kind.color} />
-                  <T w="bold" size={10} color={kind.color}>{t(kind.label).toUpperCase()}</T>
+                  <Ionicons name="chatbubble-ellipses" size={11} color={colors.brand} />
+                  <T w="bold" size={10} color={colors.brand}>{t('Your answer').toUpperCase()}</T>
                 </View>
-                <T w="semibold" size={12} color={colors.white} numberOfLines={2} content>{c.text}</T>
+                <T w="semibold" size={12} color={colors.ink} numberOfLines={2} content>{c}</T>
               </Animated.View>
             );
           })}
 
           {/* Falling snow in front of everything. */}
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: snow.interpolate({ inputRange: [0, 1], outputRange: [-h * 0.15, h * 0.15] }) }] }]}>
-            {FLAKES.map((f, i) => <View key={i} style={{ position: 'absolute', left: f.x * w, top: f.y * h, width: f.r * 2, height: f.r * 2, borderRadius: f.r, backgroundColor: 'rgba(255,255,255,0.75)' }} />)}
-          </Animated.View>
+          <SnowFall w={w} h={h} reduced={reduced} />
 
           {/* Soft dark edges, like a lens. */}
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Svg width={w} height={h}>
               <Defs>
                 <RadialGradient id="vignette" cx="50%" cy="50%" r="75%">
-                  <Stop offset="0.6" stopColor="#000000" stopOpacity="0" />
-                  <Stop offset="1" stopColor="#000000" stopOpacity="0.45" />
+                  <Stop offset="0.6" stopColor="#7A0F2E" stopOpacity="0" />
+                  <Stop offset="1" stopColor="#7A0F2E" stopOpacity="0.4" />
                 </RadialGradient>
               </Defs>
               <Path d={`M0 0 H${w} V${h} H0 Z`} fill="url(#vignette)" />
@@ -389,20 +359,10 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
         </View>
       ) : null}
 
-      {/* What is happening, for everyone, and the way out. */}
-      {running ? (
-        <>
-          <Animated.View style={[styles.caption, { top: insets.top + 60, opacity: kf(clock, [[2.8, 0], [3.2, 1], [6.6, 1], [6.9, 0]]) }]}>
-            <T w="semibold" size={15} color={colors.white} style={{ textAlign: 'center' }}>{t('Santa is packing what he learned...')}</T>
-          </Animated.View>
-          <Animated.View style={[styles.caption, { top: insets.top + 60, opacity: kf(clock, [[8.2, 0], [8.5, 1], [10.4, 1], [10.8, 0]]) }]}>
-            <T w="semibold" size={15} color={colors.white} style={{ textAlign: 'center' }}>{t('Off he goes!')}</T>
-          </Animated.View>
-        </>
-      ) : null}
+      {/* The way out. */}
       <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
         <View />
-        <Pressable onPress={() => { tap(); clock.stopAnimation(); onDone(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
+        <Pressable onPress={() => { tap(); clock.stopAnimation(); fade.stopAnimation(); onSkip(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Skip')} style={styles.skip}>
           <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
           <Ionicons name="play-skip-forward" size={14} color={colors.white} />
         </Pressable>
@@ -413,13 +373,12 @@ export const SantaFarewell = memo(function SantaFarewell({ insights, reduced, on
 
 const styles = StyleSheet.create({
   layer: { position: 'absolute', left: 0, right: 0 },
-  ho: { position: 'absolute', backgroundColor: '#D62839', borderRadius: 14, paddingHorizontal: 9, paddingVertical: 2 },
+  ho: { position: 'absolute', backgroundColor: '#9E1640', borderRadius: 14, paddingHorizontal: 9, paddingVertical: 2 },
   rein: { position: 'absolute', height: 2, backgroundColor: '#F5B400', opacity: 0.85 },
   spark: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   letter: { position: 'absolute' },
   glowText: NATIVE ? { textShadowColor: '#FFC94A', textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } } : {},
-  card: { position: 'absolute', borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7, gap: 2, backgroundColor: 'rgba(20,24,64,0.82)', ...Platform.select({ web: {}, default: { shadowColor: '#FFD36E', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } } }) },
-  caption: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  card: { position: 'absolute', borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7, gap: 2, backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#FFFFFF', ...Platform.select({ web: {}, default: { shadowColor: '#FFD36E', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } } }) },
   top: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
   skip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
 });

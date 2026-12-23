@@ -1,3 +1,4 @@
+import { SectionGuideButton } from '@/components/SectionGuide';
 import { useCallback, useMemo, useState } from 'react';
 import { dirIcon, hasArabic, langInText, ltr, startSpace } from '@/lib/i18n';
 import Constants from 'expo-constants';
@@ -64,7 +65,10 @@ export default function Profile() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <T w="bold" size={27} style={{ lineHeight: 34 }} accessibilityRole="header">{t('Profile')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <T w="bold" size={27} style={{ flex: 1, lineHeight: 34 }} accessibilityRole="header">{t('Profile')}</T>
+          <SectionGuideButton section="profile" />
+        </View>
 
         {/* 1. Who you are. Each choice opens on tap and shows its current value while closed. */}
         <Card style={{ alignItems: 'center', paddingVertical: 22, marginTop: 14 }}>
@@ -125,7 +129,8 @@ export default function Profile() {
           </T>
         </Card>
         <View style={{ height: 10 }} />
-        <Row icon="stats-chart" color={colors.violet1} bg={colors.vocabSoft} title={t('Weekly report')} onPress={() => router.push('/weekly')} />
+        <Row icon="albums" color={colors.brand} bg={colors.brandSoft} title={t('Records')} onPress={() => router.push('/sessions')} />
+        <Row icon="stats-chart" color={colors.accent} bg={colors.accentSoft} title={t('Weekly report')} onPress={() => router.push('/weekly')} />
         <Row icon="ribbon" color={colors.gold} bg={colors.goldSoft} title={t('Learning records')} onPress={() => router.push('/records')} />
         <Row icon="trophy" color={colors.gold} bg={colors.goldSoft} title={t('Practice library')} onPress={() => router.push('/library')} />
         <Collapse title={t('Communication profile')} icon="analytics-outline" style={{ marginTop: 0, marginBottom: 10 }}>
@@ -168,7 +173,7 @@ export default function Profile() {
               <Metric icon="alert-circle" color={colors.grammar} title={t('Areas to improve')} value={b.top.length ? undefined : t('Not enough data yet')} explain={t('The mistakes that come back most often in your recordings.')}>
                 {b.top.slice(0, 3).map((k) => <T key={k.id} size={14} style={{ marginTop: 2 }} content>• {skillTitle(k)}</T>)}
               </Metric>
-              <Metric icon="speedometer" color={colors.violet1} title={t('Speaking pace')} value={comm.pace != null ? t('{n} words per minute', { n: comm.pace }) : t('Not enough data yet')} explain={t('How many words you say in a minute, from recordings of 10 seconds or more.')} />
+              <Metric icon="speedometer" color={colors.accent} title={t('Speaking pace')} value={comm.pace != null ? t('{n} words per minute', { n: comm.pace }) : t('Not enough data yet')} explain={t('How many words you say in a minute, from recordings of 10 seconds or more.')} />
               <Metric icon="pulse" color={colors.filler} title={t('Fluency')} value={comm.fillersPer100 != null ? t('{n} filler words per 100 words', { n: comm.fillersPer100 }) : t('Not enough data yet')} explain={t('Words like "um" and "you know". Fewer usually sounds more confident.')} />
               <Metric icon="volume-high" color={colors.pron} title={t('Pronunciation')} value={t('Not measured')} explain={t('Lango works from a transcript of what you said, which cannot show exactly how you sound. It does not score your accent.')} />
               <Metric icon="compass" color={colors.brand} title={t('Coaching priority')} value={b.next ? undefined : t('Not enough data yet')} explain={t('What Lango suggests you practice next.')} last>
@@ -216,7 +221,7 @@ export default function Profile() {
           </Card>
         </Collapse>
         <Row icon="book" color={colors.brand} bg={colors.brandSoft} title={t('See how it works')} onPress={() => router.push('/intro')} />
-        <Row icon="videocam" color={colors.violet1} bg={colors.vocabSoft} title={t('Watch the 1 minute tour')} onPress={() => setTour(true)} />
+        <Row icon="videocam" color={colors.accent} bg={colors.accentSoft} title={t('Watch the 1 minute tour')} onPress={() => setTour(true)} />
 
         {/* 5. Privacy and account. Erase stays last. */}
         <Section icon="shield-checkmark" title={t('Privacy and settings')} />

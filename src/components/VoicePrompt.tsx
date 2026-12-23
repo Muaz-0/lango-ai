@@ -4,12 +4,17 @@
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { T, tap } from '@/components/ui';
 import { hasApi } from '@/lib/api';
+import { useGuide } from '@/lib/guide';
+import type { Profile } from '@/lib/types';
 import { useStore } from '@/lib/store';
 import { colors, radius, space } from '@/lib/theme';
 import { useT } from '@/lib/useT';
+
+/** The panel still has to be answered: no voiceprint was ever made here and the offer was not put away. */
+export const voiceOfferDue = (p: Profile | null | undefined): boolean => hasApi && !!p && p.voiceId === undefined && !p.voicePromptOff;
 
 // Closed with the back button: hidden until the app is opened again, not for good.
 let hidden = false;
@@ -21,8 +26,11 @@ export function VoicePrompt() {
   // Only while Home is the screen in front, so it never covers another tab or page.
   const [front, setFront] = useState(false);
   useFocusEffect(useCallback(() => { setFront(!hidden); return () => setFront(false); }, []));
+  // It waits for the welcome to finish and never sits on top of the guide.
+  const { welcome } = useLocalSearchParams<{ welcome?: string }>();
+  const guide = useGuide();
   // Gone once a voiceprint exists (or was deleted: that learner knows where the page is) or the offer was skipped.
-  if (!hasApi || !profile || profile.voiceId !== undefined || profile.voicePromptOff) return null;
+  if (!voiceOfferDue(profile) || welcome === '1' || guide) return null;
   const later = () => { tap(); patchProfile({ voicePromptOff: Date.now() }); };
   return (
     <Modal visible={front} transparent animationType="fade" onRequestClose={() => { hidden = true; setFront(false); }} statusBarTranslucent>

@@ -8,6 +8,7 @@ import { useRecorderMeter } from './recorderMeter';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
 import { nextPhase, type MicPhase } from './micPhase';
+import { useMicHold } from './liveCoach';
 
 export type { MicPhase };
 export type StartResult = 'recording' | 'busy' | 'no-consent' | 'denied' | 'failed' | 'cancelled';
@@ -44,6 +45,7 @@ export function useMic(preset: object, opts: { background?: boolean } = {}) {
     setPhaseState(p);
   };
   const recording = phase === 'recording';
+  useMicHold(phase !== 'idle'); // the Live Coach stands aside while this records
   // Only the halo follows the loudness; the screen redraws about once a second while recording.
   const meter = useRecorderMeter(recorder, recording);
   const mounted = useRef(true);

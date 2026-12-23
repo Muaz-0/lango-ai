@@ -25,7 +25,7 @@ export const skillWords = (s: Pick<Skill, 'label' | 'before' | 'after' | 'catego
 
 const STATUS: Record<Shown, { text: string; color: string; bg: string }> = {
   mastered: { text: 'Mastered', color: colors.good, bg: colors.goodSoft },
-  review: { text: 'Review due', color: colors.filler, bg: colors.fillerSoft },
+  review: { text: 'Review due', color: colors.ink, bg: colors.fillerMark },
   confident: { text: 'Confident', color: colors.vocab, bg: colors.vocabSoft },
   improving: { text: 'Improving', color: colors.good, bg: colors.goodSoft },
   learning: { text: 'Learning', color: colors.brand, bg: colors.brandSoft },

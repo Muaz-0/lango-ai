@@ -212,9 +212,20 @@ export function hesitationCount(text: string, target: Target = 'en'): number {
   return (text.match(/\b(um+|uh+|erm|hmm+|mhm)\b/gi) || []).length;
 }
 
-/** Splits a transcript into pieces, marking the fillers, for highlighting. Arabic, French, Spanish and German. */
+/** Splits a transcript into pieces, marking the fillers, for highlighting. */
 export function fillerSpans(text: string, target: Target): { text: string; filler: boolean }[] {
   if (target === 'ar') return arabicFillerSpans(text);
+  if (target === 'en') {
+    const out: { text: string; filler: boolean }[] = [];
+    let pos = 0;
+    for (const f of scanEnglish(text).at) {
+      if (f.start > pos) out.push({ text: text.slice(pos, f.start), filler: false });
+      out.push({ text: text.slice(Math.max(pos, f.start), f.end), filler: true });
+      pos = f.end;
+    }
+    if (pos < text.length) out.push({ text: text.slice(pos), filler: false });
+    return out;
+  }
   const t = latinTokens(text);
   const marks = latinMarks(t, target);
   const out: { text: string; filler: boolean }[] = [];
@@ -270,7 +281,7 @@ const LIKE_OK_BEFORE = new Set(['i', 'you', 'we', 'they', 'would', "i'd", "you'd
 const LIKE_FILLER_BEFORE = new Set(['um', 'uh', 'so', 'and', 'but', 'was', 'were', 'is', 'are', "it's", "i'm", "he's", "she's", "they're", "we're", 'totally', 'literally']);
 const KNOW_OK_AFTER = new Set(['what', 'how', 'that', 'the', 'why', 'where', 'who', 'if', 'when', 'it', 'him', 'her', 'them', 'me', 'about', 'this', 'a', 'an', 'my', 'your', 'whether', 'which']);
 
-type Tok = { w: string; commaAfter: boolean; sentenceStart: boolean };
+type Tok = { w: string; commaAfter: boolean; sentenceStart: boolean; start: number; end: number };
 
 function tokenize(text: string): Tok[] {
   const out: Tok[] = [];
@@ -279,7 +290,7 @@ function tokenize(text: string): Tok[] {
   let nextStart = true;
   while ((m = re.exec(text))) {
     const trail = m[2] || '';
-    out.push({ w: m[1].toLowerCase(), commaAfter: /[,]/.test(trail), sentenceStart: nextStart });
+    out.push({ w: m[1].toLowerCase(), commaAfter: /[,]/.test(trail), sentenceStart: nextStart, start: m.index, end: m.index + m[1].length });
     nextStart = /[.!?]/.test(trail);
   }
   return out;
@@ -288,15 +299,26 @@ function tokenize(text: string): Tok[] {
 export function countFillers(text: string, target: Target = 'en'): { fillers: FillerCount[]; total: number; repeats: number } {
   if (target === 'ar') return countFillersAr(text);
   if (isLatinTarget(target)) return countFillersLatin(text, target);
+  const { fillers, total, repeats } = scanEnglish(text);
+  return { fillers, total, repeats };
+}
+
+/** Counts the English fillers and notes where each one is, so what is highlighted is exactly what is counted. */
+function scanEnglish(text: string): { fillers: FillerCount[]; total: number; repeats: number; at: { start: number; end: number; word: string }[] } {
   const t = tokenize(text);
   const counts = new Map<string, number>();
-  const add = (k: string) => counts.set(k, (counts.get(k) || 0) + 1);
+  const at: { start: number; end: number; word: string }[] = [];
   let repeats = 0;
 
   for (let i = 0; i < t.length; i++) {
     const cur = t[i];
     const prev = t[i - 1];
     const next = t[i + 1];
+    /** A filler of one word, or of two ("you know") that started on the word before. */
+    const add = (word: string, two = false) => {
+      counts.set(word, (counts.get(word) || 0) + 1);
+      at.push({ start: two ? prev!.start : cur.start, end: cur.end, word });
+    };
 
     const always = ALWAYS.get(cur.w);
     if (always) { add(always); continue; }
@@ -310,10 +332,10 @@ export function countFillers(text: string, target: Target = 'en'): { fillers: Fi
     if (cur.w === 'know' && prev?.w === 'you') {
       const endsClause = cur.commaAfter || !next || next.sentenceStart;
       const afterComma = Boolean(t[i - 2]?.commaAfter) && (!next || !KNOW_OK_AFTER.has(next.w));
-      if (endsClause || afterComma) add('you know');
+      if (endsClause || afterComma) add('you know', true);
       continue;
     }
-    if (cur.w === 'mean' && prev?.w === 'i' && (cur.commaAfter || prev.sentenceStart)) { add('I mean'); continue; }
+    if (cur.w === 'mean' && prev?.w === 'i' && (cur.commaAfter || prev.sentenceStart)) { add('I mean', true); continue; }
     if (cur.w === 'yeah' && (next?.w === 'so' || prev?.w === 'so' || prev?.w === 'yeah')) { add('yeah'); continue; }
     if (cur.w === 'so' && cur.sentenceStart && (cur.commaAfter || next?.w === 'um' || next?.w === 'uh' || next?.w === 'yeah')) { add('so'); continue; }
 
@@ -324,7 +346,7 @@ export function countFillers(text: string, target: Target = 'en'): { fillers: Fi
   const fillers = [...counts.entries()]
     .map(([word, count]) => ({ word, count }))
     .sort((a, b) => b.count - a.count);
-  return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats };
+  return { fillers, total: fillers.reduce((s, f) => s + f.count, 0), repeats, at };
 }
 
 /* ------------------------------------------------------------------ */

@@ -16,6 +16,9 @@ export type Example = { sessions: Session[]; learning: Learning; trends: Example
 const wobble = (i: number, size: number) => (Math.sin(i * 2.3) + Math.sin(i * 0.9)) * (size / 2);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const clamp = (n: number) => Math.min(10, Math.max(0, r1(n)));
+// What the sample learner "said", so tapping a ring in the example has something to show.
+const SLIPS = [['I go there yesterday', 'I went there yesterday'], ['we was ready', 'we were ready'], ['I am student', 'I am a student'], ['we discussed about it', 'we discussed it']];
+const WORDING = [['very good', 'excellent'], ['a big problem', 'a serious problem']];
 const KINDS: Exclude<ExampleKind, 'filler'>[] = ['tense', 'agreement', 'tense', 'article', 'preposition', 'tense', 'vocabulary', 'agreement', 'article'];
 
 export function exampleData(now: number): Example {
@@ -47,7 +50,7 @@ export function exampleData(now: number): Example {
       context: 'professional',
       source: i % 4 === 0 ? 'talk' : 'voice',
       durationSec: seconds,
-      transcript: '',
+      transcript: 'Um, I think the new plan is very good.',
       segments: [],
       wordCount: words,
       target: 'en',
@@ -55,9 +58,9 @@ export function exampleData(now: number): Example {
         engine: 'ai', overall: score(5, 3.1, 1), level: null,
         scores: { grammar: score(4.6, 3.6, 2), vocabulary: score(5.4, 2.4, 4), fluency: score(4.8, 3.3, 5), clarity: score(5.6, 2.7, 6) },
         summary: '', fillers: [{ word: 'um', count: fillers }],
-        // Only their number is read: the kinds are counted separately above.
-        grammar: Array.from({ length: mistakes }, () => ({ quote: '', issue: '', fix: '', explanation: '', time: null })),
-        vocabulary: Array.from({ length: mistakes > 2 ? 2 : 1 }, () => ({ quote: '', better: '', explanation: '', time: null })), pronunciation: [], strengths: [], nextStep: '', improved: '',
+        // The kinds are counted separately above; these are a few sample sentences.
+        grammar: Array.from({ length: mistakes }, (_, m) => { const [quote, fix] = SLIPS[(i + m) % SLIPS.length]; return { quote, issue: '', fix, explanation: '', time: null }; }),
+        vocabulary: Array.from({ length: mistakes > 2 ? 2 : 1 }, (_, m) => { const [quote, better] = WORDING[(i + m) % WORDING.length]; return { quote, better, explanation: '', time: null }; }), pronunciation: [], strengths: [], nextStep: '', improved: '',
       },
     });
   }

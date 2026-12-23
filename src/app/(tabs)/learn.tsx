@@ -10,6 +10,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
 import { CoachPlan } from '@/components/CoachPlan';
+import { PlanCard } from '@/components/PlanCard';
 import { SectionGuideButton } from '@/components/SectionGuide';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -52,6 +53,7 @@ export default function Learn() {
           sub={toLearn ? (toLearn === 1 ? t('1 mistake of yours to work on') : t('{n} mistakes of yours to work on', { n: toLearn })) : t('Your most frequent mistakes, turned into short lessons.')}
           onPress={() => router.push('/mistakes')}
         />
+        <PlanCard target={target} now={now} />
         <ScoreCard score={score} />
 
         <WayCard

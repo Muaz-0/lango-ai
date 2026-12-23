@@ -32,8 +32,8 @@ const PAGES: Record<Section, { title: string; lines: Line[] }> = {
   performance: {
     title: 'My performance',
     lines: [
-      { icon: 'stats-chart', text: 'Charts of how you speak.' },
-      { icon: 'calendar', text: 'Switch between week, month and 6 months.' },
+      { icon: 'stats-chart', text: 'Tap a colour to see your mistakes.' },
+      { icon: 'calendar', text: 'Switch between today, week, month and 6 months.' },
       { icon: 'albums', text: 'Your recordings are in Profile, under Records.' },
     ],
   },

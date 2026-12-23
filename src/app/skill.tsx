@@ -1,7 +1,7 @@
 // Practice for one learning target: hear the original mistake in your own voice, understand why,
 // hear the right version, then use it in new sentences until you feel confident.
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, T, fmtDate } from '@/components/ui';
@@ -11,9 +11,11 @@ import { ListenButton } from '@/components/Voice';
 import { SentenceHelp } from '@/components/SentenceHelp';
 import { StatusChip, heardText } from '@/components/SkillCard';
 import { Exercise } from '@/components/Exercise';
+import { useCelebration } from '@/components/Celebration';
+import { scoreOf } from '@/lib/score';
 import { Achievement } from '@/components/Achievement';
 import { useStore } from '@/lib/store';
-import { beforeAfter, shownStatus } from '@/lib/skills';
+import { beforeAfter, shownStatus, statusOf } from '@/lib/skills';
 import { categoryName, clipFor, exampleClip, skillTitle, skillWords, statusLook, type Clip } from '@/lib/skillText';
 import { ownEarlierRecording } from '@/lib/mastery';
 import { stopClip } from '@/lib/clips';
@@ -28,7 +30,8 @@ export default function SkillScreen() {
 }
 
 function Body() {
-  const { id, queue } = useLocalSearchParams<{ id: string; queue?: string }>();
+  // `of`: how many cards the training plan session started with.
+  const { id, queue, of } = useLocalSearchParams<{ id: string; queue?: string; of?: string }>();
   const router = useRouter();
   const { learning } = useStore();
   const skill = learning.skills.find((s) => s.id === id);
@@ -36,6 +39,7 @@ function Body() {
   const [finished, setFinished] = useState<{ right: number; wrong: number } | null>(null);
   const [now] = useState(() => Date.now());
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
+  const { celebrate, shake, overlay } = useCelebration(scoreOf(learning, statusOf, skill?.target).points);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
   if (!skill) {
@@ -51,14 +55,23 @@ function Body() {
   }
 
   const rest = (queue || '').split('|').filter(Boolean);
-  const queueNext = rest.length ? () => router.replace({ pathname: '/skill', params: { id: rest[0], ...(rest.length > 1 ? { queue: rest.slice(1).join('|') } : null) } }) : undefined;
+  const queueNext = rest.length ? () => router.replace({ pathname: '/skill', params: { id: rest[0], ...(rest.length > 1 ? { queue: rest.slice(1).join('|') } : null), ...(of ? { of } : null) } }) : undefined;
+  const total = Number(of) || 0;
+  const card = total - rest.length;
   const example = skill.examples.find((e) => e.fix) ?? skill.examples[0];
 
   return (
     <Screen>
       <Header title={tr('Practice')} onBack={back} />
+      <Animated.View style={{ flex: 1, transform: [{ translateX: shake }] }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {total > 1 && card >= 1 ? (
+            <View style={styles.cards} accessible accessibilityLabel={tr('Card {i} of {n}', { i: card, n: total })}>
+              <T w="bold" size={13} color={colors.brand}>{tr('Card {i} of {n}', { i: card, n: total })}</T>
+              <View style={styles.cardsBar}><View style={[styles.cardsFill, { width: `${(card / total) * 100}%` }]} /></View>
+            </View>
+          ) : null}
           <TargetCard skill={skill} example={example} now={now} />
           {finished ? (
             <Finished skill={skill} tally={finished} onMore={() => setFinished(null)} />
@@ -69,12 +82,14 @@ function Body() {
                 {tr('A filler goes away with speaking practice, not translation. Record a new take and pause silently where you would say "{word}".', { word: skill.before })}
               </T>
               <Button label={tr('Record now')} icon="mic" onPress={() => router.replace({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
+              {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" variant="secondary" onPress={queueNext} style={{ marginTop: 8 }} /> : null}
             </Card>
           ) : (
             <Exercise
               skill={skill}
               example={example}
               queueNext={queueNext}
+              onRight={() => celebrate()}
               onConfident={(right) => setConfident(right)}
               onFinish={(tally) => setFinished(tally)}
               onOther={() => router.replace('/learn')}
@@ -82,6 +97,8 @@ function Body() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      </Animated.View>
+      {overlay}
       {confident !== null ? (
         // After the celebration: the normal Record screen, with this target as a gentle reminder. The mic stays off until tapped.
         <Achievement skill={skill} right={confident} onDone={() => router.replace({ pathname: '/practice', params: { focus: skill.id } })} />
@@ -202,6 +219,9 @@ function Finished({ skill, tally, onMore }: { skill: Skill; tally: { right: numb
 }
 
 const styles = StyleSheet.create({
+  cards: { gap: 6, marginBottom: 12 },
+  cardsBar: { height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' },
+  cardsFill: { height: 8, borderRadius: 4, backgroundColor: colors.brand },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
   side: { flexGrow: 1, flexBasis: 200, gap: 6, borderRadius: radius.md },
 });

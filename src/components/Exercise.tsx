@@ -26,11 +26,13 @@ const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 type Result = Verdict & { answer: string; audio: string | null; span: Span | null };
 type WordHelp = { word: string; meaning?: string; note?: string; isTarget?: boolean; loading?: boolean; error?: string };
 
-export function Exercise({ skill, example, queueNext, onConfident, onFinish, onOther }: {
+export function Exercise({ skill, example, queueNext, onRight, onConfident, onFinish, onOther }: {
   skill: Skill;
   example: SkillExample | undefined;
   /** Another weak spot waiting in today's practice. */
   queueNext?: () => void;
+  /** A sentence was just said right: the screen celebrates it. */
+  onRight?: () => void;
   onConfident: (right: number) => void;
   onFinish: (tally: { right: number; wrong: number }) => void;
   /** The learner would rather practice a different target. */
@@ -116,6 +118,7 @@ export function Exercise({ skill, example, queueNext, onConfident, onFinish, onO
     tap(v.ok ? 'success' : 'light');
     // Every answer is kept with its target: what was asked, what was said, and the recording.
     recordSkill(skill.id, { id: `p-${stamp()}`, at: Date.now(), via: how, ok: v.ok, prompt: ch.prompt, answer, part: v.part || undefined, better: v.better || undefined, note: v.feedback || undefined, audio, span });
+    if (v.ok) onRight?.();
   }
 
   async function toggleRecord() {
@@ -311,7 +314,12 @@ export function Exercise({ skill, example, queueNext, onConfident, onFinish, onO
 
           <View style={{ marginTop: 14, gap: 8 }}>
             {ok
-              ? <Button label={tr('Practice more')} icon="add-circle" onPress={() => load()} loading={loading} />
+              ? (
+                <>
+                  {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" onPress={queueNext} /> : null}
+                  <Button label={tr('Practice more')} icon="add-circle" variant={queueNext ? 'secondary' : 'primary'} onPress={() => load()} loading={loading} />
+                </>
+              )
               : (
                 <>
                   <Button label={tr('Try again')} icon="refresh" onPress={() => { setResult(null); setTyped(''); }} />
@@ -321,7 +329,7 @@ export function Exercise({ skill, example, queueNext, onConfident, onFinish, onO
               )}
             <Button label={tr('Change sentence')} icon="shuffle" variant="secondary" onPress={() => { const next = TOPICS[(TOPICS.indexOf(topic) + 1) % TOPICS.length]; setTopic(next); load({ change: 'topic', topic: next }); }} />
             <Button label={tr("I'm confident")} icon="ribbon" variant="dark" onPress={() => onConfident(tally.right)} />
-            {queueNext ? <Button label={tr('Next weak spot')} icon="arrow-forward" variant="secondary" onPress={queueNext} /> : null}
+            {queueNext && !ok ? <Button label={tr('Next mistake')} icon="arrow-forward" variant="secondary" onPress={queueNext} /> : null}
             <Button label={tr('Finish for now')} variant="ghost" onPress={() => onFinish(tally)} />
           </View>
         </Card>

@@ -14,8 +14,11 @@ import { exampleData } from '@/lib/demoData';
 import { arDate, dayLetter, dirIcon, isRTL, latinDate } from '@/lib/i18n';
 import { dayDetail, dayStart } from '@/lib/home';
 import type { Learning, Session } from '@/lib/types';
-import { checked, highlight, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
-import { Analyzed, Rings } from './PerformanceRings';
+import { checked, fillerRing, mistakes, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
+import { Analyzed } from './PerformanceRings';
+import { PerformanceDial, type DialKey } from './PerformanceDial';
+import { FeedbackCard } from './FeedbackCard';
+import { ImproveCard } from './ImproveCard';
 import { scoreOf } from '@/lib/score';
 import { statusOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
@@ -28,7 +31,7 @@ const LOOK: Record<MetricKey, Look> = {
   confidence: { title: 'Confidence', icon: 'flame', color: colors.brand, unit: 'score', about: 'Counted from your words: the fewer mistakes and filler words, the higher it is. It is not heard in your voice.' },
   overall: { title: 'Speaking score', icon: 'ribbon', color: '#B3184B', unit: 'score', about: 'The score the AI gave each recording, averaged.' },
   fluency: { title: 'Fluency', icon: 'water', color: colors.good, unit: 'score', about: 'How smoothly your sentences run, judged by the AI from your words.' },
-  clarity: { title: 'Clarity', icon: 'sunny', color: colors.pron, unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
+  clarity: { title: 'Clarity', icon: 'sunny', color: colors.ink, unit: 'score', about: 'How easy your meaning is to follow, judged by the AI from your words.' },
   grammar: { title: 'Grammar', icon: 'construct', color: colors.accent, unit: 'score', about: 'How correct your sentences are, judged by the AI.' },
   vocabulary: { title: 'Vocabulary', icon: 'book', color: colors.vocab, unit: 'score', about: 'How well your words fit what you mean, judged by the AI.' },
   fillers: { title: 'Filler words', icon: 'ellipsis-horizontal-circle', color: colors.filler, unit: 'per100', about: 'Filler words in every 100 words. Fewer is better.' },
@@ -36,7 +39,10 @@ const LOOK: Record<MetricKey, Look> = {
 };
 // The day alone: a time of day means nothing under a chart.
 const day = (t: number) => (isRTL() ? arDate(new Date(t)) : latinDate(new Date(t))?.date ?? new Date(t).toLocaleDateString('en', { month: 'short', day: 'numeric' }));
-const SPANS: { key: Span; label: string }[] = [{ key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'half', label: '6 months' }];
+const SPANS: { key: Span; label: string }[] = [{ key: 'day', label: 'Today' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'half', label: '6 months' }];
+const NAMES = Object.fromEntries(Object.entries(LOOK).map(([key, look]) => [key, look.title])) as Record<MetricKey, string>;
+// Outer ring first. Neighbours are far apart in colour, so no two rings are taken for each other.
+const RINGS: DialKey[] = ['confidence', 'grammar', 'fillers', 'fluency', 'clarity'];
 
 export default function PerformanceScreen() {
   const { t } = useT();
@@ -44,8 +50,9 @@ export default function PerformanceScreen() {
   const insets = useSafeAreaInsets();
   const store = useStore();
   const practice = usePracticeLanguage();
-  const [span, setSpan] = useState<Span>('week');
+  const [picked, setSpan] = useState<Span | null>(null);
   const [open, setOpen] = useState<MetricKey | null>(null);
+  const [ring, setRing] = useState<DialKey | null>(null);
   const [now] = useState(() => Date.now());
   // "See an example": sample data held in memory only, for someone who has nothing recorded yet.
   const [showExample, setShowExample] = useState(false);
@@ -53,19 +60,23 @@ export default function PerformanceScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const openExample = () => { tap('medium'); setShowExample(true); setSpan('half'); setOpen('overall'); toTop(); };
-  const closeExample = () => { setShowExample(false); setSpan('week'); setOpen(null); toTop(); };
+  const closeExample = () => { setShowExample(false); setSpan(null); setOpen(null); setRing(null); toTop(); };
   // Leaving the tab ends the example, so it is never taken for the learner's own page later.
-  useFocusEffect(useCallback(() => () => { setShowExample(false); setSpan('week'); setOpen(null); }, []));
+  useFocusEffect(useCallback(() => () => { setShowExample(false); setSpan(null); setOpen(null); setRing(null); }, []));
   const sessions = example?.sessions ?? store.sessions;
   const learning = example?.learning ?? store.learning;
   const target = example ? 'en' : practice.target;
   // Sessions change after this screen first opened: count up to the newest one.
   const until = Math.max(now, sessions[0]?.createdAt || 0);
+  const own = useMemo(() => sessions.filter((s) => (s.source === 'voice' || s.source === 'talk') && (s.target || 'en') === target), [sessions, target]);
+  // Today first when something was said today; otherwise the week, so the page does not open empty.
+  const span: Span = picked ?? (own.some((s) => s.createdAt >= dayStart(until)) ? 'day' : 'week');
   const metrics = useMemo(() => performance(sessions, until, span, target), [sessions, until, span, target]);
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
   const totals = useMemo(() => checked(sessions, until, span, target), [sessions, until, span, target]);
-  const best = highlight(metrics);
-  const any = metrics.some((m) => m.value != null || m.before != null);
+  const filler = useMemo(() => fillerRing(sessions, until, span, target), [sessions, until, span, target]);
+  const found = useMemo(() => mistakes(sessions, until, span, target), [sessions, until, span, target]);
+  const any = own.length > 0;
 
   return (
     <ScrollView ref={scroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
@@ -92,24 +103,23 @@ export default function PerformanceScreen() {
         </View>
       ) : (
         <>
-          <Rings
-            rings={(['confidence', 'fluency', 'grammar', 'clarity'] as const).map((key) => {
+          <PerformanceDial
+            rows={RINGS.map((key) => {
+              if (key === 'fillers') return { key, title: LOOK.fillers.title, color: LOOK.fillers.color, ring: filler.score, value: filler.said, unit: t('said'), change: null };
               const m = metrics.find((x) => x.key === key)!;
-              return { key, title: LOOK[key].title, color: LOOK[key].color, value: m.value, change: m.change };
+              return { key, title: LOOK[key].title, color: LOOK[key].color, ring: m.value, value: m.value, unit: '/10', change: m.change };
             })}
-            onPick={(key) => setOpen(key as MetricKey)}
-            note={t('Confidence is counted from your words: the fewer mistakes and filler words, the higher it is. It is not heard in your voice.')}
+            open={ring}
+            onOpen={setRing}
+            found={found}
+            target={target}
+            example={!!example}
+            note={t('The filler words ring is fuller when you say fewer. Confidence is counted from your words, not heard in your voice.')}
           />
+          <FeedbackCard sessions={sessions} learning={learning} now={until} span={span} target={target} names={NAMES} />
+          {example ? null : <ImproveCard target={target} now={until} />}
           <Analyzed checked={totals} />
           {example ? null : <DailyCard sessions={sessions} learning={learning} now={until} onOpen={() => { tap(); router.push('/daily'); }} />}
-          <View style={styles.news}>
-            <Ionicons name={best ? 'trending-up' : 'sparkles'} size={20} color={best ? colors.good : colors.accent} />
-            <T w="medium" size={14} style={{ flex: 1, lineHeight: 21 }}>
-              {best
-                ? t(best.key === 'fillers' ? 'You use fewer filler words than in the period before.' : '{name} went up by {n} compared with the period before.', { name: t(LOOK[best.key].title), n: Math.abs(best.change || 0).toFixed(1) })
-                : t('Keep speaking. Changes show here when there are two periods to compare.')}
-            </T>
-          </View>
           {metrics.map((m) => <Card key={m.key} m={m} span={span} open={open === m.key} onPress={() => { tap(); setOpen(open === m.key ? null : m.key); }} />)}
         </>
       )}
@@ -187,14 +197,14 @@ function Card({ m, span, open, onPress }: { m: Metric; span: Span; open: boolean
         <T w="extrabold" size={28} style={{ lineHeight: 34 }}>{value}</T>
         <T size={12} color={colors.inkSoft}>{unit}</T>
       </View>
-      <View style={[styles.chart, { height: tall, gap: span === 'week' ? 8 : 2 }]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {span === 'day' ? null : <View style={[styles.chart, { height: tall, gap: span === 'week' ? 8 : 2 }]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {m.bars.map((b) => (
           <View key={b.from} style={{ flex: 1, justifyContent: 'flex-end', height: tall }}>
             <View style={b.value == null ? styles.none : [styles.bar, { height: Math.max(4, (b.value / top) * tall), backgroundColor: look.color }]} />
           </View>
         ))}
-      </View>
-      {span === 'week' ? (
+      </View>}
+      {span === 'day' ? null : span === 'week' ? (
         <View style={[styles.chart, { gap: 8, marginTop: 4 }]}>
           {m.bars.map((b) => <T key={b.from} size={11} color={colors.inkFaint} style={{ flex: 1, textAlign: 'center' }}>{when(b.from)}</T>)}
         </View>
@@ -221,7 +231,6 @@ const styles = StyleSheet.create({
   span: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   spanOn: { backgroundColor: colors.card },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, marginTop: 12, ...shadow },
-  news: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, marginTop: 12, ...shadow },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   dot: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   change: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },

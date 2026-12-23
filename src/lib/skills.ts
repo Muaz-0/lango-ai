@@ -218,6 +218,27 @@ export function setConfident(l: Learning, skillId: string, now = Date.now()): Le
   return { ...l, skills: l.skills.map((s) => (s.id === skillId ? { ...s, confidentAt: now, updatedAt: now } : s)) };
 }
 
+export const inPlan = (s: Skill) => (s.planAt || 0) > (s.planOffAt || 0);
+
+/** Adds targets to the learner's training plan, or takes them out. Nothing about the learning itself changes. */
+export function setPlanned(l: Learning, ids: string[], on: boolean, now = Date.now()): Learning {
+  const pick = new Set(ids);
+  return { ...l, skills: l.skills.map((s) => (pick.has(s.id) && inPlan(s) !== on ? { ...s, ...(on ? { planAt: now } : { planOffAt: now }), updatedAt: now } : s)) };
+}
+
+/** The plan in one language: what is still to be worked on, the most pressing first. Mastered ones leave it. */
+export function planOf(l: Learning, target: string, now = Date.now()): Skill[] {
+  return l.skills.filter((s) => s.target === target && s.status !== 'mastered' && inPlan(s)).sort((a, b) => priority(b, now) - priority(a, now));
+}
+
+/** The mistakes said most among those heard in the last 30 days and not yet mastered. */
+export function recurring(l: Learning, target: string, now = Date.now(), max = 4): Skill[] {
+  return l.skills
+    .filter((s) => s.target === target && s.status !== 'mastered' && now - s.lastAt <= 30 * DAY)
+    .sort((a, b) => b.count - a.count || priority(b, now) - priority(a, now))
+    .slice(0, max);
+}
+
 /** Keeps an explanation with its target. It does not touch updatedAt: nothing about the learning changed. */
 export function setWhy(l: Learning, skillId: string, why: Translated): Learning {
   return { ...l, skills: l.skills.map((s) => (s.id === skillId ? { ...s, why } : s)) };
@@ -588,6 +609,8 @@ function mergeSkill(mine: Skill, theirs: Skill): Skill {
     lastRightAt: most(mine.lastRightAt, theirs.lastRightAt),
     confidentAt: most(mine.confidentAt, theirs.confidentAt) ?? null,
     why: mine.why ?? theirs.why,
+    planAt: most(mine.planAt, theirs.planAt),
+    planOffAt: most(mine.planOffAt, theirs.planOffAt),
     reviewAt: most(mine.reviewAt, theirs.reviewAt) ?? null,
   };
   const settled = settle(merged);

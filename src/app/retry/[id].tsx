@@ -1,7 +1,7 @@
 // Learning Loop second attempt: record for as long as needed, aimed at one better word or one filler, then go
 // back to the results, where the comparison shows. Nothing is saved if the person leaves or something fails.
 import { useCallback, useState } from 'react';
-import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -75,18 +75,19 @@ export default function RetryScreen() {
             onPress={() => (r.recording ? r.stop() : startTake())}
             accessibilityRole="button"
             accessibilityLabel={t(r.recording ? 'Stop recording' : 'Start recording')}
+            disabled={r.starting || r.stopping}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
           >
             {/* The same mic as the Practice screen. */}
-            <LinearGradient colors={r.recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-              <Ionicons name={r.recording ? 'stop' : 'mic'} size={r.recording ? 44 : 54} color={colors.white} />
+            <LinearGradient colors={r.recording || r.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              {r.starting || r.stopping ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={r.recording ? 'stop' : 'mic'} size={r.recording ? 44 : 54} color={colors.white} />}
             </LinearGradient>
           </Pressable>
           <T w="bold" size={30} style={{ marginTop: 20, fontVariant: ['tabular-nums'] }}>
             {ltr(fmtTime(r.recording ? r.seconds : 0))}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {t(r.recording ? (r.seconds >= LONG_WARN_SEC ? 'Less than a minute left. This recording will finish by itself.' : 'Listening... tap to finish') : 'Tap the mic and say it again')}
+            {r.stopping ? t('Saving…') : r.starting ? t('Starting…') : t(r.recording ? (r.seconds >= LONG_WARN_SEC ? 'Less than a minute left. This recording will finish by itself.' : 'Listening... tap to finish') : 'Tap the mic and say it again')}
           </T>
           {r.recording ? (
             <Pressable onPress={() => r.stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">

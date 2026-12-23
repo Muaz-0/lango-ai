@@ -66,7 +66,7 @@ export function SkillRow({ skill, now, onPress }: { skill: Skill; now: number; o
     <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={skillTitle(skill)}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T w="semibold" size={15} numberOfLines={1} content>{skillTitle(skill)}</T>
-        <T size={12} color={colors.inkSoft} numberOfLines={1}>{categoryName(skill.category)} · {heardText(skill)}</T>
+        <T size={12} color={colors.inkSoft} numberOfLines={2}>{categoryName(skill.category)} · {heardText(skill)}</T>
       </View>
       <StatusChip skill={skill} now={now} />
       <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />

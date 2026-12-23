@@ -93,6 +93,8 @@ export function useRetry(session: Session | undefined, focus: RetryFocus | null,
   const error = problem?.message || take.error;
   return {
     recording: take.recording,
+    starting: take.starting,
+    stopping: take.stopping,
     seconds: take.seconds,
     level: take.level,
     step,

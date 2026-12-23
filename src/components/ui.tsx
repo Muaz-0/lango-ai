@@ -113,7 +113,8 @@ export function Header({ title, right, onBack }: { title: string; right?: React.
       <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')} style={styles.headerBtn}>
         <Ionicons name={dirIcon('chevron-back')} size={26} color={colors.ink} />
       </Pressable>
-      <T w="semibold" size={17} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</T>
+      {/* A long title (French, German) takes a second line instead of being cut. */}
+      <T w="semibold" size={17} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 22 }}>{title}</T>
       <View style={styles.headerBtn}>{right}</View>
     </View>
   );
@@ -127,6 +128,42 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
     </View>
   );
 }
+
+/**
+ * A section that opens on tap, for things most people do not need every time. Closed sections render
+ * nothing inside, so they also cost nothing. `summary` shows the current value while closed.
+ */
+export function Collapse({ title, summary, icon, open: start = false, children, style }: {
+  title: string;
+  summary?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  open?: boolean;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [open, setOpen] = React.useState(start);
+  return (
+    <View style={[{ marginTop: 12 }, style]}>
+      <Pressable
+        onPress={() => { tap(); setOpen((v) => !v); }}
+        style={({ pressed }) => [ui.collapseHead, { opacity: pressed ? 0.85 : 1 }]}
+        accessibilityRole="button"
+        aria-expanded={open}
+        accessibilityLabel={summary ? `${title}, ${summary}` : title}
+      >
+        {icon ? <Ionicons name={icon} size={18} color={colors.inkSoft} /> : null}
+        <T w="semibold" size={15} style={{ flex: 1 }}>{title}</T>
+        {summary && !open ? <T size={13} color={colors.inkSoft} numberOfLines={1} style={{ maxWidth: '50%' }}>{summary}</T> : null}
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.inkFaint} />
+      </Pressable>
+      {open ? <View style={{ marginTop: 10 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+const ui = StyleSheet.create({
+  collapseHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.card, ...shadow },
+});
 
 export function Logo({ size = 64, color = colors.white, accent = colors.brand }: { size?: number; color?: string; accent?: string }) {
   return (
@@ -214,6 +251,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 18 },
   btn: { height: 56, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 12, borderWidth: 1.5 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, backgroundColor: colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, backgroundColor: colors.bg },
   headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

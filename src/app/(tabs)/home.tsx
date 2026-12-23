@@ -19,7 +19,7 @@ import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, whyNext } from '@/lib/skills';
 import { weekly } from '@/lib/insights';
-import { biggestImprovement, dayDetail, dayStart, todayNumbers, todaysWin, weekDays, type TodayNumbers } from '@/lib/home';
+import { dayDetail, dayStart, todayNumbers, todaysWin, weekDays, type TodayNumbers } from '@/lib/home';
 import { guideTarget, openGuide, setGuideScroller } from '@/lib/guide';
 import { weekCard } from '@/lib/week';
 import { skillTitle } from '@/lib/skillText';
@@ -51,7 +51,6 @@ export default function Home() {
   const card = useMemo(() => weekCard(all, learning, now), [all, learning, now]);
   const b = useMemo(() => board(learning, target, now), [learning, target, now]);
   const win = useMemo(() => todaysWin(all, learning, week.fillersPer100, now), [all, learning, week, now]);
-  const best = useMemo(() => biggestImprovement(learning, target, week, now), [learning, target, week, now]);
   const today = useMemo(() => todayNumbers(all, now), [all, now]);
   // On a narrow phone the guide button is its icon alone, so the name keeps its room.
   const narrow = useWindowDimensions().width < 360;
@@ -160,7 +159,7 @@ export default function Home() {
           </FadeIn>
           <FadeIn delay={150}>
             <View style={styles.goalNote}>
-              <Ionicons name="sparkles" size={18} color={colors.orange} />
+              <Ionicons name="flag-outline" size={18} color={colors.orange} />
               {/* Santa's own words for this person when they talked with him; otherwise the goal they picked. */}
               <T w="medium" size={15} style={{ flex: 1 }}>{profile?.santa?.focus || t(goalLine)}</T>
             </View>
@@ -296,14 +295,6 @@ export default function Home() {
             </View>
           ) : null}
         </Card>
-        <Pressable onPress={() => { tap(); router.push('/weekly'); }} style={({ pressed }) => [styles.rowCard, { marginTop: space.md, opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Your weekly report')}>
-          <View style={[styles.roundIcon, { backgroundColor: colors.orangeSoft }]}><Ionicons name="stats-chart" size={18} color={colors.orange} /></View>
-          <View style={{ flex: 1 }}>
-            <T w="semibold" size={15}>{t('Your weekly report')}</T>
-            <T size={12} color={colors.inkFaint}>{t('{n} sessions on {d} days', { n: week.sessions, d: week.days })}{best ? ` · ${t(best.text, best.vars)}` : ''}</T>
-          </View>
-          <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
-        </Pressable>
       </ScrollView>
     </Screen>
   );

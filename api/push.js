@@ -11,7 +11,8 @@
 // POST { action: 'run' }                                      (admin/cron)-> { ok, dryRun, due, removed }
 // Admin calls need the header Authorization: Bearer <PUSH_ADMIN_SECRET>.
 import crypto from 'node:crypto';
-import { cors, env, fetchWithTimeout, readBody, send, trace } from './_lib/util.js';
+import { cors, env, fetchWithTimeout, readBody, send, sendBad, trace } from './_lib/util.js';
+import { overLimit } from './_lib/rateLimit.js';
 import { kvDel, kvGet, kvReady, kvSet, kvSetAdd, kvSetMembers, kvSetRemove } from './_lib/kv.js';
 import { chunks, cleanPrefs, deadTokens, deliveryEnabled, dueWeekly, localTime, message, validToken } from './_lib/push.js';
 
@@ -66,12 +67,17 @@ async function deliver(messages) {
 }
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(''); }
   const { info } = trace(req, res, 'push');
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  // The scheduler's own calls (signed with the admin secret) are never held back: a weekly report has one
+  // 15 minute slot, and a 429 would skip that week.
+  if (!isAdmin(req) && (await overLimit(req, res, 'push'))) return;
   if (!kvReady()) return send(res, 503, { error: 'Notifications are not available right now.' });
-  const body = await readBody(req);
+  const bodyRaw = await readBody(req).catch((e) => e);
+  if (sendBad(res, bodyRaw)) return;
+  const body = (bodyRaw instanceof Error ? null : bodyRaw) || {};
   const action = String(body.action || '');
   const enabled = deliveryEnabled(process.env.PUSH_NOTIFICATIONS_ENABLED);
   info.action = action;

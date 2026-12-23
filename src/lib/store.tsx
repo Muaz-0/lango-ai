@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { ownSessions } from './sessionCount';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
@@ -257,7 +258,8 @@ export function useStore() {
 }
 
 /** The learner's own practice. Samples are only there to show how coaching works, so they never count. */
-export const ownSessions = (sessions: Session[]) => sessions.filter((s) => s.source !== 'sample');
+// One counting rule everywhere (Home, Profile, Sessions): samples are never the learner's own practice.
+export { ownSessions };
 
 export const dayKey = (t: number) => {
   const d = new Date(t);

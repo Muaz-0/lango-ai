@@ -1,34 +1,35 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
-import { Card, Chip, Screen, T, fmtDate, fmtTime, tap } from '@/components/ui';
+import { RecordingPresets } from 'expo-audio';
+import { grow } from '@/lib/recorderMeter';
+import { useMic } from '@/lib/useMic';
+import { Card, Chip, Screen, T, fmtTime, tap } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { Waveform } from '@/components/Waveform';
 import { Analyzing } from '@/components/Analyzing';
+import { LanguageMismatch } from '@/components/LanguageMismatch';
 import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
 import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
 import { TargetPicker } from '@/components/TargetPicker';
 import { usePracticeLanguage } from '@/lib/usePractice';
-import { isTarget, targetName, varietyLabel, type Target } from '@/lib/target';
-import { ownSessions, useStore } from '@/lib/store';
+import { targetName, varietyLabel, type Target } from '@/lib/target';
+import { useStore } from '@/lib/store';
 import { skillWords } from '@/lib/skillText';
 import { useRunSession } from '@/lib/useRunSession';
 import { setRecordingNow } from '@/lib/recordingSignal';
 import { colors, CONTEXTS, ContextKey, radius, shadow, shadowLg } from '@/lib/theme';
 import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
-import { stopSpeaking } from '@/lib/voice';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
-import { dirIcon, langInText, ltr, startSpace, tr } from '@/lib/i18n';
+import { dirIcon, ltr, startSpace, tr } from '@/lib/i18n';
 
 // Browsers keep the mic in the background; phones need an app build with the recording service.
 const BACKGROUND_OK = Platform.OS === 'web' || hasNewNative();
@@ -69,7 +70,6 @@ export default function Practice() {
   // Arriving from Practice after "I'm confident": a reminder of the target, until it is dismissed or used.
   const [focusOff, setFocusOff] = useState<string | undefined>(undefined);
   const focus = params.focus && params.focus !== focusOff ? learning.skills.find((k) => k.id === params.focus) : undefined;
-  const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
   const [showSetup, setShowSetup] = useState(false);
@@ -78,16 +78,12 @@ export default function Practice() {
   const { step, setStep, run } = useRunSession();
   const { t, lang } = useT();
   const { target, variety, setPractice } = usePracticeLanguage();
-  const busy = useRef(false);
-  const recordingRef = useRef(false);
-  useEffect(() => { recordingRef.current = recording; }, [recording]);
+  // Start and stop are shared with every other recording screen (src/lib/useMic.ts). Only the halo follows
+  // the loudness: the screen itself redraws once a second, so the page stays smooth on slower phones.
+  const mic = useMic(PRESET, { background: BACKGROUND_OK });
+  const { recorder, meter, recording, starting, stopping } = mic;
   // Tells the Record button in the bottom bar. Leaving the screen always clears it.
   useEffect(() => { setRecordingNow(recording); return () => setRecordingNow(false); }, [recording]);
-
-  const recorder = useAudioRecorder(PRESET as any);
-  // The recorder is read a few times a second, but only the halo follows the loudness: the screen itself
-  // redraws once a second, so the page stays smooth on slower phones while the mic is on.
-  const meter = useRecorderMeter(recorder, recording);
   const rs = meter.status;
   // A slow breathing glow around the idle mic says "tap me" (the button itself stays still, so it is easy to tap). Off while recording and with reduced motion.
   const reduced = useReducedMotion();
@@ -106,15 +102,6 @@ export default function Practice() {
   // A mic that hears nothing (wrong input, muted laptop mic) after a few seconds.
   const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
 
-  // Record is the landing screen, so nothing is fetched when it opens. The first tap on the mic asks the
-  // server whether voice coaching is up (in the background, so recording starts at once). Only a server that
-  // says voice is down switches the mic off, not a check that itself fails.
-  const checked = useRef(false);
-  const checkVoice = () => {
-    if (!hasApi || checked.current) return;
-    checked.current = true;
-    getHealth().then((h) => setVoiceReady(h ? Boolean(h.transcription) : true));
-  };
 
   // Leaving the app while recording. App builds with background recording (and browsers) keep
   // listening; older app builds lose the mic, so the take ends there and what was said is kept.
@@ -122,20 +109,24 @@ export default function Practice() {
   const away = useRef(false);
   // A take that ended while Lango was in the background is coached once the learner is back.
   const pending = useRef<{ uri: string; duration: number } | null>(null);
+  // The listener below is set up once, so it reaches stop and process through this box, refreshed after
+  // every render: a take that ends while away uses the language and setting chosen now.
+  const fns = useRef<{ stop: (cancel?: boolean) => Promise<void>; process: (uri: string, duration: number) => Promise<void> }>({ stop: async () => {}, process: async () => {} });
+  useEffect(() => { fns.current = { stop, process }; });
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active' && pending.current) {
         const p = pending.current;
         pending.current = null;
-        process(p.uri, p.duration);
+        fns.current.process(p.uri, p.duration);
         return;
       }
-      if (!recordingRef.current) return;
+      if (!mic.live()) return;
       if (st !== 'active') {
         if (BACKGROUND_OK) away.current = true;
         else {
           setAwayNote(tr('Recording stopped when you left the app. We kept what you said up to then.'));
-          stop();
+          fns.current.stop();
         }
         return;
       }
@@ -145,7 +136,7 @@ export default function Practice() {
       if (recorder.isRecording) setAwayNote(tr('Lango kept recording while you were away.'));
       else {
         setAwayNote(tr('Recording was interrupted while you were away. We kept what you said up to then.'));
-        stop();
+        fns.current.stop();
       }
     });
     return () => sub.remove();
@@ -154,7 +145,8 @@ export default function Practice() {
 
   // Switching to another tab cancels the take, so the mic never keeps listening out of sight.
   useFocusEffect(useCallback(() => () => {
-    if (recordingRef.current) stop(true);
+    mic.cancel();
+    if (mic.live()) stop(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
@@ -173,52 +165,46 @@ export default function Practice() {
   const sampleList = samplesFor(target);
 
   async function start() {
-    if (busy.current) return;
-    busy.current = true;
-    checkVoice();
     setProblem(null);
     setMismatch(null);
-    meter.reset();
-    try {
-      if (!(await ensureAiConsent(profile, patchProfile))) return;
-      stopSpeaking();
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
-        return;
-      }
-      // Builds with the background recording service keep the mic on when the screen locks.
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, ...(BACKGROUND_OK && Platform.OS !== 'web' ? { allowsBackgroundRecording: true } : null) });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+    // No request when the screen opens: whether voice coaching is up is asked on the first tap
+    // (shared for a minute, see getHealth) without holding up the recording. Only a server that says
+    // transcription is down turns the mic off for the next take, never a check that merely failed.
+    if (hasApi) getHealth().then((h) => { if (h && !h.transcription) setVoiceReady(false); });
+    const r = await mic.start(() => ensureAiConsent(profile, patchProfile));
+    if (r === 'recording') {
       setAwayNote('');
       away.current = false;
-      setRecording(true);
       tap('medium');
-    } catch {
+    } else if (r === 'denied') {
+      setProblem({ message: 'Lango needs microphone access to hear you practice.', permission: true });
+    } else if (r === 'failed') {
       setProblem({ message: Platform.OS === 'web' ? 'Your browser blocked the microphone. Allow it in the address bar and try again.' : 'Could not start the microphone. Please try again.' });
-    } finally {
-      busy.current = false;
     }
   }
 
   async function stop(cancel = false) {
-    if (busy.current) return;
-    busy.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
-    try {
-      await recorder.stop();
-    } catch {}
-    setRecording(false);
-    setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-    busy.current = false;
-    if (cancel) return;
-    tap('medium');
-    const uri = recorder.uri;
-    if (!uri) return setProblem({ message: 'The recording did not save. Please try again.' });
-    if (duration < MIN_SEC) return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
+    if (!mic.live()) return;
+    // The screen answers the tap in this frame: the mic shows "Saving" and, for a take long enough to
+    // coach, the Analyzing screen appears before the recorder has finished the file.
+    const est = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
+    const coachIt = !cancel && est >= MIN_SEC && (Platform.OS === 'web' || AppState.currentState === 'active');
+    if (coachIt) setStep('upload');
+    if (!cancel) tap('medium');
+    const done = await mic.stop();
+    if (!done || cancel) return;
+    const { uri, duration } = done;
+    if (!uri) {
+      setStep(null);
+      return setProblem({ message: 'The recording did not save. Please try again.' });
+    }
+    if (duration < MIN_SEC) {
+      setStep(null);
+      return setProblem({ message: tr('Talk for at least {n} seconds so there is something to coach.', { n: MIN_SEC }) });
+    }
     // Phones pause network access in the background, so wait until Lango is open again.
     if (Platform.OS !== 'web' && AppState.currentState !== 'active') {
+      setStep(null);
       pending.current = { uri, duration };
       return;
     }
@@ -268,20 +254,18 @@ export default function Practice() {
     coach(m.res, m.duration, heard, m.uri);
   }
 
-  const recent = useMemo(() => ownSessions(sessions).slice(0, 3), [sessions]);
   const ctxLabel = t(CONTEXTS.find((c) => c.key === context)?.label || 'Casual');
   const state = step ? 'processing' : recording ? 'recording' : 'ready';
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} scrollEnabled={!recording}>
+      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         <View style={styles.top}>
           <Pressable onPress={() => { tap(); router.push('/profile'); }} disabled={recording} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={6}>
             <Avatar name={profile?.name} photo={profile?.photo} size={40} ring={false} />
           </Pressable>
           <View style={[{ flex: 1, minWidth: 0 }, startSpace(12)]}>
             <T w="extrabold" size={26} style={{ lineHeight: 32 }} accessibilityRole="header">{t("Let's hear you.")}</T>
-            <T size={13} color={colors.inkSoft} numberOfLines={2}>{t("Speak naturally. I'll help you understand how you communicate.")}</T>
           </View>
         </View>
 
@@ -298,7 +282,7 @@ export default function Practice() {
           <View style={styles.dot} />
           <Ionicons name={(CONTEXTS.find((c) => c.key === context)?.icon || 'people') as any} size={16} color={colors.inkSoft} />
           <T size={14} color={colors.inkSoft} style={{ flex: 1 }} numberOfLines={1}>{ctxLabel}</T>
-          <T w="semibold" size={13} color={colors.brand}>{t(showSetup ? 'Done' : 'Change')}</T>
+          <Ionicons name={showSetup ? 'chevron-up' : 'chevron-down'} size={18} color={colors.brand} />
         </Pressable>
         {showSetup && !recording ? (
           <View style={styles.setupBox}>
@@ -316,7 +300,7 @@ export default function Practice() {
         {/* The stage: status, the mic, the time and the live waveform. */}
         <View style={[styles.stage, recording && styles.stageOn]}>
           <View style={[styles.status, state === 'recording' ? styles.statusRec : state === 'processing' ? styles.statusBusy : null]} accessibilityLiveRegion="polite">
-            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'sparkles' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.orange : voiceReady === false ? colors.inkFaint : colors.good} />}
+            {state === 'recording' ? <View style={styles.recDot} /> : <Ionicons name={state === 'processing' ? 'hourglass-outline' : voiceReady === false ? 'cloud-offline-outline' : 'radio-button-on'} size={12} color={state === 'processing' ? colors.orange : voiceReady === false ? colors.inkFaint : colors.good} />}
             <T w="semibold" size={12} color={state === 'recording' ? colors.grammar : state === 'processing' ? colors.orange : colors.inkSoft}>
               {t(state === 'recording' ? 'Recording' : state === 'processing' ? 'Analyzing' : voiceReady === false ? 'Voice coaching is offline right now' : 'Ready')}
             </T>
@@ -327,12 +311,13 @@ export default function Practice() {
               onPress={() => (recording ? stop() : start())}
               accessibilityRole="button"
               accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
-              // A take that is already running can always be stopped.
-              disabled={voiceReady === false && !recording}
+              accessibilityState={{ busy: starting || stopping }}
+              // "Voice is offline" may arrive after a take started: it blocks the next take, never this stop.
+              disabled={(voiceReady === false && !recording) || starting || stopping}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: voiceReady === false && !recording ? 0.4 : 1 })}
             >
-              <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
-                <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />
+              <LinearGradient colors={recording || stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={[styles.mic, short && styles.micShort]}>
+                {starting || stopping ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={recording ? 46 : 58} color={colors.white} />}
               </LinearGradient>
             </Pressable>
           </View>
@@ -344,9 +329,10 @@ export default function Practice() {
             <T w="bold" size={22} style={{ lineHeight: 30 }} color={voiceReady === false ? colors.inkFaint : colors.ink}>{t('Start Recording')}</T>
           )}
           <Waveform level={meter.level} active={recording} color={recording ? colors.brand : colors.inkFaint} height={short ? 40 : 48} />
-          <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
-            {t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Lango is listening to how you speak. Stop when you are done.' : voiceReady === false ? 'Voice coaching is offline right now' : 'When you stop, Lango writes down what you said and analyzes it. Your results open right after.')}
-          </T>
+          {/* On a short phone the line under the stop button already says it is recording: room for Cancel. */}
+          {recording && short && !cannotHear && !stopping ? null : <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 8 }}>
+            {stopping ? t('Saving…') : starting ? t('Starting…') : t(cannotHear ? 'We cannot hear you yet. Check your microphone, or move a little closer.' : recording ? 'Lango is listening to how you speak. Stop when you are done.' : voiceReady === false ? 'Voice coaching is offline right now' : 'Tap the mic and start talking')}
+          </T>}
           {recording ? (
             <>
               <Pressable onPress={() => stop()} style={({ pressed }) => [styles.stopBtn, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Stop and analyze')}>
@@ -368,22 +354,14 @@ export default function Practice() {
         </View>
 
         {mismatch ? (
-          <Card style={{ borderWidth: 1.5, borderColor: colors.grammarSoft, marginTop: 14 }}>
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-              <Ionicons name="language" size={22} color={colors.grammar} />
-              <T size={14} style={{ flex: 1 }}>
-                {isTarget(mismatch.heard)
-                  ? t('That sounded like {heard}, but you are practicing {language}.', { heard: langInText(targetName(mismatch.heard)), language: langInText(targetName(mismatch.as)) })
-                  : t('That did not sound like {language}. Check the language to practice above, then try again.', { language: langInText(targetName(mismatch.as)) })}
-              </T>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-              {isTarget(mismatch.heard) ? (
-                <Chip label={t('Practice {language}', { language: langInText(targetName(mismatch.heard)) })} icon="swap-horizontal" active onPress={() => switchTo(mismatch.heard as Target, mismatch)} />
-              ) : null}
-              <Chip label={t('Keep {language}', { language: langInText(targetName(mismatch.as)) })} icon="checkmark" onPress={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)} />
-            </View>
-          </Card>
+          <View style={{ marginTop: 14 }}>
+          <LanguageMismatch
+            heard={mismatch.heard}
+            as={mismatch.as}
+            onSwitch={(heard) => switchTo(heard, mismatch)}
+            onKeep={() => process(mismatch.uri, mismatch.duration, mismatch.as, true)}
+          />
+          </View>
         ) : null}
 
         {problem ? (
@@ -455,33 +433,12 @@ export default function Practice() {
               <View style={{ marginTop: 12, gap: 10 }}>
                 {sampleList.map((s) => (
                   <Pressable key={s.title} onPress={() => { tap(); run({ transcript: s.text, context: s.context, source: 'sample', target, variety: s.variety }); }} style={styles.sample}>
-                    <View style={{ flex: 1 }}>
-                      <T w="semibold" size={15}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
-                      <T size={13} color={colors.inkSoft} numberOfLines={2} content>{s.text}</T>
-                    </View>
+                    {/* The title is enough: the sample opens in full on tap, so no half sentence is shown here. */}
+                    <T w="semibold" size={15} style={{ flex: 1, minWidth: 0 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
                     <Ionicons name={dirIcon('arrow-forward-circle')} size={28} color={colors.brand} />
                   </Pressable>
                 ))}
               </View>
-            ) : null}
-
-            {recent.length ? (
-              <>
-                <View style={styles.recentHead}>
-                  <T w="bold" size={16}>{t('Recent speaking')}</T>
-                  <Pressable onPress={() => router.push('/sessions')} hitSlop={8}><T w="semibold" size={13} color={colors.brand}>{t('See all')}</T></Pressable>
-                </View>
-                {recent.map((r) => (
-                  <Pressable key={r.id} onPress={() => { tap(); router.push(`/session/${r.id}`); }} style={({ pressed }) => [styles.recent, { opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-                    <Ionicons name={r.source === 'voice' ? 'mic' : r.source === 'talk' ? 'chatbubbles' : 'create'} size={16} color={colors.brand} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <T size={13} numberOfLines={1} content>{r.transcript}</T>
-                      <T size={11} color={colors.inkFaint}>{fmtDate(r.createdAt)} · {t('{n} words', { n: r.wordCount })}</T>
-                    </View>
-                    <Ionicons name={dirIcon('chevron-forward')} size={16} color={colors.inkFaint} />
-                  </Pressable>
-                ))}
-              </>
             ) : null}
 
             <View style={styles.privacy}>
@@ -536,7 +493,5 @@ const styles = StyleSheet.create({
   sample: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.line },
   imessage: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, borderWidth: 1.5, borderColor: colors.brandSoft },
   imessageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' },
-  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 8 },
-  recent: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, borderWidth: 1, borderColor: colors.line },
   privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 22, paddingHorizontal: 4 },
 });

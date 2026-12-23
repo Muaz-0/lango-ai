@@ -184,7 +184,7 @@ function AttemptRow({ skill, a, sessions }: { skill: Skill; a: SkillAttempt; ses
 
 function Fact({ value, label, color }: { value: number; label: string; color: string }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
+    <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
       <T w="bold" size={20} color={color}>{value}</T>
       <T size={11} color={colors.inkSoft} style={{ textAlign: 'center' }}>{label}</T>
     </View>

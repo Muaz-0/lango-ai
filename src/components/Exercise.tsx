@@ -232,16 +232,16 @@ export function Exercise({ skill, example, queueNext, onConfident, onFinish, onO
         </View>
         {via === 'voice' ? (
           <View style={styles.recordRow}>
-            <Pressable onPress={toggleRecord} disabled={checking || loading} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking || loading ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record your answer')}>
+            <Pressable onPress={toggleRecord} disabled={checking || loading || take.starting || take.stopping} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking || loading ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record your answer')}>
               <View>
                 <Animated.View style={[styles.halo, { opacity: take.recording ? 1 : 0, transform: [{ scale: grow(take.level, 0.4) }] }]} />
-                <LinearGradient colors={take.recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-                  {checking ? <ActivityIndicator color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={26} color={colors.white} />}
+                <LinearGradient colors={take.recording || take.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+                  {checking || take.starting || take.stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={26} color={colors.white} />}
                 </LinearGradient>
               </View>
             </Pressable>
             <View style={{ flex: 1 }}>
-              <T w="semibold" size={15}>{checking ? tr('Checking...') : take.recording ? tr('Listening... tap to check') : tr('Record your answer')}</T>
+              <T w="semibold" size={15}>{checking ? tr('Checking...') : take.stopping ? tr('Saving…') : take.starting ? tr('Starting…') : take.recording ? tr('Listening... tap to check') : tr('Record your answer')}</T>
               <T size={12} color={colors.inkSoft}>{take.recording ? `${fmtTime(take.seconds)} / ${fmtTime(MAX_SEC)}` : tr('Recording starts only when you tap the mic.')}</T>
             </View>
           </View>

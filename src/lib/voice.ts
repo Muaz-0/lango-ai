@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
-import { hasApi, speakRemote, voiceCheck } from './api';
+import { hasApi, speakRemote } from './api';
 import type { Target } from './target';
 
 const cache = new Map<string, string>();
@@ -18,7 +18,15 @@ let rate = 1;
 export function setVoiceRate(r: number) {
   rate = Math.max(0.5, Math.min(1, r || 1));
 }
-const notify = () => listeners.forEach((l) => l());
+// What useSpeaker hands out: a new object only when something changed, so React can tell (a plain read of
+// the variables above inside a component is cached by the React Compiler and never updates).
+let speakerNow: { playingKey: string | null; loadingKey: string | null } = { playingKey: null, loadingKey: null };
+const notify = () => {
+  if (speakerNow.playingKey !== playingKey || speakerNow.loadingKey !== loadingKey) speakerNow = { playingKey, loadingKey };
+  listeners.forEach((l) => l());
+};
+const onSpeaker = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const speakerSnapshot = () => speakerNow;
 
 function hash(s: string) {
   let h = 0;
@@ -26,8 +34,9 @@ function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
+const clipId = (text: string, target: Target, coach?: string, mood?: string) => `${target}:${coach || ''}:${mood || ''}:${text}`;
 async function audioUri(text: string, target: Target, coach?: string, mood?: string) {
-  const id = `${target}:${coach || ''}:${mood || ''}:${text}`;
+  const id = clipId(text, target, coach, mood);
   const hit = cache.get(id);
   if (hit) return hit;
   // A line already being fetched (see preloadSpeech) is not asked for twice.
@@ -162,7 +171,10 @@ function deviceVoice(target: Target): Promise<string | null> {
 async function speakOnDevice(key: string, text: string, target: Target, r = rate) {
   const speech = deviceSpeech();
   const voice = await deviceVoice(target);
-  if (!speech || voice === null) return;
+  if (!speech || voice === null) {
+    if (!hasApi) markNoVoice(target);
+    return;
+  }
   const done = () => {
     if (deviceKey === key) deviceKey = null;
     if (playingKey === key) { playingKey = null; notify(); }
@@ -225,7 +237,9 @@ export async function speak(key: string, text: string, target: Target = 'en', co
   stopSpeaking();
   if (!hasApi && DEVICE_LANG[target]) return speakOnDevice(key, text, target, r);
   loadingKey = key;
-  notify();
+  // A line fetched ahead is not announced as loading: that would flash a spinner (and Santa's "getting
+  // ready") for a moment before it plays.
+  if (!cache.has(clipId(text, target, coach, mood))) notify();
   try {
     const uri = await audioUri(text, target, coach, mood);
     if (loadingKey !== key) return;
@@ -242,7 +256,7 @@ export async function speak(key: string, text: string, target: Target = 'en', co
       if ((s.didJustFinish || (s as { error?: unknown }).error) && player === p) stopSpeaking();
     });
     p.play();
-  } catch {
+  } catch (e) {
     const stillWanted = loadingKey === key;
     stopSpeaking();
     // The server voice failed: the device can still read French, Spanish and German.
@@ -250,6 +264,9 @@ export async function speak(key: string, text: string, target: Target = 'en', co
       loadingKey = null;
       return speakOnDevice(key, text, target, r);
     }
+    // Only a server that says it has no voice for this language hides the buttons; a dropped
+    // connection or a busy moment does not.
+    if (stillWanted && target !== 'en' && (e as { code?: string })?.code === 'no_voice') markNoVoice(target);
   } finally {
     if (loadingKey === key) loadingKey = null;
     notify();
@@ -258,46 +275,46 @@ export async function speak(key: string, text: string, target: Target = 'en', co
 
 /** Which sentence is playing or loading, so buttons can show the right icon. */
 export function useSpeaker() {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const l = () => setTick((t) => t + 1);
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  }, []);
-  return { playingKey, loadingKey };
+  return useSyncExternalStore(onSpeaker, speakerSnapshot, speakerSnapshot);
 }
 
 /*
- * Can this language be read aloud here? English always can. Other languages need the
- * server's Shelled voice, or for French, Spanish and German a voice on the device.
- * Buttons only show when it works.
+ * Can this language be read aloud here? Nothing is asked on screen open (no network call without a
+ * tap): English always can, and with the server every language is offered. A tap that finds no voice
+ * at all (the server voice failed and the device has none) hides the buttons for that language for
+ * a few minutes, so a button never keeps doing nothing.
  */
-const serverVoices = new Map<Target, { at: number; ok: Promise<boolean> }>();
-function serverVoice(target: Target) {
-  if (!hasApi) return Promise.resolve(false);
-  const hit = serverVoices.get(target);
-  // A "no" is asked again after a few minutes, so the voice appears once it is back.
-  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.ok;
-  const ok = voiceCheck(target).then((v) => {
-    if (v) serverVoices.set(target, { at: Infinity, ok: Promise.resolve(true) });
-    return v;
-  });
-  serverVoices.set(target, { at: Date.now(), ok });
-  return ok;
+const noVoice = new Set<Target>();
+// Its own listeners, so a screen redraws only when a language's voice comes or goes, not on every play.
+const noVoiceListeners = new Set<() => void>();
+const noVoiceChanged = () => noVoiceListeners.forEach((l) => l());
+const subscribeNoVoice = (l: () => void) => {
+  noVoiceListeners.add(l);
+  return () => { noVoiceListeners.delete(l); };
+};
+function markNoVoice(target: Target) {
+  if (noVoice.has(target)) return;
+  noVoice.add(target);
+  noVoiceChanged();
+  // Offered again after a few minutes, so the voice comes back once the server has it again.
+  setTimeout(() => { noVoice.delete(target); noVoiceChanged(); }, 5 * 60 * 1000);
 }
 
 export function useVoiceReady(target: Target) {
-  // Remembers which language the answer is for, so a change of language never shows a stale yes.
-  const [found, setFound] = useState<{ target: Target; ok: boolean } | null>(null);
+  // Redraws only when a tap finds that this language's voice is missing (or it comes back).
+  const missing = useSyncExternalStore(subscribeNoVoice, () => noVoice.has(target), () => false);
+  // Without the server, French, Spanish and German use a voice installed on the device (a local check).
+  const [device, setDevice] = useState<{ target: Target; ok: boolean } | null>(null);
   useEffect(() => {
-    if (target === 'en') return;
+    if (target === 'en' || target === 'ar' || hasApi) return;
     let live = true;
-    const device = target === 'ar' ? Promise.resolve(false) : deviceVoice(target).then((v) => v !== null);
-    const check = Promise.all([serverVoice(target), device]).then(([a, b]) => a || b);
-    check.then((ok) => { if (live) setFound({ target, ok }); });
+    deviceVoice(target).then((v) => { if (live) setDevice({ target, ok: v !== null }); });
     return () => { live = false; };
   }, [target]);
-  return target === 'en' || (found?.target === target && found.ok);
+  if (target === 'en') return true;
+  if (missing) return false;
+  if (hasApi) return true;
+  return target !== 'ar' && device?.target === target && device.ok;
 }
 
 const ANY_TAG: Record<Target, string> = { en: 'en-US', ar: 'ar-SA', fr: 'fr-FR', es: 'es-ES', de: 'de-DE' };

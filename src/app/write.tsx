@@ -15,6 +15,9 @@ import { useStore } from '@/lib/store';
 import { useRunSession } from '@/lib/useRunSession';
 import { ensureAiConsent } from '@/lib/consent';
 import { FriendlyError } from '@/lib/api';
+import { textMismatch } from '@/lib/textLang';
+import { LanguageMismatch } from '@/components/LanguageMismatch';
+import type { Target } from '@/lib/target';
 import { colors, CONTEXTS, ContextKey, fonts, radius } from '@/lib/theme';
 
 export default function Write() {
@@ -27,10 +30,36 @@ export default function Write() {
   // What happened to the last tap on "Check", so the button never seems to do nothing.
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; ref?: string } | null>(null);
+  // The text looks like another language: ask before it is scored (checked on the device, no network).
+  const [mismatch, setMismatch] = useState<{ heard: Target | 'other'; as: Target; text: string } | null>(null);
   const { t } = useT();
   const words = countWords(text);
   const { target, variety, setPractice } = usePracticeLanguage();
   const samples = samplesFor(target);
+
+  /** Sends the text for coaching as `as`. Unless `force`, a text clearly in another language stops at the mismatch card. */
+  async function check(body: string, as: Target, force: boolean) {
+    if (busy) return;
+    setProblem(null);
+    setMismatch(null);
+    const heard = force ? null : textMismatch(body, as);
+    if (heard) {
+      setMismatch({ heard: heard as Target | 'other', as, text: body });
+      return;
+    }
+    setBusy(true);
+    try {
+      if (!(await ensureAiConsent(profile, patchProfile))) {
+        setProblem({ message: t('Nothing was sent. Lango needs your OK before the AI coach can check your text.') });
+        return;
+      }
+      await run({ transcript: body, context, source: 'text', target: as, variety });
+    } catch (e) {
+      setProblem(e instanceof FriendlyError ? { message: e.message, ref: e.ref } : { message: t('Something went wrong. Please try again.') });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -48,7 +77,7 @@ export default function Write() {
           </View>
           <TextInput
             value={text}
-            onChangeText={setText}
+            onChangeText={(v) => { setText(v); if (mismatch) setMismatch(null); }}
             multiline
             placeholder={WRITE_EXAMPLE[target]}
             placeholderTextColor={colors.inkFaint}
@@ -65,24 +94,20 @@ export default function Write() {
             icon="sparkles"
             disabled={words < 5 || busy}
             loading={busy}
-            onPress={async () => {
-              if (busy) return;
-              setBusy(true);
-              setProblem(null);
-              try {
-                if (!(await ensureAiConsent(profile, patchProfile))) {
-                  setProblem({ message: t('Nothing was sent. Lango needs your OK before the AI coach can check your text.') });
-                  return;
-                }
-                await run({ transcript: text, context, source: 'text', target, variety });
-              } catch (e) {
-                setProblem(e instanceof FriendlyError ? { message: e.message, ref: e.ref } : { message: t('Something went wrong. Please try again.') });
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onPress={() => check(text, target, false)}
             style={{ marginTop: 16 }}
           />
+          {mismatch ? (
+            <View style={{ marginTop: 12 }}>
+              <LanguageMismatch
+                typed
+                heard={mismatch.heard}
+                as={mismatch.as}
+                onSwitch={(heard) => { setPractice(heard, variety); check(mismatch.text, heard, true); }}
+                onKeep={() => check(mismatch.text, mismatch.as, true)}
+              />
+            </View>
+          ) : null}
           {problem ? (
             <View style={styles.problem} accessibilityRole="alert" accessibilityLiveRegion="polite">
               <Ionicons name="alert-circle" size={18} color={colors.grammar} />
@@ -97,7 +122,7 @@ export default function Write() {
           {samples.map((s) => (
             <Pressable key={s.title} onPress={() => { tap(); setText(s.text); setContext(s.context); if (s.variety) setPractice('ar', s.variety); }} style={styles.sample}>
               <Ionicons name="document-text-outline" size={20} color={colors.brand} />
-              <T w="medium" size={14} style={{ flex: 1 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
+              <T w="medium" size={14} style={{ flex: 1, minWidth: 0 }}>{t(s.title)}{s.variety ? ` · ${t(varietyLabel(s.variety))}` : ''}</T>
               <T size={12} color={colors.inkFaint}>{t('Use')}</T>
             </Pressable>
           ))}

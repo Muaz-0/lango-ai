@@ -132,10 +132,10 @@ export async function shelledSpeech(text, language = 'en', coach, mood) {
   };
   if (coach === 'santa' && SANTA_MODEL === 'eleven_v3' && mood !== 'reply') {
     try {
-      return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, 13000);
+      return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, 9000);
     } catch (e) {
-      // The expressive model can be busy. It gets 13 s, so that the fast model still answers inside the
-      // app's own 30 s limit: the same Santa voice on the fast model is better than silence.
+      // The expressive model can be busy. It usually answers in 3 to 5 s (measured 22 December 2026); after
+      // 9 s the same Santa voice on the fast model (about 1.5 to 2 s) is better than a long silence.
       console.error('santa expressive voice failed', e?.status || '', e?.message);
     }
   }

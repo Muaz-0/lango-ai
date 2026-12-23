@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Button, Screen, SectionTitle, T, tap } from '@/components/ui';
+import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
 import { CoachPlan } from '@/components/CoachPlan';
 import { useStore } from '@/lib/store';
@@ -33,6 +33,8 @@ export default function Learn() {
 
   const open = (s: Skill, queue: Skill[] = []) => router.push({ pathname: '/skill', params: { id: s.id, ...(queue.length ? { queue: queue.map((q) => q.id).join('|') } : null) } });
   const why = b.next ? whyNext(b.next, now) : null;
+  // The suggestion is left out when today's weak spots already include it, so nothing shows twice.
+  const nextIsNew = Boolean(b.next && !b.today.some((s) => s.id === b.next!.id));
 
   const toLearn = b.total - b.mastered.length;
   return (
@@ -90,7 +92,7 @@ export default function Learn() {
               </Pressable>
             ) : null}
 
-            {b.next && why ? (
+            {b.next && why && nextIsNew ? (
               <>
                 <SectionTitle>{t('Suggested next practice')}</SectionTitle>
                 <Pressable onPress={() => { tap(); open(b.next!); }} style={({ pressed }) => [styles.next, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button">
@@ -111,25 +113,23 @@ export default function Learn() {
               </>
             ) : null}
 
+            {/* Progress lists open on tap: the mistakes to work on stay at the top without a long scroll. */}
             {b.improving.length ? (
-              <>
-                <SectionTitle>{t('Improving skills')}</SectionTitle>
+              <Collapse title={t('Improving skills')} icon="trending-up" summary={String(b.improving.length)} style={{ marginTop: 20 }}>
                 {b.improving.slice(0, 6).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => open(s)} />)}
-              </>
+              </Collapse>
             ) : null}
 
             {b.mastered.length ? (
-              <>
-                <SectionTitle>{t('Mastered skills')}</SectionTitle>
+              <Collapse title={t('Mastered skills')} icon="ribbon-outline" summary={String(b.mastered.length)}>
                 {b.mastered.slice(0, 6).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => open(s)} />)}
-              </>
+              </Collapse>
             ) : null}
 
             {sessions.length ? <CoachPlan /> : null}
 
             <SectionTitle>{t('More ways to practice')}</SectionTitle>
             <MoreRow icon="ribbon" color={colors.gold} title={t('Learning records')} sub={t('Everything you practiced, and how you sounded before and after')} onPress={() => router.push('/records')} />
-            <MoreRow icon="trophy" color={colors.orange} title={t('Practice library')} sub={t('Paragraphs you mastered, with your before and after recordings')} onPress={() => router.push('/library')} />
           </>
         )}
         {/* The live coach lives here now: a conversation is practice too. */}

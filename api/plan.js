@@ -7,9 +7,10 @@
 //      gets the problems back and tries again (once), and the reviewer checks the new version.
 // Every step is recorded and returned, so the app shows what actually ran. If Shelled cannot be
 // reached, a step falls back to the coach's usual models (Nebius, then Groq) and says so.
-import { cors, readBody, send, trace } from './_lib/util.js';
+import { cors, readBody, sendBad, send, trace } from './_lib/util.js';
 import { shelledText } from './_lib/shelled.js';
 import { chatJSON } from './_lib/llm.js';
+import { overLimit } from './_lib/rateLimit.js';
 
 const NAMES = { en: 'English', ar: 'Arabic', fr: 'French', es: 'Spanish', de: 'German' };
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -71,11 +72,14 @@ function evidence(b) {
 }
 
 export default async function handler(req, res) {
-  cors(res);
+  if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   trace(req, res, 'plan');
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
-  const b = (await readBody(req).catch(() => ({}))) || {};
+  if (await overLimit(req, res, 'plan')) return;
+  const bRaw = await readBody(req).catch((e) => e);
+  if (sendBad(res, bRaw)) return;
+  const b = (bRaw instanceof Error ? null : bRaw) || {};
   const target = NAMES[b.target] ? b.target : 'en';
   const lang = NAMES[b.lang] ? b.lang : 'en';
   const language = NAMES[target];

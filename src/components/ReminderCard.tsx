@@ -11,7 +11,8 @@ import { dayLetter, ltr, tr } from '@/lib/i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function ReminderCard() {
+/** `bare`: no title, for use inside a section that already names it (Profile). */
+export function ReminderCard({ bare = false }: { bare?: boolean } = {}) {
   const { profile, patchProfile } = useStore();
   const saved = profile?.reminder || null;
   const support = reminderSupport();
@@ -64,15 +65,15 @@ export function ReminderCard() {
   if (support === 'update') {
     return (
       <Card>
-        <Head />
-        <T size={13} color={colors.inkSoft} style={{ marginTop: 8 }}>{tr('Reminders need the latest version of the app. Update Lango to set them.')}</T>
+        {bare ? null : <Head />}
+        <T size={13} color={colors.inkSoft} style={{ marginTop: bare ? 0 : 8 }}>{tr('Reminders need the latest version of the app. Update Lango to set them.')}</T>
       </Card>
     );
   }
 
   return (
     <Card>
-      <Head />
+      {bare ? null : <Head />}
       {saved && !editing ? (
         <>
           <T size={14} style={{ marginTop: 8 }}>{tr('{time} on {days}', { time, days: saved.days.map((d) => dayLetter(d)).join(' ') })}</T>

@@ -132,7 +132,8 @@ const since = (i) => mock.calls.slice(i);
   check('Practice tab opens from the tab bar', /learn$/.test(p.url()), p.url());
   await shot(p, '1-practice-tab');
   check('shows the top mistake with its real count', /was → were/.test(t) && /Heard 3 times in 2 recordings/.test(t), t.slice(0, 400));
-  check('shows today\'s weak spots and a suggested next practice', /Practice today's weak spots/.test(t) && /Suggested next practice/.test(t));
+  // The suggestion only shows when it is not already one of today's weak spots (here it is: was → were).
+  check('shows today\'s weak spots, without repeating them as a suggestion', /Practice today's weak spots/.test(t) && !/Suggested next practice/.test(t));
   check('no mastered or improving section is invented', !/Mastered skills/.test(t) && !/Improving skills/.test(t));
   check('opening Practice sends nothing to the server', since(mark).length === 0, since(mark));
   check('opening Practice loads no recording', (await p.evaluate(() => document.querySelectorAll('audio').length)) === 0);
@@ -140,7 +141,8 @@ const since = (i) => mock.calls.slice(i);
   console.log('\nC. Native language in settings');
   await p.goto(`${URL0}/profile`);
   await until(p, /Your native language/);
-  // Profile lists the native language (Personal information) before the app language (Privacy and settings).
+  // The language choices open on tap (Profile keeps them folded).
+  await p.getByRole('button', { name: /^Your native language/ }).click();
   await p.getByText('العربية', { exact: true }).first().click();
   await p.waitForTimeout(700);
   d = await stored(p);

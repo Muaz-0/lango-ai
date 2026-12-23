@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { grow, useRecorderMeter } from '@/lib/recorderMeter';
-import { Button, Card, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
+import { RecordingPresets } from 'expo-audio';
+import { useMic } from '@/lib/useMic';
+import { grow } from '@/lib/recorderMeter';
+import { Button, Card, Collapse, Screen, T, fmtTime, inputText, tap } from '@/components/ui';
 import { TargetPicker } from '@/components/TargetPicker';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
@@ -23,7 +24,6 @@ import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
 import type { Target, Variety } from '@/lib/target';
 import type { Session } from '@/lib/types';
-import { useMicHold } from '@/lib/liveCoach';
 import { meetingOf, type MeetingKey } from '@/lib/meetings';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
@@ -443,20 +443,6 @@ export default function TalkScreen() {
           <T w="semibold" size={14} color={colors.inkSoft} style={styles.label}>{t('Language to practice')}</T>
           <TargetPicker compact={compactPicker} target={target} variety={variety} onChange={(tg, v) => setPractice(tg, v)} />
 
-          <View style={styles.setting}>
-            <View style={{ flex: 1 }}>
-              <T w="semibold" size={15}>{t('Check what I said before sending')}</T>
-              <T size={13} color={colors.inkSoft}>{t(review ? 'You can fix any word the app heard wrong, then send it.' : 'What you say goes to your coach right away.')}</T>
-            </View>
-            {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
-            <View style={{ direction: 'ltr' }}>
-              <Switch value={review} onValueChange={(v) => { tap(); setReview(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={t('Check what I said before sending')} />
-            </View>
-          </View>
-
-          {voiceReady ? <View style={{ marginTop: 10 }}><SlowVoiceRow /></View> : null}
-
-
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
           ) : savedLevel ? (
@@ -474,6 +460,22 @@ export default function TalkScreen() {
               <T size={12} color={colors.inkFaint} style={{ textAlign: 'center', marginTop: 8 }}>{t('Three short questions, about one minute.')}</T>
             </>
           )}
+
+          {/* How the talk works: there when wanted, below the start button so it never pushes it off screen. */}
+          <Collapse title={t('Options')} icon="options-outline" style={{ marginTop: 20 }}>
+            <View style={[styles.setting, { marginTop: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <T w="semibold" size={15}>{t('Check what I said before sending')}</T>
+                <T size={13} color={colors.inkSoft}>{t(review ? 'You can fix any word the app heard wrong, then send it.' : 'What you say goes to your coach right away.')}</T>
+              </View>
+              {/* Switches draw themselves left to right; mirroring them breaks the web version. */}
+              <View style={{ direction: 'ltr' }}>
+                <Switch value={review} onValueChange={(v) => { tap(); setReview(v); }} trackColor={{ true: colors.good, false: colors.line }} thumbColor={colors.white} accessibilityLabel={t('Check what I said before sending')} />
+              </View>
+            </View>
+
+            {voiceReady ? <View style={{ marginTop: 10 }}><SlowVoiceRow /></View> : null}
+          </Collapse>
         </ScrollView>
       </Screen>
     );
@@ -926,19 +928,16 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   target: Target; disabled: boolean; onBusy: (b: Busy) => void; onText: (s: string, seconds: number) => void; onError: (s: string) => void; onType: () => void; onIdeas: () => void;
 }) {
   const { t } = useT();
-  const recorder = useAudioRecorder(PRESET as any);
-  const [recording, setRecording] = useState(false);
-  useMicHold(recording); // the Live Coach stands aside while this records
+  // Start and stop are shared with every other recording screen (src/lib/useMic.ts): the button answers
+  // the tap in the same frame, and a recorder that throws on stop can never leave it stuck.
+  const mic = useMic(PRESET);
+  const { meter, recording, starting, stopping } = mic;
   const [hearing, setHearing] = useState(false);
-  const busy = useRef(false);
   // Only the halo follows the loudness; the mic bar redraws once a second while recording.
   // The meter also keeps the loudest moment, to notice a mic that hears nothing.
-  const meter = useRecorderMeter(recorder, recording);
   const rs = meter.status;
   const seconds = rs.seconds;
   const cannotHear = recording && rs.metering && seconds >= 4 && !rs.heard;
-  const recordingNow = useRef(false);
-  useEffect(() => { recordingNow.current = recording; }, [recording]);
 
   useEffect(() => {
     if (recording && seconds >= MAX_SEC) stop();
@@ -948,7 +947,7 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   // Phones stop the mic when the app leaves the screen, so end the take cleanly instead of hanging.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active' && recordingNow.current) {
+      if (st !== 'active' && mic.live()) {
         stop(true);
         onError(tr('Recording stopped because you left the app. Tap the mic to try again.'));
       }
@@ -958,52 +957,38 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
   }, []);
   // Switching to another tab ends the take too, so the mic never keeps listening out of sight.
   useFocusEffect(useCallback(() => () => {
-    if (recordingNow.current) stop(true);
+    mic.cancel();
+    if (mic.live()) stop(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
   async function start() {
-    if (busy.current || disabled) return;
-    busy.current = true;
+    if (disabled) return;
     onError('');
-    stopSpeaking();
-    meter.reset();
-    try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        onError(t('Lango needs the microphone to hear you. You can also type instead.'));
-        return;
-      }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setRecording(true);
+    const r = await mic.start();
+    if (r === 'recording') {
       onBusy('listening');
       tap('medium');
-    } catch {
+    } else if (r === 'denied') {
+      onError(t('Lango needs the microphone to hear you. You can also type instead.'));
+    } else if (r === 'failed') {
       onError(t('Could not start the microphone. You can type instead.'));
       onBusy(null);
-    } finally {
-      busy.current = false;
     }
   }
 
   async function stop(cancel = false) {
-    if (busy.current) return;
-    busy.current = true;
-    const duration = Math.max(meter.durationMs(), meter.longestMs()) / 1000;
+    const done = await mic.stop();
+    if (!done) return;
+    const { uri, duration } = done;
+    if (cancel || !uri) return onBusy(null);
+    if (duration < 1) {
+      onBusy(null);
+      return onError(t('That was very short. Hold on a moment longer next time.'));
+    }
+    setHearing(true);
+    onBusy('hearing');
     try {
-      await recorder.stop();
-      setRecording(false);
-      if (Platform.OS !== 'web') await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-      const uri = recorder.uri;
-      if (cancel || !uri) return onBusy(null);
-      if (duration < 1) {
-        onBusy(null);
-        return onError(t('That was very short. Hold on a moment longer next time.'));
-      }
-      setHearing(true);
-      onBusy('hearing');
       const res = await transcribe(uri, target, true);
       if (countWords(res.text) < 1) {
         onBusy(null);
@@ -1015,7 +1000,6 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
       onError((e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.')) + refOf(e));
     } finally {
       setHearing(false);
-      busy.current = false;
     }
   }
 
@@ -1030,18 +1014,18 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
           <Animated.View style={[styles.micHalo, { transform: [{ scale: recording ? grow(meter.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
           <Pressable
             onPress={() => (recording ? stop() : start())}
-            disabled={(disabled || hearing) && !recording}
-            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: (disabled || hearing) && !recording ? 0.45 : 1 })}
+            disabled={((disabled || hearing) && !recording) || starting || stopping}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: (disabled || hearing) && !recording && !starting ? 0.45 : 1 })}
             accessibilityRole="button"
             accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
           >
-            <LinearGradient colors={recording ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
-              {hearing ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={30} color={colors.white} />}
+            <LinearGradient colors={recording || stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              {hearing || starting || stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={30} color={colors.white} />}
             </LinearGradient>
           </Pressable>
         </View>
         <T size={12} color={cannotHear ? colors.grammar : colors.inkSoft} style={{ marginTop: 6, textAlign: 'center' }}>
-          {cannotHear ? t('We cannot hear you yet. Check your microphone, or move a little closer.') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
+          {stopping ? t('Saving…') : starting ? t('Starting…') : cannotHear ? t('We cannot hear you yet. Check your microphone, or move a little closer.') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : t('Tap to talk')}
         </T>
       </View>
       {recording ? (

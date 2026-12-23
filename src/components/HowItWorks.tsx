@@ -276,7 +276,7 @@ function ExampleArt({ run, reduced, steps }: { run: boolean; reduced: boolean; s
         </View>
         <View style={styles.person}>
           <View style={{ flexDirection: 'row' }}>
-            {['#6A7DEB', '#22B55E', '#F5B400'].map((c, k) => (
+            {['#1E88E5', '#22B55E', '#F5B400'].map((c, k) => (
               <View key={c} style={[styles.avatar, { backgroundColor: c, width: 28, height: 28, marginLeft: k ? -8 : 0, borderWidth: 2, borderColor: '#232A4D' }]} />
             ))}
           </View>

@@ -16,6 +16,10 @@ To make it again after the app changes, copy this folder to a scratch folder and
 8. `python3 mix.py vo/<name>.mp3 vo/lines-<name>.json out/music.wav out/mix.wav` (narration + music)
 9. `ffmpeg -i out/video-v.mp4 -i out/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -frames:v 1800 -shortest -movflags +faststart final-v.mp4`
    (and the same for `w`). A change to the sound only needs steps 6 to 9: the picture is not rendered again.
+   Without the picture outputs, take it from the published file instead: `-i public/lango-intro.mp4 -map 0:v`.
+   Check every take with speech to text before using it: eleven_v3 can drop words (a take on 22 December
+   2026 left out "Grammar mistakes,"). When `lines.py` merges a very short line with its neighbour, set
+   that line's start and end in `vo/lines-<name>.json` by hand from the silences.
 
 The narrator is the provider's voice "Sarah" (`EXAVITQu4vr4xnSDxMaL`, American English). The picture and the
 captions are built around the second at which each line starts (`AT` in `mix.py`), so another voice must be

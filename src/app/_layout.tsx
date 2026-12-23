@@ -17,6 +17,8 @@ import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
 import { ConsentHost } from '@/components/ConsentHost';
 import { NotificationAgent } from '@/components/NotificationAgent';
+import { LiveCoachBar, LiveCoachHost } from '@/components/LiveCoachHost';
+import { GuideHost } from '@/components/GuideHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -73,19 +75,26 @@ export default function RootLayout() {
     <>
       <StatusBar style="dark" />
       <LangRoot>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-        <Stack.Screen name="index" options={{ animation: 'none' }} />
-        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-        <Stack.Screen name="demo" options={{ animation: 'fade' }} />
-        <Stack.Screen name="intro" options={{ animation: 'fade' }} />
-        <Stack.Screen name="santa" options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
-      </Stack>
+      <LiveCoachBar />
+      {/* The guide covers the pages but never the Live Coach bar above them: its sign and its off switch stay in reach. */}
+      <View style={{ flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+          <Stack.Screen name="index" options={{ animation: 'none' }} />
+          <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+          <Stack.Screen name="demo" options={{ animation: 'fade' }} />
+          <Stack.Screen name="intro" options={{ animation: 'fade' }} />
+          <Stack.Screen name="santa" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="live-coach" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
+        </Stack>
+        <GuideHost />
+      </View>
       <ConsentHost />
       <NotificationAgent />
+      <LiveCoachHost />
       </LangRoot>
     </>
   );

@@ -17,7 +17,7 @@ import { asTarget } from '@/lib/target';
 import { colors, radius, shadow } from '@/lib/theme';
 import { grow } from '@/lib/recorderMeter';
 import { useTake } from '@/lib/useTake';
-import { checkFix } from '@/lib/words';
+import { checkFix, listenSpan } from '@/lib/words';
 import { getNative, tr } from '@/lib/i18n';
 import type { Session } from '@/lib/types';
 
@@ -30,7 +30,7 @@ const stamp = () => clock().toString(36);
  * mode "report": the fix is shown (the analysis page).
  * mode "practice": the fix stays hidden until the learner says it or asks for it as a hint.
  */
-export function CorrectionCard({ session, index, mode, coachVoice }: { session: Session; index: number; mode: 'report' | 'practice'; coachVoice?: React.ReactNode }) {
+export function CorrectionCard({ session, index, mode, coachVoice, onPass }: { session: Session; index: number; mode: 'report' | 'practice'; coachVoice?: React.ReactNode; onPass?: () => void }) {
   const { mastery, saveMastery, profile, patchProfile, recordSkill } = useStore();
   const record = mastery.find((m) => m.sessionId === session.id);
   const base = record?.items[index] ?? newMastery(session).items[index];
@@ -58,6 +58,9 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
     : !session.audio
       ? tr('This session was recorded before Lango kept recordings.')
       : tr('We could not find this moment in your recording.');
+
+  // Where they said it the old way, to the word when the word times are known.
+  const mine = session.audio && !sample ? (session.words ? listenSpan(session.words, item.quote) ?? item.span : item.span) : null;
 
   const update = (fn: (it: typeof item) => typeof item) =>
     saveMastery(session.id, (m) => {
@@ -116,7 +119,9 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
       const skill = keyOf(target, { quote: item.quote, fix: item.fix, category: g?.category, rule: g?.rule });
       if (skill) recordSkill(skill.id, { id: `fix-${session.id}-${index}-${stamp()}`, at: clock(), via: 'repeat', ok: c.passed, answer: heard, audio: c.passed ? ref : null });
       if (c.passed) {
-        tap('success');
+        // The screen's own celebration when it has one, else the small one on this card.
+        if (onPass) onPass();
+        else tap('success');
         setCelebrate(true);
         setTimeout(() => setCelebrate(false), 1800);
       }
@@ -142,7 +147,12 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
       </View>
 
       <T w="semibold" size={12} color={colors.inkFaint} style={{ marginTop: 10 }}>{tr('YOU SAID')}</T>
-      <T size={15} color={colors.grammar} style={styles.wrong} content>{item.quote}</T>
+      {/* The red speaker plays the learner's own voice, saying it the old way. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <T size={15} color={colors.grammar} style={[styles.wrong, { flex: 1 }]} content>{item.quote}</T>
+        <AudioButton compact id={`before-${key}`} audio={mine ? session.audio : null} start={mine?.start} end={mine?.end} label={tr('Hear your mistake')} tone="bad" />
+      </View>
+      {!sample && !mine ? <T size={11} color={colors.inkFaint}>{noAudioNote}</T> : null}
 
       {showFix ? (
         <>
@@ -173,21 +183,9 @@ export function CorrectionCard({ session, index, mode, coachVoice }: { session: 
         }}
       />
 
-      {/* Before and after, in the learner's own voice. Samples have no voice of the learner's to play. */}
+      {/* After: the learner's own voice saying it right. Samples have no voice of the learner's to play. */}
       {sample ? null : (
       <View style={styles.pair}>
-        <View style={styles.side}>
-          <T w="semibold" size={11} color={colors.grammar}>{tr('BEFORE')}</T>
-          <AudioButton
-            id={`before-${key}`}
-            audio={item.span ? session.audio : null}
-            start={item.span?.start}
-            end={item.span?.end}
-            label={tr('Hear your mistake')}
-            tone="bad"
-            missing={noAudioNote}
-          />
-        </View>
         <View style={styles.side}>
           <T w="semibold" size={11} color={colors.good}>{tr('AFTER')}</T>
           <AudioButton

@@ -54,7 +54,7 @@ export default function Drill() {
 }
 
 function DrillBody() {
-  const { session, issue } = useLocalSearchParams<{ session?: string; issue?: string }>();
+  const { session, issue, start } = useLocalSearchParams<{ session?: string; issue?: string; start?: string }>();
   const router = useRouter();
   const { sessions, profile, patchProfile } = useStore();
   const { t } = useT();
@@ -76,7 +76,10 @@ function DrillBody() {
       }
       if (out.length >= 10) break;
     }
-    return out.slice(0, 10);
+    // Opened from one mistake's card: begin with that one and still go through the others.
+    const wanted = start != null ? pool[0]?.analysis.grammar[Number(start)]?.quote : undefined;
+    const at = out.findIndex((i) => i.said === wanted);
+    return (at > 0 ? [...out.slice(at), ...out.slice(0, at)] : out).slice(0, 10);
   });
 
   const [index, setIndex] = useState(0);

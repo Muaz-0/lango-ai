@@ -1,6 +1,6 @@
 # Cuts the captures (shots/, frames/) into the pictures the stage draws: a/<id>.jpg (+ -top, -bot), a/f/*.jpg, a/meta.json.
 import json, subprocess, os, shutil
-HD, TB, VIEW = 52, 63, 844
+HD, TB, VIEW = 52, 96, 844
 def info(n): return json.load(open(f'shots/{n}.json'))
 def size(n):
     w, h = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f'shots/{n}.png'], capture_output=True, text=True).stdout.strip().split(',')
@@ -8,13 +8,14 @@ def size(n):
 def crop(n, out, y, h):
     w, _ = size(n); k = w / 390
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'shots/{n}.png', '-vf', f'crop={w}:{round(h*k)}:0:{round(y*k)},scale=780:-1:flags=lanczos', '-q:v', '2', f'stage/a/{out}.jpg'], check=True)
-rep = info('report'); G = rep['pos']['Grammar fixes']['y'] - HD; M = rep['pos']['More ways to say it']['y']; yB = M - 218; F = rep['pos']['Filler words']['y'] - yB - 40
+rep = info('report'); at = lambda n: rep['pos'][n]['y'] - HD
+S = at('Score breakdown') - 16; TX = at('Tap a colour to fix it.') - 64; N = at('More ways to say it') - 16
 why = json.load(open('shots/why.json')); sk = info('skill'); sr = info('skill-right')
 micY = sk['pos']['Record your answer']['y'] + sk['pos']['Record your answer']['h'] / 2 + 8
 R = sr['pos']['You used it right!']['y'] - HD - 362
-meta = {'marks': {'G': G, 'F': F, 'whyX': why['x'] + why['width'] / 2, 'whyY': why['y'] + why['height'] / 2, 'skillMicY': micY, 'R': R}}
+meta = {'marks': {'S': S, 'T': TX, 'N': N, 'whyX': why['x'] + why['width'] / 2, 'whyY': why['y'] + why['height'] / 2, 'skillMicY': micY, 'R': R}}
 # id: (shot, top, bot, y0, wanted body height or None for all)
-plan = {'reportA': ('report', HD, 0, HD, G + 27 + VIEW + 60), 'reportB': ('report', 0, 0, yB, F + 16 + VIEW + 120), 'home': ('home', 0, TB, 0, 36 + VIEW + 60),
+plan = {'reportA': ('report', HD, 0, HD, TX + 260 + VIEW), 'reportB': ('report', HD, 0, HD, N + 200 + VIEW), 'home': ('home', 0, TB, 0, 36 + VIEW + 60),
         'master': ('master', HD, 0, HD, 44 + VIEW + 60), 'masterwhy': ('master-why', HD, 0, HD, 70 + VIEW + 60), 'skill': ('skill', HD, 0, HD, None), 'skillright': ('skill-right', HD, 0, HD, None),
         'learn': ('learn', 0, TB, 0, 330 + VIEW + 60), 'progress': ('progress', HD, 0, HD, 330 + VIEW + 60), 'weekly': ('weekly', HD, 0, HD, 250 + VIEW + 60)}
 for id_, (shot, top, bot, y0, want) in plan.items():

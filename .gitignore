@@ -47,3 +47,6 @@ yarn-error.*
 .vercel
 .env*
 !.env.example
+
+# The purchased Santa character model: licensed for use in the app, not for redistribution. Never commit it.
+public/models/

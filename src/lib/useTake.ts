@@ -20,6 +20,8 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
   const resolver = useRef<((t: Take | null) => void) | null>(null);
+  // Left the screen: the recorder is stopped by useMic, and nothing waits for the take any more.
+  useEffect(() => () => { resolver.current = null; }, []);
   const seconds = meter.status.seconds;
   const level = meter.level;
 
@@ -41,7 +43,8 @@ export function useTake(maxSec: number, ensureConsent: () => Promise<boolean>, l
     if (!done) return null;
     const { uri, duration } = done;
     const take = !cancel && uri && duration >= 0.6 ? { uri, duration } : null;
-    if (!cancel && uri && duration < 0.6) setError(tr('That was very short. Hold on a moment longer next time.'));
+    if (!cancel && !uri) setError(tr('The recording did not save. Please try again.'));
+    else if (!cancel && duration < 0.6) setError(tr('That was very short. Hold on a moment longer next time.'));
     resolver.current?.(take);
     resolver.current = null;
     return take;

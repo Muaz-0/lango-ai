@@ -1,7 +1,7 @@
 // What Home says: every number and sentence must come from saved data, and say nothing when there is none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { biggestImprovement, dayDetail, todaysWin, trendOf, weekDays, weekStart } from '../src/lib/home.ts';
+import { biggestImprovement, dayDetail, todayNumbers, todaysWin, trendOf, weekDays, weekStart } from '../src/lib/home.ts';
 import { emptyLearning, ingest, recordAttempt } from '../src/lib/skills.ts';
 import type { Session } from '../src/lib/types.ts';
 
@@ -67,4 +67,15 @@ test('a new mistake from this week is marked new, not improving', () => {
   const s = session('a', NOW - DAY);
   const l = ingest(emptyLearning(), s, s.createdAt);
   assert.equal(trendOf(l.skills[0], NOW), 'new');
+});
+
+test('today in numbers: only today, never the sample, fillers apart from mistakes', () => {
+  const s = [session('a', NOW - 1000, 120, { fillers: 3 }), session('b', NOW - 2000, 30), session('old', NOW - 3 * DAY, 999, { fillers: 9 }), session('sample', NOW - 10, 500, { source: 'sample', fillers: 5 })];
+  assert.deepEqual(todayNumbers(s, NOW), { sessions: 2, words: 150, mistakes: 2, fillers: 3 });
+  assert.deepEqual(todayNumbers([session('old', NOW - 3 * DAY)], NOW), { sessions: 0, words: 0, mistakes: null, fillers: 0 });
+  // A session the coach could not analyse has no corrections to count: no "0 mistakes" for it.
+  const failed = session('f', NOW - 500, 40);
+  failed.analysis = { ...failed.analysis, engine: 'offline', grammar: [] };
+  assert.equal(todayNumbers([failed], NOW).mistakes, null);
+  assert.equal(todayNumbers([failed, session('a', NOW - 1000, 120)], NOW).mistakes, 1);
 });

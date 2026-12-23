@@ -32,7 +32,7 @@ export function TargetPicker({ target, variety, onChange, light = false, compact
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {VARIETIES.map((v) => (
-              <Chip key={v.key} label={t(v.label)} active={variety === v.key} color={colors.violet1} onPress={() => onChange('ar', v.key)} />
+              <Chip key={v.key} label={t(v.label)} active={variety === v.key} color={colors.accent} onPress={() => onChange('ar', v.key)} />
             ))}
           </View>
           <T size={12} color={colors.inkFaint} style={{ marginTop: 8 }}>

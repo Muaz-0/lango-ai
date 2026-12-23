@@ -37,7 +37,7 @@ const S2 = session('s2', 1 * DAY, 'They was working late at the office. My frien
   [{ quote: 'They was working late', fix: 'They were working late', issue: 'Subject-verb agreement', explanation: 'They is plural.', time: 0 }, { quote: 'My friends was waiting', fix: 'My friends were waiting', issue: 'Subject-verb agreement', explanation: 'Friends is plural.', time: 3 }],
   'They were working late at the office. My friends were waiting outside for me.');
 // An account saved by the app as it is in production today: no native language, no learning profile.
-const OLD_USER = { profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * DAY, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now() }, sessions: [S2, S1], mastery: [], lang: 'en' };
+const OLD_USER = { profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * DAY, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now() }, sessions: [S2, S1], mastery: [], lang: 'en' };
 
 const AR_PROMPT = 'كنا نلعب كرة القدم أمس.';
 const AR_EASY = 'كانوا سعداء.';

@@ -13,6 +13,7 @@ import { liveSupport, startLive, type LiveTake } from '@/lib/liveSpeech';
 import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 import { useTake } from '@/lib/useTake';
+import { useMicHold } from '@/lib/liveCoach';
 import { buildPlan, initialLive, trackLive, type LiveState, type Plan } from '@/lib/words';
 import { mostlyArabic, tr } from '@/lib/i18n';
 import { stopSpeaking } from '@/lib/voice';
@@ -26,7 +27,7 @@ const now = () => Date.now();
 
 export type ChallengeResult = { allGreen: boolean; green: boolean[]; transcript: string; audio: string | null; live: boolean; readShare: number };
 
-export function ParagraphChallenge({ session, mastery, onDone }: { session: Session; mastery: Mastery; onDone: (r: ChallengeResult) => void }) {
+export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { session: Session; mastery: Mastery; onDone: (r: ChallengeResult) => void; onGreen?: () => void }) {
   const { profile, patchProfile } = useStore();
   const plan = useMemo<Plan>(() => buildPlan(mastery.original, mastery.items.map((i) => ({ quote: i.quote, fix: i.fix }))), [mastery.original, mastery.items]);
   const support = useMemo(() => liveSupport(), []);
@@ -59,6 +60,7 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
     const t = setInterval(() => setElapsed(Math.floor((now() - startedAt.current) / 1000)), 500);
     return () => clearInterval(t);
   }, [phase]);
+  useMicHold(phase === 'live'); // live following has its own mic: the Live Coach stands aside for it too
   // Leaving the screen ends the take without saving it.
   useEffect(() => () => { liveTake.current?.cancel(); }, []);
 
@@ -81,8 +83,8 @@ export function ParagraphChallenge({ session, mastery, onDone }: { session: Sess
       onText: (text, final) => {
         textRef.current = text;
         const next = trackLive(plan, text, stateRef.current, final);
-        // A fix that just turned green gets a small celebration.
-        if (next.green.some((g, i) => g && !stateRef.current.green[i])) tap('success');
+        // A fix that just turned green is celebrated as it is said.
+        if (next.green.some((g, i) => g && !stateRef.current.green[i])) { if (onGreen) onGreen(); else tap('success'); }
         stateRef.current = next;
         setState(next);
       },

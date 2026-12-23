@@ -104,9 +104,15 @@ async function textOnce(prompt, maxTokens, ms) {
 
 // Santa is performed, not just read: the expressive model (eleven_v3) with a direction for the moment,
 // and a real laugh where his line says "Ho! Ho!". Other voices use the fast model.
+// The expressive model takes seconds for a line. That is fine for what can be fetched ahead (his welcome, what he
+// says over the bag, his goodbye from the sleigh). His answers in the call cannot be fetched ahead: the person
+// has just stopped talking and is waiting. Those (mood "reply") use the same voice on the fast model.
 const SANTA_MODEL = process.env.SHELLED_SANTA_MODEL === 'eleven_flash_v2_5' ? 'eleven_flash_v2_5' : 'eleven_v3';
 const SANTA_MOODS = {
   welcome: 'excited, booming, jolly old Santa Claus greeting a friend',
+  // His last words, called from the sleigh as it takes off.
+  // (The expressive model refuses a long direction: keep it about as short as the others.)
+  finale: 'overjoyed, booming, jolly old Santa Claus calling goodbye',
   talk: 'warm, curious, playful old Santa Claus in conversation',
   farewell: 'warm, heartfelt, jolly old Santa Claus saying goodbye',
 };
@@ -124,7 +130,7 @@ export async function shelledSpeech(text, language = 'en', coach, mood) {
     if (!clip || result.isError) throw new Error('shelled: no audio');
     return { audio: Buffer.from(clip.data, 'base64'), mimeType: clip.mimeType || 'audio/mpeg', model, voiceId };
   };
-  if (coach === 'santa' && SANTA_MODEL === 'eleven_v3') {
+  if (coach === 'santa' && SANTA_MODEL === 'eleven_v3' && mood !== 'reply') {
     try {
       return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, 9000);
     } catch (e) {

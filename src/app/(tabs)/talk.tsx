@@ -9,9 +9,9 @@ import { Button, Card, Collapse, Screen, T, fmtTime, inputText, tap } from '@/co
 import { TargetPicker } from '@/components/TargetPicker';
 import { RatingPrompt, useRatingPrompt } from '@/components/RatingPrompt';
 import { ListenButton, SlowVoiceRow, useVoiceSetting } from '@/components/Voice';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  FriendlyError, agentChat, agentHint, agentLevel, agentTranslate, agentWrap, hasApi, transcribe,
+  FriendlyError, agentChat, agentHint, agentLevel, agentScene, agentTranslate, agentWrap, hasApi, transcribe,
   type ChatLine, type CoachTurn, type Idea, type Level, type Wrap,
 } from '@/lib/api';
 import { clean, countWords, hesitationCount, offlineAnalysis } from '@/lib/analysis';
@@ -24,6 +24,7 @@ import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
 import type { Target, Variety } from '@/lib/target';
 import type { Session } from '@/lib/types';
+import { meetingOf, type MeetingKey } from '@/lib/meetings';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
 const COACHES = [
@@ -84,6 +85,12 @@ export default function TalkScreen() {
   const translateTo: TranslateTo = profile?.translateTo && profile.translateTo !== target ? profile.translateTo : 'off';
   const setTranslateTo = (to: TranslateTo) => patchProfile({ translateTo: to });
 
+  // Opened from "Practice your meeting" with ?scene=...: the coach plays a part in that meeting. `scene`
+  // is the one being talked right now (kept when the link changes), `offered` the one the link asks for.
+  const { scene: sceneParam, pick } = useLocalSearchParams<{ scene?: string; pick?: string }>();
+  const offered = meetingOf(sceneParam);
+  const [scene, setScene] = useState<MeetingKey | null>(null);
+  const meeting = meetingOf(scene);
   const [mode, setMode] = useState<Mode>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [turns, setTurns] = useState<{ q: string; a: string }[]>([]);
@@ -101,6 +108,18 @@ export default function TalkScreen() {
   const [draft, setDraft] = useState('');
   // A conversation left with Back, so it can be picked up again.
   const [paused, setPaused] = useState<{ mode: Mode; target: Target } | null>(null);
+  // A meeting was just picked while a conversation was open here: that one is set aside (and can be
+  // continued from the brief), and the brief of the new one shows.
+  const [seenPick, setSeenPick] = useState(pick);
+  if (pick !== seenPick) {
+    setSeenPick(pick);
+    if (offered && mode !== 'intro') {
+      setPaused({ mode, target });
+      setMode('intro');
+    }
+  }
+  // The level of this conversation came from a level check (a guess is used to talk, never saved as theirs).
+  const [measured, setMeasured] = useState(true);
   // Answer ideas for when the learner is stuck.
   const [ideas, setIdeas] = useState<{ loading: boolean; list: Idea[]; failed?: boolean } | null>(null);
   const hintSeq = useRef(0);
@@ -114,12 +133,16 @@ export default function TalkScreen() {
   useEffect(() => { modeNow.current = mode; }, [mode]);
   useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
   // Leaving the tab stops the coach mid-sentence instead of talking over the next screen.
-  useFocusEffect(useCallback(() => () => stopSpeaking(), []));
+  const focused = useRef(true);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => { focused.current = false; stopSpeaking(); };
+  }, []));
 
-  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '' };
+  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(scene ? { scene } : null) };
 
   function say(text: string) {
-    if (voice.on && voiceReady) speak(`talk-${newId()}`, text, target, coach.key);
+    if (voice.on && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, coach.key);
   }
 
   function addCoach(text: string) {
@@ -135,6 +158,8 @@ export default function TalkScreen() {
   async function begin(check: boolean) {
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
+    setScene(null);
+    setMeasured(true);
     setError('');
     setWrap(null);
     setResult(null);
@@ -155,6 +180,37 @@ export default function TalkScreen() {
       setMessages([{ id: newId(), role: 'coach', text: OPENERS[target] }]);
       setMode('chat');
       say(OPENERS[target]);
+    }
+  }
+
+  /** Starts a rehearsed meeting: the coach opens it in its role. The level is the last one known, never a guess shown as a result. */
+  async function beginMeeting(key: MeetingKey) {
+    if (busy) return;
+    if (!(await ensureAiConsent(profile, patchProfile))) return;
+    tap();
+    setError('');
+    setWrap(null);
+    setResult(null);
+    setCheck(null);
+    setPaused(null);
+    setIdeas(null);
+    setSavedId(null);
+    talkSecs.current = 0;
+    const lv: Level = savedLevel || (profile?.santa?.level?.cefr as Level | null | undefined) || 'B1';
+    setLevel(lv);
+    setMeasured(!!savedLevel);
+    setBusy('thinking');
+    try {
+      const opener = await agentScene({ target, lang, variety, coach: coach.name, name: profile?.name || '', scene: key }, lv);
+      if (!live.current) return;
+      setScene(key);
+      setMessages([{ id: newId(), role: 'coach', text: opener }]);
+      setMode('chat');
+      say(opener);
+    } catch (e) {
+      setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + refOf(e));
+    } finally {
+      if (live.current) setBusy(null);
     }
   }
 
@@ -229,7 +285,7 @@ export default function TalkScreen() {
       if (!live.current) return;
       setWrap(w);
       // The conversation counts like any practice: words, streak, and the mistakes to review.
-      const session = talkSession(messages, w, level, target, variety, talkSecs.current);
+      const session = talkSession(messages, w, measured ? level : null, target, variety, talkSecs.current);
       addSession(session);
       setSavedId(session.id);
       if (modeNow.current === 'intro') setPaused({ mode: 'wrap', target });
@@ -276,6 +332,8 @@ export default function TalkScreen() {
     stopSpeaking();
     hintSeq.current++;
     setIdeas(null);
+    // Back while the mic is on: the mic bar goes away and drops that take, so nothing is "listening" now.
+    setBusy((b) => (b === 'listening' ? null : b));
     setPaused(mode === 'level' || mode === 'chat' || mode === 'result' ? { mode, target } : null);
     setMode('intro');
   }
@@ -295,6 +353,49 @@ export default function TalkScreen() {
   }
 
   const inTalk = mode === 'level' || mode === 'chat';
+
+  /* ---------------- A meeting to rehearse (from Practice your meeting) ---------------- */
+  if (mode === 'intro' && offered) {
+    return (
+      <Screen>
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+          <Pressable onPress={() => { tap(); router.navigate('/learn'); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.iconBtn}>
+            <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
+          </Pressable>
+          <LinearGradient colors={['#0E1020', '#23284A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.meet}>
+            <View style={styles.meetTag}><View style={styles.meetDot} /><T w="semibold" size={11} color={colors.white}>{t('MEETING REHEARSAL')}</T></View>
+            <T w="extrabold" size={24} color={colors.white} style={{ marginTop: 12, lineHeight: 31 }}>{t(offered.title)}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <Avatar coach={coach} size={44} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T w="semibold" size={15} color={colors.white}>{coach.name}</T>
+                <T size={12} color="rgba(255,255,255,0.75)">{t(offered.with)} · {t('AI')}</T>
+              </View>
+            </View>
+            <View style={styles.meetYou}>
+              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t('YOUR PART')}</T>
+              <T w="medium" size={15} color={colors.white} style={{ marginTop: 2, lineHeight: 22 }}>{t(offered.you)}</T>
+            </View>
+          </LinearGradient>
+          <T size={13} color={colors.inkSoft} style={{ marginTop: 12 }}>
+            {t('{name} is an AI playing this part. You talk out loud, it answers like the other person would, and it corrects you as you go. At the end you get a summary.', { name: coach.name })}
+          </T>
+          {error ? <T size={13} color={colors.brandDark} style={{ marginTop: 10 }}>{error}</T> : null}
+          {!hasApi ? (
+            <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
+          ) : (
+            <Button label={t('Join the meeting')} icon="videocam" variant="dark" loading={busy === 'thinking'} onPress={() => beginMeeting(offered.key)} style={{ marginTop: 18 }} />
+          )}
+          {paused && paused.target === target ? (
+            <Button label={t(paused.mode === 'wrap' ? 'See the summary' : 'Continue the conversation')} icon="chatbubbles" variant="secondary" onPress={resume} style={{ marginTop: 10 }} />
+          ) : null}
+          <Pressable onPress={() => { tap(); router.push('/meeting'); }} accessibilityRole="button" style={{ alignSelf: 'center', paddingVertical: 14 }}>
+            <T w="semibold" size={14} color={colors.brand}>{t('Choose another meeting')}</T>
+          </Pressable>
+        </ScrollView>
+      </Screen>
+    );
+  }
 
   /* ---------------- Start screen ---------------- */
   if (mode === 'intro') {
@@ -391,9 +492,10 @@ export default function TalkScreen() {
         </Pressable>
         <Avatar coach={coach} size={36} />
         <View style={{ flex: 1 }}>
-          <T w="semibold" size={15}>{coach.name}</T>
+          <T w="semibold" size={15}>{meeting ? `${coach.name} · ${t('AI')}` : coach.name}</T>
           <T size={12} color={colors.inkSoft}>
             {mode === 'level' ? t('Level check: question {n} of {total}', { n: Math.min(turns.length + 1, QUESTIONS), total: QUESTIONS })
+              : mode === 'chat' && meeting ? `${t('Meeting rehearsal')} · ${t(meeting.title)}`
               : mode === 'chat' ? t('Talking at level {level}', { level })
               : mode === 'result' ? t('Level check done') : t('Conversation summary')}
           </T>
@@ -598,7 +700,7 @@ const LEVEL_NAMES: Record<Level, string> = {
 };
 
 /** A finished live conversation as a practice session, so it shows in history and progress. */
-function talkSession(msgs: Msg[], w: Wrap, level: Level, target: Target, variety: Variety | undefined, seconds: number): Session {
+function talkSession(msgs: Msg[], w: Wrap, level: Level | null, target: Target, variety: Variety | undefined, seconds: number): Session {
   const mine = msgs.filter((m): m is Extract<Msg, { role: 'me' }> => m.role === 'me');
   const transcript = clean(mine.map((m) => m.text).join(' '));
   // On-device counts (fillers, and fair scores if the coach sent none).
@@ -630,7 +732,7 @@ function talkSession(msgs: Msg[], w: Wrap, level: Level, target: Target, variety
     analysis: {
       ...local,
       overall,
-      level,
+      level: level ?? local.level,
       scores,
       summary: w.summary || local.summary,
       grammar,
@@ -945,13 +1047,17 @@ function MicBar({ target, disabled, onBusy, onText, onError, onType, onIdeas }: 
 
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40 },
+  meet: { borderRadius: radius.xl, padding: 20, marginTop: 8 },
+  meetTag: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  meetDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#34C36B' },
+  meetYou: { marginTop: 16, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: radius.md, padding: 14 },
   label: { marginTop: 22, marginBottom: 10 },
   beta: { backgroundColor: colors.brandSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   coaches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   coachCard: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', alignItems: 'center', padding: 14, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.cardMuted },
   tick: { position: 'absolute', top: 8, end: 8, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.card },
-  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   endBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.brandSoft },
   chat: { padding: 16, paddingBottom: 24 },
   translateBar: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.card },

@@ -10,7 +10,7 @@ const { open, until, text, state, tall, S, T, fs, path } = require('./lib.cjs');
   const go = async (url, re) => { await p.goto(base + url); const ok = await until(p, re); await p.waitForTimeout(1500); if (!ok) console.log('  did not see', re, 'on', url, (await text(p)).slice(0, 200)); };
 
   await go('/home', /Lina/);
-  await tall(p, 'home', ["Today's Mistakes", 'This Week', 'Total mistakes today']);
+  await tall(p, 'home', ['Your week', 'Today']);
 
   await go('/master/' + sid, /Fix each mistake/i);
   await tall(p, 'master', []);

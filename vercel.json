@@ -29,11 +29,15 @@
       "destination": "/privacy.html"
     },
     {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
       "source": "/tour",
       "destination": "/tour.html"
     },
     {
-      "source": "/((?!api/|privacy|tour).*)",
+      "source": "/((?!api/|privacy|terms|tour).*)",
       "destination": "/index.html"
     }
   ],

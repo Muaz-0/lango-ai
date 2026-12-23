@@ -81,7 +81,7 @@ export default function Daily() {
 function Tile({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string }) {
   return (
     <View style={styles.tile}>
-      <Ionicons name={icon} size={18} color={colors.violet1} />
+      <Ionicons name={icon} size={18} color={colors.accent} />
       <T w="bold" size={22} style={{ marginTop: 6 }} numberOfLines={1}>{value}</T>
       <T size={12} color={colors.inkSoft} numberOfLines={1}>{label}</T>
     </View>

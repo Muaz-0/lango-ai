@@ -11,10 +11,12 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 
 const ANDROID_URL = 'https://expo.dev/accounts/muaz-0/projects/lango-ai/builds/c6c0e880-ea44-4e34-8804-ff9c46c7ecfb';
 
+// The idea of the app in four steps, in the order they happen.
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
-  { icon: 'mic', text: 'Practice speaking English, Arabic, French, Spanish or German' },
-  { icon: 'sparkles', text: 'Instant coaching on grammar, fillers and pronunciation' },
-  { icon: 'trending-up', text: 'Daily scores and streaks that show your progress' },
+  { icon: 'radio', text: 'Turn on Live Coach. Lango listens while you talk.' },
+  { icon: 'sparkles', text: 'See your mistakes and your performance.' },
+  { icon: 'school', text: 'Practice your own mistakes.' },
+  { icon: 'trending-up', text: 'Raise your level.' },
 ];
 
 function StatusBarMock() {
@@ -57,8 +59,9 @@ export function WebShell({ children }: { children: React.ReactNode }) {
 
   const screenH = Math.min(800, height - 72);
   // Shorter laptop screens get a tighter pitch so nothing is cut off at the top or bottom.
-  const compact = height < 860;
+  const compact = height < 960;
   const tiny = height < 730;
+  const short = height < 870;
   // Never narrower than a real phone: on a short laptop window the old 0.47 ratio gave about 270 px,
   // narrower than any phone the app is laid out for, so words were cut and boxes ran into each other.
   const screenW = Math.max(360, Math.round(screenH * 0.47));
@@ -73,17 +76,23 @@ export function WebShell({ children }: { children: React.ReactNode }) {
           <Logo size={58} />
           <T w="bold" size={34} color={colors.white} style={{ lineHeight: 40 }}>Lango AI</T>
         </View>
-        <T w="bold" size={compact ? 30 : 36} color={colors.white} style={{ marginTop: compact ? 16 : 26, lineHeight: compact ? 38 : 46 }}>
+        <T w="semibold" size={compact ? 14 : 16} color="rgba(255,255,255,0.92)" style={{ marginTop: 4 }}>{t('Speak smarter. Learn faster.')}</T>
+        <T w="bold" size={short ? 26 : compact ? 30 : 36} color={colors.white} style={{ marginTop: compact ? 14 : 26, lineHeight: short ? 33 : compact ? 38 : 46 }}>
           {t('Turn daily conversations into fluency.')}
         </T>
         {tiny ? null : (
-        <View style={{ marginTop: compact ? 14 : 22, gap: compact ? 8 : 12 }}>
-          {POINTS.map((p) => (
-            <View key={p.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={styles.dot}><Ionicons name={p.icon} size={17} color={colors.white} /></View>
-              <T size={16} color={colors.white} style={{ flex: 1 }}>{t(p.text)}</T>
+        <View style={{ marginTop: compact ? 14 : 22 }}>
+          {POINTS.map((p, k) => (
+            <View key={p.text} style={{ flexDirection: 'row', gap: 12 }}>
+              {/* The line under each step leads to the next one. */}
+              <View style={{ alignItems: 'center' }}>
+                <View style={[styles.dot, short && { width: 28, height: 28, borderRadius: 9 }]}><Ionicons name={p.icon} size={short ? 15 : 17} color={colors.white} /></View>
+                {k < POINTS.length - 1 ? <View style={[styles.link, { height: short ? 2 : compact ? 6 : 14 }]} /> : null}
+              </View>
+              <T w={k === 0 ? 'semibold' : 'regular'} size={short ? 14 : 16} color={colors.white} style={{ flex: 1, minHeight: short ? 28 : 34, paddingTop: short ? 3 : 5 }}>{t(p.text)}</T>
             </View>
           ))}
+          {height >= 860 ? <T size={13} color="rgba(255,255,255,0.8)" style={{ marginTop: 6 }}>{t('In English, Arabic, French, Spanish or German.')}</T> : null}
         </View>
         )}
 
@@ -130,6 +139,7 @@ const styles = StyleSheet.create({
   stage: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 72, paddingHorizontal: 40 },
   pitch: { maxWidth: 470, flexShrink: 1 },
   dot: { width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  link: { width: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)', marginVertical: 1 },
   tryRow: { flexDirection: 'row', gap: 18, alignItems: 'center', marginTop: 26, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16 },
   qrBox: { backgroundColor: colors.white, borderRadius: 14, padding: 6 },
   demo: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.white, paddingHorizontal: 14, height: 40, borderRadius: 12 },

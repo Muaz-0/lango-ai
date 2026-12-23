@@ -46,6 +46,8 @@ export type Session = {
   context: ContextKey;
   /** talk: a conversation with the live coach. */
   source: 'voice' | 'text' | 'sample' | 'talk';
+  /** Heard by the Live Coach while it was on (not a take started with the Record button). Optional: older sessions have none. */
+  live?: boolean;
   durationSec: number | null;
   transcript: string;
   segments: Segment[];
@@ -157,6 +159,18 @@ export type Profile = {
   voice?: boolean;
   /** When the person agreed to send their voice and text to the AI service. */
   aiConsent?: number;
+  /** The version of the recording and AI notice `aiConsent` was given to. Missing for people who agreed before versions were stored. */
+  aiConsentVersion?: string;
+  /** The Terms of Service and Privacy Policy: the version the person accepted, and when. Separate from `aiConsent`. */
+  legal?: { version: string; at: number };
+  /**
+   * Voice recognition: the optional voiceprint agreement, separate from everything else. `waiting` means agreed,
+   * but nothing was recorded for it and no voiceprint exists. `withdrawn` keeps the date, so another device
+   * cannot bring the agreement back. Missing: never agreed.
+   */
+  voiceprint?: { consentAt: number; policyVersion: string; status: 'waiting' | 'withdrawn'; withdrawnAt?: number } | null;
+  /** When the optional voice recognition page was shown. Nothing else is stored when the person says "Not now". */
+  voiceAsked?: number;
   /** When we asked for a star rating after the first session, so we only ask once. */
   ratingAsked?: number;
   /** Live coach: show every coach message translated into this language. */
@@ -181,11 +195,13 @@ export type Profile = {
   notify?: NotifyPrefs;
   /** Practice reminders the learner chose, with the ids of the scheduled notifications. */
   reminder?: Reminder | null;
+  /** The guide on Home was taken or skipped, so it is not offered again by itself. */
+  guideSeen?: boolean;
   /** What Santa learned in the onboarding conversation. Missing when it was skipped; nothing is made up then. */
   santa?: {
     at: number; goals: string[]; challenges: string[]; noticed: string[]; focus: string;
     /** A first, indicative level from the chat with Santa (not an exam). `cefr` null: too little speech. */
-    level?: { cefr: string | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number };
+    level?: { cefr: string | null; confidence: 'low' | 'medium' | 'high'; why: string; words: number; native?: boolean };
     /** Words per minute over the answers given by voice, when there were enough of them. Measured, not guessed. */
     pace?: number;
   } | null;

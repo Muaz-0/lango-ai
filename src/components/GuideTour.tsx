@@ -214,7 +214,9 @@ export function GuideTour() {
 
 const styles = StyleSheet.create({
   dim: { position: 'absolute', backgroundColor: DIM },
-  roundDim: { position: 'absolute', borderColor: DIM },
+  // `overflow: hidden` lets iOS draw this very wide border on the GPU; without it the whole square is
+  // painted into a picture in memory (over 100 MB on a phone). It has no children to clip.
+  roundDim: { position: 'absolute', borderColor: DIM, overflow: 'hidden' },
   caret: { position: 'absolute', width: 14, height: 14, backgroundColor: colors.card, transform: [{ rotate: '45deg' }] },
   ringBox: { position: 'absolute' },
   ring: { flex: 1, borderWidth: 3, borderColor: colors.brand, borderRadius: 16 },

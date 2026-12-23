@@ -1,7 +1,11 @@
-// Meeting Santa: the first conversation. A drawn Santa in Lango's colours with falling snow, and a short
-// voice conversation where the person taps the microphone to answer and taps again when done, or types.
-// (The owner chose this drawn version on 22 December 2026 over the later 3D ones, and on 23 December asked
-// for Lango's colours instead of the night sky, a Santa who says little, and a more cinematic goodbye.)
+// Meeting Santa: the first conversation. A drawn Santa in Lango's colours with snow and Christmas lights,
+// and a short call. The person taps "Call Santa" once; then the microphone opens by itself on their turn and
+// closes after a long silence (src/lib/turnEnd.ts), so nothing has to be pressed. It never opens while he is
+// talking or while the app is not in front, a sign shows it is on, and "End call" is always there. A tap
+// still ends a turn at once, and typing instead works.
+// (The owner chose this drawn version on 22 December 2026 over the later 3D ones; on 23 December asked for
+// Lango's colours instead of the night sky, a Santa who says little, a more cinematic goodbye, and then a
+// hands-free call that never cuts them off.)
 // Every line he says comes from the live coach (api/agent.js, step "santa"), so he reacts to what was really
 // said and remembers the conversation. His voice is the Santa voice of the server (or the device's own voice
 // when that cannot be reached), and his mouth follows it.
@@ -18,15 +22,17 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RecordingPresets } from 'expo-audio';
+import { RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
 import { Logo, T, tap } from '@/components/ui';
+import { ChristmasLights, SnowGround } from '@/components/SantaScene';
 import { SantaCharacter, type SantaMood } from '@/components/SantaCharacter';
 import { SantaFarewell } from '@/components/SantaFarewell';
 import { SnowFall } from '@/components/SnowFall';
 import { FriendlyError, santaTurn, transcribe, type ChatLine, type SantaProfile } from '@/lib/api';
 import { buildSession } from '@/lib/pipeline';
 import type { Session } from '@/lib/types';
-import { grow } from '@/lib/recorderMeter';
+import { grow, levelOf } from '@/lib/recorderMeter';
+import { hear, newTurn } from '@/lib/turnEnd';
 import { useMic } from '@/lib/useMic';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
@@ -71,6 +77,14 @@ export default function SantaScreen() {
   const [learned, setLearned] = useState<SantaProfile | null>(null);
   const live = useRef(true);
   const lock = useRef(false);
+  // The call opens the microphone by itself on the person's turn, until something says it should not: they
+  // chose to type, the microphone was refused or turned off, or nothing at all was heard.
+  const [handsFree, setHandsFree] = useState(true);
+  const auto = useRef(true);
+  const setAuto = (on: boolean) => { auto.current = on; setHandsFree(on); };
+  const typingNow = useRef(false);
+  // A take with nothing in it reopens the microphone once, not for ever.
+  const misses = useRef(0);
   // The same start and stop as Record and Talk (src/lib/useMic.ts): permission is asked without opening
   // the mic twice, a recorder that never answers stop is given up after a few seconds, the Live Coach
   // stands aside, and the hook releases the mic however the screen is left.
@@ -158,12 +172,24 @@ export default function SantaScreen() {
       if (r.done && live.current) {
         setLearned(r.profile);
         setPhase('bag');
-      }
+      } else if (live.current) yourTurn();
     } catch (e) {
       if (!live.current) return;
       setBusy(null);
       setFailed(next);
       setError(e instanceof FriendlyError ? e.message : t('Santa lost his train of thought. Please try again.'));
+    }
+  }
+
+  /** Asks for the microphone while the tap that started the call is still fresh, without recording anything. */
+  async function askForMic(): Promise<boolean> {
+    try {
+      if (Platform.OS !== 'web') return (await requestRecordingPermissionsAsync()).granted;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((x) => x.stop());
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -174,11 +200,18 @@ export default function SantaScreen() {
       // Nothing the person says goes to the AI before they agree.
       if (!(await ensureAiConsent(profile, patchProfile))) return;
       tap('medium');
+      if (!(await askForMic())) { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
+      if (!live.current) return;
       setPhase('talk');
-      await turn([]);
     } finally {
       lock.current = false;
     }
+    await turn([]);
+  }
+
+  /** The person's turn: the microphone opens a moment after Santa stops talking. */
+  function yourTurn() {
+    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, 350);
   }
 
   async function answer(text: string) {
@@ -190,17 +223,29 @@ export default function SantaScreen() {
     await turn([...history, { role: 'me', text: said }]);
   }
 
-  async function listen() {
-    if (lock.current || busy) return;
+  async function listen(fromCall = false) {
+    if (lock.current || (busy && !fromCall)) return;
+    // The call never opens the microphone while the app is not in front.
+    if (fromCall && AppState.currentState !== 'active') { setAuto(false); return; }
+    if (!fromCall) { setAuto(true); misses.current = 0; }
     setError('');
     // A second tap while the mic is starting answers 'busy' and changes nothing.
     const r = await mic.start();
     if (!live.current) return;
     if (r === 'recording') {
+      // Chosen to type while it was starting: close it again and send nothing.
+      if (typingNow.current) { await mic.stop(); return; }
       setBusy('listening');
       tap('medium');
-    } else if (r === 'denied') setError(t('Santa needs the microphone to hear you. You can also type instead.'));
-    else if (r === 'failed') setError(t('Could not start the microphone. You can type instead.'));
+    } else if (r === 'denied') { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
+    else if (r === 'failed') { setAuto(false); setError(t('Could not start the microphone. You can type instead.')); }
+  }
+
+  /** A take with nothing usable in it: the call listens once more, then waits for a tap. */
+  function missed(message: string) {
+    setBusy(null);
+    setError(message);
+    if (auto.current && misses.current < 1) { misses.current++; yourTurn(); } else setAuto(false);
   }
 
   async function done() {
@@ -210,22 +255,64 @@ export default function SantaScreen() {
       const take = await mic.stop();
       if (!take) return;
       const { uri, duration } = take;
-      if (!uri || duration < 1) { setBusy(null); setError(t('That was very short. Hold on a moment longer next time.')); return; }
+      if (!uri || duration < 1) { missed(t('That was very short. Hold on a moment longer next time.')); return; }
       setBusy('hearing');
       const res = await transcribe(uri, target, true);
       if (!live.current) return;
-      if (countWords(res.text) < 1) { setBusy(null); setError(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      if (countWords(res.text) < 1) { missed(t('We could not hear enough speech. Try again a little closer to the mic.')); return; }
+      misses.current = 0;
       spoken.current += res.duration ?? duration;
       spokenN.current += 1;
       lock.current = false;
       await answer(res.text);
     } catch (e) {
       setBusy(null);
+      setAuto(false);
       setError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
     } finally {
       lock.current = false;
     }
   }
+
+  /** Closes the microphone and throws the take away: nothing is sent. */
+  async function micOff(why: string) {
+    if (lock.current) return;
+    lock.current = true;
+    try {
+      await mic.stop();
+      if (!live.current) return;
+      setAuto(false);
+      setBusy(null);
+      setError(why);
+    } finally { lock.current = false; }
+  }
+
+  const listenRef = useRef(listen);
+  const doneRef = useRef(done);
+  const micOffRef = useRef(micOff);
+  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; });
+
+  // The call notices when the answer is over: a voice, then a long silence. The loudness is read five times
+  // a second into plain variables, so the screen is not redrawn by it.
+  useEffect(() => {
+    if (!listening || !handsFree) return;
+    const turnState = newTurn(Date.now());
+    let peak = 0;
+    const id = setInterval(() => {
+      let st;
+      try { st = mic.recorder.getStatus(); } catch { return; }
+      // No loudness reported (or the meter is not running): this turn ends with a tap.
+      if (st.metering == null || st.metering <= -159) return;
+      const level = levelOf(st.metering);
+      peak = Math.max(peak, level);
+      const heardNow = hear(turnState, level, Date.now());
+      if (heardNow === 'done') { clearInterval(id); doneRef.current(); }
+      // Real silence for a long while: the microphone is closed and nothing is sent. A faint sound may be
+      // a quiet voice, so then it stays on for the tap (or the time limit).
+      else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
+    }, 200);
+    return () => clearInterval(id);
+  }, [listening, handsFree, mic.recorder, t]);
 
   // Leaving the app while he listens closes the microphone. That take is thrown away: nothing is sent, and he
   // does not answer to an empty room. The person taps the microphone again when they are back.
@@ -236,7 +323,7 @@ export default function SantaScreen() {
       lock.current = true;
       try {
         await mic.stop();
-        if (live.current) { setBusy(null); setError(t('The microphone was turned off while you were away. Tap it to go on.')); }
+        if (live.current) { setAuto(false); setBusy(null); setError(t('The microphone was turned off while you were away. Tap it to go on.')); }
       } finally { lock.current = false; }
     });
     return () => sub.remove();
@@ -369,8 +456,10 @@ export default function SantaScreen() {
             <Ionicons name="play-skip-forward" size={14} color={colors.white} />
           </Pressable>
         </View>
+        <ChristmasLights width={box.w} reduced={reduced} />
         <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={{ alignItems: 'center', marginTop: 4 }}>
+            <SnowGround width={Math.min(box.w, 560)} height={Math.round(santaSize * 0.46)} />
             {/* A soft light behind him, so his red suit stands out on Lango's red. */}
             <View style={[styles.halo, { width: santaSize * 1.16, height: santaSize * 1.16, borderRadius: santaSize * 0.58, top: santaSize * 0.02 }]} />
             <View style={[styles.disc, { width: santaSize, height: santaSize, borderRadius: santaSize / 2, top: santaSize * 0.1 }]} />
@@ -382,7 +471,7 @@ export default function SantaScreen() {
             {phase === 'hello' ? (
               <>
                 <T w="bold" size={20} color={colors.ink}>{t('Hey, I am Santa.')}</T>
-                <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('A quick chat before you start. I ask, you answer.')}</T>
+                <T size={15} color={colors.inkSoft} style={{ marginTop: 4 }}>{t('A short call before you start. Just talk, I am listening.')}</T>
               </>
             ) : (busy === 'thinking' && !line) || voiceComing ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -412,40 +501,60 @@ export default function SantaScreen() {
           <View style={{ marginTop: 18, alignItems: 'center' }}>
             {phase === 'hello' ? (
               <>
-                <Pressable onPress={begin} style={({ pressed }) => [styles.big, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Talk with Santa')}>
-                  <Ionicons name="mic" size={22} color={colors.brand} />
-                  <T w="semibold" size={17} color={colors.brand}>{t('Talk with Santa')}</T>
+                <Pressable onPress={begin} style={({ pressed }) => [styles.big, { opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={t('Call Santa')}>
+                  <Ionicons name="call" size={22} color={colors.good} />
+                  <T w="semibold" size={17} color={colors.brand}>{t('Call Santa')}</T>
                 </Pressable>
-                <T size={12} color="rgba(255,255,255,0.9)" style={{ textAlign: 'center', marginTop: 10, maxWidth: 340 }}>
-                  {t('Santa uses the AI coach to understand you. He does not create a voiceprint, and you can skip any time.')}
+                <T size={12} color="rgba(255,255,255,0.95)" style={{ textAlign: 'center', marginTop: 10, maxWidth: 340 }}>
+                  {t('In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.')}
                 </T>
               </>
             ) : typing ? (
               <View style={styles.typeRow}>
                 <TextInput value={draft} onChangeText={setDraft} placeholder={t('Type your answer')} placeholderTextColor={colors.inkFaint} style={styles.input} autoFocus multiline maxLength={500} />
-                <Pressable onPress={() => { typedN.current += 1; answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                <Pressable onPress={() => { typedN.current += 1; typingNow.current = false; setAuto(false); answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
                   <Ionicons name="arrow-up" size={20} color={colors.brand} />
                 </Pressable>
               </View>
             ) : (
               <>
-                <Pressable
-                  onPress={() => (listening ? done() : listen())}
-                  disabled={!listening && !!busy}
-                  style={({ pressed }) => [styles.mic, listening && styles.micOn, { opacity: !listening && busy ? 0.45 : pressed ? 0.9 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(listening ? 'Done talking' : 'Answer Santa')}
-                >
-                  <Ionicons name={listening ? 'stop' : 'mic'} size={30} color={listening ? colors.white : colors.brand} />
-                </Pressable>
-                <T w="semibold" size={14} color={colors.white} style={{ marginTop: 8 }}>
-                  {t(listening ? 'Santa is listening. Tap when you are done.' : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
+                <View style={styles.callRow}>
+                  <Pressable
+                    onPress={() => { const next = !typing; typingNow.current = next; setTyping(next); if (next && listening) micOff(''); }}
+                    disabled={busy === 'thinking' || busy === 'hearing'}
+                    style={styles.side}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Type instead')}
+                  >
+                    <View style={styles.sideIcon}><Ionicons name="chatbox-ellipses" size={20} color={colors.white} /></View>
+                    <T w="semibold" size={11} color={colors.white} style={{ textAlign: 'center' }}>{t('Type instead')}</T>
+                  </Pressable>
+                  <View>
+                    {listening ? <Animated.View style={[styles.micPulse, { transform: [{ scale: grow(meter.level, 0.45) }] }]} /> : null}
+                    <Pressable
+                      onPress={() => (listening ? done() : listen())}
+                      disabled={!listening && !!busy}
+                      style={({ pressed }) => [styles.mic, listening && styles.micOn, { opacity: !listening && busy ? 0.45 : pressed ? 0.9 : 1 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(listening ? 'Done talking' : 'Answer Santa')}
+                    >
+                      <Ionicons name={listening ? (handsFree ? 'mic' : 'stop') : 'mic'} size={30} color={listening ? colors.white : colors.brand} />
+                    </Pressable>
+                  </View>
+                  <Pressable onPress={() => { tap(); leave(); }} style={styles.side} accessibilityRole="button" accessibilityLabel={t('End call')}>
+                    <View style={[styles.sideIcon, styles.end]}><Ionicons name="call" size={20} color={colors.white} style={{ transform: [{ rotate: '135deg' }] }} /></View>
+                    <T w="semibold" size={11} color={colors.white} style={{ textAlign: 'center' }}>{t('End call')}</T>
+                  </Pressable>
+                </View>
+                <T w="semibold" size={14} color={colors.white} style={{ marginTop: 10, textAlign: 'center' }} accessibilityLiveRegion="polite">
+                  {t(listening ? (handsFree ? 'Listening. Take your time.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? 'Santa is thinking...' : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
                 </T>
+                {listening && handsFree ? <T size={12} color="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>{t('Or tap the microphone when you are done.')}</T> : null}
               </>
             )}
-            {phase === 'talk' && !listening ? (
-              <Pressable onPress={() => setTyping((v) => !v)} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
-                <T w="semibold" size={13} color="rgba(255,255,255,0.8)" style={{ textDecorationLine: 'underline' }}>{t(typing ? 'Speak instead' : 'Type instead')}</T>
+            {phase === 'talk' && typing ? (
+              <Pressable onPress={() => { typingNow.current = false; setTyping(false); }} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
+                <T w="semibold" size={13} color="rgba(255,255,255,0.85)" style={{ textDecorationLine: 'underline' }}>{t('Speak instead')}</T>
               </Pressable>
             ) : null}
           </View>
@@ -506,6 +615,11 @@ const styles = StyleSheet.create({
   bubble: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, minHeight: 72, justifyContent: 'center' },
   me: { marginTop: 10, alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: 'rgba(122,15,46,0.35)', borderRadius: radius.md, padding: 12 },
   big: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: 28, paddingVertical: 16, minHeight: 56 },
+  callRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26 },
+  side: { width: 74, alignItems: 'center', gap: 5 },
+  sideIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  end: { backgroundColor: '#B3123F', borderWidth: 2, borderColor: colors.white },
+  micPulse: { position: 'absolute', width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(255,255,255,0.35)' },
   mic: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.45)' },
   micOn: { backgroundColor: colors.ink, borderColor: colors.white },
   typeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'stretch' },

@@ -1618,4 +1618,11 @@ export const ES: Record<string, string> = {
   "One sentence, checked": "Una frase, revisada",
   "Then you master them": "Después las dominas",
   "No \"about\" after \"discuss\"": "No se usa \"about\" después de \"discuss\"",
+  "Call Santa": "Llamar a Papá Noel",
+  "A short call before you start. Just talk, I am listening.": "Una llamada corta antes de empezar. Habla, te escucho.",
+  "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "En la llamada el micrófono se enciende solo cuando te toca. Papá Noel no crea una huella de voz, y puedes colgar cuando quieras.",
+  "End call": "Colgar",
+  "Listening. Take your time.": "Te escucho. Tómate tu tiempo.",
+  "Or tap the microphone when you are done.": "O toca el micrófono cuando termines.",
+  "I did not hear you, so the microphone is off. Tap it when you are ready.": "No te he oído, así que el micrófono está apagado. Tócalo cuando quieras.",
 };

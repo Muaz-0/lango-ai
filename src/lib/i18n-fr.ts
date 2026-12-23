@@ -1618,4 +1618,11 @@ export const FR: Record<string, string> = {
   "One sentence, checked": "Une phrase, vérifiée",
   "Then you master them": "Ensuite, tu les maîtrises",
   "No \"about\" after \"discuss\"": "Pas de « about » après « discuss »",
+  "Call Santa": "Appeler le Père Noël",
+  "A short call before you start. Just talk, I am listening.": "Un petit appel avant de commencer. Parle, je t'écoute.",
+  "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "Pendant l'appel, le micro s'allume tout seul quand c'est ton tour. Le Père Noël ne crée pas d'empreinte vocale, et tu peux raccrocher à tout moment.",
+  "End call": "Raccrocher",
+  "Listening. Take your time.": "Je t'écoute. Prends ton temps.",
+  "Or tap the microphone when you are done.": "Ou touche le micro quand tu as fini.",
+  "I did not hear you, so the microphone is off. Tap it when you are ready.": "Je ne t'ai pas entendu, le micro est coupé. Touche-le quand tu es prêt.",
 };

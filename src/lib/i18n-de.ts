@@ -1618,4 +1618,11 @@ export const DE: Record<string, string> = {
   "One sentence, checked": "Ein Satz, geprüft",
   "Then you master them": "Dann meisterst du sie",
   "No \"about\" after \"discuss\"": "Kein „about“ nach „discuss“",
+  "Call Santa": "Santa anrufen",
+  "A short call before you start. Just talk, I am listening.": "Ein kurzer Anruf vor dem Start. Sprich einfach, ich höre zu.",
+  "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "Im Anruf geht das Mikrofon von selbst an, wenn du dran bist. Santa erstellt keinen Stimmabdruck, und du kannst jederzeit auflegen.",
+  "End call": "Auflegen",
+  "Listening. Take your time.": "Ich höre zu. Lass dir Zeit.",
+  "Or tap the microphone when you are done.": "Oder tippe aufs Mikrofon, wenn du fertig bist.",
+  "I did not hear you, so the microphone is off. Tap it when you are ready.": "Ich habe dich nicht gehört, das Mikrofon ist aus. Tippe darauf, wenn du bereit bist.",
 };

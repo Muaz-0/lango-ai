@@ -39,6 +39,11 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   it is written down. Never turn it on by itself, never hide the sign, and never write that it listens where it
   does not (a web page cannot listen after it is closed; say "in the background" only for builds where that
   was tested on a real phone). Code: `src/components/LiveCoachAgent.tsx`, `src/lib/liveBuffer.ts`.
+- The second exception is the **Santa call** (the owner's decision, 23 December 2026). After the person taps
+  "Call Santa", the microphone opens by itself on their turn and closes after a long silence. It never opens
+  while Santa is talking or while the app is not in front, the screen always shows that it is on, "End call" is
+  always there, and nothing is sent when nothing was said. Keep it patient: it must not cut the person off.
+  Code: `src/components/SantaScreen.tsx`, `src/lib/turnEnd.ts`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.

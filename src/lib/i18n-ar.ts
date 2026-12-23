@@ -1655,4 +1655,11 @@ export const AR: Record<string, string> = {
   "One sentence, checked": "جملة واحدة بعد الفحص",
   "Then you master them": "وبعدها بتتقنها",
   "No \"about\" after \"discuss\"": "ما بنحط \"about\" بعد \"discuss\"",
+  "Call Santa": "اتصل بسانتا",
+  "A short call before you start. Just talk, I am listening.": "مكالمة قصيرة قبل ما تبدأ. بس احكي، أنا سامعك.",
+  "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "بالمكالمة المايك بيشتغل لحاله لما يجي دورك. سانتا ما بيعمل بصمة صوتية، وبتقدر تسكّر بأي وقت.",
+  "End call": "إنهاء المكالمة",
+  "Listening. Take your time.": "سامعك. خود وقتك.",
+  "Or tap the microphone when you are done.": "أو اكبس عالمايك لما تخلّص.",
+  "I did not hear you, so the microphone is off. Tap it when you are ready.": "ما سمعتك، فطفّيت المايك. اكبس عليه لما تجهز.",
 };

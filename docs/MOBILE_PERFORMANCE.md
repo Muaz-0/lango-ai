@@ -530,3 +530,26 @@ Measured with `node scripts/perf/measure.cjs <dir> 3` on the branch with the par
 The reviewer's own probe, before the fixes: 10 s of recording on a paragraph card at 4x CPU took 326 ms of script.
 Not measured: a real phone, Safari, and whether an iPhone lets the second recording of "Play all my fixes in a row"
 start without another tap.
+
+## The paragraph follows the voice (24 December 2026)
+
+Same script, same machine, the build before this change and the build with it measured in turn, twice each:
+
+| What | Before | With the change | Budget |
+| --- | --- | --- | --- |
+| Start bundle, gzip | 653,884 | 654,603 | 680,000 |
+| Cold load | 3,161 / 3,147 ms | 3,146 / 3,139 ms | 3,800 |
+| Script while idle for 6 s | 18 / 14 ms | 16 / 17 ms | 20 |
+| Tab switch | 271 / 227 ms | 225 / 250 ms | 350 |
+| 10 s of recording (Record screen) | 587 / 521 ms | 536 / 534 ms | 650 |
+| Stop to results | 1,085 / 1,065 ms | 1,258 / 1,138 ms | 1,400 |
+
+Two earlier runs of the new build, made right after the long layout test, gave 688 and 689 ms for the 10 s of
+recording, over the budget, with every other number slower too. The change does not touch the Record screen and
+the four runs above did not repeat it, so it is recorded here as a noisy machine, not as a pass that was never in doubt.
+
+Following a paragraph has no budget of its own yet. The reviewer's probe (226 words, 4 results a second, 4x CPU)
+measured about 1,300 to 1,600 ms of script per 10 s before the screen was limited to four redraws a second and plain
+words were memoised; after it, one run of the same probe gave 624 ms per 10 s. Lines no longer change while reading
+because a word keeps its width in every state.
+Not measured: a real phone, Safari's own recogniser, a screen reader.

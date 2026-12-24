@@ -1786,4 +1786,10 @@ export const AR: Record<string, string> = {
   "Change this scenario": "عدّل هذا السيناريو",
   "Delete this scenario?": "حذف هذا السيناريو؟",
   "You have {n} saved scenarios, which is the most. Delete one in Practice your meeting to start this one.": "لديك {n} سيناريوهات محفوظة، وهذا الحد الأقصى. احذف واحداً من \"تدرّب على اجتماعك\" لتبدأ هذا.",
+  "How do you want to describe it?": "كيف تريد أن تصفه؟",
+  "Call Lango": "اتصل بلانجو",
+  "Say it out loud. Lango asks with an AI voice.": "قلها بصوتك. لانجو يسألك بصوت ذكاء اصطناعي.",
+  "Chat with Lango": "شات مع لانجو",
+  "Type it, like a message.": "اكتبها مثل رسالة.",
+  "That was a lot for one message. Shorten it here, then send.": "كان هذا كثيراً لرسالة واحدة. اختصره هنا ثم أرسله.",
 };

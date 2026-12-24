@@ -329,7 +329,7 @@ export default async function handler(req, res) {
     }
 
     if (body.mode === 'brief') {
-      const text = cut(body.text, 600).replace(/[<>]/g, ' ');
+      const text = cut(body.text, 800).replace(/[<>]/g, ' ');
       if (!text) return send(res, 400, { error: 'Describe the conversation first.' });
       const { json } = await chatJSON(briefPrompt(p, text, customOf(body.custom)), { maxTokens: 500, temperature: 0.2 });
       if (json?.refuse) return send(res, 400, { error: 'Lango cannot set up this conversation. Describe a meeting, an interview or a call you want to rehearse.', code: 'refused' });

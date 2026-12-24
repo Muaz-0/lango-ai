@@ -1749,4 +1749,10 @@ export const ES: Record<string, string> = {
   "Change this scenario": "Cambiar este escenario",
   "Delete this scenario?": "¿Eliminar este escenario?",
   "You have {n} saved scenarios, which is the most. Delete one in Practice your meeting to start this one.": "Tienes {n} escenarios guardados, que es el máximo. Elimina uno en \"Practica tu reunión\" para empezar este.",
+  "How do you want to describe it?": "¿Cómo quieres describirlo?",
+  "Call Lango": "Llamar a Lango",
+  "Say it out loud. Lango asks with an AI voice.": "Dilo en voz alta. Lango pregunta con una voz de IA.",
+  "Chat with Lango": "Chatear con Lango",
+  "Type it, like a message.": "Escríbelo, como un mensaje.",
+  "That was a lot for one message. Shorten it here, then send.": "Era mucho para un solo mensaje. Acórtalo aquí y envíalo.",
 };

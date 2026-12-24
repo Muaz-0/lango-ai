@@ -1,14 +1,19 @@
-// Create your own scenario. A chat with Lango: the learner writes who they will talk to and what about,
+// Create your own scenario. A call or a chat with Lango (the learner chooses): in a call Lango asks out loud
+// and the learner answers with the mic, which opens only on a tap; in a chat they type. Either way: the learner writes who they will talk to and what about,
 // adds what the person is like, and Lango turns it into the scene an AI will play. Nothing is sent until
 // Send is tapped, and what was written goes to the AI only after the learner agreed to that.
 // The other person is always an AI with one of the app's own voices, and the screen says so.
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Screen, T, inputText, tap } from './ui';
-import { FriendlyError, agentBrief, hasApi } from '@/lib/api';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Button, Screen, T, fmtTime, inputText, tap } from './ui';
+import { RecordingPresets } from 'expo-audio';
+import { FriendlyError, agentBrief, hasApi, transcribe } from '@/lib/api';
+import { countWords } from '@/lib/analysis';
+import { useMic } from '@/lib/useMic';
+import { grow } from '@/lib/recorderMeter';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -30,6 +35,12 @@ const SAMPLE: Record<Target, string> = {
   de: 'Hallo, danke für Ihre Zeit. Fangen wir an?',
 };
 
+const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
+/** The longest one spoken answer can be. */
+const MAX_SEC = 45;
+/** Lango's own voice in a call: one of the app's AI voices. */
+const LANGO_VOICE = 'maya';
+
 export default function ScenarioBuilder() {
   const { t, lang } = useT();
   const router = useRouter();
@@ -46,6 +57,19 @@ export default function ScenarioBuilder() {
   const [lines, setLines] = useState<Line[]>(() => [editing
     ? { id: 0, from: 'lango', text: t('Here is your scenario. Tell me what to change or add, or start.') }
     : { id: 0, from: 'lango', text: t('Tell me about the conversation you want to rehearse. Who is it with, and what is it about?'), sub: t('For example: "A meeting with John about selling my car. John bargains hard and is always in a hurry."') }]);
+  // How the learner describes it: in a call (Lango asks out loud, they answer with the mic) or in a chat (typing).
+  // Nothing is chosen for them: until they pick, nothing is spoken and no microphone opens.
+  const [way, setWay] = useState<'call' | 'chat' | null>(null);
+  const wayNow = useRef(way);
+  const langoSays = (text: string) => { if (wayNow.current === 'call') speak(`lango-${seq.current}`, text, lang as Target, LANGO_VOICE); };
+  function choose(next: 'call' | 'chat') {
+    tap();
+    wayNow.current = next;
+    setWay(next);
+    setError('');
+    if (next === 'call') langoSays(lines[lines.length - 1].text);
+    else stopSpeaking();
+  }
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -64,8 +88,18 @@ export default function ScenarioBuilder() {
   const who = brief?.name || brief?.role || t('The other person');
   const chosen = voiceFor(gender, voice);
 
-  async function send() {
-    const text = draft.trim().slice(0, MAX_MESSAGE);
+  async function send(spoken?: string) {
+    // A message too long is never cut in silence: it stays in the box (a spoken one is put there) to be shortened.
+    if ((spoken ?? draft).trim().length > MAX_MESSAGE) {
+      if (spoken !== undefined) {
+        wayNow.current = 'chat';
+        setWay('chat');
+        setDraft(spoken.trim());
+      }
+      setError(t('That was a lot for one message. Shorten it here, then send.'));
+      return;
+    }
+    const text = (spoken ?? draft).trim().slice(0, MAX_MESSAGE);
     if (!text || busy || full || sending.current) return;
     sending.current = true;
     // What they wrote goes to the AI: only after they agreed to that.
@@ -74,7 +108,7 @@ export default function ScenarioBuilder() {
     setError('');
     const mine: Line = { id: seq.current++, from: 'me', text };
     setLines((l) => [...l, mine]);
-    setDraft('');
+    if (spoken === undefined) setDraft('');
     setBusy(true);
     try {
       const r = await agentBrief(lang, text, brief);
@@ -82,13 +116,17 @@ export default function ScenarioBuilder() {
       setBrief(r.brief);
       if (r.gender) setGender(r.gender);
       const next = r.ask || t(r.ready ? 'The scene is set. Add anything else about them, or start.' : 'Who is the other person, and what is the conversation about?');
-      setLines((l) => [...l, { id: seq.current++, from: 'lango', text: r.ready && r.ask ? `${t('The scene is set.')} ${next}` : next }]);
+      const reply = r.ready && r.ask ? `${t('The scene is set.')} ${next}` : next;
+      setLines((l) => [...l, { id: seq.current++, from: 'lango', text: reply }]);
+      langoSays(reply);
       if (r.ready) tap('success');
     } catch (e) {
       if (!live.current) return;
       // The message comes back to the box, so nothing they wrote is lost.
+      // (In a call it goes to the box too, and the box opens.)
       setLines((l) => l.filter((x) => x.id !== mine.id));
-      setDraft(text);
+      setDraft((d) => (spoken !== undefined && d.trim() ? `${d.trim()} ${text}` : text));
+      if (wayNow.current === 'call') { wayNow.current = 'chat'; setWay('chat'); }
       setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + (e instanceof FriendlyError && e.ref ? `\n${t('Ref')} ${e.ref}` : ''));
     } finally {
       sending.current = false;
@@ -191,24 +229,145 @@ export default function ScenarioBuilder() {
           {tail ? <LangoLine line={tail} /> : null}
         </ScrollView>
 
+        {way === null ? (
+          <View style={styles.ways}>
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ textAlign: 'center' }}>{t('How do you want to describe it?')}</T>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <WayButton icon="call" title={t('Call Lango')} sub={t('Say it out loud. Lango asks with an AI voice.')} onPress={() => choose('call')} main />
+              <WayButton icon="chatbubble-ellipses" title={t('Chat with Lango')} sub={t('Type it, like a message.')} onPress={() => choose('chat')} />
+            </View>
+          </View>
+        ) : way === 'call' ? (
+          <CallBar lang={lang as Target} disabled={busy || full} done={full} onText={(text) => send(text)} onError={setError} onType={() => choose('chat')} ensure={() => ensureAiConsent(profile, patchProfile)} />
+        ) : (
         <View style={styles.bar}>
+          <Pressable onPress={() => choose('call')} disabled={busy} style={styles.swap} accessibilityRole="button" accessibilityLabel={t('Speak instead')}>
+            <Ionicons name="call" size={20} color={colors.brand} />
+          </Pressable>
           <TextInput
             value={draft}
             onChangeText={setDraft}
             editable={!full}
             multiline
-            maxLength={MAX_MESSAGE}
-            placeholder={t(full ? 'That is enough to start.' : brief ? 'Add more about them or the meeting' : 'Describe the conversation')}
+                        placeholder={t(full ? 'That is enough to start.' : brief ? 'Add more about them or the meeting' : 'Describe the conversation')}
             placeholderTextColor={colors.inkFaint}
             style={[styles.input, inputText(draft, '', true)]}
             accessibilityLabel={t('Describe the conversation')}
           />
-          <Pressable onPress={send} disabled={!draft.trim() || busy || full} style={[styles.send, (!draft.trim() || busy || full) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+          <Pressable onPress={() => send()} disabled={!draft.trim() || busy || full} style={[styles.send, (!draft.trim() || busy || full) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
             <Ionicons name="send" size={18} color={colors.white} />
           </Pressable>
         </View>
+        )}
       </KeyboardAvoidingView>
     </Screen>
+  );
+}
+
+function WayButton({ icon, title, sub, onPress, main }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void; main?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => [styles.way, main && styles.wayMain, { opacity: pressed ? 0.88 : 1 }]}>
+      <Ionicons name={icon} size={22} color={main ? colors.white : colors.brand} />
+      <T w="bold" size={15} color={main ? colors.white : colors.ink} style={{ marginTop: 6, textAlign: 'center' }}>{title}</T>
+      <T size={12} color={main ? 'rgba(255,255,255,0.9)' : colors.inkSoft} style={{ marginTop: 2, textAlign: 'center' }}>{sub}</T>
+    </Pressable>
+  );
+}
+
+/**
+ * The call: one big mic. It opens only when tapped and closes when tapped again, after 45 seconds, or when
+ * the app is left (each ends the take the same way). What was said is written down and sent as the learner's message.
+ */
+function CallBar({ lang, disabled, done, onText, onError, onType, ensure }: { lang: Target; disabled: boolean; done: boolean; onText: (text: string) => void; onError: (s: string) => void; onType: () => void; ensure: () => Promise<boolean> }) {
+  const { t } = useT();
+  const mic = useMic(PRESET);
+  const { meter, recording, starting, stopping } = mic;
+  const [hearing, setHearing] = useState(false);
+  const seconds = meter.status.seconds;
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; mic.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (recording && seconds >= MAX_SEC) stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds, recording]);
+  // Phones stop the mic when the app leaves the screen. The take ends as if the stop button was tapped,
+  // so what was already said is not lost. `stopRef` is this render's stop, so it sends with the current brief.
+  const stopRef = useRef(stop);
+  useEffect(() => { stopRef.current = stop; });
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && mic.live()) stopRef.current(); });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Another screen on top of this one ends the take too: the mic never listens out of sight.
+  useFocusEffect(useCallback(() => () => {
+    mic.cancel();
+    if (mic.live()) stopRef.current(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
+
+  async function start() {
+    if (disabled) return;
+    onError('');
+    // Their voice goes to the AI to be written down: only after they agreed to that.
+    const r = await mic.start(ensure);
+    if (r === 'recording') tap('medium');
+    else if (r === 'denied') onError(t('Lango needs the microphone to hear you. You can also type instead.'));
+    else if (r === 'failed') onError(t('Could not start the microphone. You can type instead.'));
+  }
+
+  async function stop(cancel = false) {
+    const take = await mic.stop();
+    if (!take || cancel || !live.current) return;
+    if (!take.uri) return onError(t('Something went wrong. Please try again.'));
+    if (take.duration < 1) return onError(t('That was very short. Hold on a moment longer next time.'));
+    setHearing(true);
+    try {
+      const res = await transcribe(take.uri, lang, true);
+      if (!live.current) return;
+      if (countWords(res.text) < 1) return onError(t('We could not hear enough speech. Try again a little closer to the mic.'));
+      onText(res.text);
+    } catch (e) {
+      if (live.current) onError(e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+    } finally {
+      if (live.current) setHearing(false);
+    }
+  }
+
+  const waiting = disabled || hearing;
+  return (
+    <View style={styles.callBar}>
+      <Pressable onPress={onType} disabled={recording || stopping || hearing} style={styles.side} accessibilityRole="button" accessibilityLabel={t('Type instead')}>
+        <Ionicons name="keypad" size={22} color={recording || stopping || hearing ? colors.line : colors.inkSoft} />
+        <T size={11} color={recording || stopping || hearing ? colors.line : colors.inkSoft} style={{ textAlign: 'center', lineHeight: 14 }} numberOfLines={2}>{t('Type')}</T>
+      </Pressable>
+      <View style={{ alignItems: 'center', flex: 1 }}>
+        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={[styles.halo, { transform: [{ scale: recording ? grow(meter.level, 0.35) : 1 }], opacity: recording ? 1 : 0 }]} />
+          <Pressable
+            onPress={() => (recording ? stop() : start())}
+            disabled={(waiting && !recording) || starting || stopping}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: waiting && !recording && !starting ? 0.45 : 1 })}
+            accessibilityRole="button"
+            accessibilityLabel={t(recording ? 'Stop recording' : 'Start recording')}
+          >
+            <LinearGradient colors={recording || stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
+              {hearing || starting || stopping ? <ActivityIndicator color={colors.white} /> : <Ionicons name={recording ? 'stop' : 'mic'} size={30} color={colors.white} />}
+            </LinearGradient>
+          </Pressable>
+        </View>
+        <T size={12} color={colors.inkSoft} style={{ marginTop: 6, textAlign: 'center' }}>
+          {stopping ? t('Saving…') : starting ? t('Starting…') : recording ? `${fmtTime(seconds)}  ${t('Tap to send')}` : hearing ? t('Listening back...') : done ? t('That is enough to start.') : t('Tap to talk')}
+        </T>
+      </View>
+      {recording ? (
+        <Pressable onPress={() => stop(true)} style={styles.side} accessibilityRole="button" accessibilityLabel={t('Cancel')}>
+          <Ionicons name="close" size={22} color={colors.inkSoft} />
+          <T size={11} color={colors.inkSoft} style={{ textAlign: 'center', lineHeight: 14 }} numberOfLines={2}>{t('Cancel')}</T>
+        </Pressable>
+      ) : <View style={styles.side} />}
+    </View>
   );
 }
 
@@ -258,5 +417,13 @@ const styles = StyleSheet.create({
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card, width: '100%', maxWidth: 720, alignSelf: 'center' },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, backgroundColor: colors.cardMuted, paddingHorizontal: 16, paddingVertical: 11, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  ways: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  way: { flex: 1, minWidth: 0, minHeight: 104, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 10, paddingVertical: 12 },
+  wayMain: { backgroundColor: colors.brand, borderColor: colors.brand },
+  swap: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  callBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  halo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: colors.brandSoft },
+  mic: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  side: { width: 64, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 2 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 });

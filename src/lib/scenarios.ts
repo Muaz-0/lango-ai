@@ -39,7 +39,7 @@ export type Scenario = Brief & {
 export const LIMITS: Record<Exclude<keyof Brief, 'kind'>, number> = { title: 60, name: 30, role: 80, traits: 240, topic: 160, wants: 200, goal: 200, notes: 500 };
 export const KINDS: ScenarioKind[] = ['meeting', 'interview', 'call', 'other'];
 /** How much the learner can write in one message, and how many messages one scenario takes. */
-export const MAX_MESSAGE = 600;
+export const MAX_MESSAGE = 800;
 export const MAX_MESSAGES = 8;
 /** How many scenarios can be saved. A new one is refused past this; nothing is ever removed to make room. */
 export const MAX_SAVED = 8;

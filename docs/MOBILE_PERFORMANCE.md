@@ -88,6 +88,9 @@ this branch only (master was not measured next to it): start bundle 632,874 byte
 the largest language chunk (48,658) 681,532, load 3,241 ms, script while idle 14 ms in 6 s, tab switch 197 ms,
 Practice 159 ms with 0 server calls and 0 long tasks, Learning records 229 ms, 10 s of recording 480 ms script,
 stop to results 1,125 ms, 0 page errors. The scenario chat is its own chunk, loaded when it opens.
+Re-measured after the call or chat choice was added to it (3 runs): start bundle 632,869 bytes gzip, with the
+largest language chunk (48,815) 681,684, load 3,202 ms, tab switch 204 ms, Practice 178 ms, Learning records
+235 ms, 10 s of recording 483 ms script, stop to results 1,116 ms, 0 server calls on open, 0 page errors.
 
 <!-- measured:end -->
 

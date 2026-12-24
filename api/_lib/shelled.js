@@ -104,16 +104,17 @@ async function textOnce(prompt, maxTokens, ms) {
 
 // Santa is performed, not just read: the expressive model (eleven_v3) with a direction for the moment,
 // and a real laugh where his line says "Ho! Ho!". Other voices use the fast model.
-// The expressive model takes seconds for a line. That is fine for what can be fetched ahead (his welcome, what he
-// says over the bag, his goodbye from the sleigh). His answers in the call cannot be fetched ahead: the person
-// has just stopped talking and is waiting. Those (mood "reply") use the same voice on the fast model.
+// Every line of the call uses the expressive model now (mood "talk"): the fast model sounded flat and read out.
+// It takes about 2.5 s for a line instead of 1.4 s (measured 24 December 2026); lines that are known ahead are
+// fetched while he speaks, and a line in the call waits at most 6 s for it before the fast model takes over.
+// Mood "reply" (sent by app versions before this change) still means the fast model.
 const SANTA_MODEL = process.env.SHELLED_SANTA_MODEL === 'eleven_flash_v2_5' ? 'eleven_flash_v2_5' : 'eleven_v3';
 const SANTA_MOODS = {
   welcome: 'excited, booming, jolly old Santa Claus greeting a friend',
   // His last words, called from the sleigh as it takes off.
   // (The expressive model refuses a long direction: keep it about as short as the others.)
   finale: 'overjoyed, booming, jolly old Santa Claus calling goodbye',
-  talk: 'warm, curious, playful old Santa Claus in conversation',
+  talk: 'warm, relaxed, natural old Santa chatting with a friend',
   farewell: 'warm, heartfelt, jolly old Santa Claus saying goodbye',
 };
 export const santaVoice = () => ({ provider: 'ElevenLabs via Shelled Voice Studio', voiceId: COACH_VOICES.santa, model: SANTA_MODEL });
@@ -132,7 +133,7 @@ export async function shelledSpeech(text, language = 'en', coach, mood) {
   };
   if (coach === 'santa' && SANTA_MODEL === 'eleven_v3' && mood !== 'reply') {
     try {
-      return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, 9000);
+      return await render('eleven_v3', { voice_id: voiceId, text: withLaugh(text), direction: SANTA_MOODS[mood] || SANTA_MOODS.talk }, mood === 'talk' ? 6000 : 9000);
     } catch (e) {
       // The expressive model can be busy. It usually answers in 3 to 5 s (measured 22 December 2026); after
       // 9 s the same Santa voice on the fast model (about 1.5 to 2 s) is better than a long silence.

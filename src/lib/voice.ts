@@ -229,6 +229,65 @@ export function stopSpeaking() {
   notify();
 }
 
+/*
+ * iPhone browsers (Safari, and Chrome on iPhone, which is Safari inside) play sound only from an audio element
+ * that a tap has started once. Santa's lines start long after the tap (his voice is made, the person speaks,
+ * the AI answers), so a new element for each line was refused without a sound. One element is started by the
+ * tap (unlockSpeech, with a moment of silence) and then plays every line. Other browsers do the same harmlessly.
+ */
+let webEl: HTMLAudioElement | null = null;
+// A tenth of a second of silence (800 bytes of WAV).
+const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+/** Call inside a tap, before anything is awaited. Lets the voice play later on iPhone browsers. */
+export function unlockSpeech() {
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') return;
+  try {
+    if (!webEl) {
+      webEl = new Audio();
+      webEl.setAttribute('playsinline', '');
+      webEl.preload = 'auto';
+    }
+    // Ask the phone for loudspeaker playback, not the quiet call mode it may keep after the microphone (iOS 17+).
+    playbackSession();
+    if (playingKey && player) return; // a line is playing on it already: it is unlocked
+    webEl.src = SILENCE;
+    const p = webEl.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+function playbackSession() {
+  try { const a = (navigator as any)?.audioSession; if (a && a.type !== 'playback') a.type = 'playback'; } catch {}
+}
+/** Before the microphone opens, the phone may choose the audio mode again. */
+export function recordingSession() {
+  try { const a = (globalThis as any).navigator?.audioSession; if (a && a.type !== 'auto') a.type = 'auto'; } catch {}
+}
+/** The shared element dressed as the few parts of a player this file uses. */
+function sharedPlayer(el: HTMLAudioElement, uri: string): AudioPlayer {
+  const subs: ((s: any) => void)[] = [];
+  const emit = (s: any) => subs.forEach((f) => f(s));
+  const ended = () => emit({ didJustFinish: true });
+  const failed = () => emit({ error: el.error ? `Playback error (code ${el.error.code})` : 'playback error' });
+  el.onended = ended;
+  el.onerror = failed;
+  el.src = uri;
+  el.volume = 1;
+  el.playbackRate = 1;
+  const obj = {
+    get currentTime() { return el.currentTime; },
+    get duration() { return el.duration; },
+    get volume() { return el.volume; },
+    set volume(v: number) { el.volume = v; },
+    set shouldCorrectPitch(v: boolean) { try { (el as any).preservesPitch = v; } catch {} },
+    setPlaybackRate(r: number) { el.playbackRate = r; },
+    addListener(_n: string, f: (s: any) => void) { subs.push(f); return { remove() {} }; },
+    play() { const p = el.play(); if (p && typeof p.catch === 'function') p.catch((e: any) => { if (e?.name !== 'AbortError') failed(); }); },
+    pause() { try { el.pause(); } catch {} },
+    remove() { subs.length = 0; if (el.onended === ended) { el.onended = null; el.onerror = null; } },
+  };
+  return obj as unknown as AudioPlayer;
+}
+
 /** Plays the sentence aloud. Tapping the same one again stops it. `coach` picks a live coach's voice. `slow` reads it slower once. */
 export async function speak(key: string, text: string, target: Target = 'en', coach?: string, slow = false, mood?: string) {
   const r = slow ? Math.min(rate, 0.7) : rate;
@@ -247,7 +306,8 @@ export async function speak(key: string, text: string, target: Target = 'en', co
     const uri = await audioUri(text, target, coach, mood);
     if (loadingKey !== key) return;
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
-    const p = createAudioPlayer({ uri });
+    if (Platform.OS === 'web' && webEl) playbackSession();
+    const p = Platform.OS === 'web' && webEl ? sharedPlayer(webEl, uri) : createAudioPlayer({ uri });
     if (r !== 1) {
       try { p.shouldCorrectPitch = true; p.setPlaybackRate(r, 'high'); } catch {}
     }

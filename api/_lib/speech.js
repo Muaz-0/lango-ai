@@ -43,6 +43,30 @@ export function echoesPrimer(text, language = 'en') {
   return best >= 6;
 }
 
+/*
+ * Phrases Whisper writes when it hears silence or noise: they come from the video subtitles it learned from
+ * ("Subtitles by the Amara.org community", "Thanks for watching"). A stretch that is only such a phrase was
+ * never said, so it is dropped (Santa answered one of them on 24 December 2026). Only a whole stretch is
+ * dropped, never words inside real speech.
+ */
+const INVENTED = [
+  /^(subtitles?|captions?|transcription|translation)s? (by|from|provided by) (the )?(amara\.?org|.{0,40}community)/,
+  /amara\.?org/,
+  /^(thanks?|thank you)( so much| very much)? for (watching|listening|viewing)( and .{0,30})?$/,
+  /^(please )?(like (and|&) )?subscribe( to (my|our|the) channel)?( and .{0,30})?$/,
+  /^(sous-titres|sous-titrage) (réalisés? )?(par|de) /,
+  /^untertitel (im auftrag des|von|der amara)/,
+  /^subt[ií]tulos (realizados )?(por|de) (la comunidad de )?amara/,
+  /^(ترجمة|الترجمة|سبتايتل)\s*:?\s*(نانسي قنقر|.*amara)/,
+  /^اشتركوا? في القناة/,
+];
+const plain = (t) => String(t || '').toLowerCase().normalize('NFC').replace(/[\s.!?,،…"“”'’-]+$/u, '').replace(/^[\s"“'’-]+/u, '').replace(/\s+/g, ' ');
+/** True when a stretch of transcript is only a phrase Whisper invents on silence or noise. */
+export function inventedOnSilence(text) {
+  const t = plain(text);
+  return !!t && t.length <= 90 && INVENTED.some((re) => re.test(t));
+}
+
 // Whisper names the language it heard; these are the ones Lango coaches.
 const LANG_CODES = { english: 'en', arabic: 'ar', french: 'fr', spanish: 'es', german: 'de' };
 // The large model hears accents and quiet laptop mics better. Each model has its own free daily
@@ -104,8 +128,11 @@ export async function transcribeAudio(buf, mimeType = 'audio/m4a', filename, lan
   if (!data) throw last || new SpeechError('Transcription service is busy.', 'groq_timeout');
   // Drop stretches that are almost surely silence or noise ("Thanks for watching" and the like).
   const raw = (data.segments || []).filter((s) => clean(s.text));
+  // With no segments the whole text is judged; an invented phrase alone is no speech at all.
+  if (!raw.length && inventedOnSilence(data.text)) data.text = '';
   const segments = raw
     .filter((s) => !(Number(s.no_speech_prob) > 0.6 && Number(s.avg_logprob) < -1))
+    .filter((s) => !inventedOnSilence(s.text))
     .map((s) => ({
       start: Math.round((s.start || 0) * 10) / 10,
       end: Math.round((s.end || 0) * 10) / 10,

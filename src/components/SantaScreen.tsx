@@ -40,7 +40,7 @@ import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
 import { countWords } from '@/lib/analysis';
-import { preloadSpeech, speakAndWait, speechReady, stopSpeaking, useSpeaker } from '@/lib/voice';
+import { preloadSpeech, recordingSession, speakAndWait, speechReady, stopSpeaking, unlockSpeech, useSpeaker } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -49,6 +49,9 @@ import { colors, CONTEXTS, radius } from '@/lib/theme';
 
 const NATIVE = Platform.OS !== 'web';
 const MAX_SEC = 60;
+// How Santa sounds in the call: his expressive voice in a warm, natural conversation.
+type SantaVoiceMood = 'talk' | 'farewell';
+const TALK: SantaVoiceMood = 'talk';
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
 type Phase = 'hello' | 'talk' | 'bag' | 'logo' | 'profile';
@@ -120,11 +123,11 @@ export default function SantaScreen() {
   };
 
   /**
-   * Santa says each line in turn, with the line shown as a caption. Every line of the conversation uses his
-   * voice on the fast model ("reply"), the first one too: the person has just tapped and is waiting. Only his
-   * goodbye from the sleigh, fetched ahead, uses the expressive voice.
+   * Santa says each line in turn, with the line shown as a caption. Every line uses his expressive voice
+   * ("talk": warm and natural, about 1 s slower to make than the flat fast voice; the server falls back to the
+   * fast voice when the expressive one is slow). The next line is fetched while he says this one.
    */
-  async function sayLines(lines: string[], mood: 'reply' = 'reply') {
+  async function sayLines(lines: string[], mood: SantaVoiceMood = TALK) {
     // The next line is fetched while he says this one, so he does not pause between lines.
     if (lines[0]) preloadSpeech(lines[0], target, 'santa', mood);
     for (const [i, text] of lines.entries()) {
@@ -173,8 +176,8 @@ export default function SantaScreen() {
       };
       if (step && answers === 0) {
         ask(step.lines, step.quietMs);
-        preloadSpeech(step.lines[0], target, 'santa', 'reply');
-        preloadSpeech(santaHmm(speakIn, variety), target, 'santa', 'reply');
+        preloadSpeech(step.lines[0], target, 'santa', TALK);
+        preloadSpeech(santaHmm(speakIn, variety), target, 'santa', TALK);
         await sayLines(step.lines);
         if (live.current) yourTurn();
         return;
@@ -182,12 +185,12 @@ export default function SantaScreen() {
       const reply = santaTurn(base, next, !step);
       reply.catch(() => {}); // handled below, after he has said his word
       // The line for the end is fetched while they answer his last question.
-      if (answers === 2) preloadSpeech(santaPacking(speakIn, variety), target, 'santa', 'reply');
-      if (speechReady(ack, target, 'santa', 'reply')) {
+      if (answers === 2) preloadSpeech(santaPacking(speakIn, variety), target, 'santa', TALK);
+      if (speechReady(ack, target, 'santa', TALK)) {
         const key = keyFor();
         setLine({ text: ack, key });
         setBusy('speaking');
-        await speakAndWait(key, ack, target, 'santa', () => live.current, 'reply').catch(() => {});
+        await speakAndWait(key, ack, target, 'santa', () => live.current, TALK).catch(() => {});
         if (!live.current) return;
         setBusy('thinking');
       }
@@ -224,7 +227,7 @@ export default function SantaScreen() {
         }
         // What he says over the goodbye scene is fetched now, while he says his last line.
         stage.current = santaGoodbye(speakIn, base.name, variety);
-        preloadSpeech(stage.current.bag, target, 'santa', 'reply');
+        preloadSpeech(stage.current.bag, target, 'santa', TALK);
         preloadSpeech(stage.current.bye, target, 'santa', 'farewell');
       }
       await sayLines(r.lines);
@@ -254,6 +257,7 @@ export default function SantaScreen() {
 
   async function begin() {
     wakeCallMeter(); // inside the tap, before anything is awaited
+    unlockSpeech(); // iPhone browsers play his voice only if a tap started the audio once
     if (lock.current) return;
     lock.current = true;
     try {
@@ -287,7 +291,8 @@ export default function SantaScreen() {
     if (lock.current || (busy && !fromCall)) return;
     // The call never opens the microphone while the app is not in front.
     if (fromCall && AppState.currentState !== 'active') { setAuto(false); return; }
-    if (!fromCall) { wakeCallMeter(); setAuto(true); misses.current = 0; setError(''); }
+    if (!fromCall) { wakeCallMeter(); unlockSpeech(); setAuto(true); misses.current = 0; setError(''); }
+    recordingSession();
     // A second tap while the mic is starting answers 'busy' and changes nothing.
     const r = await mic.start();
     if (!live.current) return;
@@ -459,7 +464,7 @@ export default function SantaScreen() {
     stageBegun.current = true;
     const alive = () => live.current && !stageOff.current;
     const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-    const say = async (text: string, mood: 'reply' | 'farewell') => {
+    const say = async (text: string, mood: SantaVoiceMood) => {
       if (!alive() || !text) return;
       setStageLine(text);
       try { await speakAndWait(keyFor(), text, target, 'santa', alive, mood); } catch {}
@@ -467,7 +472,7 @@ export default function SantaScreen() {
     (async () => {
       const t0 = Date.now();
       await wait(reduced ? 300 : 1600); // he has laughed and is walking to his bag
-      await say(stage.current?.bag || '', 'reply');
+      await say(stage.current?.bag || '', TALK);
       const left = (reduced ? 0 : 7800) - (Date.now() - t0); // the sleigh lifts 8 s into the scene
       if (left > 0) await wait(left);
       await say(stage.current?.bye || '', 'farewell');
@@ -575,7 +580,7 @@ export default function SantaScreen() {
 
           {error ? <T size={13} color="#FFD3DC" style={{ textAlign: 'center', marginTop: 12 }}>{error}</T> : null}
           {failed && !busy ? (
-            <Pressable onPress={() => turn(failed)} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
+            <Pressable onPress={() => { unlockSpeech(); turn(failed); }} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
               <Ionicons name="refresh" size={16} color={colors.white} />
               <T w="semibold" size={14} color={colors.white}>{t('Try again')}</T>
             </Pressable>
@@ -595,7 +600,7 @@ export default function SantaScreen() {
             ) : typing ? (
               <View style={styles.typeRow}>
                 <TextInput value={draft} onChangeText={setDraft} placeholder={t('Type your answer')} placeholderTextColor={colors.inkFaint} style={styles.input} autoFocus multiline maxLength={500} />
-                <Pressable onPress={() => { typedN.current += 1; typingNow.current = false; setAuto(false); answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                <Pressable onPress={() => { unlockSpeech(); typedN.current += 1; typingNow.current = false; setAuto(false); answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
                   <Ionicons name="arrow-up" size={20} color={colors.brand} />
                 </Pressable>
               </View>
@@ -615,7 +620,7 @@ export default function SantaScreen() {
                   <View>
                     {listening ? <Animated.View style={[styles.micPulse, { transform: [{ scale: grow(meter.level, 0.45) }] }]} /> : null}
                     <Pressable
-                      onPress={() => (listening ? done() : listen())}
+                      onPress={() => { unlockSpeech(); if (listening) done(); else listen(); }}
                       disabled={!listening && !!busy}
                       style={({ pressed }) => [styles.mic, listening && styles.micOn, { opacity: !listening && busy ? 0.45 : pressed ? 0.9 : 1 }]}
                       accessibilityRole="button"

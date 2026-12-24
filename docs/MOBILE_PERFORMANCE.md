@@ -509,3 +509,24 @@ The Mobile Performance Guardian also recorded 10 s on the card itself at 4x CPU:
 - The card sends nothing when it opens or flips without consent; with consent the flip asks for the explanation once.
 - Not tested: a real iPhone or Android phone. "Hear the difference" starts its second recording by itself after the
   first one ends, which an iPhone browser may refuse; try it by hand before release.
+
+## Paragraph cards and today's practice (24 December 2026)
+
+Measured with `node scripts/perf/measure.cjs <dir> 3` on the branch with the paragraph deck and the `/today` page
+(Chromium, 4x CPU slowdown, mocked AI; the branch before it was not measured in the same run).
+
+| What | Measured | Budget |
+| --- | --- | --- |
+| Start bundle, gzip | 653,884 bytes (4,539 more than the single card) | 680,000 |
+| Cold load | 3,128 ms | 3,800 |
+| Script while idle for 6 s | 14 ms | 20 |
+| Tab switch | 185 ms | 350 |
+| Opening Practice | 161 ms, 44 ms script, 0 long tasks, 0 server calls, 0 recordings loaded | 400 / 200 / 0 / 0 |
+| Opening Learning records | 193 ms, 0 server calls | 450 / 0 |
+| 10 s of recording | 515 ms script, 0 long tasks | 650 / 0 |
+| Stop to results | 1,007 ms | 1,400 |
+| Memory after record and results | 14.8 MB | 30 |
+
+The reviewer's own probe, before the fixes: 10 s of recording on a paragraph card at 4x CPU took 326 ms of script.
+Not measured: a real phone, Safari, and whether an iPhone lets the second recording of "Play all my fixes in a row"
+start without another tap.

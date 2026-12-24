@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,7 +14,11 @@ import {
   FriendlyError, agentChat, agentHint, agentLevel, agentScene, agentTranslate, agentWrap, hasApi, transcribe,
   type ChatLine, type CoachTurn, type Idea, type Level, type Wrap,
 } from '@/lib/api';
-import { clean, countWords, hesitationCount, offlineAnalysis } from '@/lib/analysis';
+import { countWords } from '@/lib/analysis';
+import { talkSession, type TalkMsg } from '@/lib/talkSession';
+import { armCall } from '@/lib/callStart';
+import { restCallMeter, wakeCallMeter } from '@/lib/callMeter';
+import { Points, RehearsalReport } from '@/components/RehearsalReport';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -22,9 +26,9 @@ import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
-import type { Target, Variety } from '@/lib/target';
-import type { Session } from '@/lib/types';
+import type { Target } from '@/lib/target';
 import { meetingOf, type MeetingKey } from '@/lib/meetings';
+import { briefOf, initial, liveScenarios, type Scenario } from '@/lib/scenarios';
 
 /** The coaches to talk with. Each has its own Shelled AI voice (see api/_lib/shelled.js). */
 const COACHES = [
@@ -34,6 +38,16 @@ const COACHES = [
   { key: 'omar', name: 'Omar', about: 'Direct and focused', colors: ['#2EC07A', '#159A5B'] },
 ] as const;
 type CoachKey = (typeof COACHES)[number]['key'];
+/** Who is talking in the chat: a coach, or the person of a scenario the learner described (with a coach's voice). */
+type Coach = { key: CoachKey; name: string; about: string; colors: readonly [string, string] };
+/** What the brief of a rehearsal shows: a ready-made meeting, or the learner's own scenario. */
+type Offer = { key: MeetingKey | 'custom'; title: string; with: string; you: string; custom?: Scenario };
+
+/** A described scenario as the person the learner talks to. The voice is the app voice they picked for it. */
+function persona(s: Scenario): Coach {
+  const voice = COACHES.find((c) => c.key === s.voice) || COACHES[0];
+  return { key: voice.key, name: (s.name || s.role || tr('The other person')).slice(0, 20), about: s.role, colors: ['#3A4070', '#171B35'] };
+}
 
 /** Languages a coach message can be translated into, each in its own name. */
 const TRANSLATE: { key: Target; label: string }[] = [
@@ -57,9 +71,7 @@ const QUESTIONS = 3;
 const MAX_SEC = 90;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
-type Msg =
-  | { id: string; role: 'coach'; text: string }
-  | { id: string; role: 'me'; text: string; turn?: CoachTurn };
+type Msg = TalkMsg;
 type Mode = 'intro' | 'level' | 'result' | 'chat' | 'wrap';
 type Busy = null | 'listening' | 'hearing' | 'thinking';
 
@@ -79,7 +91,7 @@ export default function TalkScreen() {
   const voiceReady = useVoiceReady(target);
 
   const coachKey: CoachKey = (COACHES.some((c) => c.key === profile?.coach) ? profile?.coach : 'maya') as CoachKey;
-  const coach = COACHES.find((c) => c.key === coachKey)!;
+  const host: Coach = COACHES.find((c) => c.key === coachKey)!;
   const savedLevel = profile?.levels?.[target];
   // Translating into the language being practiced would show the same words twice.
   const translateTo: TranslateTo = profile?.translateTo && profile.translateTo !== target ? profile.translateTo : 'off';
@@ -87,10 +99,27 @@ export default function TalkScreen() {
 
   // Opened from "Practice your meeting" with ?scene=...: the coach plays a part in that meeting. `scene`
   // is the one being talked right now (kept when the link changes), `offered` the one the link asks for.
-  const { scene: sceneParam, pick } = useLocalSearchParams<{ scene?: string; pick?: string }>();
-  const offered = meetingOf(sceneParam);
-  const [scene, setScene] = useState<MeetingKey | null>(null);
-  const meeting = meetingOf(scene);
+  // "custom" with ?sid=...: a conversation the learner described; the AI plays the person described.
+  const { scene: sceneParam, pick, sid } = useLocalSearchParams<{ scene?: string; pick?: string; sid?: string }>();
+  const scenarios = profile?.scenarios;
+  const offered: Offer | null = useMemo(() => {
+    if (sceneParam !== 'custom') return meetingOf(sceneParam);
+    const s = liveScenarios(scenarios).find((x) => x.id === sid);
+    return s ? { key: 'custom', title: s.title || s.topic, with: s.role, you: s.goal || s.topic, custom: s } : null;
+  }, [sceneParam, sid, scenarios]);
+  const [scene, setScene] = useState<MeetingKey | 'custom' | null>(null);
+  // The scenario being talked right now, as it was when the conversation started.
+  const [custom, setCustom] = useState<Scenario | null>(null);
+  // A text rehearsal: typing, no sound. Null in a normal talk with the coach. (A rehearsal as a call has its
+  // own screen, src/components/CallScreen.tsx.)
+  const [via, setViaState] = useState<'text' | null>(null);
+  const viaNow = useRef<'text' | null>(null);
+  const setVia = (v: 'text' | null) => { viaNow.current = v; setViaState(v); };
+  const playing = scene === 'custom' ? custom : null;
+  const meeting: Offer | null = playing ? { key: 'custom', title: playing.title || playing.topic, with: playing.role, you: playing.goal || playing.topic, custom: playing } : scene === 'custom' ? null : meetingOf(scene);
+  const coach: Coach = useMemo(() => (playing ? persona(playing) : host), [playing, host]);
+  // Who would play the meeting on offer (before it starts).
+  const offerCoach: Coach = useMemo(() => (offered?.custom ? persona(offered.custom) : host), [offered, host]);
   const [mode, setMode] = useState<Mode>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [turns, setTurns] = useState<{ q: string; a: string }[]>([]);
@@ -139,10 +168,12 @@ export default function TalkScreen() {
     return () => { focused.current = false; stopSpeaking(); };
   }, []));
 
-  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(scene ? { scene } : null) };
+  const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(playing ? { scene: 'custom', custom: briefOf(playing) } : scene && scene !== 'custom' ? { scene } : null), ...(via === 'text' ? { typed: true } : null) };
 
-  function say(text: string) {
-    if (voice.on && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, coach.key);
+  function say(text: string, voiceKey: CoachKey = coach.key) {
+    // A text rehearsal is never out loud; otherwise the learner's own voice setting decides.
+    const aloud = viaNow.current === 'text' ? false : voice.on;
+    if (aloud && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, voiceKey);
   }
 
   function addCoach(text: string) {
@@ -159,6 +190,9 @@ export default function TalkScreen() {
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
     setScene(null);
+    setCustom(null);
+    setVia(null);
+    setTyping(false);
     setMeasured(true);
     setError('');
     setWrap(null);
@@ -169,22 +203,34 @@ export default function TalkScreen() {
     setSavedId(null);
     talkSecs.current = 0;
     if (check || !savedLevel) {
-      const q = FIRST_QUESTION[target](coach.name);
+      // A normal talk is always with the chosen coach, also right after a scenario with someone else.
+      const q = FIRST_QUESTION[target](host.name);
       setTurns([]);
       setQuestion(q);
       setMessages([{ id: newId(), role: 'coach', text: q }]);
       setMode('level');
-      say(q);
+      say(q, host.key);
     } else {
       setLevel(savedLevel);
       setMessages([{ id: newId(), role: 'coach', text: OPENERS[target] }]);
       setMode('chat');
-      say(OPENERS[target]);
+      say(OPENERS[target], host.key);
     }
   }
 
   /** Starts a rehearsed meeting: the coach opens it in its role. The level is the last one known, never a guess shown as a result. */
-  async function beginMeeting(key: MeetingKey) {
+  /** "Call": the rehearsal opens as a call on its own screen. This tap is what lets it start (src/lib/callStart.ts). */
+  async function callMeeting(offer: Offer) {
+    if (busy) return;
+    wakeCallMeter(); // inside the tap, before anything is awaited
+    if (!(await ensureAiConsent(profile, patchProfile))) { restCallMeter(); return; }
+    tap();
+    stopSpeaking();
+    armCall();
+    router.push({ pathname: '/call', params: offer.custom ? { scene: 'custom', sid: offer.custom.id } : { scene: offer.key } });
+  }
+
+  async function beginMeeting(offer: Offer, how: 'text') {
     if (busy) return;
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
@@ -201,12 +247,17 @@ export default function TalkScreen() {
     setMeasured(!!savedLevel);
     setBusy('thinking');
     try {
-      const opener = await agentScene({ target, lang, variety, coach: coach.name, name: profile?.name || '', scene: key }, lv);
+      // A ready-made meeting is played by the coach; the learner's own scenario by the person they described.
+      const who = offer.custom ? persona(offer.custom) : host;
+      const opener = await agentScene({ target, lang, variety, coach: who.name, name: profile?.name || '', scene: offer.key, ...(offer.custom ? { custom: briefOf(offer.custom) } : null) }, lv);
       if (!live.current) return;
-      setScene(key);
+      setCustom(offer.custom || null);
+      setScene(offer.key);
+      setVia(how);
+      setTyping(how === 'text');
       setMessages([{ id: newId(), role: 'coach', text: opener }]);
       setMode('chat');
-      say(opener);
+      say(opener, who.key);
     } catch (e) {
       setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + refOf(e));
     } finally {
@@ -249,8 +300,10 @@ export default function TalkScreen() {
         }
       } else {
         const history: ChatLine[] = [...messages, mine].map((m) => ({ role: m.role, text: m.text }));
-        const turn = await agentChat(base, level, history);
+        const got = await agentChat(base, level, history);
         if (!live.current) return;
+        // Typed words were never heard: nothing about how they were said is shown or saved.
+        const turn = viaNow.current === 'text' ? { ...got, pronunciation: null } : got;
         setMessages((m) => m.map((x) => (x.id === mine.id ? { ...mine, turn } : x)));
         addCoach(turn.reply);
       }
@@ -363,29 +416,41 @@ export default function TalkScreen() {
             <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.ink} />
           </Pressable>
           <LinearGradient colors={['#0E1020', '#23284A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.meet}>
-            <View style={styles.meetTag}><View style={styles.meetDot} /><T w="semibold" size={11} color={colors.white}>{t('MEETING REHEARSAL')}</T></View>
-            <T w="extrabold" size={24} color={colors.white} style={{ marginTop: 12, lineHeight: 31 }}>{t(offered.title)}</T>
+            <View style={styles.meetTag}><View style={styles.meetDot} /><T w="semibold" size={11} color={colors.white}>{t(offered.custom ? 'YOUR SCENARIO' : 'MEETING REHEARSAL')}</T></View>
+            {/* A scenario's words are the learner's own: shown as written, never translated. */}
+            <T w="extrabold" size={24} color={colors.white} style={{ marginTop: 12, lineHeight: 31 }} content={!!offered.custom}>{offered.custom ? offered.title : t(offered.title)}</T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-              <Avatar coach={coach} size={44} />
+              <Avatar coach={offerCoach} size={44} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T w="semibold" size={15} color={colors.white}>{coach.name}</T>
-                <T size={12} color="rgba(255,255,255,0.75)">{t(offered.with)} · {t('AI')}</T>
+                <T w="semibold" size={15} color={colors.white} content={!!offered.custom}>{offerCoach.name}</T>
+                <T size={12} color="rgba(255,255,255,0.75)" content={!!offered.custom}>{offered.custom ? (offered.with ? `${offered.with} · ${t('AI')}` : t('AI')) : `${t(offered.with)} · ${t('AI')}`}</T>
               </View>
             </View>
+            {offered.custom?.traits ? <T size={13} color="rgba(255,255,255,0.8)" style={{ marginTop: 12, lineHeight: 20 }} numberOfLines={4} content>{offered.custom.traits}</T> : null}
             <View style={styles.meetYou}>
-              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t('YOUR PART')}</T>
-              <T w="medium" size={15} color={colors.white} style={{ marginTop: 2, lineHeight: 22 }}>{t(offered.you)}</T>
+              <T w="semibold" size={11} color="rgba(255,255,255,0.7)">{t(offered.custom && !offered.custom.goal ? 'ABOUT' : 'YOUR PART')}</T>
+              <T w="medium" size={15} color={colors.white} style={{ marginTop: 2, lineHeight: 22 }} content={!!offered.custom}>{offered.custom ? offered.you : t(offered.you)}</T>
             </View>
           </LinearGradient>
           <T size={13} color={colors.inkSoft} style={{ marginTop: 12 }}>
-            {t('{name} is an AI playing this part. You talk out loud, it answers like the other person would, and it corrects you as you go. At the end you get a summary.', { name: coach.name })}
+            {t('{name} is an AI playing this part. You talk out loud, it answers like the other person would, and it corrects you as you go. At the end you get a summary.', { name: offerCoach.name })}
           </T>
           {error ? <T size={13} color={colors.brandDark} style={{ marginTop: 10 }}>{error}</T> : null}
           {!hasApi ? (
             <Card style={{ marginTop: 20 }}><T size={14}>{t('The AI coach is not connected in this build.')}</T></Card>
           ) : (
-            <Button label={t('Join the meeting')} icon="videocam" variant="dark" loading={busy === 'thinking'} onPress={() => beginMeeting(offered.key)} style={{ marginTop: 18 }} />
+            <>
+              <T w="semibold" size={13} color={colors.inkSoft} style={{ marginTop: 18 }}>{t('How do you want to rehearse?')}</T>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                <Button label={t('Call')} icon="call" variant="dark" disabled={busy === 'thinking'} onPress={() => callMeeting(offered)} style={{ flex: 1 }} />
+                <Button label={t('Text')} icon="chatbubble-ellipses" variant="secondary" loading={busy === 'thinking'} onPress={() => beginMeeting(offered, 'text')} style={{ flex: 1 }} />
+              </View>
+              <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Call: {name} is on screen and you just talk, like on a real call. The microphone opens on your turn and closes when you stop talking. Text: you write to each other.', { name: offerCoach.name })}</T>
+            </>
           )}
+          {offered.custom ? (
+            <Button label={t('Change this scenario')} icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: '/scenario', params: { id: offered.custom!.id } })} style={{ marginTop: 10 }} />
+          ) : null}
           {paused && paused.target === target ? (
             <Button label={t(paused.mode === 'wrap' ? 'See the summary' : 'Continue the conversation')} icon="chatbubbles" variant="secondary" onPress={resume} style={{ marginTop: 10 }} />
           ) : null}
@@ -495,7 +560,7 @@ export default function TalkScreen() {
           <T w="semibold" size={15}>{meeting ? `${coach.name} · ${t('AI')}` : coach.name}</T>
           <T size={12} color={colors.inkSoft}>
             {mode === 'level' ? t('Level check: question {n} of {total}', { n: Math.min(turns.length + 1, QUESTIONS), total: QUESTIONS })
-              : mode === 'chat' && meeting ? `${t('Meeting rehearsal')} · ${t(meeting.title)}`
+              : mode === 'chat' && meeting ? `${t(via === 'text' ? 'Text rehearsal' : 'Meeting rehearsal')} · ${meeting.custom ? meeting.title : t(meeting.title)}`
               : mode === 'chat' ? t('Talking at level {level}', { level })
               : mode === 'result' ? t('Level check done') : t('Conversation summary')}
           </T>
@@ -578,7 +643,20 @@ export default function TalkScreen() {
             </Card>
           ) : null}
 
-          {mode === 'wrap' && wrap ? (
+          {mode === 'wrap' && wrap && meeting ? (
+            <RehearsalReport
+              wrap={wrap}
+              fixes={messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : []))}
+              stats={{ words: messages.reduce((n, m) => (m.role === 'me' ? n + countWords(m.text) : n), 0), turns: messages.filter((m) => m.role === 'me').length, typed: true }}
+              target={target}
+              voiceReady={voiceReady}
+              savedId={savedId}
+              onFullReport={() => router.push(`/session/${savedId}`)}
+              onDrill={() => router.push({ pathname: '/drill', params: { session: savedId as string } })}
+              onAgain={() => { setMode('intro'); setMessages([]); setPaused(null); }}
+              againLabel={t('New conversation')}
+            />
+          ) : mode === 'wrap' && wrap ? (
             <Card style={{ marginTop: 8 }}>
               <T w="bold" size={17}>{t('Nice talking with you!')}</T>
               {wrap.summary ? <T size={14} style={{ marginTop: 8 }} content>{wrap.summary}</T> : null}
@@ -700,59 +778,12 @@ const LEVEL_NAMES: Record<Level, string> = {
 };
 
 /** A finished live conversation as a practice session, so it shows in history and progress. */
-function talkSession(msgs: Msg[], w: Wrap, level: Level | null, target: Target, variety: Variety | undefined, seconds: number): Session {
-  const mine = msgs.filter((m): m is Extract<Msg, { role: 'me' }> => m.role === 'me');
-  const transcript = clean(mine.map((m) => m.text).join(' '));
-  // On-device counts (fillers, and fair scores if the coach sent none).
-  const local = offlineAnalysis(transcript, 'casual', 'talk', target);
-  const grammar = mine.flatMap((m) => {
-    const c = m.turn?.correction;
-    return c ? [{ quote: c.said, issue: c.issue || tr('Grammar'), fix: c.better, explanation: c.why, time: null }] : [];
-  });
-  const pronunciation = mine.flatMap((m) => {
-    const p = m.turn?.pronunciation;
-    return p ? [{ word: p.word, tip: p.tip, time: null }] : [];
-  });
-  const vocabulary = mine.flatMap((m) => {
-    const p = m.turn?.phrase;
-    return p ? [{ quote: m.text.length > 90 ? `${m.text.slice(0, 88)}...` : m.text, better: p.better, explanation: p.why, time: null }] : [];
-  });
-  const scores = w.scores || local.scores;
-  const weighted = scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2;
-  const overall = Math.round((w.overall != null ? w.overall : weighted) * 10) / 10;
-  return {
-    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-    createdAt: Date.now(),
-    context: 'casual',
-    source: 'talk',
-    durationSec: seconds ? Math.round(seconds) : null,
-    transcript,
-    segments: [],
-    wordCount: Math.max(0, countWords(transcript) - hesitationCount(transcript, target)),
-    analysis: {
-      ...local,
-      overall,
-      level: level ?? local.level,
-      scores,
-      summary: w.summary || local.summary,
-      grammar,
-      vocabulary,
-      pronunciation,
-      strengths: w.wins.length ? w.wins : local.strengths,
-      nextStep: w.next.join(' ') || local.nextStep,
-      improved: '',
-      engine: 'ai',
-    },
-    ...(target !== 'en' ? { target, variety: target === 'ar' ? variety || 'msa' : undefined } : null),
-  };
-}
-
 /* ---------------- Pieces ---------------- */
 
-function Avatar({ coach, size }: { coach: (typeof COACHES)[number]; size: number }) {
+function Avatar({ coach, size }: { coach: Coach; size: number }) {
   return (
     <LinearGradient colors={coach.colors as unknown as [string, string]} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <T w="bold" size={size * 0.42} color={colors.white}>{coach.name[0]}</T>
+      <T w="bold" size={size * 0.42} color={colors.white}>{initial(coach.name)}</T>
     </LinearGradient>
   );
 }
@@ -762,21 +793,6 @@ function LevelBadge({ level, big }: { level: Level; big?: boolean }) {
   return (
     <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
       <T w="bold" size={big ? 20 : 16} color={colors.brand}>{level}</T>
-    </View>
-  );
-}
-
-function Points({ title, items, color, icon }: { title: string; items: string[]; color: string; icon: keyof typeof Ionicons.glyphMap }) {
-  if (!items.length) return null;
-  return (
-    <View style={{ marginTop: 14 }}>
-      <T w="semibold" size={13} color={colors.inkSoft}>{title}</T>
-      {items.map((x, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 8, marginTop: 6, alignItems: 'flex-start' }}>
-          <Ionicons name={icon} size={17} color={color} style={{ marginTop: 2 }} />
-          <T size={14} style={{ flex: 1 }} content>{x}</T>
-        </View>
-      ))}
     </View>
   );
 }
@@ -805,7 +821,7 @@ function TranslateBar({ target, value, onChange }: { target: Target; value: Tran
   );
 }
 
-function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: string; target: Target; coach: (typeof COACHES)[number]; autoTo: TranslateTo }) {
+function CoachBubble({ id, text, target, coach, autoTo }: { id: string; text: string; target: Target; coach: Coach; autoTo: TranslateTo }) {
   const { t } = useT();
   const { playingKey } = useSpeaker();
   const ready = useVoiceReady(target);
@@ -1089,6 +1105,6 @@ const styles = StyleSheet.create({
   againBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.brandSoft },
   sendWide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: radius.md, backgroundColor: colors.brand },
   typeBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
-  typeInput: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg },
+  typeInput: { flex: 1, minWidth: 0, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.bg },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,5 +1,6 @@
 // Joining the practice history of two devices without losing anything. Pure, so it is unit tested.
 import type { Mastery, MasteryItem, Profile, Session } from './types';
+import type { Scenario } from './scenarios';
 
 export type SyncData = { profile: Profile | null; sessions: Session[]; mastery: Mastery[] };
 
@@ -87,6 +88,23 @@ function consents(a: Profile | null | undefined, b: Profile | null | undefined):
 }
 
 /**
+ * Scenarios the learner described ("Create your own scenario"): every one from both devices, and of the same
+ * one the copy changed last. A deleted one is an empty record with its time, so the other device cannot bring it back.
+ */
+export function mergeScenarios(a: Scenario[] | undefined, b: Scenario[] | undefined): Scenario[] | undefined {
+  if (!a?.length && !b?.length) return a ?? b;
+  const byId = new Map<string, Scenario>();
+  for (const s of [...(a || []), ...(b || [])]) {
+    if (!s || typeof s.id !== 'string') continue;
+    const have = byId.get(s.id);
+    // At the same time, the deletion wins on both devices.
+    if (!have || (s.at || 0) > (have.at || 0) || ((s.at || 0) === (have.at || 0) && s.gone && !have.gone)) byId.set(s.id, s);
+  }
+  const all = [...byId.values()].sort((x, y) => (y.at || 0) - (x.at || 0));
+  return [...all.filter((s) => !s.gone), ...all.filter((s) => s.gone).slice(0, 40)];
+}
+
+/**
  * Everything from both sides: sessions by id (this device's copy wins, it may hold the recording),
  * correction journeys by session, and the most recently changed profile, keeping this device's
  * own settings such as reminders.
@@ -109,8 +127,10 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
   const mastery = [...bySession.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
   const winner = newer(local.profile, remote.profile);
+  // Scenarios written on either device are all kept, whichever profile was edited last.
+  const scenarios = mergeScenarios(local.profile?.scenarios, remote.profile?.scenarios);
   const profile = winner
-    ? { ...winner, reminder: local.profile?.reminder ?? null, voiceId: local.profile?.voiceId, voicePromptOff: local.profile?.voicePromptOff, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
+    ? { ...winner, ...(scenarios ? { scenarios } : null), reminder: local.profile?.reminder ?? null, voiceId: local.profile?.voiceId, voicePromptOff: local.profile?.voicePromptOff, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
     : null;
   return { profile, sessions, mastery };
 }

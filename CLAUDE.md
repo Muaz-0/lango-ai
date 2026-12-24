@@ -49,6 +49,16 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   the first screen says so, and it is disconnected when the app is left and when the call is over.
   Code: `src/components/SantaScreen.tsx`, `src/lib/turnEnd.ts`, `src/lib/callAudio.ts`. After any change to it, run
   `node scripts/e2e/santa-iphone.cjs <dir>`.
+- The third exception is the **rehearsal call** (the owner's decision, 23 December 2026: a call must feel like
+  a call, two people hearing each other). After the person taps "Call" on a rehearsal (or "Start the call"), it
+  follows the same rules as the Santa call: the microphone opens by itself on their turn and closes after a long
+  silence, never while the other person is talking or while the app is not in front; the screen always shows
+  that it is on; "End call" and Mute are always there; nothing is sent when nothing was said. Opening the call's
+  address without that tap starts nothing. The person on screen is a cartoon drawn from the learner's own
+  description, labelled AI, never a picture or the voice of a real person. A text rehearsal stays tap to send.
+  On an iPhone or iPad browser it keeps the microphone connected and muted between turns exactly as the Santa
+  call does (`src/lib/callAudio.ts`), says so on its start screen, and disconnects it when the call ends.
+  Code: `src/components/CallScreen.tsx`, `src/components/CallCharacter.tsx`, `src/lib/look.ts`, `src/lib/callStart.ts`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.

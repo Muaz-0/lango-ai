@@ -83,6 +83,50 @@ slides one line every 4 s), tab switch 282 / 289 ms, Practice 270 / 161 ms (103 
 292 / 256 ms, stop to results 1,291 / 1,337 ms, heap 14.7 / 14.8 MB, 0 long tasks while recording and 0 page
 errors in both. The 10 s recording used 755 / 770 ms of script against a budget of 650 ms: not shown to be
 slower than the live build, and not met on this machine by either. Not measured: a real phone or Safari.
+Create your own scenario (23 December 2026, branch `claude/project-thread-5xcul3`). `measure.cjs`, 3 runs,
+this branch only (master was not measured next to it): start bundle 632,874 bytes gzip (budget 680,000), with
+the largest language chunk (48,658) 681,532, load 3,241 ms, script while idle 14 ms in 6 s, tab switch 197 ms,
+Practice 159 ms with 0 server calls and 0 long tasks, Learning records 229 ms, 10 s of recording 480 ms script,
+stop to results 1,125 ms, 0 page errors. The scenario chat is its own chunk, loaded when it opens.
+Re-measured after the call or chat choice was added to it (3 runs): start bundle 632,869 bytes gzip, with the
+largest language chunk (48,815) 681,684, load 3,202 ms, tab switch 204 ms, Practice 178 ms, Learning records
+235 ms, 10 s of recording 483 ms script, stop to results 1,116 ms, 0 server calls on open, 0 page errors.
+
+The premium Practice page, files, call or text and the rehearsal report (24 December 2026, the same branch with
+master of that day merged in, which brought voice recognition). `measure.cjs`, 3 runs, alone on the machine:
+start bundle 638,040 bytes gzip (budget 680,000), with the largest language chunk (51,656) 689,696, load
+3,569 ms, script while idle 13 ms in 6 s, tab switch 272 ms, Practice 178 ms (54 ms script) with 0 server calls
+and 0 long tasks, Learning records 274 ms, 10 s of recording 686 ms of script (budget 650: over; this change
+does not touch recording, and master was not measured next to it), stop to results 1,360 ms, 0 page errors.
+
+Measured back to back the same night, master (93982eb, live) then this branch, 3 runs each: 10 s of recording
+794 / 792 ms of script (budget 650), so the recording cost over budget is already on the live site and is not
+from this branch. Master / branch: start bundle 634,379 / 638,040 bytes gzip, load 3,817 / 3,942 ms, script
+while idle 23 / 25 ms in 6 s (budget 20), tab switch 319 / 292 ms, Practice 226 / 210 ms, Learning records
+296 / 258 ms, stop to results 1,481 / 1,183 ms. The machine read slower in this pair than an hour earlier.
+
+Rehearsal as a hands-free call with a cartoon person (24 December 2026, `scripts/perf/measure.cjs`, 3 runs,
+this branch only): start bundle 642,663 bytes gzip (budget 680,000; 638,040 before this change, the growth is
+the report shared with text rehearsals and the call's entry in the Talk tab). The call screen (8,153 bytes
+gzip) and the drawing (7,303) are files of their own, fetched when opened. A first build shared the drawing
+between two lazy screens and Metro moved it into a file loaded at start (651,090); it is now fetched with one
+dynamic import (`useFace`). Load 3,737 ms, script while idle 17 ms in 6 s, tab switch 293 ms, Practice 212 ms
+with 0 server calls, 10 s of recording 757 ms of script (budget 650: over, as on master). The call itself has no
+scenario in the script: its cost on a phone (breathing and mouth animation while the microphone is on, a long
+call's memory) was not measured.
+
+Rehearsal call with the iPhone browser fix of the Santa call (24 December 2026, after merging master with
+`src/lib/callAudio.ts`; 3 runs, this branch only, master not measured next to it): start bundle 644,916 bytes
+gzip (budget 680,000), load 4,310 ms, script while idle 32 ms in 6 s (budget 20: over in this run; 17 ms before
+the merge, so it was not shown to come from this branch), 10 s of recording not re-read. `scripts/e2e/call-iphone.cjs`
+passes its 9 rule sets and `santa-iphone.cjs` passes: both are Chromium with an iPhone's sound rules written on
+top, not a real iPhone.
+
+Idle script, master next to this branch (24 December 2026, same machine, turn by turn, 3 runs each time):
+master `PR 19` 34 and 30 ms in 6 s, this branch 32 and 32 ms (budget 20). The branch adds nothing to it. The
+machine was slower in these runs than in earlier ones (10 s of recording 1,130 to 1,385 ms on both, 757 before),
+so whether master itself is over the budget on a phone was not shown.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

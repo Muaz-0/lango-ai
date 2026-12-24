@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ownSessions } from './sessionCount';
+import { forgetLevelNews } from './levelNews';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } from './types';
@@ -192,13 +193,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!next) return { ...d, mastery: list.filter((m) => m.sessionId !== sessionId) };
         return { ...d, mastery: [{ ...next, updatedAt: Date.now() }, ...list.filter((m) => m.sessionId !== sessionId)] };
       }),
-      replaceData: (n) => update((d) => {
+      replaceData: (n) => { forgetLevelNews(); update((d) => {
         // Joined with what this device holds right now, so an answer given while the sync was running is kept.
         const before = d.learning || EMPTY;
         const learning = safeBuild(n.sessions, mergeLearning(before, n.learning) ?? EMPTY);
         droppedAudio(before, learning).forEach((ref) => dropRecording(ref));
         return { ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery, learning };
-      }),
+      }); },
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300), learning: ingest(d.learning || EMPTY, s) })),
       updateSession: async (id, patch) => update((d) => {
         const sessions = d.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s));
@@ -232,6 +233,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await dropAllRecordings();
       },
       resetAll: async () => {
+        forgetLevelNews();
         try { await AsyncStorage.removeItem(KEY); } catch {}
         // The saved practice plan was made from the learner's results, so it goes too.
         try { await AsyncStorage.removeItem('lango:plan'); } catch {}

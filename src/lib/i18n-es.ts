@@ -1690,6 +1690,8 @@ export const ES: Record<string, string> = {
   "Call Santa": "Llamar a Papá Noel",
   "A short call before you start. Just talk, I am listening.": "Una llamada corta antes de empezar. Habla, te escucho.",
   "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "En la llamada el micrófono se enciende solo cuando te toca. Papá Noel no crea una huella de voz, y puedes colgar cuando quieras.",
+  "Your phone shows its microphone sign during the whole call, but Santa can only hear you on your turn.": "Tu teléfono muestra la señal del micrófono durante toda la llamada, pero Santa solo te oye cuando es tu turno.",
+  "Your turn...": "Te toca...",
   "End call": "Colgar",
   "Listening. Take your time.": "Te escucho. Tómate tu tiempo.",
   "Or tap the microphone when you are done.": "O toca el micrófono cuando termines.",

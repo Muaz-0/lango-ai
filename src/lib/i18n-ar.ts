@@ -1656,6 +1656,8 @@ export const AR: Record<string, string> = {
   "Call Santa": "اتصل بسانتا",
   "A short call before you start. Just talk, I am listening.": "مكالمة قصيرة قبل ما تبدأ. بس احكي، أنا سامعك.",
   "In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.": "بالمكالمة المايك بيشتغل لحاله لما يجي دورك. سانتا ما بيعمل بصمة صوتية، وبتقدر تسكّر بأي وقت.",
+  "Your phone shows its microphone sign during the whole call, but Santa can only hear you on your turn.": "تلفونك بيعرض إشارة المايكروفون طول المكالمة، بس سانتا بيسمعك بس لما يجي دورك.",
+  "Your turn...": "دورك...",
   "End call": "إنهاء المكالمة",
   "Listening. Take your time.": "سامعك. خود وقتك.",
   "Or tap the microphone when you are done.": "أو اكبس عالمايك لما تخلّص.",

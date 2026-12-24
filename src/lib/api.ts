@@ -238,6 +238,18 @@ export async function sendFeedback(body: { kind: string; rating?: number; messag
   return post<{ ok: boolean }>('/api/feedback', body, 20000);
 }
 
+/**
+ * Tells the Lango team that someone new finished setting up: the first name they chose and their
+ * languages (see api/feedback.js). Sent once, after they tap to start, and never waited on.
+ */
+let announced = false;
+export function announceNewLearner(p: { name: string; target?: string; native?: string | null }) {
+  // Once per app run, so a double tap on Start never sends two emails.
+  if (!hasApi || announced) return;
+  announced = true;
+  post('/api/feedback', { kind: 'joined', name: p.name, target: p.target, native: p.native ?? undefined, lang: getLang(), platform: Platform.OS }, 15000).catch(() => {});
+}
+
 /** Flags AI feedback as wrong or inappropriate. */
 export async function reportFeedback(reason: 'wrong' | 'offensive' | 'other', feedback: string) {
   return post<{ ok: boolean }>('/api/report', { reason, feedback, platform: Platform.OS }, 15000);

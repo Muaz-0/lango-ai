@@ -37,7 +37,7 @@
       "destination": "/tour.html"
     },
     {
-      "source": "/((?!api/|privacy|terms|tour).*)",
+      "source": "/((?!api/|_vercel/|privacy|terms|tour).*)",
       "destination": "/index.html"
     }
   ],

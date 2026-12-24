@@ -441,3 +441,15 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
 
 - `public/lango-intro-vertical.mp4` 10.1 MB (was 8.7) and `public/lango-intro.mp4` 8.9 MB (was 7.7): the real
   footage in it compresses less well than drawn screens. As before, neither is fetched until Play is tapped.
+
+## Santa call on iPhone browsers (24 December 2026)
+
+- For the length of the call one sound output and one microphone connection stay open (`src/lib/callAudio.ts`), so
+  the phone does not switch its sound system each turn. The microphone is muted except on the person's turn and is
+  disconnected when the app is left, on "Type instead", after a failed turn and at the logo.
+- Start bundle +76 bytes gzip (634,343); the code is in the Santa chunk, which loads when the call is opened.
+  Measured next to the version before it, on the same machine: 10 s recording script 759 ms against 769, stop to
+  results 1.27 s against 1.40. That machine is slower than the one the 650 ms budget was set on: both are over it.
+- The slower voice is made on the phone, once per line: 60 to 90 ms for a 4.5 s line on that machine.
+- `node scripts/e2e/santa-iphone.cjs <dir>` plays the whole call under nine sets of iPhone-like rules, in Chromium.
+  It is not a real iPhone.

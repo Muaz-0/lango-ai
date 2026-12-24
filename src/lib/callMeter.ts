@@ -4,6 +4,7 @@
 // those browsers require, and only reads the stream the recorder has already opened. Nothing is stored or
 // sent. The phone apps use the recorder's metering.
 import { Platform } from 'react-native';
+import { closeCallSound, isApplePhoneWeb, openCallSound } from './callAudio';
 
 let ctx: AudioContext | null = null;
 
@@ -14,17 +15,20 @@ export function wakeCallMeter() {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     ctx = ctx || new AC();
     ctx.resume().catch(() => {});
+    openCallSound(ctx);
   } catch {}
 }
 
 /** After the call: the audio engine is put to sleep so it costs no battery. */
 export function restCallMeter() {
+  closeCallSound();
   ctx?.suspend().catch(() => {});
 }
 
 /** A meter on the recorder's open microphone (dBFS, like the recorder's), or null when there is none. */
 export function openCallMeter(recorder: unknown): { read: () => number | null; close: () => void } | null {
-  if (Platform.OS !== 'web' || !ctx) return null;
+  // On an iPhone the call's own recorder already measures the loudness.
+  if (Platform.OS !== 'web' || !ctx || isApplePhoneWeb()) return null;
   try {
     const stream = (recorder as { stream?: MediaStream | null }).stream;
     const audio = ctx;

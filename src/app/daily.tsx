@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Header, Screen, SectionTitle, T, fmtDay, fmtTime, tap } from '@/components/ui';
+import { Button, Card, Header, Screen, SectionTitle, T, fmtClock, fmtDay, fmtTime, tap } from '@/components/ui';
 import { Loading } from '@/components/Loading';
 import { useStore } from '@/lib/store';
 import { dayDetail, dayStart } from '@/lib/home';
+import { useCalendar } from '@/lib/calendarStore';
+import { dayMeetings } from '@/lib/calendar';
 import { skillTitle } from '@/lib/skillText';
 import { colors, radius, space } from '@/lib/theme';
 import { dirIcon, tr } from '@/lib/i18n';
@@ -16,9 +18,13 @@ export default function Daily() {
   const { ready, sessions, learning } = useStore();
   const router = useRouter();
   const { day } = useLocalSearchParams<{ day?: string }>();
-  const [today] = useState(() => dayStart(Date.now()));
+  const [openedAt] = useState(() => Date.now());
+  const today = dayStart(openedAt);
   const start = Number.isFinite(Number(day)) && Number(day) > 0 ? dayStart(Number(day)) : today;
   const d = useMemo(() => dayDetail(sessions, learning, start), [sessions, learning, start]);
+  // The day's meetings, for someone who connected a calendar: which ones Lango listened in.
+  const events = useCalendar().data?.events;
+  const meetings = useMemo(() => (events ? dayMeetings(events, sessions, start) : []), [events, sessions, start]);
   if (!ready) return <Loading />;
   const words = d.sessions.reduce((a, s) => a + s.wordCount, 0);
   const secs = Math.round(d.sessions.reduce((a, s) => a + (s.durationSec || 0), 0));
@@ -30,6 +36,26 @@ export default function Daily() {
       <Header title={tr('Daily report')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
       <ScrollView contentContainerStyle={styles.page}>
         <T size={13} color={colors.inkSoft}>{isToday ? tr('Today') : fmtDay(start)}</T>
+        {meetings.length ? (
+          <>
+            <SectionTitle>{tr('Your meetings')}</SectionTitle>
+            {meetings.map(({ event, recap }) => {
+              const to = recap?.fix?.sessionId;
+              return (
+                <Pressable key={event.id} disabled={!to} onPress={() => { tap(); router.push(`/session/${to}`); }} style={styles.row} accessibilityRole={to ? 'button' : undefined}>
+                  <Ionicons name={recap ? 'radio' : 'calendar-outline'} size={18} color={recap ? colors.good : colors.inkFaint} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T w="semibold" size={14} numberOfLines={2} content>{event.title || tr('Meeting')}</T>
+                    <T size={12} color={colors.inkSoft}>{fmtClock(event.start)} · {recap ? (recap.words === 1 ? tr('Lango heard 1 word') : tr('Lango heard {n} words', { n: recap.words })) : event.end > openedAt ? tr('Not started yet') : tr('Lango was not listening')}</T>
+                    {recap?.well ? <T size={13} color={colors.good} style={{ marginTop: 4 }} content>{recap.well}</T> : null}
+                    {recap?.fix ? <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }} content>{recap.fix.quote} → {recap.fix.better}</T> : null}
+                  </View>
+                  {to ? <Ionicons name={dirIcon('chevron-forward')} size={16} color={colors.inkFaint} /> : null}
+                </Pressable>
+              );
+            })}
+          </>
+        ) : null}
         {!d.sessions.length && !d.improved.length ? (
           <Card style={{ marginTop: 14, alignItems: 'center', paddingVertical: 26 }}>
             <Ionicons name="calendar-outline" size={32} color={colors.inkFaint} />

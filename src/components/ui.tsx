@@ -233,6 +233,14 @@ export const fmtDay = (t: number) => {
   return latin ? latin.date : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 };
 
+/** A time of day, the way each language writes it. */
+export const fmtClock = (t: number) => {
+  const d = new Date(t);
+  if (isRTL()) return arTime(d);
+  const latin = latinDate(d);
+  return latin ? latin.time : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+};
+
 export const fmtDate = (t: number) => {
   const d = new Date(t);
   const today = new Date();

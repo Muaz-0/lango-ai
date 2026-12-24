@@ -197,6 +197,7 @@ export default function Profile() {
         <VoiceSettingRow />
         <SlowVoiceRow />
         <Row icon="notifications" color={colors.brand} bg={colors.brandSoft} title={t('Notifications and weekly reports')} onPress={() => router.push('/notifications')} />
+        <Row icon="calendar" color={colors.brand} bg={colors.brandSoft} title={t('Calendar')} sub={t('Reminders before your meetings, and a short message after.')} onPress={() => router.push('/calendar')} />
         <Collapse
           title={t('Practice reminders')}
           icon="alarm-outline"

@@ -6,6 +6,8 @@ import type { Learning, Mastery, Profile, Session, SkillAttempt, Translated } fr
 import { buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, mergeLearning, needsBuild, recordAttempt, setConfident, setPlanned, setWhy } from './skills';
 import { dropAllRecordings, dropRecording } from './audioStore';
 import { recordingUsers, withoutRecordings } from './forget';
+import { clearCalendar } from './calendarStore';
+import { forgetKey } from './googleCalendar';
 import { mistakeTotal } from './analysis';
 import { deviceLang, hasDict, loadDictWithin, setCurrentLang, setNativeLang, type Lang, isLang } from './i18n';
 
@@ -235,6 +237,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         try { await AsyncStorage.removeItem(KEY); } catch {}
         // The saved practice plan was made from the learner's results, so it goes too.
         try { await AsyncStorage.removeItem('lango:plan'); } catch {}
+        // The saved meetings from the calendar go too.
+        clearCalendar();
+        forgetKey();
         await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {

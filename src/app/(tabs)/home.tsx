@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, Logo, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
 import { LiveCoachCard } from '@/components/LiveCoachCard';
+import { MeetingNudge } from '@/components/MeetingNudge';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
@@ -176,6 +177,7 @@ export default function Home() {
           {header}
           {guideFailed}
           {guideOffer}
+          <MeetingNudge />
           {/* The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
           <FadeIn delay={120}>
             <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
@@ -211,6 +213,8 @@ export default function Home() {
         {header}
         {guideFailed}
         {guideOffer}
+        {/* Their meetings, when a calendar is connected: what is next, or the short message after one. */}
+        <MeetingNudge />
 
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>

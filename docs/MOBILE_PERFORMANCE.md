@@ -115,6 +115,13 @@ with 0 server calls, 10 s of recording 757 ms of script (budget 650: over, as on
 scenario in the script: its cost on a phone (breathing and mouth animation while the microphone is on, a long
 call's memory) was not measured.
 
+Rehearsal call with the iPhone browser fix of the Santa call (24 December 2026, after merging master with
+`src/lib/callAudio.ts`; 3 runs, this branch only, master not measured next to it): start bundle 644,916 bytes
+gzip (budget 680,000), load 4,310 ms, script while idle 32 ms in 6 s (budget 20: over in this run; 17 ms before
+the merge, so it was not shown to come from this branch), 10 s of recording not re-read. `scripts/e2e/call-iphone.cjs`
+passes its 9 rule sets and `santa-iphone.cjs` passes: both are Chromium with an iPhone's sound rules written on
+top, not a real iPhone.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions
@@ -468,3 +475,20 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
 - Santa's last question and his goodbye are fixed lines (`santaScript.ts`); no extra AI call.
 - Home: the guide's code (about 3 KB gzip) is now also loaded by itself for someone with one session, not only
   none. No call to a server.
+
+## New intro video (24 December 2026)
+
+- `public/lango-intro-vertical.mp4` 10.1 MB (was 8.7) and `public/lango-intro.mp4` 8.9 MB (was 7.7): the real
+  footage in it compresses less well than drawn screens. As before, neither is fetched until Play is tapped.
+
+## Santa call on iPhone browsers (24 December 2026)
+
+- For the length of the call one sound output and one microphone connection stay open (`src/lib/callAudio.ts`), so
+  the phone does not switch its sound system each turn. The microphone is muted except on the person's turn and is
+  disconnected when the app is left, on "Type instead", after a failed turn and at the logo.
+- Start bundle +76 bytes gzip (634,343); the code is in the Santa chunk, which loads when the call is opened.
+  Measured next to the version before it, on the same machine: 10 s recording script 759 ms against 769, stop to
+  results 1.27 s against 1.40. That machine is slower than the one the 650 ms budget was set on: both are over it.
+- The slower voice is made on the phone, once per line: 60 to 90 ms for a 4.5 s line on that machine.
+- `node scripts/e2e/santa-iphone.cjs <dir>` plays the whole call under nine sets of iPhone-like rules, in Chromium.
+  It is not a real iPhone.

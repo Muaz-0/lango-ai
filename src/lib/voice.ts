@@ -6,8 +6,17 @@ import { requireOptionalNativeModule } from 'expo';
 import { hasApi, speakRemote } from './api';
 import type { Target } from './target';
 
+/** What this file needs from whatever is playing a line. */
+export type VoicePlayer = Pick<AudioPlayer, 'pause' | 'remove' | 'duration' | 'currentTime'> & { volume?: number };
+type CallVoice = (uri: string, rate: number, onEnd: () => void) => Promise<VoicePlayer | null>;
+// During a hands-free call on an iPhone browser, lines play through the call's own output (src/lib/callAudio.ts).
+let callVoice: CallVoice | null = null;
+export function setCallVoice(v: CallVoice | null) {
+  callVoice = v;
+}
+
 const cache = new Map<string, string>();
-let player: AudioPlayer | null = null;
+let player: VoicePlayer | null = null;
 let playingKey: string | null = null;
 let loadingKey: string | null = null;
 const listeners = new Set<() => void>();
@@ -246,6 +255,17 @@ export async function speak(key: string, text: string, target: Target = 'en', co
   try {
     const uri = await audioUri(text, target, coach, mood);
     if (loadingKey !== key) return;
+    if (callVoice) {
+      let line: VoicePlayer | null = null;
+      line = await callVoice(uri, r, () => { if (player === line) stopSpeaking(); });
+      if (loadingKey !== key) { line?.pause(); return; }
+      if (line) {
+        player = line;
+        playingUri = uri;
+        playingKey = key;
+        return;
+      }
+    }
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     const p = createAudioPlayer({ uri });
     if (r !== 1) {

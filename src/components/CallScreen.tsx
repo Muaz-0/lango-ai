@@ -19,6 +19,7 @@ import type { CallMood } from '@/components/CallCharacter';
 import { RehearsalReport, type Fix } from '@/components/RehearsalReport';
 import { FriendlyError, agentChat, agentScene, agentWrap, hasApi, transcribe, type Level, type Wrap } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
+import { callRecorder, closeCallMic, isApplePhoneWeb, openCallMic } from '@/lib/callAudio';
 import { takeCall } from '@/lib/callStart';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
 import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
@@ -116,7 +117,11 @@ export default function CallScreen() {
   // Hands-free: the microphone opens by itself on the learner's turn. Off when they mute, or when it had to be closed.
   const [handsFree, setHandsFree] = useState(true);
   const auto = useRef(true);
-  const setAuto = (on: boolean) => { auto.current = on; setHandsFree(on); };
+  const setAuto = (on: boolean) => {
+    auto.current = on;
+    setHandsFree(on);
+    if (!on) closeCallMic(); // nothing stays connected once the call no longer listens by itself
+  };
   const live = useRef(true);
   const lock = useRef(false);
   const ended = useRef(false);
@@ -128,7 +133,9 @@ export default function CallScreen() {
   // How long the learner spoke, added up answer by answer.
   const spoken = useRef(0);
 
-  const mic = useMic(PRESET);
+  // On an iPhone or iPad browser the call keeps one microphone connection, muted between turns (src/lib/callAudio.ts).
+  const [ownRecorder] = useState(callRecorder);
+  const mic = useMic(PRESET, { recorder: ownRecorder });
   const { meter } = mic;
   const listening = busy === 'listening';
   const seconds = meter.status.seconds;
@@ -164,6 +171,7 @@ export default function CallScreen() {
   async function askForMic(): Promise<boolean> {
     try {
       if (Platform.OS !== 'web') return (await requestRecordingPermissionsAsync()).granted;
+      if (isApplePhoneWeb()) { await openCallMic(); return true; }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((x) => x.stop());
       return true;
@@ -192,11 +200,11 @@ export default function CallScreen() {
       if (fromTap) {
         wakeCallMeter(); // inside the tap, before anything is awaited
         // Nothing the person says goes to the AI before they agree.
-        if (!(await ensureAiConsent(profile, patchProfile))) return;
+        if (!(await ensureAiConsent(profile, patchProfile))) { restCallMeter(); return; }
         tap('medium');
       }
       setError('');
-      if (!(await askForMic())) { setError(t('The call needs the microphone. Allow it and try again, or rehearse in text instead.')); return; }
+      if (!(await askForMic())) { restCallMeter(); setError(t('The call needs the microphone. Allow it and try again, or rehearse in text instead.')); return; }
       if (!live.current) return;
       ended.current = false;
       gen.current++;
@@ -226,6 +234,7 @@ export default function CallScreen() {
       if (same(g)) yourTurn();
     } catch (e) {
       if (!same(g)) return;
+      restCallMeter(); // nothing stays on while the call waits for another tap
       setBusy(null);
       setPhase('hello');
       setError(e instanceof FriendlyError ? e.message : t('The call could not start. Please try again.'));
@@ -286,6 +295,7 @@ export default function CallScreen() {
     // A second tap while the mic is starting answers 'busy' and changes nothing.
     const r = await mic.start();
     if (!live.current) return;
+    if (ended.current) { if (r === 'recording') await mic.stop(); return; }
     if (r === 'recording') {
       // The call was ended, or the app left, while it was starting: close it, send nothing.
       if (ended.current) { await mic.stop(); return; }
@@ -363,10 +373,20 @@ export default function CallScreen() {
     } finally { lock.current = false; }
   }
 
+  /** The phone took the microphone away in the middle of an answer (Siri, a phone call, a headset). */
+  async function lost() {
+    if (lock.current) return;
+    if (!onlyNoise.current) { done(); return; }
+    lock.current = true;
+    try { release((await mic.stop())?.uri); } finally { lock.current = false; }
+    if (going()) missed(t('Please say that again.'));
+  }
+
   const listenRef = useRef(listen);
+  const lostRef = useRef(lost);
   const doneRef = useRef(done);
   const micOffRef = useRef(micOff);
-  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; });
+  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; lostRef.current = lost; });
 
   // The call notices when the answer is over: a voice, then a long silence. The loudness is read five times
   // a second into plain variables, so the screen is not redrawn by it.
@@ -374,11 +394,16 @@ export default function CallScreen() {
     if (!listening || !handsFree) return;
     const turnState = newTurn(Date.now());
     let peak = 0;
+    let gone = 0;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);
     const id = setInterval(() => {
       let st;
       try { st = mic.recorder.getStatus(); } catch { return; }
+      if (ownRecorder) {
+        gone = st.isRecording ? 0 : gone + 1;
+        if (gone >= 8) { clearInterval(id); onlyNoise.current = !spoke(turnState); lostRef.current(); return; }
+      }
       // Whichever of the two meters hears more: one of them can stay at silence on some phones.
       const a = own?.read() ?? null;
       const b = st.metering ?? null;
@@ -395,7 +420,7 @@ export default function CallScreen() {
       else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
     }, 200);
     return () => { clearInterval(id); own?.close(); };
-  }, [listening, handsFree, mic.recorder, t]);
+  }, [listening, handsFree, mic.recorder, ownRecorder, t]);
 
   // Leaving the app while it listens closes the microphone. That take is thrown away: nothing is sent, and
   // nobody answers an empty room. The person taps the microphone again when they are back.
@@ -500,7 +525,7 @@ export default function CallScreen() {
 
   const mood: CallMood = busy === 'speaking' ? 'speaking' : listening ? 'listening' : busy === 'thinking' || busy === 'hearing' || busy === 'connecting' ? 'thinking' : 'idle';
   // The picture takes what the header, the words under it and the buttons leave free.
-  const frame = Math.max(150, Math.min(width - 40, 420, height - insets.top - insets.bottom - 390));
+  const frame = Math.max(150, Math.min(width - 40, 420, height - insets.top - insets.bottom - (ownRecorder && phase === 'hello' ? 460 : 390)));
   const who = cast?.name || '';
 
   if (!cast) {
@@ -603,6 +628,11 @@ export default function CallScreen() {
             <T size={13} color="rgba(255,255,255,0.78)" style={{ textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
               {t('A call like a real one: you just talk. After you start, the microphone opens on your turn and closes when you stop talking. The screen always shows when it is on.')}
             </T>
+            {ownRecorder ? (
+              <T size={12} color="rgba(255,255,255,0.78)" style={{ textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+                {t('Your phone shows its microphone sign during the whole call, but you are only heard on your turn.')}
+              </T>
+            ) : null}
           </View>
         ) : captions && phase === 'talk' ? (
           <View style={{ alignSelf: 'stretch', minHeight: 66, marginTop: 4 }}>

@@ -17,7 +17,7 @@ import {
 import { countWords } from '@/lib/analysis';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
 import { armCall } from '@/lib/callStart';
-import { wakeCallMeter } from '@/lib/callMeter';
+import { restCallMeter, wakeCallMeter } from '@/lib/callMeter';
 import { Points, RehearsalReport } from '@/components/RehearsalReport';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
@@ -223,7 +223,7 @@ export default function TalkScreen() {
   async function callMeeting(offer: Offer) {
     if (busy) return;
     wakeCallMeter(); // inside the tap, before anything is awaited
-    if (!(await ensureAiConsent(profile, patchProfile))) return;
+    if (!(await ensureAiConsent(profile, patchProfile))) { restCallMeter(); return; }
     tap();
     stopSpeaking();
     armCall();

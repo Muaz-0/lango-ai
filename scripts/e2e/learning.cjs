@@ -335,6 +335,18 @@ const since = (i) => mock.calls.slice(i);
   check('saying the sentence back does not make the target mastered', was.status !== 'mastered' && /only counts as mastered after you use it right in new sentences/.test(t), was.status);
   check('before and after is not offered when the first recording is not on this device', !/Hear the difference/.test(t));
   await shot(p, '4b-card-fixed');
+
+  console.log('\nD3. The end of a practice: today, in your own voice');
+  mark = mock.calls.length;
+  await p.getByText('Listen to how far you came today', { exact: true }).click({ timeout: 8000 });
+  await until(p, /Cards today/);
+  await p.waitForTimeout(600);
+  t = await text(p);
+  check('it counts only what was really practised today', /1\s*Cards today/.test(t) && /1\s*Said right/.test(t) && /0\s*Right on the first try/.test(t) && /Right after 2 tries/.test(t), t.slice(0, 500));
+  check('it says the recordings are the learner\'s own and that this is not mastery', /Every recording here is your own voice/.test(t) && /only counts as mastered after you use it right in new sentences/.test(t));
+  check('with one recording there is no "play all" button, and nothing was requested or played', !/Play all my fixes in a row/.test(t) && since(mark).length === 0, since(mark));
+  check('the right recording of today can be played', (await p.getByLabel('Hear your correct version').count()) === 1);
+  await shot(p, '4c-today');
   check('no page errors in the whole journey', p.errs.length === 0, p.errs.slice(0, 3));
   await p.context().close();
 
@@ -382,25 +394,50 @@ const since = (i) => mock.calls.slice(i);
   console.log('\nL2. Finishing Paragraph Mastery: saved confirmation, failure, repeat');
   p = await open(browser, { ...OLD_USER, profile: { ...OLD_USER.profile, native: 'en' } });
   await p.goto(`${URL0}/master/s1`);
+  await p.getByText('Flip the card', { exact: true }).first().waitFor({ timeout: 20000 });
+  t = await text(p);
+  check('the paragraph is shown as it was said, with one card on top of the deck', /YOUR PARAGRAPH, AS YOU SAID IT/.test(t) && /Card 1 of 2/.test(t) && (await p.getByText('Flip the card', { exact: true }).count()) === 1, t.slice(0, 300));
+  await shot(p, '10-paragraph-deck-front');
+  mark = mock.calls.length;
   for (const [i, fix] of ['We were playing football', 'Yesterday I went to school'].entries()) {
     mock.heard = fix;
-    const rec = p.getByLabel('Record the right version', { exact: true }).nth(i);
+    await p.getByText('Flip the card', { exact: true }).first().click(); await p.waitForTimeout(700);
+    if (i === 0) check('flipping a paragraph card sends nothing', since(mark).length === 0, since(mark));
+    const rec = p.getByLabel('Record the right version', { exact: true }).first();
     if (!(await rec.waitFor({ timeout: 15000 }).then(() => 1, () => 0))) break;
     await rec.scrollIntoViewIfNeeded(); await rec.click();
     await p.getByLabel('Stop and check').first().waitFor({ timeout: 10000 }); await p.waitForTimeout(1500);
     await p.getByLabel('Stop and check').first().click(); await p.waitForTimeout(2500);
+    if (i === 0) {
+      await shot(p, '10-paragraph-card-fixed');
+      check('after a right try the next card is offered', /1 of 2 fixed/.test(await text(p)));
+      await p.getByText('Next card', { exact: true }).click({ timeout: 8000 }); await p.waitForTimeout(600);
+      check('the deck moves to the second card, front side up', /Card 2 of 2/.test(await text(p)) && (await p.getByText('Flip the card', { exact: true }).count()) === 1);
+    }
   }
   d = await stored(p);
   check('saying a fix right also counts for its learning target', (skillOf(d, WAS)?.attempts || []).some((a) => a.via === 'repeat' && a.ok), skillOf(d, WAS)?.attempts);
   await p.getByText('Next: read the whole paragraph', { exact: true }).click({ timeout: 8000 });
-  const readAloud = async () => {
-    mock.heard = S1.analysis.improved;
+  const readAloud = async (heard = S1.analysis.improved) => {
+    mock.heard = heard;
     const start = p.getByLabel('Start reading').first();
     await start.waitFor({ timeout: 10000 }); await start.scrollIntoViewIfNeeded(); await start.click();
     await p.getByLabel('Stop reading').first().waitFor({ timeout: 10000 }).catch(() => {});
     await p.waitForTimeout(4000);
     if (await p.getByLabel('Stop reading').count()) await p.getByLabel('Stop reading').first().click();
   };
+  // One part is said the old way: only its card comes back, the part that was right does not.
+  await readAloud('We was playing football in the park. Yesterday I went to school by bus.');
+  const back = await until(p, /Only this card comes back/, 20000);
+  t = await text(p);
+  check('a part read the old way brings back only its own card', back && (await p.getByText('Practise this card', { exact: true }).count()) === 1 && !/Your completed practice has been saved/.test(t), t.slice(-500));
+  d = await stored(p);
+  check('nothing is saved as mastered after a paragraph with a miss', !d.mastery.some((m) => m.status === 'mastered'), d.mastery.map((m) => m.status));
+  await shot(p, '10-only-this-card-comes-back');
+  await p.getByText('Practise this card', { exact: true }).click(); await p.waitForTimeout(800);
+  t = await text(p);
+  check('it opens that card and no other', /Card 1 of 2/.test(t) && /We was playing football/.test(t), t.slice(0, 300));
+  await p.getByText('Next: read the whole paragraph', { exact: true }).click({ timeout: 8000 });
   // The device refuses to store anything, as it does when it is full.
   await p.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'lango:v1') throw new DOMException('full', 'QuotaExceededError'); return window.__set.call(this, k, v); }; });
   await readAloud();

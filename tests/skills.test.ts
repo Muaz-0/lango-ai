@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE, planOf, recurring, setPlanned } from '../src/lib/skills.ts';
+import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE, planOf, recurring, setPlanned, todayCards } from '../src/lib/skills.ts';
 import type { Learning, Session, SkillAttempt } from '../src/lib/types.ts';
 
 const DAY = 86400000;
@@ -384,4 +384,20 @@ test('the training plan keeps what was chosen, across two devices, without touch
   assert.equal(planOf(mergeLearning(removed, added)!, 'en', T0 + 4).length, 0);
   assert.equal(recurring(l, 'en', T0 + 1).length, 1);
   assert.equal(recurring(l, 'en', T0 + 40 * 864e5).length, 0);
+});
+
+test('today\'s cards come only from tries that are stored for that day', () => {
+  let l = buildLearning([session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]), session('s2', 0, [{ quote: 'I go yesterday', fix: 'I went yesterday' }])]);
+  const [a, b] = l.skills.map((x) => x.id);
+  const now = T0 + 5 * DAY;
+  assert.deepEqual(todayCards(l.skills, now), []);
+  l = recordAttempt(l, a, answer(1, 4, true, { via: 'repeat', audio: 'idb:card-old' }), T0 + 4 * DAY);
+  assert.deepEqual(todayCards(l.skills, now), [], 'a try from yesterday is not today');
+  l = recordAttempt(l, a, { ...answer(2, 5, false, { via: 'repeat', audio: 'idb:card-1' }), at: now - 3000 }, now);
+  l = recordAttempt(l, a, { ...answer(3, 5, true, { via: 'repeat', audio: 'idb:card-2' }), at: now - 2000 }, now);
+  l = recordAttempt(l, b, { ...answer(4, 5, true, { via: 'repeat', audio: 'idb:card-3' }), at: now - 1000 }, now);
+  l = recordAttempt(l, b, { ...answer(5, 5, true, { via: 'voice' }), at: now - 500 }, now);
+  const t = todayCards(l.skills, now);
+  assert.equal(t.length, 2);
+  assert.deepEqual(t.map((c) => [c.skill.id, c.tries, c.fixed, c.firstTry, c.after?.audio]), [[a, 2, true, false, 'idb:card-2'], [b, 1, true, true, 'idb:card-3']]);
 });

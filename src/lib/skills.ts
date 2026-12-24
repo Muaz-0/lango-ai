@@ -549,6 +549,25 @@ export function beforeAfter(s: Skill): { before: SkillExample | null; after: Ski
   return { before, after };
 }
 
+/** One mistake card the learner said out loud today. */
+export type TodayCard = { skill: Skill; before: SkillExample | null; tries: number; fixed: boolean; firstTry: boolean; after: SkillAttempt | null; at: number };
+
+/**
+ * The cards practised on the day of `now`, oldest first, from the tries that are stored. Nothing is guessed:
+ * a card counts as fixed only if a try of that day was heard right, and "first try" only if the day's first try was.
+ */
+export function todayCards(skills: Skill[], now: number): TodayCard[] {
+  const day = dayOf(now);
+  const out: TodayCard[] = [];
+  for (const s of skills) {
+    const tries = s.attempts.filter((a) => a.via === 'repeat' && dayOf(a.at) === day).sort((x, y) => x.at - y.at);
+    if (!tries.length) continue;
+    const right = tries.filter((a) => a.ok);
+    out.push({ skill: s, before: beforeAfter(s).before, tries: tries.length, fixed: right.length > 0, firstTry: tries[0].ok, after: [...right].reverse().find((a) => a.audio) ?? null, at: tries[0].at });
+  }
+  return out.sort((x, y) => x.at - y.at);
+}
+
 /* ------------------------------------------------------------------ */
 /* Two devices                                                          */
 /* ------------------------------------------------------------------ */

@@ -19,6 +19,7 @@ import { playClip, stopClip, useClip } from '@/lib/clips';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { diffRange, exampleClip } from '@/lib/skillText';
+import { useRouter } from 'expo-router';
 import { colors, motion, radius, shadow } from '@/lib/theme';
 import { grow } from '@/lib/recorderMeter';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -40,7 +41,7 @@ const STAGES: { status: SkillStatus; text: string }[] = [
 type Try = { id: string; heard: string; passed: boolean; repeated: boolean; audio: string | null; words: HeardWord[]; right: number; total: number };
 
 /** A sentence with the words between `from` and `to` (counted as spoken words) marked. */
-function Marked({ text, range, tone, size = 24 }: { text: string; range: [number, number] | null; tone: 'bad' | 'good'; size?: number }) {
+export function Marked({ text, range, tone, size = 24 }: { text: string; range: [number, number] | null; tone: 'bad' | 'good'; size?: number }) {
   const parts = text.split(/(\s+)/);
   // Where each part starts, counted in spoken words.
   const starts: number[] = [];
@@ -57,7 +58,7 @@ function Marked({ text, range, tone, size = 24 }: { text: string; range: [number
 }
 
 /** What was heard: right words in green, other words in red and underlined (so colour is not the only sign). */
-function Heard({ words, size = 15 }: { words: HeardWord[]; size?: number }) {
+export function Heard({ words, size = 15 }: { words: HeardWord[]; size?: number }) {
   return (
     <T w="semibold" size={size} style={{ lineHeight: Math.round(size * 1.45) }} content>
       {words.map((w, i) => <Text key={i} style={w.ok ? styles.wordOk : styles.wordOff}>{i ? ' ' : ''}{w.text}</Text>)}
@@ -78,6 +79,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   /** Tells the screen when this card's mic turns on and off. */
   onMic?: (on: boolean) => void;
 }) {
+  const router = useRouter();
   const { sessions, profile, patchProfile, recordSkill, keepWhy } = useStore();
   const from = sessions.find((s) => s.id === example.sessionId);
   const clip = exampleClip(sessions, example);
@@ -277,6 +279,8 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
                   {days === 1 ? tr('This card comes back tomorrow. It only counts as mastered after you use it right in new sentences on different days.') : days ? tr('This card comes back in {n} days. It only counts as mastered after you use it right in new sentences on different days.', { n: days }) : tr('It only counts as mastered after you use it right in new sentences on different days.')}
                 </T>
                 {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" onPress={queueNext} style={{ marginTop: 14 }} /> : <T w="semibold" size={14} style={{ marginTop: 14 }}>{tr('Next: use it in a new sentence, below.')}</T>}
+                {/* The last card of a practice: the way to the page that plays today's before and after. */}
+                {queueNext ? null : <Button label={tr('Listen to how far you came today')} icon="headset" variant="secondary" disabled={micOn} onPress={() => router.push('/today')} style={{ marginTop: 12 }} />}
               </>
             ) : null}
 
@@ -308,8 +312,8 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
 }
 
 // Darker than the theme's red and green, so small words on the soft backgrounds stay readable.
-const BAD_TEXT = '#A8201F';
-const GOOD_TEXT = '#146C3A';
+export const BAD_TEXT = '#A8201F';
+export const GOOD_TEXT = '#146C3A';
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: 20 },

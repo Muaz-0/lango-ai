@@ -19,7 +19,7 @@ import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
-import { FILE_BYTES, FILE_CHARS, MAX_MESSAGE, MAX_MESSAGES, isTextFile, VOICES, briefOf, briefReady, MAX_SAVED, canAddScenario, liveScenarios, newScenarioId, saveScenario, voiceFor, type Brief, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { FILE_BYTES, FILE_CHARS, MAX_MESSAGE, MAX_MESSAGES, isStartWord, isTextFile, VOICES, briefOf, briefReady, MAX_SAVED, canAddScenario, liveScenarios, newScenarioId, saveScenario, voiceFor, type Brief, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
@@ -162,6 +162,13 @@ export default function ScenarioBuilder() {
       return;
     }
     const text = file ? '' : (spoken ?? draft).trim().slice(0, MAX_MESSAGE);
+    // "Start", said or written once the scene is set, starts the rehearsal. It is not sent anywhere.
+    if (!file && ready && !busy && isStartWord(text)) {
+      if (spoken === undefined) setDraft('');
+      if (room) start();
+      else setError(t('You have {n} saved scenarios, which is the most. Delete one in Practice your meeting to start this one.', { n: MAX_SAVED }));
+      return;
+    }
     if ((!text && !file) || busy || full || sending.current) return;
     sending.current = true;
     // What they wrote goes to the AI: only after they agreed to that.
@@ -174,17 +181,19 @@ export default function ScenarioBuilder() {
     if (spoken === undefined && !file) setDraft('');
     setBusy(true);
     try {
-      const r = await agentBrief(lang, text, brief, file, look);
+      const r = await agentBrief(lang, text, brief, file, look, CAN_ATTACH);
       if (!live.current) return;
-      setBrief(r.brief);
+      // A question to Lango ("can I add a file?") is answered and changes nothing in the scene.
+      if (r.brief) setBrief(r.brief);
       if (r.gender) setGender(r.gender);
       // Checked by the server, and again where it is drawn (`fullLook`).
       setLook((was) => r.look ?? was);
       // Once the scene is set, one question about how the person looks, so their cartoon can be drawn.
-      const aboutLook = r.ready && r.askLook && !lookAsked.current ? r.askLook : '';
+      // Not on a turn where Lango answers a question of theirs: the answer comes first.
+      const aboutLook = r.ready && r.askLook && !r.answered && !lookAsked.current ? r.askLook : '';
       if (aboutLook) lookAsked.current = true;
       const next = aboutLook || r.ask || t(r.ready ? 'The scene is set. Add anything else about them, or start.' : 'Who is the other person, and what is the conversation about?');
-      const reply = r.ready && (r.ask || aboutLook) ? `${t('The scene is set.')} ${next}` : next;
+      const reply = r.ready && (r.ask || aboutLook) && !r.answered ? `${t('The scene is set.')} ${next}` : next;
       setLines((l) => [...l, { id: seq.current++, from: 'lango', text: reply }]);
       langoSays(reply);
       if (r.ready) tap('success');
@@ -320,7 +329,7 @@ export default function ScenarioBuilder() {
             </View>
           </View>
         ) : way === 'call' ? (
-          <CallBar lang={lang as Target} disabled={busy || full} done={full} onText={(text) => send(text)} onError={setError} onType={() => choose('chat')} ensure={() => ensureAiConsent(profile, patchProfile)} />
+          <CallBar lang={lang as Target} disabled={busy || full} done={full} onText={(text) => send(text)} onError={setError} onType={() => choose('chat')} onFile={CAN_ATTACH ? attach : undefined} ensure={() => ensureAiConsent(profile, patchProfile)} />
         ) : (
         <View style={styles.bar}>
           <Pressable onPress={() => choose('call')} disabled={busy} style={styles.swap} accessibilityRole="button" accessibilityLabel={t('Speak instead')}>
@@ -365,7 +374,7 @@ function WayButton({ icon, title, sub, onPress, main }: { icon: keyof typeof Ion
  * The call: one big mic. It opens only when tapped and closes when tapped again, after 45 seconds, or when
  * the app is left (each ends the take the same way). What was said is written down and sent as the learner's message.
  */
-function CallBar({ lang, disabled, done, onText, onError, onType, ensure }: { lang: Target; disabled: boolean; done: boolean; onText: (text: string) => void; onError: (s: string) => void; onType: () => void; ensure: () => Promise<boolean> }) {
+function CallBar({ lang, disabled, done, onText, onError, onType, onFile, ensure }: { lang: Target; disabled: boolean; done: boolean; onText: (text: string) => void; onError: (s: string) => void; onType: () => void; /** Adds a text file about the person or the meeting. Missing where no file can be chosen. */ onFile?: () => void; ensure: () => Promise<boolean> }) {
   const { t } = useT();
   const mic = useMic(PRESET);
   const { meter, recording, starting, stopping } = mic;
@@ -452,6 +461,11 @@ function CallBar({ lang, disabled, done, onText, onError, onType, ensure }: { la
         <Pressable onPress={() => stop(true)} style={styles.side} accessibilityRole="button" accessibilityLabel={t('Cancel')}>
           <Ionicons name="close" size={22} color={colors.inkSoft} />
           <T size={11} color={colors.inkSoft} style={{ textAlign: 'center', lineHeight: 14 }} numberOfLines={2}>{t('Cancel')}</T>
+        </Pressable>
+      ) : onFile ? (
+        <Pressable onPress={onFile} disabled={waiting || starting || stopping || done} style={[styles.side, (waiting || starting || stopping || done) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={t('Add a file')}>
+          <Ionicons name="attach" size={24} color={colors.inkSoft} />
+          <T size={11} color={colors.inkSoft} style={{ textAlign: 'center', lineHeight: 14 }} numberOfLines={2}>{t('File')}</T>
         </Pressable>
       ) : <View style={styles.side} />}
     </View>

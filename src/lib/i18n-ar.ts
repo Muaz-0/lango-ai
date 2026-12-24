@@ -1922,4 +1922,12 @@ export const AR: Record<string, string> = {
   "Words you wrote": "كلمات كتبتها",
   "Scored by the AI from the last part of this long call.": "قيّمها الذكاء الاصطناعي من الجزء الأخير من هذه المكالمة الطويلة.",
   "Your phone shows its microphone sign during the whole call, but you are only heard on your turn.": "هاتفك يُظهر علامة الميكروفون طوال المكالمة، لكنك لا تُسمع إلا في دورك.",
+  "File": "ملف",
+  "Listening. I answer when you stop talking.": "أسمعك. أرد عليك لما تسكت.",
+  "Listening. Tap the microphone when you are done.": "أسمعك. اضغط على الميكروفون لما تخلص.",
+  "Tap when done": "اضغط لما تخلص",
+  "Listening": "أسمعك",
+  "Practice later": "تمرّن لاحقاً",
+  "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "هذه التصحيحات محفوظة مع أخطائك في صفحة التمرين. تقدر تتمرّن عليها هناك في أي وقت.",
+  "Open Practice": "افتح التمرين",
 };

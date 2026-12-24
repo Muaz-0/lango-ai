@@ -115,6 +115,8 @@ export default function CallScreen() {
   const [savedId, setSavedId] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   // Hands-free: the microphone opens by itself on the learner's turn. Off when they mute, or when it had to be closed.
+  // The phone gives no loudness (or only a faint one), so the end of an answer cannot be noticed: the screen asks for a tap instead.
+  const [noMeter, setNoMeter] = useState(false);
   const [handsFree, setHandsFree] = useState(true);
   const auto = useRef(true);
   const setAuto = (on: boolean) => {
@@ -208,6 +210,7 @@ export default function CallScreen() {
       if (!live.current) return;
       ended.current = false;
       gen.current++;
+      setNoMeter(false);
       touched.current = Date.now();
       misses.current = 0;
       spoken.current = 0;
@@ -395,11 +398,14 @@ export default function CallScreen() {
     const turnState = newTurn(Date.now());
     let peak = 0;
     let gone = 0;
+    let blind = 0;
+    let read = false;
+    let quiet = false;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);
     const id = setInterval(() => {
       let st;
-      try { st = mic.recorder.getStatus(); } catch { return; }
+      try { st = mic.recorder.getStatus(); } catch { if (++blind === 15) setNoMeter(true); return; }
       if (ownRecorder) {
         gone = st.isRecording ? 0 : gone + 1;
         if (gone >= 8) { clearInterval(id); onlyNoise.current = !spoke(turnState); lostRef.current(); return; }
@@ -409,7 +415,11 @@ export default function CallScreen() {
       const b = st.metering ?? null;
       const db = a == null ? b : b == null ? a : Math.max(a, b);
       // No loudness reported (or no meter is running): this turn ends with a tap.
-      if (db == null || db <= -159) return;
+      if (db == null || db <= -159) { if (++blind === 15) setNoMeter(true); return; }
+      // What was learned on one turn holds on the next, so a phone with no loudness is asked for the tap from
+      // the first moment. The first real reading takes it back.
+      if (!read) { read = true; setNoMeter(false); }
+      blind = 0;
       const lv = levelOf(db);
       peak = Math.max(peak, lv);
       const heardNow = hear(turnState, lv, Date.now());
@@ -417,7 +427,8 @@ export default function CallScreen() {
       if (heardNow === 'done') { clearInterval(id); doneRef.current(); }
       // Real silence for a long while: the microphone is closed and nothing is sent. A faint sound may be
       // a quiet voice, so then it stays on for the tap (or the time limit).
-      else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
+      else if (heardNow === 'nothing' && peak >= 0.14) { if (!quiet) { quiet = true; setNoMeter(true); } }
+      else if (heardNow === 'nothing') { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
     }, 200);
     return () => { clearInterval(id); own?.close(); };
   }, [listening, handsFree, mic.recorder, ownRecorder, t]);
@@ -572,7 +583,7 @@ export default function CallScreen() {
 
   const status = phase === 'ending' ? t('Making your report...')
     : busy === 'connecting' ? t('Calling {name}...', { name: who })
-    : listening ? t('Listening. Take your time.')
+    : listening ? t(handsFree && !noMeter ? 'Listening. I answer when you stop talking.' : 'Listening. Tap the microphone when you are done.')
     : busy === 'hearing' ? t('Got it...')
     : busy === 'thinking' ? t('{name} is thinking...', { name: who })
     : busy === 'speaking' ? t('{name} is talking...', { name: who })
@@ -608,11 +619,11 @@ export default function CallScreen() {
               accessibilityRole="button"
               accessibilityLabel={t(listening ? 'Done talking' : 'Turn the microphone on')}
               accessibilityState={{ selected: listening }}
-              style={[styles.self, listening && styles.selfOn]}
+              style={[styles.self, listening && styles.selfOn, (listening || (!handsFree && !busy)) && { width: 92 }]}
             >
-              {listening ? <Animated.View style={[styles.selfPulse, { transform: [{ scale: grow(meter.level, 0.5) }] }]} /> : null}
+              {listening ? <Animated.View style={[styles.selfPulse, { width: 92 }, { transform: [{ scale: grow(meter.level, 0.5) }] }]} /> : null}
               <Ionicons name={listening ? 'mic' : handsFree ? 'mic-outline' : 'mic-off'} size={22} color={colors.white} />
-              <T w="semibold" size={10} color={colors.white} style={{ marginTop: 2 }}>{t(listening ? 'Mic on' : 'You')}</T>
+              <T w="semibold" size={10} color={colors.white} style={{ marginTop: 2, textAlign: 'center' }} numberOfLines={2}>{t(listening ? (handsFree && !noMeter ? 'Listening' : 'Tap when done') : !handsFree && !busy ? 'Tap to talk' : 'You')}</T>
             </Pressable>
           ) : null}
         </LinearGradient>

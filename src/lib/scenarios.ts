@@ -86,6 +86,26 @@ export function voiceFor(gender: unknown, chosen?: VoiceKey | null): VoiceKey {
   return gender === 'female' ? 'maya' : gender === 'male' ? 'leo' : 'maya';
 }
 
+// Written without accents or marks, the way `plainWords` leaves them.
+const START_WORDS = new Set([
+  'start', 'begin', 'lets start', 'let us start', 'start now', 'start it', 'start please', 'ok start', 'okay start', 'yes start', 'ok lets start', 'okay lets start', 'start the rehearsal', 'start the call', 'start rehearsal', 'lets begin',
+  'ابدا', 'نبدا', 'لنبدا', 'هيا نبدا', 'يلا نبدا', 'ابدا الان', 'بلش', 'نبلش', 'يلا بلش', 'يلا نبلش', 'ابدا التدريب', 'ابدا المكالمة', 'ستارت',
+  'commencer', 'commencons', 'on commence', 'demarrer', 'demarre', 'cest parti', 'on y va', 'allons y', 'commencer la repetition',
+  'empezar', 'empieza', 'empezamos', 'empecemos', 'comenzar', 'comencemos', 'iniciar', 'inicia', 'empezar el ensayo',
+  'starten', 'anfangen', 'fang an', 'leg los', 'los gehts', 'beginnen', 'lass uns anfangen', 'fangen wir an', 'probe starten',
+]);
+const plainWords = (said: string) => said.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+  .replace(/[\u2019'`]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+/**
+ * The learner said or wrote only "start" (in any of the app's languages): they want the rehearsal to begin,
+ * not to add that word to the description. A longer sentence is never read as this, and neither is a lone
+ * "go" or "يلا", which a short or noisy take can turn into.
+ */
+export function isStartWord(said: string): boolean {
+  const words = plainWords(said);
+  return !!words && words.split(' ').length <= 4 && START_WORDS.has(words);
+}
+
 /** Only the brief of a saved scenario: what is sent to the AI. */
 export function briefOf(s: Scenario): Brief {
   return { kind: s.kind, title: s.title, name: s.name, role: s.role, traits: s.traits, topic: s.topic, wants: s.wants, goal: s.goal, notes: s.notes };

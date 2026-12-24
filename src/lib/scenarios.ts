@@ -36,11 +36,16 @@ export type Scenario = Brief & {
 };
 
 /** The same limits the server applies (api/agent.js, `customOf`). */
-export const LIMITS: Record<Exclude<keyof Brief, 'kind'>, number> = { title: 60, name: 30, role: 80, traits: 240, topic: 160, wants: 200, goal: 200, notes: 500 };
+export const LIMITS: Record<Exclude<keyof Brief, 'kind'>, number> = { title: 60, name: 30, role: 80, traits: 240, topic: 160, wants: 200, goal: 200, notes: 900 };
 export const KINDS: ScenarioKind[] = ['meeting', 'interview', 'call', 'other'];
 /** How much the learner can write in one message, and how many messages one scenario takes. */
 export const MAX_MESSAGE = 800;
 export const MAX_MESSAGES = 8;
+/** A text file attached to the description: how much of it is sent (the same as the server reads), and the largest file opened. */
+export const FILE_CHARS = 4000;
+export const FILE_BYTES = 1024 * 1024;
+/** File names Lango can read: plain text only. */
+export const isTextFile = (name: string, type = '') => /\.(txt|md|markdown|csv|tsv|json|log|srt|vtt)$/i.test(name) || /^text\//.test(type);
 /** How many scenarios can be saved. A new one is refused past this; nothing is ever removed to make room. */
 export const MAX_SAVED = 8;
 const MAX_GONE = 40;

@@ -3,7 +3,7 @@
 // Everything shown comes from saved sessions and saved answers. Nothing is loaded from the network
 // here, and no recording is opened until its play button is tapped.
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -47,22 +47,27 @@ export default function Learn() {
           <SectionGuideButton section="practice" />
         </View>
         <T size={14} color={colors.inkSoft}>{t('Your own mistakes, turned into practice.')}</T>
-        {/* Three ways to practise, the learner's own mistakes first. Nothing starts until something is tapped there. */}
+        {/* The score first, then the ways to practise: the learner's own mistakes, a meeting, a presentation and,
+            last, a conversation they describe themselves. Nothing starts until something is tapped there. */}
+        <ScoreCard score={score} />
         <WayCard
           look="red" icon="flash" title={t('Practice your mistakes')}
           sub={toLearn ? (toLearn === 1 ? t('1 mistake of yours to work on') : t('{n} mistakes of yours to work on', { n: toLearn })) : t('Your most frequent mistakes, turned into short lessons.')}
           onPress={() => router.push('/mistakes')}
         />
         <PlanCard target={target} now={now} />
-        <ScoreCard score={score} />
 
         <WayCard
-          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Describe your own meeting, interview or call, or pick a ready one.')}
+          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Pick a ready meeting, interview or call, and rehearse it with an AI.')}
           onPress={() => router.push('/meeting')}
         />
         <WayCard
           look="blue" icon="easel" title={t('Practice your presentation')} sub={t('Present with more confidence.')}
           onPress={() => router.push('/present')}
+        />
+        <WayCard
+          look="own" icon="sparkles" title={t('Create your own scenario')} sub={Platform.OS === 'web' ? t('Tell Lango who you will talk to and what about. Add details and text files, then rehearse by call or text.') : t('Tell Lango who you will talk to and what about. Add all the details you want, then rehearse by call or text.')}
+          onPress={() => router.push('/scenario')}
         />
 
         {b.total === 0 ? (
@@ -155,40 +160,50 @@ function ScoreCard({ score }: { score: Score }) {
   const { t } = useT();
   const label = `${t(score.league)}. ${t('{n} points', { n: score.points })}`;
   return (
-    <View style={styles.score} accessible accessibilityLabel={label}>
+    <LinearGradient colors={['#1C2033', '#2B2550', '#4A2A5E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.score} accessible accessibilityLabel={label}>
+      {/* A soft light behind the medal, in the league's own colour. */}
+      <View style={[styles.glow, { backgroundColor: MEDAL[score.league][0] }]} />
       <LinearGradient colors={MEDAL[score.league]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.medal}>
-        <Ionicons name="trophy" size={24} color={colors.white} />
+        <Ionicons name="trophy" size={26} color={colors.white} />
       </LinearGradient>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-          <T w="bold" size={17} numberOfLines={1} style={{ flexShrink: 1 }}>{t(score.league)}</T>
-          <T w="bold" size={15} color={colors.brand} numberOfLines={1}>{t('{n} points', { n: score.points })}</T>
+          <T w="bold" size={19} color={colors.white} numberOfLines={1} style={{ flexShrink: 1 }}>{t(score.league)}</T>
+          <T w="bold" size={16} color={MEDAL[score.league][0]} numberOfLines={1}>{t('{n} points', { n: score.points })}</T>
         </View>
-        <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(score.points ? 4 : 0, Math.round(score.progress * 100))}%` }]} /></View>
-        <T size={12} color={colors.inkSoft} style={{ marginTop: 5 }}>
+        <View style={styles.track}>
+          <LinearGradient colors={MEDAL[score.league]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${Math.max(score.points ? 4 : 0, Math.round(score.progress * 100))}%` }]} />
+        </View>
+        <T size={12} color="rgba(255,255,255,0.75)" style={{ marginTop: 6 }}>
           {score.next ? t('{n} points to {league}', { n: score.toNext, league: t(score.next) }) : t('The top league.')}
         </T>
       </View>
-    </View>
+    </LinearGradient>
   );
 }
 
+// Each way to practise has its own mood: colours that run into each other, a soft light, and a large faint
+// picture of what happens there. All of it is drawn by the phone (no image files to download).
 const WAY = {
-  dark: { color: '#171B35', tile: 'rgba(255,255,255,0.12)' },
-  blue: { color: colors.accent, tile: 'rgba(255,255,255,0.2)' },
-  red: { color: colors.brand, tile: 'rgba(255,255,255,0.2)' },
-};
+  // The first colour of each is dark enough for white words on it.
+  red: { colors: ['#EC2D5E', '#D4215F', '#A31C6B'], tile: 'rgba(255,255,255,0.22)', art: 'flash', light: '#FFB36B' },
+  dark: { colors: ['#0E1020', '#1D2247', '#34306B'], tile: 'rgba(255,255,255,0.12)', art: 'people', light: '#5B6FE6' },
+  blue: { colors: ['#2F6BF0', '#2563EB', '#1E3A8A'], tile: 'rgba(255,255,255,0.2)', art: 'easel', light: '#8FE3FF' },
+  own: { colors: ['#6D3BF5', '#B02BD6', '#EC2D5E'], tile: 'rgba(255,255,255,0.2)', art: 'chatbubbles', light: '#FFC46B' },
+} satisfies Record<string, { colors: [string, string, string]; tile: string; art: keyof typeof Ionicons.glyphMap; light: string }>;
 
 /** One way to practise, as a large card. The dark one carries a row of faces, like a meeting about to start. */
 function WayCard({ look, icon, title, sub, onPress }: { look: keyof typeof WAY; icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
   const w = WAY[look];
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-      <View style={[styles.way, { backgroundColor: w.color }]}>
+      <LinearGradient colors={w.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.way}>
+        <View style={[styles.wayLight, { backgroundColor: w.light }]} />
+        <View style={styles.wayArt}><Ionicons name={w.art} size={128} color="rgba(255,255,255,0.11)" /></View>
         <View style={[styles.wayIcon, { backgroundColor: w.tile }]}><Ionicons name={icon} size={24} color={colors.white} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={18} color={colors.white} style={{ lineHeight: 24 }}>{title}</T>
-          <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{sub}</T>
+          <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 2 }}>{sub}</T>
           {look === 'dark' ? (
             <View style={styles.faces}>
               {['#EC2D5E', '#1E88E5', '#22B55E', '#F5A623'].map((c, k) => (
@@ -198,7 +213,7 @@ function WayCard({ look, icon, title, sub, onPress }: { look: keyof typeof WAY; 
           ) : null}
         </View>
         <Ionicons name={dirIcon('chevron-forward')} size={20} color="rgba(255,255,255,0.9)" />
-      </View>
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -218,11 +233,14 @@ function MoreRow({ icon, color, title, sub, onPress }: { icon: keyof typeof Ioni
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', marginTop: 18, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, ...shadow },
-  score: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
-  medal: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.cardMuted, marginTop: 8, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.brand },
-  way: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.xl, padding: 18, minHeight: 104 },
+  score: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, borderRadius: radius.xl, padding: 18, overflow: 'hidden' },
+  glow: { position: 'absolute', start: -30, top: -30, width: 130, height: 130, borderRadius: 65, opacity: 0.22 },
+  medal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
+  track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.16)', marginTop: 8, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
+  way: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.xl, padding: 18, minHeight: 112, overflow: 'hidden' },
+  wayLight: { position: 'absolute', end: -40, top: -50, width: 170, height: 170, borderRadius: 85, opacity: 0.28 },
+  wayArt: { position: 'absolute', end: 4, bottom: -26 },
   wayIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   face: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#1A1E3A' },

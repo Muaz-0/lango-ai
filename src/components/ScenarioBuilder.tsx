@@ -4,7 +4,7 @@
 // Send is tapped, and what was written goes to the AI only after the learner agreed to that.
 // The other person is always an AI with one of the app's own voices, and the screen says so.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,13 +18,43 @@ import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
-import { MAX_MESSAGE, MAX_MESSAGES, VOICES, briefOf, briefReady, MAX_SAVED, canAddScenario, liveScenarios, newScenarioId, saveScenario, voiceFor, type Brief, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { FILE_BYTES, FILE_CHARS, MAX_MESSAGE, MAX_MESSAGES, isTextFile, VOICES, briefOf, briefReady, MAX_SAVED, canAddScenario, liveScenarios, newScenarioId, saveScenario, voiceFor, type Brief, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
 import type { Target } from '@/lib/target';
 
-type Line = { id: number; from: 'lango' | 'me'; text: string; sub?: string };
+type Line = { id: number; from: 'lango' | 'me'; text: string; sub?: string; file?: boolean };
+type Picked = { name: string; text: string };
+
+/**
+ * Lets the learner choose a text file on the web and reads its first part on the device. Resolves with null when
+ * they close the chooser, and with 'unreadable' for a file that is not plain text or is too large.
+ */
+function pickTextFile(): Promise<Picked | 'unreadable' | null> {
+  return new Promise((settle) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.txt,.md,.csv,.tsv,.json,.log,.srt,.vtt,text/*';
+    // Some phones only answer a chooser that is part of the page.
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    const resolve = (v: Picked | 'unreadable' | null) => { input.remove(); settle(v); };
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      if (!isTextFile(f.name, f.type) || f.size > FILE_BYTES) return resolve('unreadable');
+      try {
+        const text = (await f.slice(0, FILE_CHARS * 4).text()).replace(/\u0000/g, '').trim().slice(0, FILE_CHARS);
+        resolve(text ? { name: f.name.slice(0, 60), text } : 'unreadable');
+      } catch { resolve('unreadable'); }
+    };
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
+  });
+}
+/** Choosing a file needs the browser's own chooser. Phone builds have no file chooser yet. */
+const CAN_ATTACH = Platform.OS === 'web';
 
 /** What a voice says when its play button is tapped, in the language being practised. */
 const SAMPLE: Record<Target, string> = {
@@ -88,9 +118,19 @@ export default function ScenarioBuilder() {
   const who = brief?.name || brief?.role || t('The other person');
   const chosen = voiceFor(gender, voice);
 
-  async function send(spoken?: string) {
+  async function attach() {
+    if (busy || full || sending.current) return;
+    tap();
+    setError('');
+    const f = await pickTextFile();
+    if (!live.current || !f) return;
+    if (f === 'unreadable') return setError(t('Lango can read text files for now (.txt, .md, .csv), up to 1 MB. For a PDF or Word file, paste the important part here.'));
+    send(undefined, f);
+  }
+
+  async function send(spoken?: string, file?: Picked) {
     // A message too long is never cut in silence: it stays in the box (a spoken one is put there) to be shortened.
-    if ((spoken ?? draft).trim().length > MAX_MESSAGE) {
+    if (!file && (spoken ?? draft).trim().length > MAX_MESSAGE) {
       if (spoken !== undefined) {
         wayNow.current = 'chat';
         setWay('chat');
@@ -99,19 +139,20 @@ export default function ScenarioBuilder() {
       setError(t('That was a lot for one message. Shorten it here, then send.'));
       return;
     }
-    const text = (spoken ?? draft).trim().slice(0, MAX_MESSAGE);
-    if (!text || busy || full || sending.current) return;
+    const text = file ? '' : (spoken ?? draft).trim().slice(0, MAX_MESSAGE);
+    if ((!text && !file) || busy || full || sending.current) return;
     sending.current = true;
     // What they wrote goes to the AI: only after they agreed to that.
     if (!(await ensureAiConsent(profile, patchProfile).catch(() => false))) { sending.current = false; return; }
     tap();
     setError('');
-    const mine: Line = { id: seq.current++, from: 'me', text };
+    // A file shows as its name. Its text is sent once to set the scene and is not kept; only the facts in the scene stay.
+    const mine: Line = file ? { id: seq.current++, from: 'me', text: file.name, file: true } : { id: seq.current++, from: 'me', text };
     setLines((l) => [...l, mine]);
-    if (spoken === undefined) setDraft('');
+    if (spoken === undefined && !file) setDraft('');
     setBusy(true);
     try {
-      const r = await agentBrief(lang, text, brief);
+      const r = await agentBrief(lang, text, brief, file);
       if (!live.current) return;
       setBrief(r.brief);
       if (r.gender) setGender(r.gender);
@@ -125,8 +166,8 @@ export default function ScenarioBuilder() {
       // The message comes back to the box, so nothing they wrote is lost.
       // (In a call it goes to the box too, and the box opens.)
       setLines((l) => l.filter((x) => x.id !== mine.id));
-      setDraft((d) => (spoken !== undefined && d.trim() ? `${d.trim()} ${text}` : text));
-      if (wayNow.current === 'call') { wayNow.current = 'chat'; setWay('chat'); }
+      if (!file) setDraft((d) => (spoken !== undefined && d.trim() ? `${d.trim()} ${text}` : text));
+      if (wayNow.current === 'call' && !file) { wayNow.current = 'chat'; setWay('chat'); }
       setError((e instanceof FriendlyError ? e.message : t('The coach is busy. Please try again.')) + (e instanceof FriendlyError && e.ref ? `\n${t('Ref')} ${e.ref}` : ''));
     } finally {
       sending.current = false;
@@ -163,7 +204,10 @@ export default function ScenarioBuilder() {
           {shown.map((l) => (l.from === 'lango' ? (
             <LangoLine key={l.id} line={l} />
           ) : (
-            <View key={l.id} style={[styles.bubble, styles.myBubble]}><T size={15} color={colors.white} content>{l.text}</T></View>
+            <View key={l.id} style={[styles.bubble, styles.myBubble, l.file && { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+              {l.file ? <Ionicons name="document-text" size={18} color={colors.white} /> : null}
+              <T size={15} color={colors.white} style={{ flexShrink: 1 }} content>{l.text}</T>
+            </View>
           )))}
           {busy ? (
             <View style={styles.langoRow}>
@@ -244,12 +288,17 @@ export default function ScenarioBuilder() {
           <Pressable onPress={() => choose('call')} disabled={busy} style={styles.swap} accessibilityRole="button" accessibilityLabel={t('Speak instead')}>
             <Ionicons name="call" size={20} color={colors.brand} />
           </Pressable>
+          {CAN_ATTACH ? (
+            <Pressable onPress={attach} disabled={busy || full} style={[styles.swap, { backgroundColor: colors.cardMuted }, (busy || full) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={t('Add a file')}>
+              <Ionicons name="attach" size={22} color={colors.inkSoft} />
+            </Pressable>
+          ) : null}
           <TextInput
             value={draft}
             onChangeText={setDraft}
             editable={!full}
             multiline
-                        placeholder={t(full ? 'That is enough to start.' : brief ? 'Add more about them or the meeting' : 'Describe the conversation')}
+                        placeholder={t(full ? 'That is enough to start.' : brief ? 'Add more details' : 'Describe the conversation')}
             placeholderTextColor={colors.inkFaint}
             style={[styles.input, inputText(draft, '', true)]}
             accessibilityLabel={t('Describe the conversation')}

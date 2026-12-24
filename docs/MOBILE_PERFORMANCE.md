@@ -92,6 +92,13 @@ Re-measured after the call or chat choice was added to it (3 runs): start bundle
 largest language chunk (48,815) 681,684, load 3,202 ms, tab switch 204 ms, Practice 178 ms, Learning records
 235 ms, 10 s of recording 483 ms script, stop to results 1,116 ms, 0 server calls on open, 0 page errors.
 
+The premium Practice page, files, call or text and the rehearsal report (24 December 2026, the same branch with
+master of that day merged in, which brought voice recognition). `measure.cjs`, 3 runs, alone on the machine:
+start bundle 638,040 bytes gzip (budget 680,000), with the largest language chunk (51,656) 689,696, load
+3,569 ms, script while idle 13 ms in 6 s, tab switch 272 ms, Practice 178 ms (54 ms script) with 0 server calls
+and 0 long tasks, Learning records 274 ms, 10 s of recording 686 ms of script (budget 650: over; this change
+does not touch recording, and master was not measured next to it), stop to results 1,360 ms, 0 page errors.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

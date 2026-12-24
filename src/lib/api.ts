@@ -289,9 +289,10 @@ export type SantaLevel = { cefr: Level | null; confidence: 'low' | 'medium' | 'h
 export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string; level?: SantaLevel };
 /** `bag` and `bye` come with the last turn: what he says while he packs the answers, and as he flies off. */
 export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null; bag?: string | null; bye?: string | null };
-/** The end of the conversation with Santa: his goodbye joke and the profile, made from the real answers. */
-export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[]) {
-  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history, last: true }, 45000, { retry: true });
+/** One turn with Santa: what he says to the answer and asks next, or with `last` his goodbye joke and the profile. */
+export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[], last: boolean) {
+  // `flow: 'day'`: he answers what he heard and asks the next question. `last`: the wrap up.
+  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history, ...(last ? { last } : { flow: 'day' }) }, last ? 45000 : 12000, { retry: last });
 }
 
 /** Two things the learner could say next, when they are stuck. */

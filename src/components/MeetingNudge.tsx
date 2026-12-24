@@ -31,11 +31,11 @@ export function MeetingNudge() {
   // The minute matters here ("starts in 8 min"), so the time moves on twice a minute, only while Home is on
   // screen and only for someone with a meeting today. Everyone else has no timer.
   const today = dayStart(now);
-  const busyDay = !!data && data.events.some((e) => e.end > now && e.start < today + 36 * 60 * 60 * 1000);
+  const busyDay = !!data && data.events.some((e) => e.end > now && e.start < today + 24 * 60 * 60 * 1000);
   useFocusEffect(useCallback(() => {
     setNow(Date.now());
     if (!busyDay) return;
-    const id = setInterval(() => setNow(Date.now()), 30000);
+    const id = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) setNow(Date.now()); }, 30000);
     return () => clearInterval(id);
   }, [busyDay]));
 
@@ -81,7 +81,7 @@ export function MeetingNudge() {
   if (next && (phase === 'soon' || phase === 'now')) {
     const mins = minutesUntil(next.start, now);
     return (
-      <View style={[styles.card, styles.hot]} accessibilityLiveRegion="polite">
+      <View style={[styles.card, styles.hot]}>
         <View style={styles.top}>
           <View style={[styles.icon, { backgroundColor: colors.brand }]}><Ionicons name="calendar" size={20} color={colors.white} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -137,7 +137,9 @@ export function MeetingNudge() {
                 <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
               </Pressable>
             ) : (
-              <T size={14} color={colors.inkSoft} style={{ marginTop: 10 }}>{recap.words === 1 ? t('Lango heard 1 word and found nothing to correct.') : t('Lango heard {n} words and found nothing to correct.', { n: recap.words })}</T>
+              <T size={14} color={colors.inkSoft} style={{ marginTop: 10 }}>{recap.analysed
+                ? (recap.words === 1 ? t('Lango heard 1 word and found nothing to correct.') : t('Lango heard {n} words and found nothing to correct.', { n: recap.words }))
+                : (recap.words === 1 ? t('Lango heard 1 word') : t('Lango heard {n} words', { n: recap.words }))}</T>
             )}
           </>
         ) : (

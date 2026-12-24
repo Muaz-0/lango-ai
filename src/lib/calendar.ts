@@ -89,20 +89,27 @@ export function lastEnded(events: CalEvent[], now: number): CalEvent | null {
 export const minutesUntil = (t: number, now: number) => Math.max(1, Math.ceil((t - now) / MIN));
 
 /**
- * The learner's own speech heard during a meeting: recordings and Live Coach sessions saved from a little
- * before it started to a little after it ended (the Live Coach saves a conversation when it goes quiet).
- * Talks with the AI coach and samples are not the meeting.
+ * The learner's own speech heard during a meeting: recordings and Live Coach sessions that were being said
+ * while it was on. A session is stamped when its coaching is ready, so the moment it was said is that time
+ * less its length. Something recorded after the meeting ended is not the meeting, and a session belongs to
+ * the meeting it started in, never also to the next one. Talks with the AI coach and samples are left out.
  */
 export function sessionsIn(e: CalEvent, sessions: Session[]): Session[] {
-  const from = e.start - 5 * MIN;
-  const to = e.end + 15 * MIN;
-  return sessions.filter((s) => s.source === 'voice' && s.createdAt >= from && s.createdAt <= to);
+  // One minute of grace for a clock that is slightly off; more would take the end of the meeting before.
+  const from = e.start - MIN;
+  return sessions.filter((s) => {
+    if (s.source !== 'voice') return false;
+    const said = s.createdAt - Math.max(0, s.durationSec || 0) * 1000;
+    return said >= from && said < e.end;
+  });
 }
 
 export type Recap = {
   /** How much of the meeting Lango heard. */
   sessions: number;
   words: number;
+  /** The AI coach analysed at least one of them. When false, "nothing to correct" would not be true. */
+  analysed: boolean;
   /** Something the coach said went well, in the coach's own words. Null when it named nothing. */
   well: string | null;
   /** One correction to take away. Null when the coach found none. */
@@ -130,7 +137,7 @@ export function recapOf(e: CalEvent, sessions: Session[]): Recap | null {
       else if (v) fix = { quote: v.quote, better: v.better, why: v.explanation || '', sessionId: s.id };
     }
   }
-  return { sessions: heard.length, words: heard.reduce((n, s) => n + (s.wordCount || 0), 0), well, fix };
+  return { sessions: heard.length, analysed: heard.some((s) => s.analysis?.engine === 'ai'), words: heard.reduce((n, s) => n + (s.wordCount || 0), 0), well, fix };
 }
 
 /** The meetings of one day (local midnight to the next), with what Lango heard in each. */

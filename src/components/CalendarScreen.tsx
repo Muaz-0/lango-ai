@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, SectionTitle, T, fmtClock, fmtDay } from './ui';
 import { Loading } from './Loading';
 import { useStore } from '@/lib/store';
+import { getLive } from '@/lib/liveCoach';
 import { ageOf, isStale, type CalEvent } from '@/lib/calendar';
 import { clearCalendar, saveMeetings, setCalendarNotify, useCalendar } from '@/lib/calendarStore';
 import { CalendarError, DAYS_AHEAD, calendarAvailable, fetchMeetings, forgetKey, goToGoogle, hasKey, readReturn, returnHandled } from '@/lib/googleCalendar';
@@ -58,9 +59,16 @@ export default function CalendarScreen() {
   if (!ready || !cal.loaded) return <Loading />;
   const data = cal.data;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
-  const connect = () => { setBusy('leaving'); goToGoogle(false); };
+  // Going to Google leaves this page, which would end the Live Coach without a word. Say so instead.
+  const leave = (quiet: boolean) => {
+    if (getLive().on) { setNote(t('Turn off the Live Coach first. Reading your calendar leaves this page for a moment.')); return; }
+    setNote('');
+    setBusy('leaving');
+    goToGoogle(quiet);
+  };
+  const connect = () => leave(false);
   // Update: with the key still in memory it is one request. Otherwise through Google and straight back.
-  const update = () => { if (hasKey()) read(); else { setBusy('leaving'); goToGoogle(true); } };
+  const update = () => { if (hasKey()) read(); else leave(true); };
   const disconnect = () => { forgetKey(); clearCalendar(); setProblem(''); setNote(t('Disconnected. The saved meetings were removed from this device.')); };
   const remind = async (on: boolean) => {
     setNote('');
@@ -122,6 +130,7 @@ export default function CalendarScreen() {
           <T size={13} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 19 }}>{t('Meetings you add or move later appear after you tap Update.')}</T>
           <Button label={t('Update')} icon="refresh" variant="secondary" loading={busy !== ''} onPress={update} style={{ marginTop: 12 }} />
           {problemLine}
+          {noteLine}
         </Card>
 
         <SectionTitle>{t('Coming up')}</SectionTitle>
@@ -149,7 +158,6 @@ export default function CalendarScreen() {
             <Switch value={data.notify === true && perm === 'granted'} onValueChange={remind} trackColor={{ true: colors.brand, false: colors.line }} accessibilityLabel={t('Remind me 10 minutes before')} />
           </View>
           <T size={13} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 19 }}>{t('The reminder also shows on Home, with one tap to turn on the Live Coach or to rehearse.')}</T>
-          {noteLine}
         </Card>
 
         <Button label={t('Disconnect calendar')} variant="ghost" onPress={disconnect} style={{ marginTop: 22 }} />

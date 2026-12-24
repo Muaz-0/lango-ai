@@ -36,8 +36,12 @@ export function CalendarAgent() {
           if (next.kind === 'remind' && at < next.event.start) {
             const n = minutesUntil(next.event.start, at);
             showWebNotify(n === 1 ? tr('{title} starts in 1 minute', { title: name }) : tr('{title} starts in {n} minutes', { title: name, n }), tr('Open Lango to turn on the Live Coach or rehearse first.'), `lango-meeting-${next.event.id}`, open);
-          } else if (next.kind === 'recap' && recapOf(next.event, latest.current)) {
-            showWebNotify(tr('After {title}', { title: name }), tr('Your short message is ready: one thing you said well and one to fix.'), `lango-recap-${next.event.id}`, open);
+          } else if (next.kind === 'recap') {
+            const r = recapOf(next.event, latest.current);
+            // Only when there is really something to read: a thing said well or a correction.
+            if (r && (r.well || r.fix)) {
+              showWebNotify(tr('After {title}', { title: name }), tr('Your short message is ready: one thing you said well and one to fix.'), `lango-recap-${next.event.id}`, open);
+            }
           }
         }
         arm();

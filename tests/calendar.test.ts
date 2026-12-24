@@ -61,15 +61,31 @@ test('the app wakes for the next reminder or the end of a meeting, whichever is 
   assert.equal(nextWake([A, B], B.end + 10 * MIN), null);
 });
 
-test('what was heard in a meeting: voice sessions in its time, nothing else', () => {
-  const list = [session('in', T0 + 5 * MIN), session('after', A.end + 10 * MIN), session('late', A.end + 16 * MIN), session('before', T0 - 6 * MIN), session('talk', T0 + 5 * MIN, {}, { source: 'talk' }), session('sample', T0 + 5 * MIN, {}, { source: 'sample' })];
-  assert.deepEqual(sessionsIn(A, list).map((s) => s.id), ['in', 'after']);
+test('what was heard in a meeting: voice sessions said during it, nothing else', () => {
+  // durationSec is 60: a session stamped at T was said from T - 1 min.
+  const list = [session('in', T0 + 5 * MIN), session('ending', A.end + 30000), session('after', A.end + 12 * MIN), session('before', T0 - 7 * MIN), session('talk', T0 + 5 * MIN, {}, { source: 'talk' }), session('sample', T0 + 5 * MIN, {}, { source: 'sample' })];
+  assert.deepEqual(sessionsIn(A, list).map((s) => s.id), ['in', 'ending']);
+});
+
+test('something recorded after a meeting, or in the next one, is not that meeting', () => {
+  // A recording made by hand 12 minutes after the meeting ended.
+  assert.equal(recapOf(A, [session('later', A.end + 12 * MIN, { grammar: [{ quote: 'a', fix: 'b', explanation: '', issue: '', time: 0 }] })]), null);
+  // Back to back: a five minute Live Coach session from the end of the first, saved two minutes into the second.
+  const next = { id: 'n', title: 'Next', start: A.end, end: A.end + 30 * MIN };
+  const tail = session('tail', A.end + 2 * MIN, {}, { durationSec: 300, live: true });
+  assert.equal(recapOf(A, [tail])?.sessions, 1);
+  assert.equal(recapOf(next, [tail]), null);
+});
+
+test('"nothing to correct" is only for speech the AI coach analysed', () => {
+  assert.equal(recapOf(A, [session('ai', T0 + 5 * MIN)])?.analysed, true);
+  assert.equal(recapOf(A, [session('off', T0 + 5 * MIN, { engine: 'offline' })])?.analysed, false);
 });
 
 test('after a meeting: something said well first, then one correction, only from saved coaching', () => {
   const s1 = session('s1', T0 + 5 * MIN, { strengths: ['', 'You explained the delay clearly.'], grammar: [{ quote: 'I have went', fix: 'I have gone', explanation: 'Past participle.', issue: 'Tense', time: 1 }] });
   const s2 = session('s2', T0 + 10 * MIN, { strengths: ['Good pace.'], grammar: [{ quote: 'he go', fix: 'he goes', explanation: '', issue: '', time: 1 }] });
-  assert.deepEqual(recapOf(A, [s1, s2]), { sessions: 2, words: 100, well: 'You explained the delay clearly.', fix: { quote: 'I have went', better: 'I have gone', why: 'Past participle.', sessionId: 's1' } });
+  assert.deepEqual(recapOf(A, [s1, s2]), { sessions: 2, analysed: true, words: 100, well: 'You explained the delay clearly.', fix: { quote: 'I have went', better: 'I have gone', why: 'Past participle.', sessionId: 's1' } });
   // A better word is offered when there is no grammar correction.
   const v = session('v', T0 + 5 * MIN, { vocabulary: [{ quote: 'very big', better: 'huge', explanation: 'Stronger.', time: 1 }] });
   assert.deepEqual(recapOf(A, [v])?.fix, { quote: 'very big', better: 'huge', why: 'Stronger.', sessionId: 'v' });
@@ -80,7 +96,7 @@ test('nothing is made up for a meeting Lango did not hear', () => {
   assert.equal(recapOf(A, []), null);
   assert.equal(recapOf(A, [session('other', T0 + 5 * 60 * MIN)]), null);
   const clean = recapOf(A, [session('clean', T0 + 5 * MIN)]);
-  assert.deepEqual(clean, { sessions: 1, words: 50, well: null, fix: null });
+  assert.deepEqual(clean, { sessions: 1, analysed: true, words: 50, well: null, fix: null });
 });
 
 test('the meetings of one day', () => {

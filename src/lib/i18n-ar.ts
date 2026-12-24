@@ -1810,4 +1810,5 @@ export const AR: Record<string, string> = {
   "Updated {n} hours ago": "تم التحديث قبل {n} ساعات",
   "Updated yesterday": "تم التحديث أمس",
   "Updated {n} days ago": "تم التحديث قبل {n} أيام",
+  "Turn off the Live Coach first. Reading your calendar leaves this page for a moment.": "أطفئ المدرّب المباشر أولاً. قراءة تقويمك تغادر هذه الصفحة للحظة.",
 };

@@ -4,6 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cleanEvents, type CalEvent } from './calendar';
+import { calendarAvailable } from './googleCalendar';
 
 const KEY = 'lango:calendar';
 const OFFER_KEY = 'lango:calendar-offer';
@@ -32,6 +33,8 @@ let loading: Promise<void> | null = null;
 /** One read of this device's storage, the first time something asks. No network. */
 export function loadCalendar(): Promise<void> {
   loading ??= (async () => {
+    // Where the calendar cannot be connected (phone builds, a copy without the Google id) there is nothing to read.
+    if (!calendarAvailable) { set({ loaded: true }); return; }
     let data: CalendarData | null = null;
     let offerClosed = false;
     try {

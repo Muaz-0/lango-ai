@@ -99,19 +99,20 @@ export async function fetchMeetings(now = Date.now()): Promise<CalEvent[]> {
   });
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
-  let r: Response;
   try {
-    r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, { headers: { Authorization: `Bearer ${token!.value}` }, signal: ctrl.signal });
-  } catch {
-    throw new CalendarError('network');
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, { headers: { Authorization: `Bearer ${token!.value}` }, signal: ctrl.signal });
+    if (r.status === 401) { token = null; throw new CalendarError('key'); }
+    if (r.status === 403) throw new CalendarError('off');
+    if (!r.ok) throw new CalendarError('network');
+    const body = await r.json();
+    // An answer that is not a list of events is a failure, never "no meetings": the saved ones stay.
+    if (!Array.isArray(body?.items)) throw new CalendarError('network');
+    return fromGoogle(body.items);
+  } catch (e) {
+    throw e instanceof CalendarError ? e : new CalendarError('network');
   } finally {
     clearTimeout(timer);
   }
-  if (r.status === 401) { token = null; throw new CalendarError('key'); }
-  if (r.status === 403) throw new CalendarError('off');
-  if (!r.ok) throw new CalendarError('network');
-  const body = await r.json().catch(() => null);
-  return fromGoogle(body?.items);
 }
 
 /** Disconnect: asks Google to cancel the key when one is still held. Access can also be removed in the Google account. */

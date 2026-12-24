@@ -1773,4 +1773,5 @@ export const FR: Record<string, string> = {
   "Updated {n} hours ago": "Mis à jour il y a {n} heures",
   "Updated yesterday": "Mis à jour hier",
   "Updated {n} days ago": "Mis à jour il y a {n} jours",
+  "Turn off the Live Coach first. Reading your calendar leaves this page for a moment.": "Désactive d'abord le Coach en direct. La lecture de ton agenda quitte cette page un instant.",
 };

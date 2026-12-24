@@ -251,13 +251,15 @@ export function setWhy(l: Learning, skillId: string, why: Translated): Learning 
 /**
  * Recordings of practice answers that fell off the end of the list, so the caller can delete the files.
  * A fix said back in Paragraph Mastery ("repeat") is never listed: that file belongs to the paragraph's
- * own before and after, which is still using it.
+ * own before and after, which is still using it. A sentence said back on a practice card is also a
+ * "repeat", but its file ("card-...") belongs to nothing else, so it is listed.
  */
+const ownedByCard = (ref: string) => /(^|[:/])card-/.test(ref);
 export function droppedAudio(before: Learning, after: Learning): string[] {
   const kept = new Set<string>();
   for (const s of after.skills) for (const a of s.attempts) if (a.audio) kept.add(a.audio);
   const out: string[] = [];
-  for (const s of before.skills) for (const a of s.attempts) if (a.audio && a.via !== 'recording' && a.via !== 'repeat' && !kept.has(a.audio)) out.push(a.audio);
+  for (const s of before.skills) for (const a of s.attempts) if (a.audio && a.via !== 'recording' && (a.via !== 'repeat' || ownedByCard(a.audio)) && !kept.has(a.audio)) out.push(a.audio);
   return out;
 }
 

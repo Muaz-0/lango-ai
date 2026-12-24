@@ -144,6 +144,38 @@ export function saidFix(fix: string, heard: string): boolean {
   return false;
 }
 
+/** One heard word, and whether it is one of the sentence's words said in order. */
+export type HeardWord = { text: string; ok: boolean };
+
+/**
+ * What was heard, word by word, against the sentence that was asked for. A word is marked right when it
+ * is one of that sentence's words said in order; an extra or different word is not. `right` of `total`
+ * counts the asked sentence's words that were heard. This compares written words from a transcript: it
+ * says nothing about how a word was pronounced. Hesitations are never marked wrong.
+ */
+export function heardMarks(fix: string, heard: string): { words: HeardWord[]; right: number; total: number } {
+  const want = normWords(fix);
+  const tokens = String(heard || '').split(/\s+/).filter(Boolean);
+  const got = tokens.map((t) => normWords(t).join(' '));
+  const n = want.length;
+  const m = got.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      dp[i][j] = sameWord(want[i - 1], got[j - 1]) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  const hit = new Array<boolean>(m).fill(false);
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    if (sameWord(want[i - 1], got[j - 1]) && dp[i][j] === dp[i - 1][j - 1] + 1) { hit[j - 1] = true; i--; j--; }
+    else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
+    else j--;
+  }
+  return { words: tokens.map((text, k) => ({ text, ok: hit[k] || !got[k] || isFiller(got[k]) })), right: dp[n][m], total: n };
+}
+
 /** Result of checking one recorded attempt at a correction. */
 export type FixCheck = { passed: boolean; score: number; repeatedMistake: boolean };
 

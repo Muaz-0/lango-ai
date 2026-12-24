@@ -2,7 +2,7 @@
 // which they translate in their own words and say (or type). The answer is checked for meaning and
 // for the target, any other correct wording passes, and the learner decides how long to keep going.
 // A sentence is only asked for when the learner wants one.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -17,6 +17,7 @@ import { grow } from '@/lib/recorderMeter';
 import { useTake } from '@/lib/useTake';
 import { findSpan, normWords } from '@/lib/words';
 import { getNative, tr } from '@/lib/i18n';
+import { skillWords } from '@/lib/skillText';
 import type { Skill, SkillExample, Span } from '@/lib/types';
 
 const MAX_SEC = 30;
@@ -26,7 +27,7 @@ const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 type Result = Verdict & { answer: string; audio: string | null; span: Span | null };
 type WordHelp = { word: string; meaning?: string; note?: string; isTarget?: boolean; loading?: boolean; error?: string };
 
-export function Exercise({ skill, example, queueNext, onRight, onConfident, onFinish, onOther }: {
+export function Exercise({ skill, example, queueNext, onRight, onConfident, onFinish, onOther, micLocked, onMic }: {
   skill: Skill;
   example: SkillExample | undefined;
   /** Another weak spot waiting in today's practice. */
@@ -37,6 +38,10 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
   onFinish: (tally: { right: number; wrong: number }) => void;
   /** The learner would rather practice a different target. */
   onOther: () => void;
+  /** Another mic on this screen is on (the card above), so this one waits. */
+  micLocked?: boolean;
+  /** Tells the screen when this exercise's mic turns on and off. */
+  onMic?: (on: boolean) => void;
 }) {
   const { profile, patchProfile, recordSkill, sessions } = useStore();
   const native = getNative();
@@ -66,6 +71,9 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
   const [word, setWord] = useState<WordHelp | null>(null);
   const [tally, setTally] = useState({ right: 0, wrong: 0 });
   const busy = loading || checking || take.recording;
+  const micOn = take.recording || take.starting || take.stopping;
+  useEffect(() => { onMic?.(micOn); }, [micOn, onMic]);
+  useEffect(() => () => onMic?.(false), [onMic]);
 
   const fail = (e: unknown) => (e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
 
@@ -128,6 +136,7 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
       take.stop();
       return;
     }
+    if (micLocked) return;
     setResult(null);
     const ended = take.next();
     if (!(await take.start())) return;
@@ -182,13 +191,19 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
   return (
     <View style={{ marginTop: 16 }}>
       <Card>
-        <T w="semibold" size={12} color={colors.inkFaint}>{native === skill.target ? tr('SAY ONE SENTENCE ABOUT THIS') : tr('SAY THIS IN YOUR OWN WORDS')}</T>
+        <T w="semibold" size={12} color={colors.inkSoft}>{native === skill.target ? tr('ANSWER IN ONE SENTENCE') : tr('SAY THIS IN YOUR OWN WORDS')}</T>
         <T w="semibold" size={19} style={{ marginTop: 8, lineHeight: 30 }} content>
           {ch.prompt.split(/(\s+)/).map((part, i) => (/^\s+$/.test(part) || !normWords(part).length
             ? part
             : <Text key={i} onPress={() => { tap(); explain(part); }} style={word?.word === normWords(part).join(' ') ? styles.picked : null} accessibilityRole="button">{part}</Text>))}
         </T>
         <T size={12} color={colors.inkFaint} style={{ marginTop: 6 }}>{tr('Tap a word to see what it means.')}</T>
+        {/* What to do, in one line, with the words to use and a sentence of the learner's own as the example. */}
+        <View style={styles.use}>
+          <T w="semibold" size={12} color={colors.inkSoft}>{tr('USE THIS IN YOUR ANSWER')}</T>
+          {skill.after || skill.label ? <T w="bold" size={18} color="#146C3A" content>{skill.after || skillWords(skill)}</T> : null}
+          {example?.fix ? <T size={13} color={colors.inkSoft} content>{tr('Like in: {text}', { text: example.fix })}</T> : null}
+        </View>
 
         {word ? (
           <View style={styles.word}>
@@ -236,7 +251,7 @@ export function Exercise({ skill, example, queueNext, onRight, onConfident, onFi
         </View>
         {via === 'voice' ? (
           <View style={styles.recordRow}>
-            <Pressable onPress={toggleRecord} disabled={checking || loading || take.starting || take.stopping} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking || loading ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record your answer')}>
+            <Pressable onPress={toggleRecord} disabled={checking || loading || take.starting || take.stopping || (micLocked && !take.recording)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }], opacity: checking || loading || micLocked ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel={take.recording ? tr('Stop and check') : tr('Record your answer')}>
               <View>
                 <Animated.View style={[styles.halo, { opacity: take.recording ? 1 : 0, transform: [{ scale: grow(take.level, 0.4) }] }]} />
                 <LinearGradient colors={take.recording || take.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
@@ -353,6 +368,7 @@ function Marked({ text, part }: { text: string; part: string }) {
 }
 
 const styles = StyleSheet.create({
+  use: { marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.goodSoft, gap: 2 },
   picked: { backgroundColor: colors.goldSoft, color: colors.ink },
   word: { marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.goldSoft },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },

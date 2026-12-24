@@ -266,6 +266,19 @@ test('a fix said back in Paragraph Mastery keeps its recording when the list is 
   assert.deepEqual(dropped, ['old-practice']);
 });
 
+test('a sentence said back on a practice card gives up its recording when the list is full', () => {
+  let l = ingest(emptyLearning(), session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]));
+  l = recordAttempt(l, WAS, { id: 'card-1', at: T0 + DAY, via: 'repeat', ok: false, answer: 'We was playing', audio: 'idb:card-abc' });
+  l = recordAttempt(l, WAS, { id: 'fix-1', at: T0 + DAY, via: 'repeat', ok: true, answer: 'We were playing', audio: 'idb:fix-s1-0-abc' });
+  const dropped: string[] = [];
+  for (let n = 1; n <= 30; n++) {
+    const next = recordAttempt(l, WAS, answer(n, 2, true));
+    dropped.push(...droppedAudio(l, next));
+    l = next;
+  }
+  assert.deepEqual(dropped, ['idb:card-abc']);
+});
+
 test('ordinary recordings never push practice answers out of the list', () => {
   let l = ingest(emptyLearning(), session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]));
   for (const n of [1, 2, 3]) l = recordAttempt(l, WAS, answer(n, 1, true));

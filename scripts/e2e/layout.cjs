@@ -40,8 +40,11 @@ const SCENARIOS = [
       await p.addInitScript(([s, l, sc]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1, guideSeen: true, native: l, scenarios: sc }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang, SCENARIOS]);
       await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));
       for (const page of PAGES) {
+        const problems0 = [];
         await p.goto(`http://localhost:${PORT}${page}`);
         await p.waitForTimeout(page === '/home' ? 2500 : 1100);
+        // The practice card is checked flipped: its back holds the mic, the explanation and the tries.
+        if (page.startsWith('/skill')) { await p.getByText(/^(Flip the card|اقلب البطاقة|Retourner la carte|Girar la tarjeta|Karte umdrehen)$/).first().click({ timeout: 5000 }).catch(() => problems0.push('the card could not be flipped')); await p.waitForTimeout(700); }
         const r = await p.evaluate(() => {
           const bar = document.querySelector('[role="tablist"]');
           const bb = bar ? bar.getBoundingClientRect() : null;
@@ -56,7 +59,7 @@ const SCENARIOS = [
         });
         n++;
         const tabbed = ['/home', '/learn', '/practice', '/profile', '/performance'].includes(page);
-        const problems = [];
+        const problems = [...problems0];
         if (r.sideways > 1) problems.push(`scrolls sideways by ${r.sideways}px`);
         if (tabbed) {
           // Home, Practice, Record (the raised button in the middle), Progress and Profile. Talk is opened from Practice.

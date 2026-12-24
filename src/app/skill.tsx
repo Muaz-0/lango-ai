@@ -1,6 +1,6 @@
-// Practice for one learning target: hear the original mistake in your own voice, understand why,
-// hear the right version, then use it in new sentences until you feel confident.
-import { useEffect, useMemo, useState } from 'react';
+// Practice for one learning target, as a card: hear the original mistake in your own voice, flip the card to the
+// right version and why, say it, compare before and after, then use it in new sentences until you feel confident.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { ListenButton } from '@/components/Voice';
 import { SentenceHelp } from '@/components/SentenceHelp';
 import { StatusChip, heardText } from '@/components/SkillCard';
 import { Exercise } from '@/components/Exercise';
+import { MistakeCard } from '@/components/MistakeCard';
 import { useCelebration } from '@/components/Celebration';
 import { scoreOf } from '@/lib/score';
 import { Achievement } from '@/components/Achievement';
@@ -38,6 +39,10 @@ function Body() {
   const [confident, setConfident] = useState<number | null>(null);
   const [finished, setFinished] = useState<{ right: number; wrong: number } | null>(null);
   const [now] = useState(() => Date.now());
+  // One mic at a time: the card's or the exercise's under it.
+  const [mic, setMic] = useState<'card' | 'exercise' | null>(null);
+  const cardMic = useCallback((on: boolean) => setMic((m) => (on ? 'card' : m === 'card' ? null : m)), []);
+  const exerciseMic = useCallback((on: boolean) => setMic((m) => (on ? 'exercise' : m === 'exercise' ? null : m)), []);
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
   const points = useMemo(() => scoreOf(learning, statusOf, skill?.target).points, [learning, skill?.target]);
   const { celebrate, shake, overlay } = useCelebration(points);
@@ -73,7 +78,10 @@ function Body() {
               <View style={styles.cardsBar}><View style={[styles.cardsFill, { width: `${(card / total) * 100}%` }]} /></View>
             </View>
           ) : null}
-          <TargetCard skill={skill} example={example} now={now} />
+          {/* A mistake with a fix is practised as a card that flips. A filler has no sentence to say back, so it keeps the plain card. */}
+          {example?.fix && skill.category !== 'filler'
+            ? <MistakeCard key={skill.id} skill={skill} example={example} now={now} queueNext={queueNext} onRight={() => celebrate()} micLocked={mic === 'exercise'} onMic={cardMic} />
+            : <TargetCard skill={skill} example={example} now={now} />}
           {finished ? (
             <Finished skill={skill} tally={finished} onMore={() => setFinished(null)} />
           ) : skill.category === 'filler' ? (
@@ -95,6 +103,8 @@ function Body() {
               onConfident={(right) => setConfident(right)}
               onFinish={(tally) => setFinished(tally)}
               onOther={() => router.replace('/learn')}
+              micLocked={mic === 'card'}
+              onMic={exerciseMic}
             />
           )}
         </ScrollView>

@@ -1,7 +1,8 @@
 // What Santa asks: a short talk that starts from the person's own day. His first question is written here, so
 // he can ask it at once. What he says after each answer comes from the AI, which answers what it heard and asks
-// the next question (api/agent.js, flow "day"), ending on their confidence and their goal. Pure, so the unit
-// tests run it directly; no runtime imports.
+// the next question (api/agent.js, flow "day"). The last question is always these words too: their wishes for
+// better conversations, which he puts in his bag as he leaves. Pure, so the unit tests run it directly; no
+// runtime imports.
 
 export type SantaLang = 'en' | 'ar' | 'fr' | 'es' | 'de';
 
@@ -19,11 +20,15 @@ type Lines = {
   day: string;
   /** A plain listening sound while the AI reads an answer (it may have been a sad one, so no laugh). */
   hmm: string;
-  /** Asked only when the AI cannot be reached: about their confidence, then their goal. */
+  /** Asked only when the AI cannot be reached, about their confidence. */
   got: string;
   confidence: string;
   noted: string;
-  goal: string;
+  /** His last question: always these words. */
+  wish: string;
+  /** Said at his bag, then as he flies off: what happens to their wishes, and goodbye. */
+  wishBag: string;
+  wishBye: (name: string) => string;
   /** Said while the AI wraps up, after the last answer. */
   packing: string;
 };
@@ -37,7 +42,9 @@ export const SANTA_LINES: Record<SantaLang, Lines> = {
     got: 'Got it!',
     confidence: 'When you talk with people in your day, where would you like to feel more confident?',
     noted: 'I hear you.',
-    goal: "What's one thing you want to say with confidence in your next conversation?",
+    wish: 'Last one: what do you wish for, to have better, stronger conversations in your day?',
+    wishBag: "I'll put your wishes in my bag, and help them come true with Lango.",
+    wishBye: (n) => `Good luck, ${n}, and Merry Christmas! Have a great journey with Lango! Ho! Ho! Hooo!`,
     packing: 'Ho ho! Let me pack all that into your profile.',
   },
   ar: {
@@ -48,7 +55,9 @@ export const SANTA_LINES: Record<SantaLang, Lines> = {
     got: 'تمام!',
     confidence: 'لما تحكي مع الناس خلال يومك، وين بتحب تحس بثقة أكبر؟',
     noted: 'سامعك.',
-    goal: 'شو الإشي اللي بدك تحكيه بثقة بمحادثتك الجاي؟',
+    wish: 'آخر سؤال: شو أمنياتك عشان تصير محادثاتك خلال يومك أحسن وأقوى؟',
+    wishBag: 'رح أحط أمنياتك بشنتتي، وأساعدك تحققها مع لانجو.',
+    wishBye: (n) => `${n}، بالتوفيق وميلاد مجيد! رحلة موفقة مع لانجو! هو! هو! هووو!`,
     packing: 'هو هو! خليني أحط كل هاد بملفك.',
   },
   fr: {
@@ -59,7 +68,9 @@ export const SANTA_LINES: Record<SantaLang, Lines> = {
     got: "C'est noté !",
     confidence: "Quand tu parles avec les gens dans ta journée, où aimerais-tu te sentir plus sûr de toi ?",
     noted: "Je t'écoute.",
-    goal: "Qu'aimerais-tu dire avec assurance dans ta prochaine conversation ?",
+    wish: 'Dernière question : quels sont tes vœux pour avoir de meilleures conversations, plus sûres, dans ta journée ?',
+    wishBag: "Je mets tes vœux dans mon sac, et je t'aide à les réaliser avec Lango.",
+    wishBye: (n) => `Bonne chance ${n}, et joyeux Noël ! Bonne route avec Lango ! Ho ! Ho ! Hooo !`,
     packing: 'Ho ho ! Je mets tout ça dans ton profil.',
   },
   es: {
@@ -70,7 +81,9 @@ export const SANTA_LINES: Record<SantaLang, Lines> = {
     got: '¡Entendido!',
     confidence: 'Cuando hablas con la gente durante el día, ¿dónde te gustaría sentirte más seguro?',
     noted: 'Te escucho.',
-    goal: '¿Qué te gustaría decir con seguridad en tu próxima conversación?',
+    wish: 'La última: ¿qué deseas para tener conversaciones mejores y más seguras en tu día?',
+    wishBag: 'Guardo tus deseos en mi saco y te ayudo a cumplirlos con Lango.',
+    wishBye: (n) => `¡Suerte, ${n}, y feliz Navidad! ¡Buen viaje con Lango! ¡Jo, jo, jo!`,
     packing: '¡Jo, jo! Guardo todo esto en tu perfil.',
   },
   de: {
@@ -81,7 +94,9 @@ export const SANTA_LINES: Record<SantaLang, Lines> = {
     got: 'Verstanden!',
     confidence: 'Wenn du im Alltag mit Menschen sprichst, wo möchtest du dich sicherer fühlen?',
     noted: 'Ich höre dich.',
-    goal: 'Was möchtest du in deinem nächsten Gespräch mit Sicherheit sagen?',
+    wish: 'Die letzte Frage: Was wünschst du dir für bessere und stärkere Gespräche in deinem Alltag?',
+    wishBag: 'Ich packe deine Wünsche in meinen Sack und helfe dir mit Lango, sie wahr zu machen.',
+    wishBye: (n) => `Viel Glück, ${n}, und frohe Weihnachten! Gute Reise mit Lango! Ho! Ho! Hooo!`,
     packing: 'Ho ho! Ich packe alles in dein Profil.',
   },
 };
@@ -95,14 +110,18 @@ const AR_STANDARD: Lines = {
   got: 'حسنا!',
   confidence: 'عندما تتحدث مع الناس خلال يومك، أين تحب أن تشعر بثقة أكبر؟',
   noted: 'أنا أسمعك.',
-  goal: 'ما الذي تريد أن تقوله بثقة في محادثتك القادمة؟',
+  wish: 'سؤال أخير: ما أمنياتك لتصبح محادثاتك خلال يومك أفضل وأقوى؟',
+  wishBag: 'سأضع أمنياتك في حقيبتي، وسأساعدك على تحقيقها مع لانجو.',
+  wishBye: (n) => `${n}، بالتوفيق وميلاد مجيد! رحلة موفقة مع لانجو! هو! هو! هووو!`,
   packing: 'هو هو! سأضع كل هذا في ملفك.',
 };
 
 const linesFor = (lang: SantaLang, variety?: string): Lines => (lang === 'ar' && variety !== 'lev' ? AR_STANDARD : SANTA_LINES[lang] ?? SANTA_LINES.en);
 
-/** His questions ask for a little story, so a pause to think does not end the answer. */
-const OPEN = 2400;
+/** He waits this long after they stop before he takes it that they are done (the owner's choice: 1.5 s). */
+const OPEN = 1500;
+/** After only a few words they may still be thinking, so he waits this much longer. */
+export const SANTA_SHORT_EXTRA = 700;
 /** How many answers he hears before he wraps up. */
 export const SANTA_ANSWERS = 3;
 
@@ -115,7 +134,13 @@ export function santaStep(lang: SantaLang, name: string, answers: number, variet
   const L = linesFor(lang, variety);
   if (answers === 0) return { lines: [L.hello(name || L.friend), L.day], quietMs: OPEN };
   if (answers >= SANTA_ANSWERS) return null;
-  return { lines: answers === 1 ? [L.got, L.confidence] : [L.noted, L.goal], quietMs: OPEN };
+  return { lines: answers === 1 ? [L.got, L.confidence] : [L.noted, L.wish], quietMs: OPEN };
+}
+
+/** What he says about their wishes as he leaves: at his bag, then from the sleigh. */
+export function santaGoodbye(lang: SantaLang, name: string, variety?: string) {
+  const L = linesFor(lang, variety);
+  return { bag: L.wishBag, bye: L.wishBye(name || L.friend) };
 }
 
 /** The little sound he makes while he thinks. */

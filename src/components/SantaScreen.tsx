@@ -11,7 +11,7 @@
 // answers. His voice is the Santa voice of the server (or the device's own voice
 // when that cannot be reached), and his mouth follows it.
 // The answers are really used: they are coached like any recording and become the person's first session.
-// When he is done, he says that he is putting the answers in his bag while the answers fly into it, boards
+// When he is done, he says he is putting their wishes in his bag while their answers fly into it, boards
 // his sleigh and flies off saying goodbye (SantaFarewell); the Lango logo appears, his notes are saved to the
 // profile, and the Live Coach step follows.
 // Skip is visible all the time. Skipping the conversation saves nothing: no profile is made up, and he can
@@ -35,7 +35,7 @@ import type { Session } from '@/lib/types';
 import { grow, levelOf } from '@/lib/recorderMeter';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
-import { SANTA_LINES, santaHmm, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
+import { SANTA_ANSWERS, SANTA_LINES, SANTA_SHORT_EXTRA, santaGoodbye, santaHmm, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
 import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
@@ -144,7 +144,7 @@ export default function SantaScreen() {
   const spoken = useRef(0);
   const spokenN = useRef(0);
   const typedN = useRef(0);
-  // What he says over the goodbye scene: that he is putting the answers in his bag, then his goodbye.
+  // What he says over the goodbye scene: that their wishes go in his bag, then his goodbye.
   const stage = useRef<{ bag: string; bye: string } | null>(null);
   const [stageLine, setStageLine] = useState<string | null>(null);
   const stageSaid = useRef(false);
@@ -193,7 +193,11 @@ export default function SantaScreen() {
       }
       if (step) {
         // His answer to what he heard. When the AI cannot be reached in time he asks his own question instead.
-        const lines = await reply.then((x) => (x.lines?.length ? x.lines : step.lines), () => step.lines);
+        // The last question is always his own, about their wishes: only his reaction comes from the AI then.
+        const lines = await reply.then(
+          (x) => (!x.lines?.length ? step.lines : answers === SANTA_ANSWERS - 1 ? [x.lines[0], step.lines[1]] : x.lines),
+          () => step.lines,
+        );
         if (!live.current) return;
         ask(lines, step.quietMs);
         await sayLines(lines);
@@ -219,9 +223,9 @@ export default function SantaScreen() {
             .catch(() => null);
         }
         // What he says over the goodbye scene is fetched now, while he says his last line.
-        stage.current = { bag: r.bag || '', bye: r.bye || '' };
-        if (r.bag) preloadSpeech(r.bag, target, 'santa', 'reply');
-        if (r.bye) preloadSpeech(r.bye, target, 'santa', 'farewell');
+        stage.current = santaGoodbye(speakIn, base.name, variety);
+        preloadSpeech(stage.current.bag, target, 'santa', 'reply');
+        preloadSpeech(stage.current.bye, target, 'santa', 'farewell');
       }
       await sayLines(r.lines);
       if (r.done && live.current) {
@@ -358,7 +362,7 @@ export default function SantaScreen() {
   // a second into plain variables, so the screen is not redrawn by it.
   useEffect(() => {
     if (!listening || !handsFree) return;
-    const turnState = newTurn(Date.now(), quiet.current);
+    const turnState = newTurn(Date.now(), quiet.current, SANTA_SHORT_EXTRA);
     let peak = 0;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);

@@ -54,7 +54,7 @@ For the phone to reach your local API, set `EXPO_PUBLIC_API_URL` in `.env.local`
 1. Get a Linq API token and a provisioned number (dashboard.linqapp.com).
 2. Add `LINQ_API_TOKEN` and a random `LINQ_WEBHOOK_SECRET` in Vercel.
 3. Subscribe a webhook for `message.received` to `https://YOUR-APP.vercel.app/api/linq-webhook?secret=YOUR_SECRET`.
-4. Set `EXPO_PUBLIC_LINQ_NUMBER` so the app shows the "Text Lango anytime" card.
+4. Set `EXPO_PUBLIC_LINQ_NUMBER` and set `LINE_IS_LIVE` to `true` in `src/lib/linq.ts` so the app shows the iMessage coach card. It is off while no number answers.
 
 ## Project map
 

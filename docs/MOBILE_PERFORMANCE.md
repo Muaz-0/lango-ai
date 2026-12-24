@@ -497,3 +497,15 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
 - The slower voice is made on the phone, once per line: 60 to 90 ms for a 4.5 s line on that machine.
 - `node scripts/e2e/santa-iphone.cjs <dir>` plays the whole call under nine sets of iPhone-like rules, in Chromium.
   It is not a real iPhone.
+
+## Practice cards (24 December 2026)
+
+Measured on this branch only (3 runs, mocked AI, master was not measured next to it): start bundle 649,345 bytes
+gzip (budget 680,000), with the largest lazy chunk 716,572, load 3,327 ms, script while idle 17 ms in 6 s, tab
+switch 227 ms, Practice 196 ms with 65 ms of script, 0 long tasks, 0 server calls and 0 recordings loaded, Learning
+records 206 ms, 10 s of recording 572 ms of script, stop to results 1,066 ms, heap 14.8 MB, 0 page errors.
+The Mobile Performance Guardian also recorded 10 s on the card itself at 4x CPU: 283 ms of script, 0 long tasks.
+
+- The card sends nothing when it opens or flips without consent; with consent the flip asks for the explanation once.
+- Not tested: a real iPhone or Android phone. "Hear the difference" starts its second recording by itself after the
+  first one ends, which an iPhone browser may refuse; try it by hand before release.

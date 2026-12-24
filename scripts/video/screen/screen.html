@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:P;font-weight:500;src:url(../stage/a/Poppins-500Medium.ttf)}
+@font-face{font-family:P;font-weight:700;src:url(../stage/a/Poppins-700Bold.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1600px;height:1040px;background:#FFF6F8;font-family:P;color:#1C2033;overflow:hidden}
+header{height:170px;background:linear-gradient(120deg,#F4477A,#EC2D5E 60%,#D61F52);display:flex;align-items:center;gap:30px;padding:0 60px;color:#fff;font-weight:700;font-size:68px}
+header img{width:104px;height:104px;border-radius:26px;box-shadow:0 0 0 5px rgba(255,255,255,.5)}
+.sign{margin:64px auto 0;width:1340px;background:#1C2033;color:#fff;border-radius:999px;display:flex;align-items:center;gap:40px;padding:38px 56px;font-size:70px;font-weight:700}
+.sign b{width:52px;height:52px;border-radius:50%;background:#FF3B5C;box-shadow:0 0 0 18px rgba(255,59,92,.25);flex:none}
+.wave{display:flex;align-items:center;justify-content:center;gap:26px;height:380px;margin-top:40px}
+.wave i{width:42px;border-radius:30px;background:#EC2D5E}
+p{text-align:center;font-weight:500;font-size:50px;color:#6B7089;margin-top:36px}
+</style>
+<header><img src="../stage/a/logo.png">Lango AI</header>
+<div class="sign"><b></b>Live Coach is listening</div>
+<div class="wave" id="w"></div>
+<p>Tell your team before you start</p>
+<script>for(let i=0;i<17;i++){const e=document.createElement('i');e.style.height=(70+300*Math.abs(Math.sin(i*0.9)*Math.cos(i*0.37))+ 'px');document.getElementById('w').appendChild(e)}</script>

@@ -1,14 +1,42 @@
 [
- {"id": "01", "text": "What if your everyday conversations were your English lessons?"},
- {"id": "02", "text": "With Lango AI, they are. When a conversation starts, tap record."},
- {"id": "03", "text": "Lango asks for your microphone first, and it only listens after you tap."},
- {"id": "04", "text": "Then just talk, the way you normally do."},
- {"id": "05", "text": "It keeps recording if you lock your phone or switch apps, until you tap stop."},
- {"id": "06", "text": "Seconds later, your personal report is ready."},
- {"id": "07", "text": "Grammar mistakes, word choices, filler words, and more natural ways to say it."},
- {"id": "08", "text": "Lango doesn't just show what went wrong. It explains why."},
- {"id": "09", "text": "Then it gives you new sentences to practice out loud."},
- {"id": "10", "text": "No hours of studying. No artificial exercises. Just your real conversations, making you a more confident communicator every day."},
- {"id": "11", "text": "Lango AI."},
- {"id": "12", "text": "Learn from your mistakes."}
+ {
+  "id": "01",
+  "text": "So... what if your everyday conversations were your English lessons?"
+ },
+ {
+  "id": "02",
+  "text": "With Lango, they are. You just turn on the Live Coach."
+ },
+ {
+  "id": "03",
+  "text": "It listens while you talk, and there's always a sign on screen when it's on."
+ },
+ {
+  "id": "04",
+  "text": "Teach it your voice, and when you record with other people, it focuses on you."
+ },
+ {
+  "id": "05",
+  "text": "Then it writes down what you said and finds your mistakes. Grammar, word choice, even your filler words."
+ },
+ {
+  "id": "06",
+  "text": "So you feel confident in meetings, in everyday conversations, and you just... communicate better."
+ },
+ {
+  "id": "07",
+  "text": "Lango builds your own speaking profile, so you really learn from your daily mistakes. And you earn points."
+ },
+ {
+  "id": "08",
+  "text": "And week by week, you actually see yourself getting better."
+ },
+ {
+  "id": "09",
+  "text": "It's the first AI coach that turns your daily mistakes into confidence."
+ },
+ {
+  "id": "10",
+  "text": "Lango AI. Speak smarter. Learn faster."
+ }
 ]

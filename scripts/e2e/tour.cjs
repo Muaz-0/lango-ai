@@ -90,14 +90,14 @@ const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter(
   check('the tall video file is the one playing', !!v && /lango-intro-vertical\.mp4/.test(v.src) && !v.paused, v);
   check('it is 1080 x 1920 and about 60 seconds', !!v && v.w === 1080 && v.h === 1920 && v.d > 57 && v.d < 63, v);
   check('sound is on (not muted)', !!v && v.muted === false, v);
-  check('the first caption is shown while it is spoken', await until(p, /What if your everyday conversations were your English lessons\?/, 6000));
+  check('the first caption is shown while it is spoken', await until(p, /what if your everyday conversations were your English lessons\?/, 6000));
   await p.evaluate(() => { document.querySelector('video').currentTime = 12; });
-  check('the caption follows the video (microphone and consent line)', await until(p, /asks for your microphone first, and it only listens after you tap/, 6000));
-  await p.evaluate(() => { document.querySelector('video').currentTime = 20.5; });
-  check('the recording controls line is captioned', await until(p, /It keeps recording if you lock your phone or switch apps, until you tap stop/, 6000));
+  check('the caption follows the video (the sign that shows it is on)', await until(p, /there's always a sign on screen when it's on/, 6000));
+  await p.evaluate(() => { document.querySelector('video').currentTime = 18.5; });
+  check('the voice line is captioned', await until(p, /when you record with other people, it focuses on you/, 6000));
   await p.getByRole('switch', { name: 'Captions' }).click();
   await p.waitForTimeout(700);
-  check('captions can be turned off', !/You always see when it is recording|Captions are on/.test(await text(p)));
+  check('captions can be turned off', !/it focuses on you|Captions are on/.test(await text(p)));
   await p.getByRole('switch', { name: 'Captions' }).click();
   await p.getByRole('button', { name: 'Pause' }).first().click();
   await p.waitForTimeout(400);
@@ -143,8 +143,8 @@ const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter(
   await p.getByRole('button', { name: 'تشغيل' }).first().click().catch((e) => console.log('   could not tap Play:', e.message.split('\n')[0]));
   await p.waitForFunction(() => { const v = document.querySelector('video'); return v && v.currentTime > 1; }, null, { timeout: 20000 }).catch(() => {});
   check('the caption is in Arabic', await until(p, /ماذا لو كانت محادثاتك اليومية هي دروسك في الإنجليزية/, 6000), (await text(p)).slice(0, 200));
-  await p.evaluate(() => { const el = document.querySelector('video'); if (el) el.currentTime = 29; });
-  check('the longest Arabic caption appears', await until(p, /أخطاء القواعد/, 6000));
+  await p.evaluate(() => { const el = document.querySelector('video'); if (el) el.currentTime = 39; });
+  check('the longest Arabic caption appears', await until(p, /يبني لانجو ملفًا/, 6000));
   f = await fits(p);
   check('with the longest caption it still fits', inside(f), f);
   await p.context().close();
@@ -155,6 +155,9 @@ const fastTimers = (p) => p.evaluate(() => [...window.__timers.values()].filter(
     check(`the popup fits 320 x 568 in ${lang}`, inside(f), f);
     await p.getByRole('button', { name: { fr: 'Lecture', es: 'Reproducir', de: 'Abspielen' }[lang] }).first().click().catch(() => {});
     await p.waitForFunction(() => { const el = document.querySelector('video'); return el && el.currentTime > 0.5; }, null, { timeout: 20000 }).catch(() => {});
+    // At the longest caption of the three languages.
+    await p.evaluate(() => { const el = document.querySelector('video'); if (el) el.currentTime = 39; });
+    await p.waitForTimeout(900);
     f = await fits(p);
     check(`while playing, every control stays inside the card in ${lang}`, inside(f), f);
     await p.context().close();

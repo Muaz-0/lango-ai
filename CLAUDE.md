@@ -43,7 +43,12 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   "Call Santa", the microphone opens by itself on their turn and closes after a long silence. It never opens
   while Santa is talking or while the app is not in front, the screen always shows that it is on, "End call" is
   always there, and nothing is sent when nothing was said. Keep it patient: it must not cut the person off.
-  Code: `src/components/SantaScreen.tsx`, `src/lib/turnEnd.ts`.
+  On an iPhone or iPad browser the microphone connection stays open for the length of the call (the owner's ask,
+  24 December 2026: the call must keep going with nothing to press), because opening and closing it each turn cut
+  Santa's voice off. It is muted at its source except on the person's turn, so he still never hears while he talks,
+  the first screen says so, and it is disconnected when the app is left and when the call is over.
+  Code: `src/components/SantaScreen.tsx`, `src/lib/turnEnd.ts`, `src/lib/callAudio.ts`. After any change to it, run
+  `node scripts/e2e/santa-iphone.cjs <dir>`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.

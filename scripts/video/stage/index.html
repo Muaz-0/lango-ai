@@ -14,6 +14,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#F6F4FA;font-family:
 .blob{border-radius:50%;filter:blur(90px);will-change:transform}
 #grad{inset:0;background:linear-gradient(150deg,#F4477A 0%,#EC2D5E 55%,#C71F55 100%)}
 #grad:after{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 80% 10%,rgba(255,255,255,.22),transparent 60%)}
+/* real footage behind the hook (Pexels licence, videos 8460901 and 8512848) */
+#vid{inset:0;overflow:hidden;background:#14060f}
+#vid img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transform-origin:50% 35%}
+#vid:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,8,28,.38) 0%,rgba(20,8,28,0) 20%,rgba(20,8,28,0) 46%,rgba(120,14,60,.62) 66%,rgba(150,20,70,.94) 100%)}
+#bubbles .bub.l{background:rgba(24,10,32,.62)}
+.hooktitle{text-shadow:0 4px 24px rgba(40,0,20,.55)}
+/* the two later clips (Pexels licence: 9034447 and 8048443) */
+.film{inset:0;overflow:hidden;background:#14060f}
+#vid{background:#7c1242}
+.film img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 35%}
+.film:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,8,28,.3) 0%,rgba(20,8,28,0) 18%,rgba(20,8,28,0) 55%,rgba(60,10,44,.72) 72%,rgba(120,14,60,.94) 100%)}
+#vid #vidimg2{height:auto;object-fit:fill;-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent 100%);mask-image:linear-gradient(180deg,#000 74%,transparent 100%)}
+#endtitle{text-shadow:0 4px 24px rgba(40,0,20,.55)}
 /* phone */
 #phone{border-radius:calc(58px*var(--s));background:#14162A;padding:calc(10px*var(--s));box-shadow:0 60px 120px rgba(40,24,80,.28),0 18px 40px rgba(40,24,80,.18),inset 0 0 0 2px #2c2f48}
 #screen{position:relative;width:calc(390px*var(--s));height:calc(888px*var(--s));border-radius:calc(48px*var(--s));overflow:hidden;background:#F6F6F9}
@@ -67,12 +80,13 @@ body.v .chips{justify-content:center;gap:16px 16px;margin-top:28px;font-size:33p
 body.v #head{display:flex;align-items:center;justify-content:center;gap:24px;margin-bottom:20px}
 body.v .pill{font-size:24px}
 body.v .dots span{width:44px}
-body.v .hooktitle{top:760px;font-size:86px;padding:0 70px}
-body.v #bubbles{left:90px;top:330px;width:900px;font-size:42px}
+body.v .hooktitle{top:1330px;font-size:86px;padding:0 70px}
+body.v #bubbles{left:90px;top:1190px;width:900px;font-size:42px}
 body.v #logo{width:150px;height:150px;left:465px}
-body.v #endtitle{top:740px;font-size:104px;padding:0 70px}
-body.v #endsub{top:1090px;font-size:54px;padding:0 90px}
-body.v #endfoot{top:1640px;font-size:27px}
+body.v #endtitle{top:1340px;font-size:80px;padding:0 70px}
+body.v #slogan{top:1150px;font-size:56px}
+body.v #endfoot{top:1690px;font-size:27px}
+body.v #endname{top:980px;font-size:110px}
 /* ===== wide layout 1920 x 1080 ===== */
 body.w{--s:1.3}
 body.w #phone{left:1180px;top:60px}
@@ -87,8 +101,61 @@ body.w .hooktitle{top:640px;font-size:92px;padding:0 220px}
 body.w #bubbles{left:560px;top:250px;width:800px;font-size:38px}
 body.w #logo{width:130px;height:130px;left:895px}
 body.w #endtitle{top:330px;font-size:104px;padding:0 240px}
-body.w #endsub{top:650px;font-size:52px;padding:0 300px}
+body.w #slogan{top:700px;font-size:52px}
 body.w #endfoot{top:900px;font-size:26px}
+
+/* footage in the wide layout: tall clips stand on the right, the words on the left */
+body.w #vid,body.w .film{background:linear-gradient(150deg,#C71F55 0%,#7c1242 70%)}
+body.w #vid img,body.w .film img{left:860px;width:1060px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26%);mask-image:linear-gradient(90deg,transparent 0,#000 26%)}
+body.w #vid img{object-position:50% 24%}
+body.w #vid #vidimg2{height:100%;object-fit:cover;object-position:72% 50%;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26%);mask-image:linear-gradient(90deg,transparent 0,#000 26%)}
+body.w #confimg{object-position:50% 8%}
+body.w #endimg{object-position:50% 22%}
+body.w #vid:after,body.w .film:after{display:none}
+body.w .hooktitle{top:330px;left:0;right:auto;width:900px;text-align:left;font-size:80px;padding:0 0 0 110px}
+body.w #bubbles{left:110px;top:350px;width:780px;font-size:40px}
+body.w #endtitle{top:300px;left:0;right:auto;width:980px;text-align:left;font-size:80px;padding:0 0 0 110px}
+body.w #endname{top:455px;font-size:120px}
+body.w #slogan{top:640px}
+body.w #day{zoom:.77;left:1330px;top:0}
+body.w #vp{zoom:.86;left:1220px;top:38px}
+body.w #sample{top:985px;right:40px}
+
+#night{inset:0;background:linear-gradient(170deg,#0F1230 0%,#1B1E45 60%,#2B2458 100%);overflow:hidden}
+#night b{position:absolute;border-radius:50%;background:#fff}
+#night .moon{width:120px;height:120px;left:60px;top:70px;background:#FFF1CF;box-shadow:0 0 60px rgba(255,241,207,.55)}
+#night .moon:after{content:"";position:absolute;width:104px;height:104px;border-radius:50%;left:38px;top:-10px;background:#14173A}
+#day{left:0;top:0;width:1080px;height:1920px;z-index:40;pointer-events:none;font-size:37px}
+#sign{position:absolute;left:90px;top:80px;width:900px;height:104px;border-radius:52px;background:#1C2033;color:#fff;display:flex;align-items:center;padding:0 22px 0 40px;font-weight:600;font-size:36px;box-shadow:0 20px 44px rgba(28,32,51,.3)}
+#sign b{width:24px;height:24px;border-radius:50%;background:#FF4D6D;margin-right:22px}
+#sign span{flex:1}
+#sign em{font-style:normal;font-size:30px;background:rgba(255,255,255,.14);border-radius:40px;padding:14px 30px}
+#day .when{position:absolute;display:inline-flex;align-items:center;gap:14px;background:#FDE7EE;color:#C71F55;border-radius:999px;padding:10px 24px 10px 12px;font-size:28px;font-weight:600;white-space:nowrap}
+#day .when .i{width:48px;height:48px;border-radius:50%;background:#EC2D5E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
+#day .say{position:absolute;background:#fff;color:#1C2033;border-radius:1.4em;padding:.6em .95em;font-weight:500;box-shadow:0 18px 44px rgba(40,24,80,.2);white-space:nowrap}
+#day .say.me{background:#1C2033;color:#fff}
+#day .say u{text-decoration:underline wavy #FF4D6D;text-underline-offset:.2em;text-decoration-thickness:3px}
+#vp{left:90px;top:120px;width:900px;height:1180px;background:#fff;border-radius:60px;box-shadow:0 50px 110px rgba(40,24,80,.18);text-align:center}
+#vp .soon{margin-top:70px;font-size:28px;color:#fff;background:#1C2033}
+#ring{position:relative;margin:44px auto 0;width:470px;height:470px;border-radius:50%;background:radial-gradient(circle,#FDE7EE 0%,#FDE7EE 60%,#fff 61%,#fff 66%,#FBD3DF 67%,#FBD3DF 68%,#fff 69%)}
+#wave{margin:26px auto 0;width:420px;height:96px;display:flex;align-items:center;justify-content:space-between}
+#ring .fp{position:absolute;left:0;top:0;width:470px;height:470px;display:flex;align-items:center;justify-content:center;font-size:250px;color:#F3B6C8}
+#ring .fp.on{color:#EC2D5E}
+#scan{position:absolute;left:95px;width:280px;height:6px;border-radius:6px;background:#EC2D5E;box-shadow:0 0 26px 6px rgba(236,45,94,.45)}
+#recdot{width:22px;height:22px;border-radius:50%;background:#FF3B5C;display:inline-block}
+#wave i{display:block;width:11px;border-radius:8px;background:#EC2D5E}
+#vp .you{position:relative;font-weight:700;font-size:40px;margin-top:16px;height:60px}
+#vp .you>span{position:absolute;left:0;right:0;top:0}
+#you2{color:#17A673}
+#you2 .i{font-size:44px;vertical-align:-6px}
+#who{display:flex;justify-content:center;gap:28px;margin-top:34px}
+#who span{display:flex;flex-direction:column;align-items:center;gap:14px;font-size:30px;font-weight:500;width:210px}
+#who .i{width:112px;height:112px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:54px}
+#sample{right:60px;top:1340px;font-size:24px;font-weight:600;color:#6B7089;background:#fff;border-radius:999px;padding:8px 18px;box-shadow:0 6px 18px rgba(50,30,90,.12);z-index:30}
+body.night #text,body.night #text .h{color:#fff}
+body.night #text .sub{color:#C9CCE6}
+body.night .chip{color:#1C2033}
+.flipf{position:absolute;left:0;top:52px;width:390px;display:block}
 </style></head>
 <body>
 <div id="bg" class="abs"></div>
@@ -96,6 +163,7 @@ body.w #endfoot{top:900px;font-size:26px}
 <div id="b2" class="abs blob" style="width:820px;height:820px;background:#FFD3C2;right:-280px;bottom:-240px;opacity:.8"></div>
 <div id="b3" class="abs blob" style="width:520px;height:520px;background:#FFE3B8;right:10%;top:8%;opacity:.45"></div>
 
+<div id="night" class="abs"></div>
 <div id="phone" class="abs"><div id="screen"><div id="inner">
   <div id="status" class="abs"><span>9:41</span><span class="r"><i class="i">&#xf208;</i><i class="i">&#xf631;</i><i class="i" style="font-size:22px">&#xf187;</i></span></div>
   <div id="island" class="abs"></div>
@@ -108,14 +176,21 @@ body.w #endfoot{top:900px;font-size:26px}
   </div>
 </div></div></div>
 
+<div id="conf" class="abs film"><img id="confimg" src="a/conf/000.jpg"></div>
 <div id="text" class="abs"></div>
 
+<div id="day" class="abs"><div id="sign"><b></b><span>Live Coach is listening</span><em>Turn off</em></div></div>
+<div id="vp" class="abs"><span class="pill soon"><b id="recdot"></b><span id="rectext">RECORDING YOUR VOICE</span></span><div id="ring"><i class="i fp">&#xf307;</i><i class="i fp on" id="fpon">&#xf307;</i><b id="scan"></b></div><div id="wave"></div><div class="you"><span id="you1">Learning your voice</span><span id="you2"><i class="i">&#xf21e;</i> This is you</span></div><div id="who"></div></div>
+<div id="sample" class="abs">Sample data</div>
 <div id="grad" class="abs"></div>
+<div id="vid" class="abs"><img id="vidimg" src="a/bg/000.jpg"><img id="vidimg2" src="a/bg2/000.jpg"></div>
+<div id="endv" class="abs film"><img id="endimg" src="a/end/000.jpg"></div>
 <div id="bubbles" class="abs"></div>
 <img id="logo" class="abs" src="a/logo.png">
 <div id="hooktitle" class="abs center h hooktitle"></div>
-<div id="endtitle" class="abs center h">Speak Smarter.<br>Learn Faster.</div>
-<div id="endsub" class="abs center" style="font-weight:600;line-height:1.3">Learn from your mistakes.</div>
+<div id="endtitle" class="abs center h">The first AI coach that turns your daily mistakes into confidence.</div>
+<div id="slogan" class="abs center" style="font-weight:600">Speak smarter. Learn faster.</div>
+<div id="endname" class="abs center h">Lango AI</div>
 <div id="endfoot" class="abs center" style="font-weight:500;line-height:1.7"><div style="opacity:.85">English · Arabic · French · Spanish · German</div><div style="font-weight:600">lango-ai-alpha.vercel.app</div></div>
 <script src="stage.js"></script>
 </body></html>

@@ -7,8 +7,8 @@ src, linesf, musicf, outf = sys.argv[1:5]
 SR = 48000; TOTAL = 60.0; N = int(SR * TOTAL)
 L = json.load(open(linesf))
 # second at which each line starts to be spoken (the picture and the captions are built around these)
-AT = {'01': 0.6, '02': 5.2, '03': 10.85, '04': 16.2, '05': 19.05, '06': 24.3, '07': 27.6, '08': 33.5, '09': 38.2, '10': 42.1, '11': 52.4, '12': 57.0}
-TEMPO = {'03': 1.02, '05': 1.03}      # two lines are 2 to 3% faster so they end with their captions
+AT = {'01': 0.55, '02': 5.35, '03': 10.6, '04': 16.8, '05': 24.05, '06': 31.2, '07': 37.85, '08': 45.0, '09': 50.7, '10': 55.55}
+TEMPO = {}
 PRE = 0.03; parts = []; prev_end = 0; spoken = []
 for i, l in enumerate(L):
     a = max(0, l['start'] - PRE); b = l['end'] + min(0.3, l['gap'] if l['gap'] else 0.3)

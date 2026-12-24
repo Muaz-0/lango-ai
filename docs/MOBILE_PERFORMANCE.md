@@ -426,3 +426,30 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
   calls, all after a tap. A short listening sound is spoken while waiting, if it was already fetched.
 - Real voice and AI delay on a phone: not measured.
 
+
+## Santa hears the end by himself, and the guide starts by itself (24 December 2026)
+
+- `src/lib/turnEnd.ts`: a turn ends after 1.5 s of quiet (2.2 s after only a few words). A steady sound well
+  below the person's voice now counts as quiet even when it is loud enough to pass for speech. Before, a
+  microphone that raised its gain after speech never ended the turn (seen in a simulation with AI speech and
+  synthetic noise, not on a real microphone). The work is a few comparisons per reading, five readings a second.
+- Santa's last question and his goodbye are fixed lines (`santaScript.ts`); no extra AI call.
+- Home: the guide's code (about 3 KB gzip) is now also loaded by itself for someone with one session, not only
+  none. No call to a server.
+
+## New intro video (24 December 2026)
+
+- `public/lango-intro-vertical.mp4` 10.1 MB (was 8.7) and `public/lango-intro.mp4` 8.9 MB (was 7.7): the real
+  footage in it compresses less well than drawn screens. As before, neither is fetched until Play is tapped.
+
+## Santa call on iPhone browsers (24 December 2026)
+
+- For the length of the call one sound output and one microphone connection stay open (`src/lib/callAudio.ts`), so
+  the phone does not switch its sound system each turn. The microphone is muted except on the person's turn and is
+  disconnected when the app is left, on "Type instead", after a failed turn and at the logo.
+- Start bundle +76 bytes gzip (634,343); the code is in the Santa chunk, which loads when the call is opened.
+  Measured next to the version before it, on the same machine: 10 s recording script 759 ms against 769, stop to
+  results 1.27 s against 1.40. That machine is slower than the one the 650 ms budget was set on: both are over it.
+- The slower voice is made on the phone, once per line: 60 to 90 ms for a 4.5 s line on that machine.
+- `node scripts/e2e/santa-iphone.cjs <dir>` plays the whole call under nine sets of iPhone-like rules, in Chromium.
+  It is not a real iPhone.

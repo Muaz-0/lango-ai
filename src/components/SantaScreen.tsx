@@ -11,7 +11,7 @@
 // answers. His voice is the Santa voice of the server (or the device's own voice
 // when that cannot be reached), and his mouth follows it.
 // The answers are really used: they are coached like any recording and become the person's first session.
-// When he is done, he says that he is putting the answers in his bag while the answers fly into it, boards
+// When he is done, he says he is putting their wishes in his bag while their answers fly into it, boards
 // his sleigh and flies off saying goodbye (SantaFarewell); the Lango logo appears, his notes are saved to the
 // profile, and the Live Coach step follows.
 // Skip is visible all the time. Skipping the conversation saves nothing: no profile is made up, and he can
@@ -35,7 +35,8 @@ import type { Session } from '@/lib/types';
 import { grow, levelOf } from '@/lib/recorderMeter';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
-import { SANTA_LINES, santaHmm, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
+import { callRecorder, closeCallMic, isApplePhoneWeb, openCallMic } from '@/lib/callAudio';
+import { SANTA_ANSWERS, SANTA_LINES, SANTA_SHORT_EXTRA, santaGoodbye, santaHmm, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
 import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
@@ -85,14 +86,19 @@ export default function SantaScreen() {
   // chose to type, the microphone was refused or turned off, or nothing at all was heard.
   const [handsFree, setHandsFree] = useState(true);
   const auto = useRef(true);
-  const setAuto = (on: boolean) => { auto.current = on; setHandsFree(on); };
+  const setAuto = (on: boolean) => {
+    auto.current = on;
+    setHandsFree(on);
+    if (!on) closeCallMic(); // nothing stays connected once the call no longer listens by itself
+  };
   const typingNow = useRef(false);
   // A take with nothing in it reopens the microphone once, not for ever.
   const misses = useRef(0);
   // The same start and stop as Record and Talk (src/lib/useMic.ts): permission is asked without opening
   // the mic twice, a recorder that never answers stop is given up after a few seconds, the Live Coach
   // stands aside, and the hook releases the mic however the screen is left.
-  const mic = useMic(PRESET);
+  const [ownRecorder] = useState(callRecorder);
+  const mic = useMic(PRESET, { recorder: ownRecorder });
   const { meter } = mic;
   const listening = busy === 'listening';
   useMicHold(phase !== 'hello'); // no Live Coach during the call, so it never records Santa or the answers
@@ -144,7 +150,7 @@ export default function SantaScreen() {
   const spoken = useRef(0);
   const spokenN = useRef(0);
   const typedN = useRef(0);
-  // What he says over the goodbye scene: that he is putting the answers in his bag, then his goodbye.
+  // What he says over the goodbye scene: that their wishes go in his bag, then his goodbye.
   const stage = useRef<{ bag: string; bye: string } | null>(null);
   const [stageLine, setStageLine] = useState<string | null>(null);
   const stageSaid = useRef(false);
@@ -193,7 +199,11 @@ export default function SantaScreen() {
       }
       if (step) {
         // His answer to what he heard. When the AI cannot be reached in time he asks his own question instead.
-        const lines = await reply.then((x) => (x.lines?.length ? x.lines : step.lines), () => step.lines);
+        // The last question is always his own, about their wishes: only his reaction comes from the AI then.
+        const lines = await reply.then(
+          (x) => (!x.lines?.length ? step.lines : answers === SANTA_ANSWERS - 1 ? [x.lines[0], step.lines[1]] : x.lines),
+          () => step.lines,
+        );
         if (!live.current) return;
         ask(lines, step.quietMs);
         await sayLines(lines);
@@ -219,9 +229,9 @@ export default function SantaScreen() {
             .catch(() => null);
         }
         // What he says over the goodbye scene is fetched now, while he says his last line.
-        stage.current = { bag: r.bag || '', bye: r.bye || '' };
-        if (r.bag) preloadSpeech(r.bag, target, 'santa', 'reply');
-        if (r.bye) preloadSpeech(r.bye, target, 'santa', 'farewell');
+        stage.current = santaGoodbye(speakIn, base.name, variety);
+        preloadSpeech(stage.current.bag, target, 'santa', 'reply');
+        preloadSpeech(stage.current.bye, target, 'santa', 'farewell');
       }
       await sayLines(r.lines);
       if (r.done && live.current) {
@@ -230,6 +240,7 @@ export default function SantaScreen() {
       } else if (live.current) yourTurn();
     } catch (e) {
       if (!live.current) return;
+      closeCallMic(); // not while the call waits for "Try again"
       setBusy(null);
       setFailed(next);
       setError(e instanceof FriendlyError ? e.message : t('Santa lost his train of thought. Please try again.'));
@@ -240,6 +251,8 @@ export default function SantaScreen() {
   async function askForMic(): Promise<boolean> {
     try {
       if (Platform.OS !== 'web') return (await requestRecordingPermissionsAsync()).granted;
+      // An iPhone keeps this connection, muted, for the whole call (src/lib/callAudio.ts).
+      if (isApplePhoneWeb()) { await openCallMic(); return true; }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((x) => x.stop());
       return true;
@@ -254,7 +267,8 @@ export default function SantaScreen() {
     lock.current = true;
     try {
       // Nothing the person says goes to the AI before they agree.
-      if (!(await ensureAiConsent(profile, patchProfile))) return;
+      if (!(await ensureAiConsent(profile, patchProfile))) { restCallMeter(); return; }
+      if (!live.current) return;
       tap('medium');
       if (!(await askForMic())) { setAuto(false); setError(t('Santa needs the microphone to hear you. You can also type instead.')); }
       if (!live.current) return;
@@ -267,7 +281,11 @@ export default function SantaScreen() {
 
   /** The person's turn: the microphone opens a moment after Santa stops talking. */
   function yourTurn(after = 150) {
-    setTimeout(() => { if (live.current && auto.current && !typingNow.current) listenRef.current(true); }, after);
+    setTimeout(() => {
+      if (!live.current) return;
+      if (typingNow.current) closeCallMic();
+      else if (auto.current) listenRef.current(true);
+    }, after);
   }
 
   async function answer(text: string) {
@@ -349,22 +367,37 @@ export default function SantaScreen() {
     } finally { lock.current = false; }
   }
 
+  /** The phone took the microphone away in the middle of an answer (Siri, a call, a headset). */
+  async function lost() {
+    if (lock.current) return;
+    if (!onlyNoise.current) { done(); return; }
+    lock.current = true;
+    try { await mic.stop(); } finally { lock.current = false; }
+    if (live.current) missed(t('Please say that again.'));
+  }
+
   const listenRef = useRef(listen);
+  const lostRef = useRef(lost);
   const doneRef = useRef(done);
   const micOffRef = useRef(micOff);
-  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; });
+  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; lostRef.current = lost; });
 
   // The call notices when the answer is over: a voice, then a long silence. The loudness is read five times
   // a second into plain variables, so the screen is not redrawn by it.
   useEffect(() => {
     if (!listening || !handsFree) return;
-    const turnState = newTurn(Date.now(), quiet.current);
+    const turnState = newTurn(Date.now(), quiet.current, SANTA_SHORT_EXTRA);
     let peak = 0;
+    let gone = 0;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);
     const id = setInterval(() => {
       let st;
       try { st = mic.recorder.getStatus(); } catch { return; }
+      if (ownRecorder) {
+        gone = st.isRecording ? 0 : gone + 1;
+        if (gone >= 8) { clearInterval(id); onlyNoise.current = !spoke(turnState); lostRef.current(); return; }
+      }
       // Whichever of the two meters hears more: one of them can stay at silence on some phones.
       const a = own?.read() ?? null;
       const b = st.metering ?? null;
@@ -381,7 +414,7 @@ export default function SantaScreen() {
       else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(t('I did not hear you, so the microphone is off. Tap it when you are ready.')); }
     }, 200);
     return () => { clearInterval(id); own?.close(); };
-  }, [listening, handsFree, mic.recorder, t]);
+  }, [listening, handsFree, mic.recorder, ownRecorder, t]);
 
   // Leaving the app while he listens closes the microphone. That take is thrown away: nothing is sent, and he
   // does not answer to an empty room. The person taps the microphone again when they are back.
@@ -485,7 +518,8 @@ export default function SantaScreen() {
     return () => sub.remove();
   }, [phase, toLogo]);
   // The call is over: its meter costs nothing from here on.
-  useEffect(() => { if (phase === 'bag') restCallMeter(); }, [phase]);
+  // On an iPhone his goodbye is part of the call: disconnecting the (muted) microphone would stop his voice there.
+  useEffect(() => { if (phase === 'logo' || (phase === 'bag' && !ownRecorder)) restCallMeter(); }, [phase, ownRecorder]);
   // The scene can end before he has finished speaking: the logo waits until he has. The timer is only a net
   // for a voice that never reports its end.
   const afterScene = useCallback(() => {
@@ -571,7 +605,7 @@ export default function SantaScreen() {
 
           {error ? <T size={13} color="#FFD3DC" style={{ textAlign: 'center', marginTop: 12 }}>{error}</T> : null}
           {failed && !busy ? (
-            <Pressable onPress={() => turn(failed)} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
+            <Pressable onPress={() => { wakeCallMeter(); if (ownRecorder && auto.current) openCallMic().catch(() => {}); turn(failed); }} style={styles.retry} accessibilityRole="button" accessibilityLabel={t('Try again')}>
               <Ionicons name="refresh" size={16} color={colors.white} />
               <T w="semibold" size={14} color={colors.white}>{t('Try again')}</T>
             </Pressable>
@@ -587,11 +621,16 @@ export default function SantaScreen() {
                 <T size={12} color="rgba(255,255,255,0.95)" style={{ textAlign: 'center', marginTop: 10, maxWidth: 340 }}>
                   {t('In the call the microphone turns on by itself when it is your turn. Santa does not create a voiceprint, and you can hang up any time.')}
                 </T>
+                {ownRecorder ? (
+                  <T size={12} color="rgba(255,255,255,0.95)" style={{ textAlign: 'center', marginTop: 6, maxWidth: 340 }}>
+                    {t('Your phone shows its microphone sign during the whole call, but Santa can only hear you on your turn.')}
+                  </T>
+                ) : null}
               </>
             ) : typing ? (
               <View style={styles.typeRow}>
                 <TextInput value={draft} onChangeText={setDraft} placeholder={t('Type your answer')} placeholderTextColor={colors.inkFaint} style={styles.input} autoFocus multiline maxLength={500} />
-                <Pressable onPress={() => { typedN.current += 1; typingNow.current = false; setAuto(false); answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
+                <Pressable onPress={() => { wakeCallMeter(); typedN.current += 1; typingNow.current = false; setAuto(false); answer(draft); }} disabled={!draft.trim() || !!busy} style={[styles.send, { opacity: draft.trim() && !busy ? 1 : 0.5 }]} accessibilityRole="button" accessibilityLabel={t('Send')}>
                   <Ionicons name="arrow-up" size={20} color={colors.brand} />
                 </Pressable>
               </View>
@@ -626,13 +665,13 @@ export default function SantaScreen() {
                   </Pressable>
                 </View>
                 <T w="semibold" size={14} color={colors.white} style={{ marginTop: 10, textAlign: 'center' }} accessibilityLiveRegion="polite">
-                  {t(listening ? (handsFree ? 'Listening. Take your time.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? (heard ? 'Santa is adding it to your profile...' : 'Santa is thinking...') : busy === 'speaking' ? 'Santa is talking...' : 'Tap to answer Santa')}
+                  {t(listening ? (handsFree ? 'Listening. Take your time.' : 'Santa is listening. Tap when you are done.') : busy === 'hearing' ? 'Santa is listening back...' : busy === 'thinking' ? (heard ? 'Santa is adding it to your profile...' : 'Santa is thinking...') : busy === 'speaking' ? 'Santa is talking...' : handsFree && !failed ? 'Your turn...' : 'Tap to answer Santa')}
                 </T>
                 {listening && handsFree ? <T size={12} color="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>{t('Or tap the microphone when you are done.')}</T> : null}
               </>
             )}
             {phase === 'talk' && typing ? (
-              <Pressable onPress={() => { typingNow.current = false; setTyping(false); }} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
+              <Pressable onPress={() => { typingNow.current = false; setTyping(false); if (!busy && !failed) listen(); }} hitSlop={8} style={{ marginTop: 12 }} accessibilityRole="button">
                 <T w="semibold" size={13} color="rgba(255,255,255,0.85)" style={{ textDecorationLine: 'underline' }}>{t('Speak instead')}</T>
               </Pressable>
             ) : null}

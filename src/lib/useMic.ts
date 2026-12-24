@@ -3,7 +3,7 @@
 // before any await, so a tap never looks ignored while the recorder starts or saves.
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type AudioRecorder } from 'expo-audio';
 import { useRecorderMeter } from './recorderMeter';
 import { stopSpeaking } from './voice';
 import { stopClip } from './clips';
@@ -35,8 +35,9 @@ async function micAllowed(): Promise<boolean> {
   return (await requestRecordingPermissionsAsync()).granted;
 }
 
-export function useMic(preset: object, opts: { background?: boolean } = {}) {
-  const recorder = useAudioRecorder(preset as any);
+export function useMic(preset: object, opts: { background?: boolean; /** A call's own recorder, the same one for as long as the screen is open. */ recorder?: AudioRecorder } = {}) {
+  const usual = useAudioRecorder(preset as any);
+  const recorder = opts.recorder ?? usual;
   const [phase, setPhaseState] = useState<MicPhase>('idle');
   // The phase as the tap handlers see it, updated in the same tick as the screen's state.
   const now = useRef<MicPhase>('idle');

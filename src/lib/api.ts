@@ -5,6 +5,7 @@ import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
 import type { Brief } from './scenarios';
+import type { LookHint } from './look';
 import { getLang, getNative, tr } from './i18n';
 import type { Speakers, VoiceNote } from './voiceId';
 import { fromResponse, fromThrown, MAX_BODY_BYTES, MESSAGES, newRequestId, refLine, retryable } from './netError';
@@ -285,10 +286,10 @@ export function agentScene(base: AgentBase & { scene: string }, level: Level) {
   return post<{ reply: string }>('/api/agent', { mode: 'scene', ...base, level }, 40000, { retry: true }).then((r) => r.reply);
 }
 /** What the scenario helper answers: the brief so far, whether it is enough to start, and one question about what is missing. */
-export type BriefAnswer = { brief: Brief; ready: boolean; ask: string; gender: 'male' | 'female' | null };
+export type BriefAnswer = { brief: Brief; ready: boolean; ask: string; gender: 'male' | 'female' | null; /** What the description says about how the person looks. */ look?: LookHint | null; /** A question about how the person looks, when nothing is known yet. */ askLook?: string };
 /** Turns the learner's own description of a conversation into a brief (and adds to one already started). Sent only on a tap. */
-export function agentBrief(lang: string, text: string, brief: Brief | null, file?: { name: string; text: string } | null) {
-  return post<BriefAnswer>('/api/agent', { mode: 'brief', lang, text, ...(brief ? { custom: brief } : null), ...(file ? { file } : null) }, 40000, { retry: true });
+export function agentBrief(lang: string, text: string, brief: Brief | null, file?: { name: string; text: string } | null, look?: LookHint) {
+  return post<BriefAnswer>('/api/agent', { mode: 'brief', lang, text, ...(brief ? { custom: brief } : null), ...(file ? { file } : null), ...(look ? { look } : null) }, 40000, { retry: true });
 }
 export function agentWrap(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<Wrap>('/api/agent', { mode: 'wrap', ...base, level, history }, 58000, { retry: true });

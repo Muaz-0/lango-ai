@@ -105,6 +105,16 @@ from this branch. Master / branch: start bundle 634,379 / 638,040 bytes gzip, lo
 while idle 23 / 25 ms in 6 s (budget 20), tab switch 319 / 292 ms, Practice 226 / 210 ms, Learning records
 296 / 258 ms, stop to results 1,481 / 1,183 ms. The machine read slower in this pair than an hour earlier.
 
+Rehearsal as a hands-free call with a cartoon person (24 December 2026, `scripts/perf/measure.cjs`, 3 runs,
+this branch only): start bundle 642,663 bytes gzip (budget 680,000; 638,040 before this change, the growth is
+the report shared with text rehearsals and the call's entry in the Talk tab). The call screen (8,153 bytes
+gzip) and the drawing (7,303) are files of their own, fetched when opened. A first build shared the drawing
+between two lazy screens and Metro moved it into a file loaded at start (651,090); it is now fetched with one
+dynamic import (`useFace`). Load 3,737 ms, script while idle 17 ms in 6 s, tab switch 293 ms, Practice 212 ms
+with 0 server calls, 10 s of recording 757 ms of script (budget 650: over, as on master). The call itself has no
+scenario in the script: its cost on a phone (breathing and mouth animation while the microphone is on, a long
+call's memory) was not measured.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

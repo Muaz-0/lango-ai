@@ -84,6 +84,7 @@ export default function RootLayout() {
           <Stack.Screen name="demo" options={{ animation: 'fade' }} />
           <Stack.Screen name="intro" options={{ animation: 'fade' }} />
           <Stack.Screen name="santa" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="call" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="live-coach" options={{ animation: 'fade' }} />
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

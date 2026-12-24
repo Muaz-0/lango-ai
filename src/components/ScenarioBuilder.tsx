@@ -11,6 +11,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Screen, T, fmtTime, inputText, tap } from './ui';
 import { RecordingPresets } from 'expo-audio';
 import { FriendlyError, agentBrief, hasApi, transcribe } from '@/lib/api';
+import type { LookHint } from '@/lib/look';
 import { countWords } from '@/lib/analysis';
 import { useMic } from '@/lib/useMic';
 import { grow } from '@/lib/recorderMeter';
@@ -71,6 +72,22 @@ const MAX_SEC = 45;
 /** Lango's own voice in a call: one of the app's AI voices. */
 const LANGO_VOICE = 'maya';
 
+// The cartoon's code (the drawing and src/lib/look.ts) is fetched when a screen first shows a face, as one file of
+// its own. It is not imported directly: a module shared by two lazily loaded screens would be moved into the code
+// every visitor downloads at start.
+type Face = typeof import('@/components/CallCharacter');
+let faceCode: Face | null = null;
+function useFace(): Face | null {
+  const [face, setFace] = useState(faceCode);
+  useEffect(() => {
+    if (face) return;
+    let on = true;
+    import('@/components/CallCharacter').then((m) => { faceCode = m; if (on) setFace(m); }, () => {});
+    return () => { on = false; };
+  }, [face]);
+  return face;
+}
+
 export default function ScenarioBuilder() {
   const { t, lang } = useT();
   const router = useRouter();
@@ -84,6 +101,9 @@ export default function ScenarioBuilder() {
   const [brief, setBrief] = useState<Brief | null>(() => (editing ? briefOf(editing) : null));
   const [voice, setVoice] = useState<VoiceKey | null>(editing?.voice ?? null);
   const [gender, setGender] = useState<'male' | 'female' | null>(null);
+  // What is known about how the person looks, for the cartoon on a call. Lango asks about it once, never twice.
+  const [look, setLook] = useState<LookHint | undefined>(editing?.look);
+  const lookAsked = useRef(!!editing);
   const [lines, setLines] = useState<Line[]>(() => [editing
     ? { id: 0, from: 'lango', text: t('Here is your scenario. Tell me what to change or add, or start.') }
     : { id: 0, from: 'lango', text: t('Tell me about the conversation you want to rehearse. Who is it with, and what is it about?'), sub: t('For example: "A meeting with John about selling my car. John bargains hard and is always in a hurry."') }]);
@@ -117,6 +137,8 @@ export default function ScenarioBuilder() {
   const sending = useRef(false);
   const who = brief?.name || brief?.role || t('The other person');
   const chosen = voiceFor(gender, voice);
+  const face = useFace();
+  const chosenGender = VOICES.find((v) => v.key === chosen)?.gender || 'female';
 
   async function attach() {
     if (busy || full || sending.current) return;
@@ -152,12 +174,17 @@ export default function ScenarioBuilder() {
     if (spoken === undefined && !file) setDraft('');
     setBusy(true);
     try {
-      const r = await agentBrief(lang, text, brief, file);
+      const r = await agentBrief(lang, text, brief, file, look);
       if (!live.current) return;
       setBrief(r.brief);
       if (r.gender) setGender(r.gender);
-      const next = r.ask || t(r.ready ? 'The scene is set. Add anything else about them, or start.' : 'Who is the other person, and what is the conversation about?');
-      const reply = r.ready && r.ask ? `${t('The scene is set.')} ${next}` : next;
+      // Checked by the server, and again where it is drawn (`fullLook`).
+      setLook((was) => r.look ?? was);
+      // Once the scene is set, one question about how the person looks, so their cartoon can be drawn.
+      const aboutLook = r.ready && r.askLook && !lookAsked.current ? r.askLook : '';
+      if (aboutLook) lookAsked.current = true;
+      const next = aboutLook || r.ask || t(r.ready ? 'The scene is set. Add anything else about them, or start.' : 'Who is the other person, and what is the conversation about?');
+      const reply = r.ready && (r.ask || aboutLook) ? `${t('The scene is set.')} ${next}` : next;
       setLines((l) => [...l, { id: seq.current++, from: 'lango', text: reply }]);
       langoSays(reply);
       if (r.ready) tap('success');
@@ -179,7 +206,7 @@ export default function ScenarioBuilder() {
     if (!ready || !brief || !room) return;
     stopSpeaking();
     const now = Date.now();
-    const s: Scenario = { ...brief, id: editing?.id || newScenarioId(now), at: now, voice: chosen };
+    const s: Scenario = { ...brief, id: editing?.id || newScenarioId(now), at: now, voice: chosen, ...(look ? { look } : null) };
     patchProfile((p) => ({ scenarios: saveScenario(p.scenarios, s) }));
     router.dismissTo({ pathname: '/talk', params: { scene: 'custom', sid: s.id, pick: String(now) } });
   }
@@ -235,6 +262,17 @@ export default function ScenarioBuilder() {
               <Fact icon="flag" label={t('What they want')} value={brief.wants} />
               <Fact icon="trophy" label={t('Your goal')} value={brief.goal} />
               <Fact icon="document-text" label={t('What they know')} value={brief.notes} />
+              {ready ? (
+                <View style={styles.face}>
+                  <View style={styles.faceTile}>
+                    {face ? <View style={{ marginTop: 8 }}><face.CallCharacter look={face.fullLook(look, who, chosenGender)} gender={chosenGender} size={76} reduced /></View> : null}
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T w="semibold" size={13} color={colors.white} content>{t('{name} on a call', { name: who })}</T>
+                    <T size={12} color="rgba(255,255,255,0.75)" style={{ marginTop: 2, lineHeight: 17 }}>{t('A cartoon drawn from your description. Tell me how they look (age, hair, beard, glasses, clothes) and I will redraw them.')}</T>
+                  </View>
+                </View>
+              ) : null}
             </LinearGradient>
           ) : null}
 
@@ -446,6 +484,8 @@ function Fact({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; la
 }
 
 const styles = StyleSheet.create({
+  face: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' },
+  faceTile: { width: 72, height: 72, borderRadius: 20, overflow: 'hidden', alignItems: 'center', backgroundColor: '#C9D4F2' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   chat: { padding: 16, paddingBottom: 24, width: '100%', maxWidth: 720, alignSelf: 'center' },

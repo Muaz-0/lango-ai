@@ -50,3 +50,7 @@ export function openCallMeter(recorder: unknown): { read: () => number | null; c
     return null;
   }
 }
+
+// Both calls (Santa and the rehearsal call) end a turn with src/lib/turnEnd.ts. It is named here, in a file the
+// start code already holds, so that it is not split into one more file that every visitor must fetch at start.
+export { hear, newTurn, spoke } from './turnEnd';

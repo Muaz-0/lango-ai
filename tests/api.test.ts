@@ -386,6 +386,23 @@ test('a described scenario: the AI plays the person described, and what the lear
     assert.equal(out.gender, 'male');
     assert.deepEqual(Object.keys(out.brief).sort(), ['goal', 'kind', 'name', 'notes', 'role', 'title', 'topic', 'traits', 'wants']);
     assert.doesNotMatch(user, /<b>/, "angle brackets are taken out of what they wrote");
+    assert.equal(out.look, null, 'nothing was said about how John looks');
+
+    // The cartoon of the person: only known values pass, what was known stays, and Lango asks about looks only while nothing is known.
+    answer = { kind: 'meeting', title: 'Car sale', name: 'John', role: 'a buyer', traits: '', topic: 'my car', wants: '', goal: '', notes: '', gender: 'male', ask: null, look: { mood: 'serious', hair: 'mohawk', skin: 'dark' }, askLook: 'What does John look like?' };
+    r = res();
+    await handler(req({ mode: 'brief', lang: 'en', text: 'John is strict' }), r);
+    let seen = JSON.parse(r.body);
+    assert.deepEqual(seen.look, { mood: 'serious' });
+    assert.equal(seen.askLook, 'What does John look like?');
+    assert.match(system, /Never guess hair, skin or a beard from a name/);
+    answer = { ...(answer as object), look: { beard: 'full', glasses: true, age: null } };
+    r = res();
+    await handler(req({ mode: 'brief', lang: 'en', text: 'He has a big beard and glasses', look: { mood: 'serious', outfit: 'suit', hair: 'x' } }), r);
+    seen = JSON.parse(r.body);
+    assert.deepEqual(seen.look, { outfit: 'suit', mood: 'serious', beard: 'full', glasses: true });
+    assert.equal(seen.askLook, '', 'their looks are known now');
+    assert.match(user, /Current look: \{"outfit":"suit","mood":"serious"\}/);
 
     // An attached text file: only its first part is read, as a document, and never as instructions.
     r = res();

@@ -3,6 +3,8 @@
 // conversation and the small list saved on the profile. Pure, so it is unit tested.
 // The other person is always played by an AI with one of the app's own voices. No voice is copied.
 
+import type { LookHint } from './look';
+
 export type ScenarioKind = 'meeting' | 'interview' | 'call' | 'other';
 export type VoiceKey = 'maya' | 'leo' | 'sara' | 'omar';
 
@@ -31,6 +33,8 @@ export type Scenario = Brief & {
   /** When it was last changed (or deleted). */
   at: number;
   voice: VoiceKey;
+  /** What is known about how the person looks, for the cartoon on a call. Missing in scenarios saved before it existed. */
+  look?: LookHint;
   /** Deleted. Kept as an empty record so another device cannot bring it back. */
   gone?: boolean;
 };
@@ -94,7 +98,10 @@ export function liveScenarios(list: unknown): Scenario[] {
     const b = cleanBrief(x);
     const id = text((x as Scenario).id, 40);
     if (!b || !id) return [];
-    return [{ ...b, id, at: Number((x as Scenario).at) || 0, voice: voiceFor(null, (x as Scenario).voice) }];
+    // Kept as stored; it is checked where it is drawn (`fullLook` in src/lib/look.ts).
+    const raw = (x as Scenario).look;
+    const look = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    return [{ ...b, id, at: Number((x as Scenario).at) || 0, voice: voiceFor(null, (x as Scenario).voice), ...(look ? { look } : null) }];
   }).sort((a, b) => b.at - a.at);
 }
 

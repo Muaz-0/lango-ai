@@ -14,7 +14,11 @@ import {
   FriendlyError, agentChat, agentHint, agentLevel, agentScene, agentTranslate, agentWrap, hasApi, transcribe,
   type ChatLine, type CoachTurn, type Idea, type Level, type Wrap,
 } from '@/lib/api';
-import { clean, countWords, hesitationCount, offlineAnalysis } from '@/lib/analysis';
+import { countWords } from '@/lib/analysis';
+import { talkSession, type TalkMsg } from '@/lib/talkSession';
+import { armCall } from '@/lib/callStart';
+import { wakeCallMeter } from '@/lib/callMeter';
+import { Points, RehearsalReport } from '@/components/RehearsalReport';
 import { ensureAiConsent } from '@/lib/consent';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -22,8 +26,7 @@ import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
 import { colors, fonts, radius, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { dirIcon, tr } from '@/lib/i18n';
-import type { Target, Variety } from '@/lib/target';
-import type { Session } from '@/lib/types';
+import type { Target } from '@/lib/target';
 import { meetingOf, type MeetingKey } from '@/lib/meetings';
 import { briefOf, initial, liveScenarios, type Scenario } from '@/lib/scenarios';
 
@@ -68,9 +71,7 @@ const QUESTIONS = 3;
 const MAX_SEC = 90;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 
-type Msg =
-  | { id: string; role: 'coach'; text: string }
-  | { id: string; role: 'me'; text: string; turn?: CoachTurn };
+type Msg = TalkMsg;
 type Mode = 'intro' | 'level' | 'result' | 'chat' | 'wrap';
 type Busy = null | 'listening' | 'hearing' | 'thinking';
 
@@ -109,11 +110,11 @@ export default function TalkScreen() {
   const [scene, setScene] = useState<MeetingKey | 'custom' | null>(null);
   // The scenario being talked right now, as it was when the conversation started.
   const [custom, setCustom] = useState<Scenario | null>(null);
-  // How a rehearsal is done: a call (they speak, the other person answers out loud) or text (typing, no sound).
-  // Null in a normal talk with the coach. In a call the microphone still opens only when its button is tapped.
-  const [via, setViaState] = useState<'call' | 'text' | null>(null);
-  const viaNow = useRef<'call' | 'text' | null>(null);
-  const setVia = (v: 'call' | 'text' | null) => { viaNow.current = v; setViaState(v); };
+  // A text rehearsal: typing, no sound. Null in a normal talk with the coach. (A rehearsal as a call has its
+  // own screen, src/components/CallScreen.tsx.)
+  const [via, setViaState] = useState<'text' | null>(null);
+  const viaNow = useRef<'text' | null>(null);
+  const setVia = (v: 'text' | null) => { viaNow.current = v; setViaState(v); };
   const playing = scene === 'custom' ? custom : null;
   const meeting: Offer | null = playing ? { key: 'custom', title: playing.title || playing.topic, with: playing.role, you: playing.goal || playing.topic, custom: playing } : scene === 'custom' ? null : meetingOf(scene);
   const coach: Coach = useMemo(() => (playing ? persona(playing) : host), [playing, host]);
@@ -170,8 +171,8 @@ export default function TalkScreen() {
   const base = { target, lang, variety, coach: coach.name, name: profile?.name || '', ...(playing ? { scene: 'custom', custom: briefOf(playing) } : scene && scene !== 'custom' ? { scene } : null), ...(via === 'text' ? { typed: true } : null) };
 
   function say(text: string, voiceKey: CoachKey = coach.key) {
-    // A call is always out loud and a text rehearsal never is; otherwise the learner's own voice setting decides.
-    const aloud = viaNow.current === 'call' ? true : viaNow.current === 'text' ? false : voice.on;
+    // A text rehearsal is never out loud; otherwise the learner's own voice setting decides.
+    const aloud = viaNow.current === 'text' ? false : voice.on;
     if (aloud && voiceReady && focused.current) speak(`talk-${newId()}`, text, target, voiceKey);
   }
 
@@ -218,7 +219,18 @@ export default function TalkScreen() {
   }
 
   /** Starts a rehearsed meeting: the coach opens it in its role. The level is the last one known, never a guess shown as a result. */
-  async function beginMeeting(offer: Offer, how: 'call' | 'text') {
+  /** "Call": the rehearsal opens as a call on its own screen. This tap is what lets it start (src/lib/callStart.ts). */
+  async function callMeeting(offer: Offer) {
+    if (busy) return;
+    wakeCallMeter(); // inside the tap, before anything is awaited
+    if (!(await ensureAiConsent(profile, patchProfile))) return;
+    tap();
+    stopSpeaking();
+    armCall();
+    router.push({ pathname: '/call', params: offer.custom ? { scene: 'custom', sid: offer.custom.id } : { scene: offer.key } });
+  }
+
+  async function beginMeeting(offer: Offer, how: 'text') {
     if (busy) return;
     if (!(await ensureAiConsent(profile, patchProfile))) return;
     tap();
@@ -342,8 +354,7 @@ export default function TalkScreen() {
   /** The mic heard something: let them check it first, or send it straight on. */
   function spoke(text: string, seconds = 0) {
     talkSecs.current += seconds;
-    // On a call the words go straight on, like in a real one. (The check step stays for a normal talk.)
-    if (!review || viaNow.current === 'call') return heard(text);
+    if (!review) return heard(text);
     setBusy(null);
     setCheck(text);
   }
@@ -431,10 +442,10 @@ export default function TalkScreen() {
             <>
               <T w="semibold" size={13} color={colors.inkSoft} style={{ marginTop: 18 }}>{t('How do you want to rehearse?')}</T>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-                <Button label={t('Call')} icon="call" variant="dark" loading={busy === 'thinking'} onPress={() => beginMeeting(offered, 'call')} style={{ flex: 1 }} />
-                <Button label={t('Text')} icon="chatbubble-ellipses" variant="secondary" disabled={busy === 'thinking'} onPress={() => beginMeeting(offered, 'text')} style={{ flex: 1 }} />
+                <Button label={t('Call')} icon="call" variant="dark" disabled={busy === 'thinking'} onPress={() => callMeeting(offered)} style={{ flex: 1 }} />
+                <Button label={t('Text')} icon="chatbubble-ellipses" variant="secondary" loading={busy === 'thinking'} onPress={() => beginMeeting(offered, 'text')} style={{ flex: 1 }} />
               </View>
-              <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Call: you talk and {name} answers out loud. What you say is sent as it was heard. Text: you write to each other.', { name: offerCoach.name })}</T>
+              <T size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Call: {name} is on screen and you just talk, like on a real call. The microphone opens on your turn and closes when you stop talking. Text: you write to each other.', { name: offerCoach.name })}</T>
             </>
           )}
           {offered.custom ? (
@@ -549,7 +560,7 @@ export default function TalkScreen() {
           <T w="semibold" size={15}>{meeting ? `${coach.name} · ${t('AI')}` : coach.name}</T>
           <T size={12} color={colors.inkSoft}>
             {mode === 'level' ? t('Level check: question {n} of {total}', { n: Math.min(turns.length + 1, QUESTIONS), total: QUESTIONS })
-              : mode === 'chat' && meeting ? `${t(via === 'call' ? 'On a call' : via === 'text' ? 'Text rehearsal' : 'Meeting rehearsal')} · ${meeting.custom ? meeting.title : t(meeting.title)}`
+              : mode === 'chat' && meeting ? `${t(via === 'text' ? 'Text rehearsal' : 'Meeting rehearsal')} · ${meeting.custom ? meeting.title : t(meeting.title)}`
               : mode === 'chat' ? t('Talking at level {level}', { level })
               : mode === 'result' ? t('Level check done') : t('Conversation summary')}
           </T>
@@ -632,13 +643,23 @@ export default function TalkScreen() {
             </Card>
           ) : null}
 
-          {mode === 'wrap' && wrap ? (
+          {mode === 'wrap' && wrap && meeting ? (
+            <RehearsalReport
+              wrap={wrap}
+              fixes={messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : []))}
+              stats={{ words: messages.reduce((n, m) => (m.role === 'me' ? n + countWords(m.text) : n), 0), turns: messages.filter((m) => m.role === 'me').length, typed: true }}
+              target={target}
+              voiceReady={voiceReady}
+              savedId={savedId}
+              onFullReport={() => router.push(`/session/${savedId}`)}
+              onDrill={() => router.push({ pathname: '/drill', params: { session: savedId as string } })}
+              onAgain={() => { setMode('intro'); setMessages([]); setPaused(null); }}
+              againLabel={t('New conversation')}
+            />
+          ) : mode === 'wrap' && wrap ? (
             <Card style={{ marginTop: 8 }}>
-              <T w="bold" size={17}>{t(meeting ? 'Your rehearsal report' : 'Nice talking with you!')}</T>
-              {wrap.handled ? <T w="medium" size={15} style={{ marginTop: 8 }} content>{wrap.handled}</T> : null}
+              <T w="bold" size={17}>{t('Nice talking with you!')}</T>
               {wrap.summary ? <T size={14} style={{ marginTop: 8 }} content>{wrap.summary}</T> : null}
-              {meeting ? <Mistakes messages={messages} /> : null}
-              <Points title={t('How to come across as more confident')} items={wrap.confidence || []} color={colors.accent} icon="shield-checkmark" />
               <Points title={t('What went well')} items={wrap.wins} color={colors.good} icon="checkmark-circle" />
               <Points title={t('Practice next')} items={wrap.next} color={colors.filler} icon="arrow-up-circle" />
               {wrap.practice.length ? (
@@ -757,53 +778,6 @@ const LEVEL_NAMES: Record<Level, string> = {
 };
 
 /** A finished live conversation as a practice session, so it shows in history and progress. */
-function talkSession(msgs: Msg[], w: Wrap, level: Level | null, target: Target, variety: Variety | undefined, seconds: number): Session {
-  const mine = msgs.filter((m): m is Extract<Msg, { role: 'me' }> => m.role === 'me');
-  const transcript = clean(mine.map((m) => m.text).join(' '));
-  // On-device counts (fillers, and fair scores if the coach sent none).
-  const local = offlineAnalysis(transcript, 'casual', 'talk', target);
-  const grammar = mine.flatMap((m) => {
-    const c = m.turn?.correction;
-    return c ? [{ quote: c.said, issue: c.issue || tr('Grammar'), fix: c.better, explanation: c.why, time: null }] : [];
-  });
-  const pronunciation = mine.flatMap((m) => {
-    const p = m.turn?.pronunciation;
-    return p ? [{ word: p.word, tip: p.tip, time: null }] : [];
-  });
-  const vocabulary = mine.flatMap((m) => {
-    const p = m.turn?.phrase;
-    return p ? [{ quote: m.text.length > 90 ? `${m.text.slice(0, 88)}...` : m.text, better: p.better, explanation: p.why, time: null }] : [];
-  });
-  const scores = w.scores || local.scores;
-  const weighted = scores.grammar * 0.3 + scores.fluency * 0.3 + scores.vocabulary * 0.2 + scores.clarity * 0.2;
-  const overall = Math.round((w.overall != null ? w.overall : weighted) * 10) / 10;
-  return {
-    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-    createdAt: Date.now(),
-    context: 'casual',
-    source: 'talk',
-    durationSec: seconds ? Math.round(seconds) : null,
-    transcript,
-    segments: [],
-    wordCount: Math.max(0, countWords(transcript) - hesitationCount(transcript, target)),
-    analysis: {
-      ...local,
-      overall,
-      level: level ?? local.level,
-      scores,
-      summary: w.summary || local.summary,
-      grammar,
-      vocabulary,
-      pronunciation,
-      strengths: w.wins.length ? w.wins : local.strengths,
-      nextStep: w.next.join(' ') || local.nextStep,
-      improved: '',
-      engine: 'ai',
-    },
-    ...(target !== 'en' ? { target, variety: target === 'ar' ? variety || 'msa' : undefined } : null),
-  };
-}
-
 /* ---------------- Pieces ---------------- */
 
 function Avatar({ coach, size }: { coach: Coach; size: number }) {
@@ -819,39 +793,6 @@ function LevelBadge({ level, big }: { level: Level; big?: boolean }) {
   return (
     <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
       <T w="bold" size={big ? 20 : 16} color={colors.brand}>{level}</T>
-    </View>
-  );
-}
-
-/** The report after a rehearsal: what they said and how to say it, taken from the corrections made during the talk. */
-function Mistakes({ messages }: { messages: Msg[] }) {
-  const { t } = useT();
-  const fixes = messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : [])).slice(0, 6);
-  return (
-    <View style={{ marginTop: 14 }}>
-      <T w="semibold" size={13} color={colors.inkSoft}>{t('Your mistakes')}</T>
-      {fixes.length ? fixes.map((c, i) => (
-        <View key={i} style={{ marginTop: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.grammarSoft }}>
-          <T size={13} color={colors.inkSoft} style={{ textDecorationLine: 'line-through' }} content>{c.said}</T>
-          <T w="semibold" size={14} style={{ marginTop: 2 }} content>{c.better}</T>
-          {c.why ? <T size={12} color={colors.inkSoft} style={{ marginTop: 2 }} content>{c.why}</T> : null}
-        </View>
-      )) : <T size={14} style={{ marginTop: 6 }}>{t('No mistakes were corrected in this rehearsal.')}</T>}
-    </View>
-  );
-}
-
-function Points({ title, items, color, icon }: { title: string; items: string[]; color: string; icon: keyof typeof Ionicons.glyphMap }) {
-  if (!items.length) return null;
-  return (
-    <View style={{ marginTop: 14 }}>
-      <T w="semibold" size={13} color={colors.inkSoft}>{title}</T>
-      {items.map((x, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 8, marginTop: 6, alignItems: 'flex-start' }}>
-          <Ionicons name={icon} size={17} color={color} style={{ marginTop: 2 }} />
-          <T size={14} style={{ flex: 1 }} content>{x}</T>
-        </View>
-      ))}
     </View>
   );
 }

@@ -52,6 +52,8 @@ function MasterBody() {
     const from = wanted ? items.findIndex((x) => x.quote === wanted) : -1;
     return Math.max(0, from >= 0 ? from : items.findIndex((x) => !x.verified));
   });
+  // True while the card's mic is on or its take is being checked: nothing else on the screen may play or change the card then.
+  const [cardBusy, setCardBusy] = useState(false);
   const runs = useMemo(() => (record ? markRuns(record.original, record.items.map((x) => ({ quote: x.quote })), [], []) : []), [record]);
 
   // Points and league, counted from what was really said right.
@@ -82,6 +84,7 @@ function MasterBody() {
   const ready = allVerified(record);
   const total = record.items.length;
   const cur = Math.min(at, total - 1);
+  const quiet = cardBusy ? { opacity: 0.45 } : null;
   // The next card that is not fixed yet, looking after this one first.
   const order = [...record.items.keys()].map((i) => (cur + 1 + i) % total);
   const nextOpen = order.find((i) => i !== cur && !record.items[i].verified) ?? -1;
@@ -120,36 +123,42 @@ function MasterBody() {
           <Ionicons name="trophy" size={16} color={colors.gold} />
           <T w="bold" size={13}>{tr(score.league)} · {tr('{n} points', { n: score.points })}</T>
         </View>
-        <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => setStep(s)} />
+        <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => { if (!cardBusy) setStep(s); }} />
 
         {step === 'fix' ? (
           <>
             <T size={14} color={colors.inkSoft} style={{ marginTop: 14, lineHeight: 21 }}>
               {tr('Flip each card and say it the right way. Then you read the whole paragraph.')}
             </T>
+            <View style={quiet} pointerEvents={cardBusy ? 'none' : 'auto'}>
             <Card style={{ marginTop: 14 }}>
               <T w="semibold" size={12} color={colors.inkSoft}>{tr('YOUR PARAGRAPH, AS YOU SAID IT')}</T>
               <View style={{ marginTop: 6 }}>
-                <MarkedText runs={runs} target={asTarget(source.target)} picked={{ kind: 'grammar', ref: cur }} onPick={(_, ref) => { tap(); setAt(ref); }} />
+                <MarkedText runs={runs} target={asTarget(source.target)} picked={{ kind: 'grammar', ref: cur }} onPick={(_, ref) => { if (cardBusy) return; tap(); setAt(ref); }} />
               </View>
               {/* The learner's own recording, loaded only when this is pressed. */}
               {source.audio && source.source !== 'sample' ? <AudioButton id={`para-${record.sessionId}`} audio={source.audio} label={tr('Hear the whole recording')} tone="bad" style={{ marginTop: 10 }} /> : null}
               {total > 1 ? <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{tr('Tap a marked part to open its card.')}</T> : null}
             </Card>
+            </View>
             <View style={styles.deck} accessible accessibilityLabel={tr('Card {i} of {n}', { i: cur + 1, n: total })}>
               <T w="bold" size={13} color={colors.brand}>{tr('Card {i} of {n}', { i: cur + 1, n: total })}</T>
               <T size={13} color={colors.inkSoft}>{tr('{n} of {total} fixed', { n: verified, total })}</T>
             </View>
-            <View style={styles.segs}>
-              {record.items.map((x, i) => (
-                <Pressable key={i} onPress={() => { tap(); setAt(i); }} hitSlop={{ top: 18, bottom: 18 }} style={[styles.seg, { backgroundColor: x.verified ? colors.good : i === cur ? colors.brand : colors.line }]} accessibilityRole="button" accessibilityLabel={tr('Card {i} of {n}', { i: i + 1, n: total })} />
-              ))}
+            {/* Each part of the bar is a full-size button while there is room for one; with many cards the marked text is the way to jump. */}
+            <View style={[styles.segs, quiet]} pointerEvents={cardBusy ? 'none' : 'auto'}>
+              {record.items.map((x, i) => {
+                const bar = <View style={[styles.seg, { backgroundColor: x.verified ? colors.good : i === cur ? colors.brand : colors.line }]} />;
+                return total <= 6
+                  ? <Pressable key={i} onPress={() => { tap(); setAt(i); }} style={styles.segTap} accessibilityRole="button" accessibilityLabel={tr('Card {i} of {n}', { i: i + 1, n: total })}>{bar}</Pressable>
+                  : <View key={i} style={styles.segTap}>{bar}</View>;
+              })}
             </View>
-            <CorrectionCard key={cur} session={source} index={cur} onPass={() => celebrate()} />
-            {record.items[cur]?.verified && nextOpen >= 0 ? <Button label={tr('Next card')} icon="arrow-forward" onPress={() => { setAt(nextOpen); scroller.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
-            {!record.items[cur]?.verified && total > 1 ? <Button label={tr('Skip this card for now')} variant="ghost" onPress={() => setAt((cur + 1) % total)} /> : null}
+            <CorrectionCard key={cur} session={source} index={cur} onPass={() => celebrate()} onMic={setCardBusy} />
+            {record.items[cur]?.verified && nextOpen >= 0 ? <Button label={tr('Next card')} icon="arrow-forward" disabled={cardBusy} onPress={() => { setAt(nextOpen); scroller.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
+            {!record.items[cur]?.verified && total > 1 ? <Button label={tr('Skip this card for now')} variant="ghost" disabled={cardBusy} onPress={() => setAt((cur + 1) % total)} /> : null}
             {ready ? (
-              <Button label={tr('Next: read the whole paragraph')} icon="document-text" onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
+              <Button label={tr('Next: read the whole paragraph')} icon="document-text" disabled={cardBusy} onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
             ) : (
               <View style={styles.locked}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.inkSoft} />
@@ -320,8 +329,9 @@ function Trophy({ rounds }: { rounds: number }) {
 
 const styles = StyleSheet.create({
   deck: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 18 },
-  segs: { flexDirection: 'row', gap: 5, marginTop: 8, marginBottom: 12 },
-  seg: { flex: 1, height: 8, borderRadius: 4 },
+  segs: { flexDirection: 'row', gap: 5 },
+  segTap: { flex: 1, height: 44, justifyContent: 'center' },
+  seg: { height: 8, borderRadius: 4 },
   back: { gap: 10, marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.white },
   points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: colors.goldSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12 },
   steps: { flexDirection: 'row', gap: 8 },

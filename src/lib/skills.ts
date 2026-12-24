@@ -549,21 +549,36 @@ export function beforeAfter(s: Skill): { before: SkillExample | null; after: Ski
   return { before, after };
 }
 
-/** One mistake card the learner said out loud today. */
-export type TodayCard = { skill: Skill; before: SkillExample | null; tries: number; fixed: boolean; firstTry: boolean; after: SkillAttempt | null; at: number };
+/** One mistake card the learner said out loud today: one sentence, not one habit. */
+export type TodayCard = { key: string; skill: Skill; quote: string | null; fix: string; before: SkillExample | null; tries: number; fixed: boolean; firstTry: boolean; after: SkillAttempt | null; at: number };
 
 /**
  * The cards practised on the day of `now`, oldest first, from the tries that are stored. Nothing is guessed:
- * a card counts as fixed only if a try of that day was heard right, and "first try" only if the day's first try was.
+ * a card is the sentence its tries were for, it counts as fixed only if a try of that day was heard right, and
+ * "first try" only if the day's first try was. A try saved before the sentence was kept with it shows what was
+ * heard, and a "before" only when one of the target's mistakes has exactly that correction.
  */
 export function todayCards(skills: Skill[], now: number): TodayCard[] {
   const day = dayOf(now);
+  const same = (x: string, y: string) => normWords(x).join(' ') === normWords(y).join(' ');
   const out: TodayCard[] = [];
   for (const s of skills) {
-    const tries = s.attempts.filter((a) => a.via === 'repeat' && dayOf(a.at) === day).sort((x, y) => x.at - y.at);
-    if (!tries.length) continue;
-    const right = tries.filter((a) => a.ok);
-    out.push({ skill: s, before: beforeAfter(s).before, tries: tries.length, fixed: right.length > 0, firstTry: tries[0].ok, after: [...right].reverse().find((a) => a.audio) ?? null, at: tries[0].at });
+    const groups = new Map<string, SkillAttempt[]>();
+    for (const a of s.attempts) {
+      if (a.via !== 'repeat' || dayOf(a.at) !== day) continue;
+      // Without the sentence, only a right try says which sentence it was; a miss alone cannot be placed.
+      const fix = a.card?.fix ?? (a.ok ? a.answer : '');
+      const k = normWords(fix).join(' ');
+      if (!k) continue;
+      groups.set(k, [...(groups.get(k) ?? []), a]);
+    }
+    for (const [k, list] of groups) {
+      const tries = list.sort((x, y) => x.at - y.at);
+      const right = tries.filter((a) => a.ok);
+      const card = tries.find((a) => a.card)?.card;
+      const before = s.examples.find((e) => (card ? same(e.quote, card.quote) : !!e.fix && same(e.fix, tries[0].answer))) ?? null;
+      out.push({ key: `${s.id}|${k}`, skill: s, quote: card?.quote ?? before?.quote ?? null, fix: card?.fix ?? before?.fix ?? tries[0].answer, before, tries: tries.length, fixed: right.length > 0, firstTry: tries[0].ok, after: [...right].reverse().find((a) => a.audio) ?? null, at: tries[0].at });
+    }
   }
   return out.sort((x, y) => x.at - y.at);
 }

@@ -96,6 +96,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   // calls the second half off instead of leaving it waiting for a later, unrelated play.
   const chain = useRef<{ next: Try; armed: boolean } | null>(null);
   const alive = useRef(true);
+  const flipping = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const beforeId = `mc-before-${skill.id}`;
   const last = tries[tries.length - 1];
@@ -113,20 +114,22 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
 
   function flip(to: 'said' | 'fix') {
     // Never while the mic is on, starting or saving: the mic and its stop button live on the back of the card.
-    if (micOn || checking) return;
+    if (micOn || checking || flipping.current) return;
     stopClip();
     chain.current = null;
     if (reduced) { setSide(to); return; }
+    // The mic cannot be started in the middle of the turn: it would be on with the front of the card showing.
+    flipping.current = true;
     Animated.timing(turn, { toValue: 0, duration: motion.fast, useNativeDriver: true }).start(() => {
       setSide(to);
-      Animated.timing(turn, { toValue: 1, duration: motion.base, useNativeDriver: true }).start();
+      Animated.timing(turn, { toValue: 1, duration: motion.base, useNativeDriver: true }).start(() => { flipping.current = false; });
     });
   }
 
   async function toggleRecord() {
     if (checking) return;
     if (take.recording) { take.stop(); return; }
-    if (micLocked) return;
+    if (micLocked || flipping.current) return;
     stopClip();
     chain.current = null;
     const ended = take.next();
@@ -151,7 +154,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
       // The answer is saved even when the learner has already moved to the next card; only the screen is left alone then.
       if (alive.current) setTries((list) => [...list, { id, heard, passed: c.passed, repeated: c.repeatedMistake, audio: ref, ...heardMarks(example.fix, heard) }]);
       // Saying the sentence back counts as a repeated sentence, never as a new one: on its own it cannot make a target mastered.
-      recordSkill(skill.id, { id: `card-${id}`, at: Date.now(), via: 'repeat', ok: c.passed, answer: heard, audio: ref });
+      recordSkill(skill.id, { id: `card-${id}`, at: Date.now(), via: 'repeat', ok: c.passed, answer: heard, audio: ref, card: { quote: example.quote, fix: example.fix } });
       if (!alive.current) return;
       if (c.passed) onRight?.();
       else tap('light');
@@ -280,7 +283,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
                 </T>
                 {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" onPress={queueNext} style={{ marginTop: 14 }} /> : <T w="semibold" size={14} style={{ marginTop: 14 }}>{tr('Next: use it in a new sentence, below.')}</T>}
                 {/* The last card of a practice: the way to the page that plays today's before and after. */}
-                {queueNext ? null : <Button label={tr('Listen to how far you came today')} icon="headset" variant="secondary" disabled={micOn} onPress={() => router.push('/today')} style={{ marginTop: 12 }} />}
+                {queueNext ? null : <Button label={tr('Listen to how far you came today')} icon="headset" variant="secondary" disabled={micOn} onPress={() => { chain.current = null; stopClip(); router.push('/today'); }} style={{ marginTop: 12 }} />}
               </>
             ) : null}
 

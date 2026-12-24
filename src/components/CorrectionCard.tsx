@@ -14,6 +14,7 @@ import { FriendlyError, transcribe } from '@/lib/api';
 import { keepRecording, dropRecording } from '@/lib/audioStore';
 import { ensureAiConsent } from '@/lib/consent';
 import { fixesOf, newMastery } from '@/lib/mastery';
+import { stopSpeaking } from '@/lib/voice';
 import { playClip, stopClip, useClip } from '@/lib/clips';
 import { diffRange } from '@/lib/skillText';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -60,13 +61,17 @@ export function CorrectionCard({ session, index, onPass, micLocked, onMic }: {
   const armed = useRef(false);
   const chain = useRef(false);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const flipping = useRef(false);
+  // Leaving the card (the next card, another screen) ends whatever it was playing, the AI voice included.
+  useEffect(() => { alive.current = true; return () => { alive.current = false; stopClip(); stopSpeaking(); }; }, []);
   const [help, setHelp] = useState<HelpKind | null>(null);
   // Help asked for on a sample (which is never saved) is kept for as long as the card is open.
   const [extra, setExtra] = useState<{ why?: typeof base.why; tr?: typeof base.tr }>({});
   const cardKey = `${session.id}-${index}`;
   const micOnNow = take.recording || take.starting || take.stopping;
-  useEffect(() => { onMic?.(micOnNow); }, [micOnNow, onMic]);
+  // The screen is told for as long as the mic is on or what was said is still being checked.
+  const busyNow = micOnNow || checking;
+  useEffect(() => { onMic?.(busyNow); }, [busyNow, onMic]);
   useEffect(() => () => onMic?.(false), [onMic]);
   const afterAudio = base?.audioVerified ? base.audio : null;
   useEffect(() => {
@@ -110,7 +115,7 @@ export function CorrectionCard({ session, index, onPass, micLocked, onMic }: {
       take.stop();
       return;
     }
-    if (micLocked) return;
+    if (micLocked || flipping.current) return;
     stopClip();
     armed.current = false;
     chain.current = false;
@@ -124,16 +129,18 @@ export function CorrectionCard({ session, index, onPass, micLocked, onMic }: {
 
   async function check(uri: string) {
     setChecking(true);
+    let ref: string | null = null;
+    let saved = false;
     try {
       // Keep this attempt so the learner can hear it, whether it passed or not.
-      const ref = await keepRecording(uri, `fix-${session.id}-${index}-${stamp()}`);
+      ref = await keepRecording(uri, `fix-${session.id}-${index}-${stamp()}`);
       const res = await transcribe(uri, target, true);
       const heard = res.text.trim();
       if (!heard) {
         take.setError(tr('We could not hear enough speech. Try again a little closer to the mic.'));
-        dropRecording(ref);
         return;
       }
+      saved = true;
       const c = checkFix(item.quote, item.fix, heard);
       const id = stamp();
       // An older try's file is replaced below, so only this try (and an earlier right one that stays) can still be played.
@@ -157,12 +164,14 @@ export function CorrectionCard({ session, index, onPass, micLocked, onMic }: {
       });
       // Saying the fix right counts for its learning target too (as a repeated sentence, not a new one).
       const skill = keyOf(target, { quote: item.quote, fix: item.fix, category: g?.category, rule: g?.rule });
-      if (skill) recordSkill(skill.id, { id: `fix-${session.id}-${index}-${stamp()}`, at: clock(), via: 'repeat', ok: c.passed, answer: heard, audio: c.passed ? ref : null });
+      if (skill) recordSkill(skill.id, { id: `fix-${session.id}-${index}-${stamp()}`, at: clock(), via: 'repeat', ok: c.passed, answer: heard, audio: c.passed ? ref : null, card: { quote: item.quote, fix: item.fix } });
       if (!alive.current) return;
       if (c.passed) { if (onPass) onPass(); else tap('success'); } else tap('light');
     } catch (e) {
       take.setError(e instanceof FriendlyError ? e.message : tr('Something went wrong. Please try again.'));
     } finally {
+      // A take that could not be checked is not kept on the phone.
+      if (!saved && ref) dropRecording(ref);
       if (alive.current) setChecking(false);
     }
   }
@@ -178,14 +187,16 @@ export function CorrectionCard({ session, index, onPass, micLocked, onMic }: {
 
   function flip(to: 'said' | 'fix') {
     // Never while the mic is on, starting or saving: the mic and its stop button live on the back of the card.
-    if (micOn || checking) return;
+    if (micOn || checking || flipping.current) return;
     stopClip();
     armed.current = false;
     chain.current = false;
     if (reduced) { setSide(to); return; }
+    // The mic cannot be started in the middle of the turn: it would be on with the front of the card showing.
+    flipping.current = true;
     Animated.timing(turn, { toValue: 0, duration: motion.fast, useNativeDriver: NATIVE }).start(() => {
       setSide(to);
-      Animated.timing(turn, { toValue: 1, duration: motion.base, useNativeDriver: NATIVE }).start();
+      Animated.timing(turn, { toValue: 1, duration: motion.base, useNativeDriver: NATIVE }).start(() => { flipping.current = false; });
     });
   }
 

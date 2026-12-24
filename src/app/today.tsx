@@ -1,10 +1,10 @@
 // The end of a practice: the cards the learner said out loud today, each with how they said it before and how
 // they say it now, in their own voice. Everything here comes from tries that are stored; when there are none
 // the page says so. No recording is loaded until a play button is pressed, and nothing is sent anywhere.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, T } from '@/components/ui';
 import { Loading } from '@/components/Loading';
 import { AudioButton } from '@/components/AudioButton';
@@ -31,13 +31,16 @@ function Body() {
   const fixed = cards.filter((c) => c.fixed).length;
   const first = cards.filter((c) => c.firstTry).length;
   // The learner's own right recordings, in the order they were practised.
-  const mine = useMemo(() => cards.filter((c) => c.after?.audio).map((c) => ({ id: afterId(c.skill.id), audio: c.after!.audio! })), [cards]);
+  const mine = useMemo(() => cards.filter((c) => c.after?.audio).map((c) => ({ id: afterId(c.key), audio: c.after!.audio! })), [cards]);
+  // Where each card's first recording is, worked out once and not on every change of the player.
+  const rows = useMemo(() => cards.map((c) => ({ c, clip: exampleClip(sessions, c.before), d: c.quote ? diffRange(c.quote, c.fix) : null })), [cards, sessions]);
   const clipNow = useClip();
   // "Play all": the place in the list, moved on only when the clip before it has really finished.
   const run = useRef<{ at: number; armed: boolean } | null>(null);
   const [running, setRunning] = useState(false);
 
-  useEffect(() => () => stopClip(), []);
+  // Leaving the page, to another screen on top of it too, ends "play all" and whatever is playing.
+  useFocusEffect(useCallback(() => () => { run.current = null; setRunning(false); stopClip(); }, []));
   useEffect(() => {
     const r = run.current;
     if (!r) return;
@@ -86,35 +89,32 @@ function Body() {
         ) : null}
         <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{tr('Every recording here is your own voice.')}</T>
 
-        {cards.map((c) => {
-          const e = c.before;
-          const clip = exampleClip(sessions, e);
-          const d = e?.fix ? diffRange(e.quote, e.fix) : null;
+        {rows.map(({ c, clip, d }) => {
           return (
-            <Card key={c.skill.id} style={{ marginTop: 14 }}>
+            <Card key={c.key} style={{ marginTop: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T w="semibold" size={12} color={c.fixed ? colors.good : colors.inkSoft} style={{ flex: 1 }}>
                   {tr(!c.fixed ? 'Not there yet' : c.firstTry ? 'Right on the first try' : 'Right after {n} tries', { n: c.tries })}
                 </T>
                 {c.fixed ? <Ionicons name="checkmark-circle" size={18} color={colors.good} /> : null}
               </View>
-              {e ? (
+              {c.quote ? (
                 <View style={[styles.side, { backgroundColor: colors.grammarSoft }]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T w="bold" size={11} color={colors.grammar}>{tr('BEFORE')}</T>
-                    <Diff text={e.quote} range={d?.before ?? null} />
+                    <Diff text={c.quote} range={d?.before ?? null} />
                     {clip ? null : <T size={12} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('The recording of this one is not on this device.')}</T>}
                   </View>
-                  <AudioButton compact id={`td-before-${c.skill.id}`} audio={clip?.audio} start={clip?.start} end={clip?.end} label={tr('Hear yourself say it')} tone="bad" />
+                  <AudioButton compact id={`td-before-${c.key}`} audio={clip?.audio} start={clip?.start} end={clip?.end} label={tr('Hear yourself say it')} tone="bad" />
                 </View>
               ) : null}
               {c.fixed ? (
                 <View style={[styles.side, { backgroundColor: colors.goodSoft }]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T w="bold" size={11} color={colors.good}>{tr('AFTER')}</T>
-                    {e?.fix ? <Diff text={e.fix} range={d?.after ?? null} good /> : null}
+                    <Diff text={c.fix} range={d?.after ?? null} good />
                   </View>
-                  <AudioButton compact id={afterId(c.skill.id)} audio={c.after?.audio} label={tr('Hear your correct version')} tone="good" />
+                  <AudioButton compact id={afterId(c.key)} audio={c.after?.audio} label={tr('Hear your correct version')} tone="good" />
                 </View>
               ) : (
                 <Button label={tr('Try this card again')} variant="secondary" onPress={() => router.push({ pathname: '/skill', params: { id: c.skill.id } })} style={{ marginTop: 10 }} />

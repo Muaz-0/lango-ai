@@ -184,7 +184,8 @@ const profile = (lang) => ({ name: 'Sam', goal: 'professional', createdAt: Date.
         await t.p.reload();
         await t.p.waitForTimeout(2500);
         check('closed once, it stays closed', !/After your meeting/.test(await t.text()));
-        await t.p.goto(`${BASE}/daily`);
+        // The day the meeting started on (just after midnight that is yesterday).
+        await t.p.goto(`${BASE}/daily?day=${heard.start}`);
         await t.p.getByText('Your meetings').waitFor({ timeout: 15000 }).catch(() => {});
         check('the daily report lists the meeting and what Lango heard', /Your meetings/.test(await t.text()) && /Lango heard 62 words/.test(await t.text()));
         await t.shot('6-daily');

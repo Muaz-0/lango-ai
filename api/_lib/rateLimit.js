@@ -18,6 +18,8 @@ export const LIMITS = {
   plan: 30,
   account: 30,
   feedback: 10,
+  // "Someone new started Lango" notices to the team (see api/feedback.js).
+  joined: 20,
   report: 10,
   push: 60,
 };

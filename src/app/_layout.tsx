@@ -13,6 +13,7 @@ import { hasArabic } from '@/lib/i18n';
 import { setVoiceRate } from '@/lib/voice';
 import { setClipRate } from '@/lib/clips';
 import { colors } from '@/lib/theme';
+import { startAnalytics } from '@/lib/analytics';
 import { WebShell } from '@/components/WebShell';
 import { Loading } from '@/components/Loading';
 import { ConsentHost } from '@/components/ConsentHost';
@@ -57,6 +58,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});
   }, [loaded, error]);
+
+  // Website visitor counts (Vercel Web Analytics). Does nothing in the phone apps; on the web it waits
+  // until the app is up and the device is idle.
+  useEffect(() => { startAnalytics(); }, []);
 
   // On the web, never hold the screen for fonts: after a short wait the app shows with system fonts
   // and Poppins swaps in when it arrives.

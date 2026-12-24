@@ -12,6 +12,7 @@ import { dirIcon, type Lang } from '@/lib/i18n';
 import { asTarget, isVariety, type Target, type Variety } from '@/lib/target';
 import { useT } from '@/lib/useT';
 import { useStore } from '@/lib/store';
+import { announceNewLearner } from '@/lib/api';
 import { PRIVACY_URL } from '@/lib/consent';
 import { TourPopup, firstTourDue } from '@/components/TourPopup';
 import { colors, ContextKey, fonts, radius } from '@/lib/theme';
@@ -47,14 +48,21 @@ export default function Welcome() {
   const ok = name.trim().length >= 1;
   const info = () => ({ ...profile, name: name.trim().slice(0, 30), goal, target, variety, ...(native ? { native } : null), createdAt: profile?.createdAt || Date.now() });
 
+  // The team gets one email when someone new finishes setting up (not for people editing their profile).
+  const announce = () => { if (!profile) announceNewLearner(info()); };
+
   const start = async () => {
     await saveProfile(info());
+    announce();
     // A new learner sees how Lango works (short slides), then meets Santa, then turns on the Live Coach.
     router.replace(profile ? '/home' : { pathname: '/intro', params: { first: '1' } });
   };
 
   const seeSample = async () => {
-    if (ok) await saveProfile(info());
+    if (ok) {
+      await saveProfile(info());
+      announce();
+    }
     router.replace('/demo');
   };
 

@@ -35,6 +35,9 @@ export function acceptStep(step: ConsentStep, now: number): Partial<Profile> {
   return step === 'documents' ? { legal: { version: POLICY_VERSION, at: now } } : { aiConsent: now, aiConsentVersion: POLICY_VERSION };
 }
 
+// An earlier version stored an agreement to voice recognition before any voiceprint could be made
+// (`profile.voiceprint`). Nothing asks for it any more: the one voice agreement is on the My voice page and is
+// stored with the voiceprint itself (`profile.voiceId.consentAt`). These stay so stored agreements still load and merge.
 export type Voiceprint = NonNullable<Profile['voiceprint']>;
 
 /** The learner agreed to voice recognition and has not withdrawn. This is an agreement only: no voiceprint exists yet. */

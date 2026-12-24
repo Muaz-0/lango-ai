@@ -1,9 +1,11 @@
 import { Platform } from 'react-native';
+import { noteVoiceServer, voiceServerAsking } from './voiceServer';
 import type { Target } from './target';
 import { File } from 'expo-file-system';
 import type { Segment, Word } from './types';
 import type { ContextKey } from './theme';
 import { getLang, getNative, tr } from './i18n';
+import type { Speakers, VoiceNote } from './voiceId';
 import { fromResponse, fromThrown, MAX_BODY_BYTES, MESSAGES, newRequestId, refLine, retryable } from './netError';
 
 const ENV_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
@@ -103,7 +105,7 @@ async function post<T>(path: string, payload: unknown, ms: number, opts: PostOpt
 /** Any app endpoint, with the same friendly errors. Set retry only for requests that are safe to repeat. */
 export const apiPost = <T = unknown>(path: string, body: unknown, ms: number, opts?: PostOpts) => post<T>(path, body, ms, opts);
 
-export type Health = { ok: boolean; transcription: boolean; analysis: { provider: string; model: string } | null; textCoach: boolean };
+export type Health = { ok: boolean; transcription: boolean; analysis: { provider: string; model: string } | null; textCoach: boolean; /** Voice recognition is set up on the server. */ voiceId?: boolean };
 
 // Several screens ask whether the server is up. One answer is shared for a minute, so opening
 // Record and Profile does not start a new server function each time. A failed check is never kept.
@@ -121,15 +123,20 @@ export function getHealth(): Promise<Health | null> {
 }
 
 async function checkHealth(): Promise<Health | null> {
+  voiceServerAsking(true);
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     const r = await fetch(`${API_BASE}/api/health`, { signal: ctrl.signal });
     clearTimeout(t);
     if (!r.ok) return null;
-    return (await r.json()) as Health;
+    const h = (await r.json()) as Health;
+    noteVoiceServer(!!h.voiceId);
+    return h;
   } catch {
     return null;
+  } finally {
+    voiceServerAsking(false);
   }
 }
 
@@ -151,12 +158,73 @@ async function readAudio(uri: string): Promise<{ audio: string; mimeType: string
 }
 
 /** What Whisper heard. `detected` is the language actually spoken (a Target, 'other', or null when unknown). */
-export type Transcript = { text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null; words?: Word[] };
+export type Transcript = {
+  text: string; segments: Segment[]; duration: number | null; detected?: Target | 'other' | null; words?: Word[];
+  /** Only when a voiceprint was sent: who spoke when, or a ticket to ask again while that is still being worked out. */
+  speakers?: Speakers | { pending: string } | null;
+  /** Added by the app once the voices are told apart: what was left out of `text`. */
+  voiceNote?: VoiceNote | null;
+};
 
-/** force: transcribe in `language` even when another language is heard. */
-export async function transcribe(uri: string, language: Target = 'en', force = false, rid?: string): Promise<Transcript> {
+/**
+ * force: transcribe in `language` even when another language is heard.
+ * voiceprint: the learner's sealed voiceprint, sent only when they turned voice recognition on.
+ */
+export async function transcribe(uri: string, language: Target = 'en', force = false, rid?: string, voiceprint?: string): Promise<Transcript> {
   const payload = await readAudio(uri);
-  return post('/api/transcribe', { ...payload, language, force }, 62000, { retry: true, rid });
+  return post('/api/transcribe', { ...payload, language, force, ...(voiceprint ? { voiceprint } : null) }, 62000, { retry: true, rid });
+}
+
+/* Voice recognition (see api/_lib/voiceprint.js). Every call here follows a tap. */
+type VoiceJob<T> = T | { pending: string };
+const WAIT_MS = 3 * 60 * 1000;
+
+/** A job the server could not finish inside one request: ask again until it is done, for three minutes at most, or until the screen that asked is gone. */
+async function finishJob<T extends object>(first: VoiceJob<T>, alive: () => boolean): Promise<T> {
+  let r = first;
+  const until = Date.now() + WAIT_MS;
+  while ('pending' in r && r.pending) {
+    if (!alive()) throw new FriendlyError(MESSAGES.generic, 'voice_left');
+    if (Date.now() > until) throw new FriendlyError(MESSAGES.slow, 'voice_slow');
+    r = await post<VoiceJob<T>>('/api/transcribe', { voiceAction: 'result', job: r.pending }, 50000, { retry: true });
+  }
+  return r as T;
+}
+
+/** True for a failure where the request never reached the server, so sending the same clip again costs nothing. */
+export const neverArrived = (e: unknown) => e instanceof FriendlyError && (e as FriendlyError & { retry?: boolean }).retry === true;
+
+/** Makes a voiceprint from the enrollment clip. Answers with the sealed voiceprint; the clip is not kept. */
+export async function voiceEnroll(uri: string, alive: () => boolean = () => true): Promise<{ voiceprint: string; model?: string }> {
+  const payload = await readAudio(uri);
+  // Not retried by itself: each try makes (and bills) a new voiceprint.
+  return finishJob(await post<VoiceJob<{ voiceprint: string; model?: string }>>('/api/transcribe', { ...payload, voiceAction: 'enroll' }, 55000), alive);
+}
+
+/** Says whether the voice in a short clip is the one in the voiceprint. */
+export async function voiceCheck(uri: string, voiceprint: string, alive: () => boolean = () => true): Promise<Speakers> {
+  const payload = await readAudio(uri);
+  return (await finishJob(await post<VoiceJob<{ speakers: Speakers }>>('/api/transcribe', { ...payload, voiceAction: 'check', voiceprint }, 55000), alive)).speakers;
+}
+
+/**
+ * Who spoke in a recording that was just transcribed. An answer that was not ready with the transcript is
+ * waited for, but for 12 seconds at most in all; after that the recording is coached as a whole (null).
+ */
+export async function speakersOf(res: Transcript, waitMs = 12000): Promise<Speakers | null> {
+  let sp = res.speakers;
+  const until = Date.now() + waitMs;
+  try {
+    while (sp && 'pending' in sp) {
+      const rest = until - Date.now();
+      if (rest < 1500) return null;
+      const r: VoiceJob<{ speakers: Speakers }> = await post('/api/transcribe', { voiceAction: 'result', job: sp.pending, waitSec: Math.floor((rest - 1000) / 1000) }, rest);
+      sp = 'pending' in r ? { pending: r.pending } : r.speakers;
+    }
+  } catch {
+    return null;
+  }
+  return sp && 'voices' in sp ? sp : null;
 }
 
 export async function analyzeRemote(transcript: string, context: ContextKey, segments: Segment[], source: string, target: Target = 'en', variety?: string, rid?: string) {
@@ -221,9 +289,10 @@ export type SantaLevel = { cefr: Level | null; confidence: 'low' | 'medium' | 'h
 export type SantaProfile = { goal: 'casual' | 'professional' | 'academic' | 'presentation' | null; goals: string[]; challenges: string[]; noticed: string[]; focus: string; level?: SantaLevel };
 /** `bag` and `bye` come with the last turn: what he says while he packs the answers, and as he flies off. */
 export type SantaTurn = { lines: string[]; done: boolean; profile: SantaProfile | null; bag?: string | null; bye?: string | null };
-/** The end of the conversation with Santa: his goodbye joke and the profile, made from the real answers. */
-export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[]) {
-  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history, last: true }, 45000, { retry: true });
+/** One turn with Santa: what he says to the answer and asks next, or with `last` his goodbye joke and the profile. */
+export function santaTurn(base: { target: Target; lang: string; variety?: string; name?: string; native?: string }, history: ChatLine[], last: boolean) {
+  // `flow: 'day'`: he answers what he heard and asks the next question. `last`: the wrap up.
+  return post<SantaTurn>('/api/agent', { mode: 'santa', ...base, coach: 'Santa', history, ...(last ? { last } : { flow: 'day' }) }, last ? 45000 : 12000, { retry: last });
 }
 
 /** Two things the learner could say next, when they are stuck. */

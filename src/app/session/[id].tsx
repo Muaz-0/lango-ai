@@ -4,6 +4,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MarkedTranscript } from '@/components/MarkedTranscript';
+import { VoiceNoteLine } from '@/components/VoiceNoteLine';
 import { Button, Card, Header, IconBadge, Screen, SectionTitle, T, fmtDate, fmtTime, tap } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { ListenButton, VoiceToggle, useVoiceSetting } from '@/components/Voice';
@@ -137,6 +138,7 @@ export default function SessionScreen() {
           ) : null}
         </Rings>
 
+        {s.voiceId ? <VoiceNoteLine note={s.voiceId} /> : null}
         <MarkedTranscript key={s.id} s={s} target={target} canSpeak={canSpeak} />
 
         {a.grammar.length ? (

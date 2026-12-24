@@ -182,16 +182,14 @@ export default function Profile() {
             </Card>
           )}
         </Collapse>
-        <Collapse title={t('My voice profile')} icon="finger-print" summary={t('Voice recognition: off')} style={{ marginTop: 0, marginBottom: 10 }}>
-          <Card>
-            <T size={14}>{t('Lango does not create a voiceprint of you. It knows a recording is yours because you made it in your own app.')}</T>
-            <T size={14} color={colors.inkSoft} style={{ marginTop: 8 }}>{t('In a recording with other people, Lango coaches everything it hears. Telling your voice apart from others needs a voice recognition service that Lango does not use yet. You will be asked before it is ever turned on.')}</T>
-            <View style={styles.fact}>
-              <Ionicons name="phone-portrait-outline" size={16} color={colors.inkSoft} />
-              <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{t('Your recordings are kept on this device so you can listen again. Delete one session with a long press in Records, or everything with Erase my data below.')}</T>
-            </View>
-          </Card>
-        </Collapse>
+        <Row
+          icon="finger-print"
+          color={profile.voiceId?.on ? colors.good : colors.brand}
+          bg={profile.voiceId?.on ? colors.goodSoft : colors.brandSoft}
+          title={t('My voice')}
+          sub={t(profile.voiceId ? (profile.voiceId.on ? 'Voice recognition: on' : 'Voice recognition: off') : 'Teach Lango your voice, so it coaches only you')}
+          onPress={() => router.push('/voice')}
+        />
         <Row icon="snow-outline" color={colors.brand} bg={colors.brandSoft} title={t(profile.santa ? 'Talk with Santa again' : 'Meet Santa')} onPress={() => router.push('/santa')} />
 
         {/* 3. How Lango coaches and reminds. */}
@@ -330,7 +328,6 @@ function Row({ icon, color, bg, title, sub, onPress }: { icon: keyof typeof Ioni
 
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  fact: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12, backgroundColor: colors.cardMuted, borderRadius: radius.sm, padding: 10 },
   metric: { paddingBottom: 12, marginBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   grid: { flexDirection: 'row' },
   guideIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },

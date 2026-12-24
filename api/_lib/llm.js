@@ -49,7 +49,7 @@ function extractJson(text) {
 }
 
 // budgetMs: how long all tries together may take (the server stops every request at 60 seconds).
-export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low', budgetMs = 52000 } = {}) {
+export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, effort = 'low', budgetMs = 52000, attemptMs = 30000 } = {}) {
   const list = candidates();
   if (!list.length) throw new Error('No AI provider configured');
 
@@ -81,7 +81,7 @@ export async function chatJSON(messages, { maxTokens = 1800, temperature = 0.2, 
           method: 'POST',
           headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }, Math.min(p.name === 'shelled' ? 20000 : 30000, left));
+        }, Math.min(p.name === 'shelled' ? 20000 : 30000, attemptMs, left));
         if (!r.ok) {
           const t = await r.text();
           const err = new Error(`${p.name} ${p.model} ${r.status}: ${t.slice(0, 200)}`);

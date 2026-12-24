@@ -18,6 +18,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
+import { VoicePrompt, useVoiceOffer, useVoiceOfferPending } from '@/components/VoicePrompt';
 import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -74,7 +75,10 @@ export default function Home() {
   const skipGuide = () => { tap(); patchProfile({ guideSeen: true }); };
   // Someone new gets the tour by itself on their first visit, after the welcome. It can be closed at any step.
   const { welcome } = useLocalSearchParams<{ welcome?: string }>();
-  const firstVisit = !!profile && !profile.guideSeen && sessions.length === 0 && welcome !== '1';
+  // The voice panel comes first, after the welcome. The tour starts once it was answered.
+  const voiceOffer = useVoiceOffer(profile);
+  const voicePending = useVoiceOfferPending(profile);
+  const firstVisit = !!profile && !profile.guideSeen && sessions.length === 0 && welcome !== '1' && !voiceOffer && !voicePending;
   const toured = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!firstVisit || toured.current) return;
@@ -198,6 +202,7 @@ export default function Home() {
           </FadeIn>
         </ScrollView>
         <HomeWelcome />
+        <VoicePrompt />
       </Screen>
     );
   }
@@ -316,6 +321,7 @@ export default function Home() {
         </Card>
       </ScrollView>
       <HomeWelcome />
+      <VoicePrompt />
     </Screen>
   );
 }

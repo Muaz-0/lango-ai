@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { const p = path.join(ROOT, decodeURICom
     for (const t of times) { await page.evaluate((t) => window.renderAt(t), t); await page.screenshot({ path: path.join(__dirname, 'out', 'stills', `${layout}-${String(t).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 80 }); }
     console.log('stills', times.length, 'errors', errs.slice(0, 3));
   } else {
-    const out = path.join(__dirname, 'out', `video-${layout}.mp4`);
+    const out = path.join(__dirname, 'out', process.env.OUT || `video-${layout}.mp4`);
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-vf', 'scale=in_range=pc:out_range=tv', '-color_range', 'tv', out], { stdio: ['pipe', 'inherit', 'inherit'] });
     const n0 = Math.round(+a * FPS), n1 = Math.round(+b * FPS); const t0 = Date.now();
     for (let i = n0; i < n1; i++) {

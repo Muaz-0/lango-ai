@@ -1,13 +1,13 @@
 # The intro video (public/lango-intro*.mp4)
 
 The one minute video shown the first time Lango opens. Everything on the phone in the video is a real
-capture of the app in English; the answers shown are real AI answers saved from the live site and replayed.
+capture of the app in English (the voiceprint card, the conversation bubbles and the listening sign are drawn); the answers shown are real AI answers saved from the live site and replayed.
 
 To make it again after the app changes, copy this folder to a scratch folder and run, in order:
 
 1. `npx expo export --platform web --output-dir <scratch>/app` (the app the captures are taken from)
 2. `node data.cjs` (real analyses of the sample conversations, in English)
-3. `node capA.cjs`, `capB.cjs`, `capC.cjs`, `capD.cjs` (drive the app and capture its screens)
+3. `node capA.cjs`, `capB.cjs`, `capC.cjs`, `capD.cjs`, `capE.cjs`, `capF.cjs` (drive the app and capture its screens)
 4. `python3 cut.py` (cuts the captures into `stage/a/`: screen pictures, recording frames, `meta.json`).
    First put into `stage/a/`: the four `Poppins-*.ttf` files (from `@expo-google-fonts/poppins`, named
    `Poppins-400Regular.ttf` and so on), `Ionicons.ttf` (from `@expo/vector-icons`) and `logo.png`
@@ -24,14 +24,21 @@ To make it again after the app changes, copy this folder to a scratch folder and
    2026 left out "Grammar mistakes,"). When `lines.py` merges a very short line with its neighbour, set
    that line's start and end in `vo/lines-<name>.json` by hand from the silences.
 
-The narrator is the provider's voice "Sarah" (`EXAVITQu4vr4xnSDxMaL`, American English). The picture and the
-captions are built around the second at which each line starts (`AT` in `mix.py`), so another voice must be
-placed at the same seconds and every line must end before its caption does.
+The narrator is the provider's voice "Jessica" (`cgSgspJ2msm6clMCkdW9`), an AI voice, directed as someone
+talking to a friend. The picture and the captions are built around the second at which each line starts (`AT`
+in `mix.py`), so another voice must be placed at the same seconds and every line must end before its caption
+does. In the published take two pauses inside line 06 are 0.2 s shorter, and the voice is 2.2 dB louder.
+
+The real people are stock footage from Pexels (free for commercial use, no credit needed): videos 8460901 and
+8512848 in the opening, 9034447 in "Speak with more confidence" and 8048443 at the end. The Lango screen on the
+laptop in 8512848 was placed there for this video (`screen/`). The clips are not in this repository: cut them into
+`stage/a/bg`, `bg2`, `conf` and `end` as numbered JPEG frames, 30 per second. They are not customers: never
+present them as such.
 
 The music is `music.py`: an original instrumental written as code for this video (no samples, no library
 track), so there is nothing to license and nothing to pay for. `mix.py` turns it down while the narrator
 speaks, cuts a little room out of it where speech lives, and limits the sum. Measured on the published
-files: -14.5 LUFS, highest peak -3.8 dB, music about 15 dB under the voice.
+files: -14.0 LUFS, highest peak -0.9 dB, music about 13 dB under the voice.
 
 The spoken lines and their times are also in `src/lib/tourCaptions.ts` (captions in the app) and
 `public/lango-intro.vtt` (captions on `/tour`). Change all three together, then build the app again.

@@ -436,3 +436,8 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
 - Santa's last question and his goodbye are fixed lines (`santaScript.ts`); no extra AI call.
 - Home: the guide's code (about 3 KB gzip) is now also loaded by itself for someone with one session, not only
   none. No call to a server.
+
+## New intro video (24 December 2026)
+
+- `public/lango-intro-vertical.mp4` 10.1 MB (was 8.7) and `public/lango-intro.mp4` 8.9 MB (was 7.7): the real
+  footage in it compresses less well than drawn screens. As before, neither is fetched until Play is tapped.

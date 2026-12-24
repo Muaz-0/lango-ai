@@ -2,8 +2,8 @@
 const fs = require('fs'); const { call } = require('./shelled.cjs');
 const [voice, name, tag = ''] = process.argv.slice(2);
 const LINES = JSON.parse(fs.readFileSync(__dirname + '/script.json', 'utf8'));
-const dir = 'warm, friendly, confident';
-const r = call('render_speech', { lines: LINES.map((l, i) => ({ voice_id: voice, speaker: 'Narrator', direction: i >= 10 ? 'confident, heartfelt' : dir, text: l.text })), model: 'eleven_v3', language_code: 'en', captions: 'vtt' }, 240);
+const dir = 'casual, talking to a close friend, relaxed, smiling, natural pauses';
+const r = call('render_speech', { lines: LINES.map((l, i) => ({ voice_id: voice, speaker: 'Narrator', direction: dir, text: l.text })), model: 'eleven_v3', language_code: 'en', captions: 'vtt' }, 240);
 fs.mkdirSync(__dirname + '/vo', { recursive: true });
 let n = 0;
 for (const c of r.content || []) {

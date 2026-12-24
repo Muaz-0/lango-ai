@@ -1884,4 +1884,12 @@ export const ES: Record<string, string> = {
   "Words you wrote": "Palabras escritas",
   "Scored by the AI from the last part of this long call.": "Puntuado por la IA a partir de la última parte de esta llamada larga.",
   "Your phone shows its microphone sign during the whole call, but you are only heard on your turn.": "Tu teléfono muestra su señal de micrófono durante toda la llamada, pero solo se te oye en tu turno.",
+  "File": "Archivo",
+  "Listening. I answer when you stop talking.": "Te escucho. Respondo cuando dejas de hablar.",
+  "Listening. Tap the microphone when you are done.": "Te escucho. Toca el micrófono cuando termines.",
+  "Tap when done": "Toca al terminar",
+  "Listening": "Escuchando",
+  "Practice later": "Más tarde",
+  "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "Estas correcciones se guardan con tus errores en Práctica. Puedes practicarlas allí cuando quieras.",
+  "Open Practice": "Abrir Práctica",
 };

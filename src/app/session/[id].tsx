@@ -236,6 +236,7 @@ export default function SessionScreen() {
             <T w="medium" size={15} style={{ marginTop: 4 }}>{a.nextStep}</T>
           </Card>
         ) : null}
+        <DrillChoice s={s} />
 
         <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
@@ -244,6 +245,39 @@ export default function SessionScreen() {
       </ScrollView>
       <RatingPrompt visible={rating.visible} onClose={rating.close} />
     </Screen>
+  );
+}
+
+/**
+ * Practice the corrections of this session now, or leave them for later. Later needs no new record: they were
+ * put in the learning profile when the session was saved, and the Practice tab brings them back for review.
+ * Shown only when there is something to practise.
+ */
+function DrillChoice({ s }: { s: Session }) {
+  const router = useRouter();
+  const { t } = useT();
+  const [later, setLater] = useState(false);
+  // A sample session is not put in the learning profile, so nothing would be kept for later.
+  if (s.source === 'sample' || !fixesOf(s).length) return null;
+  const id = s.id;
+  const whole = canMaster(s);
+  const now = () => router.push(whole ? { pathname: '/master/[id]', params: { id } } : { pathname: '/drill', params: { session: id } });
+  if (later) {
+    return (
+      <View accessibilityLiveRegion="polite" style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Ionicons name="bookmark" size={18} color={colors.brand} />
+        <T size={13} color={colors.inkSoft} style={{ flex: 1 }}>{t('These corrections are kept with your mistakes in Practice. You can practise them there any time.')}</T>
+        <Pressable onPress={() => router.push('/learn')} accessibilityRole="link" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <T w="semibold" size={13} color={colors.brand}>{t('Open Practice')}</T>
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+      <Button label={t('Practice now')} icon="flash" onPress={now} style={{ flex: 1 }} />
+      <Button label={t('Practice later')} icon="bookmark-outline" variant="secondary" onPress={() => setLater(true)} style={{ flex: 1 }} />
+    </View>
   );
 }
 

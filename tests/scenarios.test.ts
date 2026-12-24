@@ -1,7 +1,7 @@
 // "Create your own scenario": the brief, the saved list and joining two devices. No AI is involved here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefReady, canAddScenario, cleanBrief, liveScenarios, removeScenario, saveScenario, voiceFor, type Scenario } from '../src/lib/scenarios.ts';
+import { isStartWord, briefReady, canAddScenario, cleanBrief, liveScenarios, removeScenario, saveScenario, voiceFor, type Scenario } from '../src/lib/scenarios.ts';
 import { mergeData, mergeScenarios, type SyncData } from '../src/lib/syncMerge.ts';
 
 const sc = (id: string, at: number, o: Partial<Scenario> = {}): Scenario => ({ id, at, voice: 'leo', kind: 'meeting', title: `Talk ${id}`, name: 'John', role: 'a buyer', traits: '', topic: 'selling my car', wants: '', goal: '', notes: '', ...o });
@@ -66,4 +66,9 @@ test('two devices: scenarios from both are kept, and a deletion is not undone by
   assert.deepEqual(liveScenarios(mergeData(local, remote).profile?.scenarios).map((s) => s.id), ['theirs', 'mine']);
   const none = mergeData({ ...local, profile: { ...local.profile!, scenarios: undefined } }, { ...remote, profile: { ...remote.profile!, scenarios: undefined } });
   assert.equal(none.profile!.scenarios, undefined, 'no empty list is added');
+});
+
+test('"start" alone starts the rehearsal; a sentence with the word in it is a description', () => {
+  for (const s of ['Start', 'start!', " Let's start. ", 'Start, please', "Okay, let's start", 'ابدأ', 'إبدأ', 'يلا نبدأ', 'يلا نبلّش', 'ستارت', 'ابدأ المكالمة', "C'est parti", 'Commençons', 'Démarre', 'Empecemos', 'Iniciar', 'Los geht\'s', 'Leg los', 'Probe starten']) assert.equal(isStartWord(s), true, s);
+  for (const s of ['', 'Go', 'Los', 'Vamos', 'يلا', 'He will start the meeting late', 'start with the price then the car', 'John', 'we start at nine']) assert.equal(isStartWord(s), false, s);
 });

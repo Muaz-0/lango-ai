@@ -122,6 +122,11 @@ the merge, so it was not shown to come from this branch), 10 s of recording not 
 passes its 9 rule sets and `santa-iphone.cjs` passes: both are Chromium with an iPhone's sound rules written on
 top, not a real iPhone.
 
+Idle script, master next to this branch (24 December 2026, same machine, turn by turn, 3 runs each time):
+master `PR 19` 34 and 30 ms in 6 s, this branch 32 and 32 ms (budget 20). The branch adds nothing to it. The
+machine was slower in these runs than in earlier ones (10 s of recording 1,130 to 1,385 ms on both, 757 before),
+so whether master itself is over the budget on a phone was not shown.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

@@ -396,3 +396,27 @@ test('a described scenario: the AI plays the person described, and what the lear
   } finally { release(); globalThis.fetch = realFetch; }
   assert.doesNotMatch(logs.join('\n'), /John|selling my car/, 'nothing they wrote is logged');
 });
+
+test("santa answers what he heard and asks the next question, two lines, without wrapping up (mocked)", async () => {
+  process.env.NEBIUS_API_KEY = 'test-nebius';
+  delete process.env.SHELLED_API_KEY;
+  const realFetch = globalThis.fetch;
+  let asked = '';
+  globalThis.fetch = (async (_u: string | URL, init?: RequestInit) => {
+    asked = JSON.parse(String(init!.body)).messages[0].content;
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ lines: ['A walk with your dad, how lovely.', 'What did you two talk about?'], done: true }) } }] }), { status: 200 });
+  }) as typeof fetch;
+  const { default: handler } = await import('../api/agent.js');
+  const r = res();
+  capture();
+  const history = [{ role: 'coach', text: 'What was the best thing today?' }, { role: 'me', text: 'I had a long walk with my dad' }];
+  try { await handler(req({ mode: 'santa', flow: 'day', target: 'en', lang: 'en', name: 'Sam', history }), r); } finally { release(); globalThis.fetch = realFetch; }
+  assert.equal(r.statusCode, 200);
+  const body = JSON.parse(r.body);
+  assert.deepEqual(body.lines, ['A walk with your dad, how lovely.', 'What did you two talk about?']);
+  assert.equal(body.done, false);
+  assert.equal(body.profile, null);
+  assert.match(asked, /best thing that happened/);
+  assert.match(asked, /who they talked with/);
+  assert.doesNotMatch(logs.join('\n'), /walk with my dad/, 'no transcript in the logs');
+});

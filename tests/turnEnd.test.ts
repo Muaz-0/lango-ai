@@ -77,3 +77,34 @@ test('a question can ask for a shorter or longer silence', () => {
   assert.ok(run2(1400) <= 1600 && run2(1400) >= 1400);
   assert.ok(run2(2200) >= 2200);
 });
+
+/** Readings for one of Santa's turns: when did it end, counted from `from`? */
+function santa(levels: number[], quiet = 1500, extra = 700) {
+  const turn = newTurn(0, quiet, extra);
+  for (const [i, level] of levels.entries()) if (hear(turn, level, (i + 1) * 200) === 'done') return (i + 1) * 200;
+  return null;
+}
+const times = (n: number, ...pattern: number[]) => Array.from({ length: n }, (_, i) => pattern[i % pattern.length]);
+// A microphone that starts at silence, then their voice.
+const talk = (n: number) => [0, 0, ...times(n, 0.64, 0.7, 0.45, 0.68)];
+
+test('a room loud enough to pass for speech still ends the turn, about as fast as silence', () => {
+  const said = talk(18);
+  const end = santa([...said, ...times(40, 0.37, 0.39, 0.38)]);
+  assert.ok(end != null && end - said.length * 200 >= 1500 && end - said.length * 200 <= 2000, String(end));
+});
+
+test('quieter speech that goes up and down is not taken for the room', () => {
+  assert.equal(santa([...talk(18), ...times(40, 0.24, 0.41, 0.3, 0.55)]), null);
+});
+
+test('after only a few words Santa waits a little longer', () => {
+  const short = talk(6), long = talk(18);
+  const after = (said: number[]) => santa([...said, ...times(40, 0.02)])! - said.length * 200;
+  assert.ok(after(long) >= 1500 && after(long) < 2000, String(after(long)));
+  assert.ok(after(short) >= 2200, String(after(short)));
+});
+
+test('someone who drops their voice and keeps talking is not cut off', () => {
+  assert.equal(santa([...talk(18), ...times(40, 0.34, 0.43, 0.38)]), null);
+});

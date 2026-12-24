@@ -8,7 +8,7 @@
 //          different speeds for depth) and a trail of light follows the sleigh toward the light in the sky
 //  12.6 s  the sleigh disappears in a burst of sparkles, which keep twinkling until he has finished speaking
 //          (the screen that shows this scene moves to the Lango logo)
-// What Santa says meanwhile (that he is putting the answers in his bag, then his goodbye) is spoken and
+// What Santa says meanwhile (that their wishes go in his bag, then his goodbye) is spoken and
 // captioned by the screen that shows this scene. The cards show the person's own answers, on their own
 // screen only. It is drawn in code (views and SVG): no video, no 3D engine, nothing to download. With
 // reduced motion on, the scene is shown still and fades out. Skip is always on screen.

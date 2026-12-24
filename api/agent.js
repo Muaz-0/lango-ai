@@ -273,16 +273,37 @@ How you choose each question:
 - If an answer was very short or unclear, ask once more in an easier, specific way, so you end up with a clear answer.
 They have answered ${mine} time${mine === 1 ? '' : 's'} so far.
 ${last ? 'You have heard enough. Say goodbye now.' : mayEnd ? 'If you know a, b, c and d, say goodbye now. Otherwise ask for the one most important thing still missing.' : 'Do not say goodbye yet. Ask the next question.'}
-The goodbye is ONE funny, kind line of at most 20 words, with their name if you know it, that makes a little Santa joke about something they really said (for someone in sales: "Sam, you sell so well my reindeer just bought a sleigh!"). Do not state a level. Do not say Merry Christmas yet: that comes later.
+The goodbye is ONE funny, kind line of at most 20 words, with their name if you know it, that makes a little Santa joke about something they really said (for someone in sales: "Sam, you sell so well my reindeer just bought a sleigh!"). If anything they shared was sad or hard (illness, loss, a bad day), make no joke: say a warm, kind goodbye instead. Do not state a level. Do not say Merry Christmas yet: that comes later.
 "lines": exactly 1 line, at most 24 words.
 "bag" and "bye" only when done, in ${p.L}: "bag" means exactly "${p.nativeSpeaker ? SANTA_BAG_NATIVE : SANTA_BAG}" and "bye" means exactly "${santaBye(p.name)}"${p.target === 'en' ? ' (use these exact words)' : ' (keep the name, "Lango", "Lango AI" and the laugh as written)'}.
 "profile" only when done, written in ${p.E}, based on the person's own lines only:
-{"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["1 or 2 short phrases: what they want to do better"], "challenges": ["1 or 2 short phrases: what feels hard"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
+{"goal": one of ${GOALS.join(', ')} (presentation for talks and pitches, academic for studies, professional for work, casual otherwise), "goals": ["up to 2 short phrases: what they said they want to do better, [] if they said nothing"], "challenges": ["up to 2 short phrases: what they themselves said feels hard, [] if they named nothing; never guess"], "noticed": ["1 or 2 short, kind observations about how they expressed themselves, based on their words"], "focus": "one sentence starting with Let's, about what to work on first", "level": {"cefr": ${p.nativeSpeaker ? 'null (they are a native speaker: no language level)' : `one of ${CEFR.join(', ')} or null when there is too little speech to tell`}, "confidence": "low", "medium" or "high", "why": "one sentence: ${p.nativeSpeaker ? 'how clearly and fully they expressed their ideas (structure, word choice, filler words), as communication, not as language level' : 'what in their grammar, vocabulary and sentence building points to this level'}"}}
 ${p.nativeSpeaker ? 'They are a native speaker: natural spoken variation is not a mistake and not a low level.' : 'The level is a first impression from the words of a short chat, not an exam. Judge only grammar, vocabulary range, sentence structure and how fully they express ideas.'} You cannot hear them, so say nothing about pronunciation, accent or speed.
 Reply with JSON only: {"lines": ["..."], "done": true|false, "bag": "..." or null, "bye": "..." or null, "profile": {...} or null}`;
   return [
     { role: 'system', content: system },
     { role: 'user', content: lines ? `Conversation so far:\n${lines}` : '(The conversation has not started.)' },
+  ];
+}
+
+// The app's flow "day": after each answer he says what he heard and asks the next question. Three answers in
+// all; the app asks for the wrap up after the third.
+function santaDayPrompt(p, history) {
+  const mine = history.filter((m) => m.role === 'me').length;
+  const lines = history.slice(-12).map((m) => `${m.role === 'me' ? (p.name || 'Person') : 'Santa'}: ${m.text}`).join('\n');
+  const next = mine <= 1
+    ? 'connect what they told you to their conversations: ask who they talked with or will tell about it, or a moment in it when they wanted to say something well. Make it easy to answer and help them feel they can.'
+    : 'ask what they would like to say or do with more confidence in their conversations from tomorrow, tied to what they told you. This is their goal.';
+  const system = `You are Santa on a short, friendly phone call with one person who has just joined the Lango AI app, which helps people feel more confident in their everyday conversations. You asked them for the best thing that happened to them today. You are warm and a little playful, you say VERY LITTLE, and you really listen. You are not a teacher: never correct, explain, grade or give advice.
+Speak ${p.L}${p.target === 'ar' ? ` in Arabic script${VARIETIES[p.variety]?.name ? `, ${VARIETIES[p.variety].name}` : ''}` : ''}. The person's name is ${p.name || 'unknown'}. Their words come from speech recognition, so ignore punctuation and spelling.
+Say exactly two lines:
+1. A short reaction that shows you understood THIS answer: name the real thing they said and how it might feel, in at most 16 words. If they shared something sad or hard, or had no good moment, be gentle and kind, with no jokes. Never invent details they did not say.
+2. One question, at most 22 words: ${next}
+Plain spoken words, as on the phone. No emojis, no lists, no "Thank you for sharing", no "It sounds like", no laugh. Never ask something they already told you.
+Reply with JSON only: {"lines": ["reaction", "question"]}`;
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: `Conversation so far:\n${lines}` },
   ];
 }
 
@@ -400,6 +421,12 @@ Reply with JSON only: {"ideas": [{"text": "...", "meaning": "..."}]}` },
       if (!history.length) return send(res, 200, { lines: (SANTA_HELLO[p.target] || SANTA_HELLO.en)(p.name, p.variety), done: false, profile: null, bag: null, bye: null });
       // `last`: the app asked its own questions (src/lib/santaScript.ts) and wants the wrap up now.
       const wrap = body.last === true && said >= 1;
+      if (!wrap && body.flow === 'day') {
+        const { json: day } = await chatJSON(santaDayPrompt(p, history), { maxTokens: 500, temperature: 0.7, budgetMs: 10500, attemptMs: 6000 });
+        const two = list(day.lines, 2, 180);
+        if (two.length < 2) throw new Error('no santa line');
+        return send(res, 200, { lines: two, done: false, profile: null, bag: null, bye: null });
+      }
       const { json } = await chatJSON(santaPrompt(p, history, wrap), { maxTokens: 900, temperature: 0.7 });
       // He is brief: one short turn at a time.
       const lines = list(json.lines, 2, 180);

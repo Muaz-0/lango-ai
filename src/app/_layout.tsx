@@ -89,6 +89,7 @@ export default function RootLayout() {
           <Stack.Screen name="write" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="feedback" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="voice" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
         </Stack>
         <GuideHost />
       </View>

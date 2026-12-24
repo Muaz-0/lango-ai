@@ -12,7 +12,8 @@ import { Avatar } from '@/components/Avatar';
 import { Waveform } from '@/components/Waveform';
 import { Analyzing } from '@/components/Analyzing';
 import { LanguageMismatch } from '@/components/LanguageMismatch';
-import { FriendlyError, getHealth, hasApi, transcribe, type Transcript } from '@/lib/api';
+import { FriendlyError, getHealth, hasApi, speakersOf, transcribe, type Transcript } from '@/lib/api';
+import { keepMine, NO_ANSWER, type Speakers } from '@/lib/voiceId';
 import { newRequestId } from '@/lib/netError';
 import { countWords } from '@/lib/analysis';
 import { ideasFor, samplesFor } from '@/lib/samples';
@@ -73,6 +74,8 @@ export default function Practice() {
   const focus = params.focus && params.focus !== focusOff ? learning.skills.find((k) => k.id === params.focus) : undefined;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [mismatch, setMismatch] = useState<Mismatch | null>(null);
+  // Who spoke in the take being processed, kept while the same take may be sent again.
+  const voices = useRef<{ uri: string; sp: Speakers | null } | null>(null);
   const [showSetup, setShowSetup] = useState(false);
   const [showSamples, setShowSamples] = useState(() => !sessions.some((s) => s.source !== 'sample'));
   const [voiceReady, setVoiceReady] = useState<boolean | null>(hasApi ? null : false);
@@ -220,11 +223,21 @@ export default function Practice() {
     // One id for this take's transcription and analysis, so the server logs line up with an error.
     const rid = newRequestId();
     try {
-      const res = await transcribe(uri, as, force, rid);
+      // Voice recognition, only for a learner who set it up and left it on: their sealed voiceprint goes with
+      // the recording, and sentences that another voice said are left out before anything is coached.
+      const voiceprint = profile?.voiceId?.on ? profile.voiceId.token : undefined;
+      // The same take sent again ("keep this language"): the voices are already known, so they are not asked for twice.
+      const known = voiceprint && voices.current?.uri === uri ? voices.current : null;
+      const all = await transcribe(uri, as, force, rid, known ? undefined : voiceprint);
       clearTimeout(timer);
+      const sp = !voiceprint ? null : known ? known.sp : await speakersOf(all);
+      if (voiceprint) voices.current = { uri, sp };
+      const kept = voiceprint ? keepMine(all, sp) : null;
+      // Voice recognition was on but gave no answer: everything is coached, and the result says so.
+      const res: Transcript = kept ? { ...kept.heard, voiceNote: kept.note ?? NO_ANSWER } : all;
       if (countWords(res.text) < 3) {
         setStep(null);
-        return setProblem({ message: 'We could not hear enough speech. Try again a little closer to the mic.' });
+        return setProblem({ message: kept?.note?.left ? tr('Lango heard other voices but too little of yours. Try again a little closer to the mic.') : 'We could not hear enough speech. Try again a little closer to the mic.' });
       }
       // Whisper told to expect one language quietly translates another, so ask before coaching.
       if (!force && res.detected && res.detected !== as) {
@@ -242,7 +255,7 @@ export default function Practice() {
   async function coach(res: Transcript, duration: number, as: Target, uri?: string, rid?: string) {
     setMismatch(null);
     try {
-      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, rid, skillId: focus && focus.target === as ? focus.id : undefined });
+      await run({ transcript: res.text, segments: res.segments, words: res.words, audioUri: uri, context, source: 'voice', durationSec: res.duration ?? duration, target: as, variety, rid, skillId: focus && focus.target === as ? focus.id : undefined, voiceId: res.voiceNote });
     } catch (e) {
       setStep(null);
       setProblem({ message: e instanceof FriendlyError ? e.message : 'Something went wrong. Please try again.', uri, duration, ref: e instanceof FriendlyError ? e.ref : undefined });

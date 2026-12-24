@@ -37,7 +37,7 @@ const SCENARIOS = [
       const ctx = await b.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
       const p = await ctx.newPage();
       const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-      await p.addInitScript(([s, l, sc]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), native: l, scenarios: sc }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang, SCENARIOS]);
+      await p.addInitScript(([s, l, sc]) => { localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), legal: { version: '2026-12-22', at: Date.now() }, voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1, guideSeen: true, native: l, scenarios: sc }, sessions: [s], mastery: [], lang: l })); localStorage.setItem('lango:tourSeen', '1'); }, [S1, lang, SCENARIOS]);
       await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));
       for (const page of PAGES) {
         await p.goto(`http://localhost:${PORT}${page}`);

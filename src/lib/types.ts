@@ -1,6 +1,7 @@
 import type { ContextKey } from './theme';
 import type { Target, Variety } from './target';
 import type { Word } from './words';
+import type { VoiceId, VoiceNote } from './voiceId';
 
 export type { Word };
 /** Where something was said in the recording, in seconds. */
@@ -68,6 +69,8 @@ export type Session = {
   skillId?: string;
   /** The language the explanations were written in. Older sessions have none (the app language then). */
   explainedIn?: string;
+  /** Voice recognition was on for this recording: whether the learner's voice was found, and what was left out. */
+  voiceId?: VoiceNote;
 };
 
 /**
@@ -207,6 +210,13 @@ export type Profile = {
   } | null;
   /** Conversations the learner described to rehearse with an AI (Practice your meeting, "Create your own scenario"). */
   scenarios?: import('./scenarios').Scenario[];
+  /**
+   * The learner's voiceprint, made only after they agreed to it on the voice setup screen. It stays on this
+   * device (it never travels with account sync) and is removed by "Delete my voiceprint" or "Erase my data".
+   */
+  voiceId?: VoiceId | null;
+  /** When the learner put away the offer on Home to set up voice recognition. */
+  voicePromptOff?: number;
   updatedAt?: number;
 };
 

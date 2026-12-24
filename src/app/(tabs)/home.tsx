@@ -17,6 +17,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
+import { VoicePrompt, useVoiceOffer, useVoiceOfferPending } from '@/components/VoicePrompt';
 import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
@@ -64,25 +65,33 @@ export default function Home() {
   }, []);
   // The guide's code is fetched on this tap. If that fails (no connection), Home says so.
   const [guideState, setGuideState] = useState<'' | 'loading' | 'failed'>('');
+  // Once a load has failed, the card below stays for the next try, also while that try is loading.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const opened = useCallback((ok: boolean) => { setGuideState(ok ? '' : 'failed'); if (!ok) setLoadFailed(true); }, []);
   const guide = () => {
     if (guideState === 'loading') return;
     tap();
     setGuideState('loading');
-    openGuide().then((ok) => setGuideState(ok ? '' : 'failed'));
+    openGuide().then(opened);
   };
   const skipGuide = () => { tap(); patchProfile({ guideSeen: true }); };
-  // Someone new gets the tour by itself on their first visit, after the welcome. It can be closed at any step.
+  // Someone new gets the tour by itself, after the welcome, with nothing to tap first. It can be closed at any
+  // step. Santa saves their answers as a first session, so one session still counts as new.
   const { welcome } = useLocalSearchParams<{ welcome?: string }>();
-  const firstVisit = !!profile && !profile.guideSeen && sessions.length === 0 && welcome !== '1';
+  // The voice panel comes first, after the welcome. The tour starts once it was answered.
+  const voiceOffer = useVoiceOffer(profile);
+  const voicePending = useVoiceOfferPending(profile);
+  const newcomer = !!profile && !profile.guideSeen && sessions.length <= 1;
+  const firstVisit = newcomer && welcome !== '1' && !voiceOffer && !voicePending;
   const toured = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!firstVisit || toured.current) return;
     const id = setTimeout(() => {
       toured.current = true;
-      openGuide().then((ok) => setGuideState(ok ? '' : 'failed'));
+      openGuide().then(opened);
     }, 700);
     return () => clearTimeout(id);
-  }, [firstVisit]));
+  }, [firstVisit, opened]));
   const [picked, setPicked] = useState<number | null>(null);
   const dayIdx = picked ?? Math.max(0, days.findIndex((d) => d.isToday));
   const day = days[dayIdx];
@@ -135,8 +144,9 @@ export default function Home() {
       </LinearGradient>
     </FadeIn>
   );
-  // Offered once, to someone who has not taken or skipped it. Part of the page, so it covers nothing.
-  const guideOffer = profile && !profile.guideSeen ? (
+  // Offered once, to someone who has used the app before and has not taken or skipped it. Part of the page, so
+  // it covers nothing. Someone new does not see it unless the tour could not be loaded.
+  const guideOffer = profile && !profile.guideSeen && (!newcomer || loadFailed) ? (
     <FadeIn delay={40}>
       <View style={styles.offer}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -196,6 +206,7 @@ export default function Home() {
           </FadeIn>
         </ScrollView>
         <HomeWelcome />
+        <VoicePrompt />
       </Screen>
     );
   }
@@ -312,6 +323,7 @@ export default function Home() {
         </Card>
       </ScrollView>
       <HomeWelcome />
+      <VoicePrompt />
     </Screen>
   );
 }

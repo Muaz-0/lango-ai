@@ -15,7 +15,7 @@ const proxy = process.env.HTTPS_PROXY && (() => { const u = new URL(process.env.
   const b = await chromium.launch(proxy ? { proxy: { ...proxy, bypass: 'localhost' } } : {});
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
-  const seed = { profile: { name: 'Sam', goal: 'work', createdAt: Date.now(), voice: false, target: 'en', native: 'en', ratingAsked: Date.now() }, sessions: [], mastery: [], lang: 'en' };
+  const seed = { profile: { name: 'Sam', goal: 'work', createdAt: Date.now(), voice: false, target: 'en', native: 'en', ratingAsked: Date.now(), voicePromptOff: 1 }, sessions: [], mastery: [], lang: 'en' };
   await p.addInitScript((s) => { if (!localStorage.getItem('lango:v1')) localStorage.setItem('lango:v1', JSON.stringify(s)); localStorage.setItem('lango:tourSeen', '1'); }, seed);
   const dialogs = []; p.on('dialog', (d) => { dialogs.push(d.type()); d.dismiss(); });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));

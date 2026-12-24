@@ -6,12 +6,12 @@
 // (The owner chose this drawn version on 22 December 2026 over the later 3D ones; on 23 December asked for
 // Lango's colours instead of the night sky, a Santa who says little, a more cinematic goodbye, and then a
 // hands-free call that never cuts them off.)
-// His four questions are written in src/lib/santaScript.ts, so he answers at once; what he says back depends on
-// what was heard. The end, his joke and the profile, is made by the live coach (api/agent.js, step "santa")
-// from the real answers. His voice is the Santa voice of the server (or the device's own voice
+// He starts by asking about their day (src/lib/santaScript.ts). The live coach (api/agent.js, step "santa")
+// answers what it heard, asks the next question, and at the end makes his joke and the profile from the real
+// answers. His voice is the Santa voice of the server (or the device's own voice
 // when that cannot be reached), and his mouth follows it.
 // The answers are really used: they are coached like any recording and become the person's first session.
-// When he is done, he says that he is putting the answers in his bag while the answers fly into it, boards
+// When he is done, he says he is putting their wishes in his bag while their answers fly into it, boards
 // his sleigh and flies off saying goodbye (SantaFarewell); the Lango logo appears, his notes are saved to the
 // profile, and the Live Coach step follows.
 // Skip is visible all the time. Skipping the conversation saves nothing: no profile is made up, and he can
@@ -35,7 +35,7 @@ import type { Session } from '@/lib/types';
 import { grow, levelOf } from '@/lib/recorderMeter';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
-import { SANTA_LINES, santaNextLines, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
+import { SANTA_ANSWERS, SANTA_LINES, SANTA_SHORT_EXTRA, santaGoodbye, santaHmm, santaPacking, santaStep, type SantaLang } from '@/lib/santaScript';
 import { useMic } from '@/lib/useMic';
 import { useMicHold } from '@/lib/liveCoach';
 import { ensureAiConsent } from '@/lib/consent';
@@ -144,7 +144,7 @@ export default function SantaScreen() {
   const spoken = useRef(0);
   const spokenN = useRef(0);
   const typedN = useRef(0);
-  // What he says over the goodbye scene: that he is putting the answers in his bag, then his goodbye.
+  // What he says over the goodbye scene: that their wishes go in his bag, then his goodbye.
   const stage = useRef<{ bag: string; bye: string } | null>(null);
   const [stageLine, setStageLine] = useState<string | null>(null);
   const stageSaid = useRef(false);
@@ -154,7 +154,7 @@ export default function SantaScreen() {
   const quiet = useRef<number | undefined>(undefined);
   const speakIn = (target in SANTA_LINES ? target : 'en') as SantaLang;
 
-  /** After each answer: his next question, at once. After the last one the AI wraps up. */
+  /** After each answer he says what he heard and asks the next question; after the last one the AI wraps up. */
   // The turn that failed, so it can be sent again without recording again.
   const [failed, setFailed] = useState<ChatLine[] | null>(null);
   async function turn(next: ChatLine[]) {
@@ -162,22 +162,27 @@ export default function SantaScreen() {
     setError('');
     setFailed(null);
     try {
-      const answers = next.filter((m) => m.role === 'me').map((m) => m.text);
+      const answers = next.filter((m) => m.role === 'me').length;
       const step = santaStep(speakIn, base.name, answers, variety);
-      if (step) {
-        setHistory([...next, ...step.lines.map((text) => ({ role: 'coach' as const, text }))]);
-        quiet.current = step.quietMs;
-        // His line now first, then what he may say next, fetched while this question is asked and answered.
+      // While the AI reads an answer he makes a sound, or says what he is doing: it fills the wait, and is only
+      // said if it can start at once.
+      const ack = step ? santaHmm(speakIn, variety) : santaPacking(speakIn, variety);
+      const ask = (lines: string[], quietMs: number) => {
+        setHistory([...next, ...lines.map((text) => ({ role: 'coach' as const, text }))]);
+        quiet.current = quietMs;
+      };
+      if (step && answers === 0) {
+        ask(step.lines, step.quietMs);
         preloadSpeech(step.lines[0], target, 'santa', 'reply');
-        for (const x of santaNextLines(speakIn, step, variety)) preloadSpeech(x, target, 'santa', 'reply');
+        preloadSpeech(santaHmm(speakIn, variety), target, 'santa', 'reply');
         await sayLines(step.lines);
         if (live.current) yourTurn();
         return;
       }
-      const reply = santaTurn(base, next);
+      const reply = santaTurn(base, next, !step);
       reply.catch(() => {}); // handled below, after he has said his word
-      // While the AI reads the answers he says what he is doing, if that line can start at once.
-      const ack = santaPacking(speakIn, variety);
+      // The line for the end is fetched while they answer his last question.
+      if (answers === 2) preloadSpeech(santaPacking(speakIn, variety), target, 'santa', 'reply');
       if (speechReady(ack, target, 'santa', 'reply')) {
         const key = keyFor();
         setLine({ text: ack, key });
@@ -185,6 +190,19 @@ export default function SantaScreen() {
         await speakAndWait(key, ack, target, 'santa', () => live.current, 'reply').catch(() => {});
         if (!live.current) return;
         setBusy('thinking');
+      }
+      if (step) {
+        // His answer to what he heard. When the AI cannot be reached in time he asks his own question instead.
+        // The last question is always his own, about their wishes: only his reaction comes from the AI then.
+        const lines = await reply.then(
+          (x) => (!x.lines?.length ? step.lines : answers === SANTA_ANSWERS - 1 ? [x.lines[0], step.lines[1]] : x.lines),
+          () => step.lines,
+        );
+        if (!live.current) return;
+        ask(lines, step.quietMs);
+        await sayLines(lines);
+        if (live.current) yourTurn();
+        return;
       }
       const r = await reply;
       if (!live.current) return;
@@ -205,9 +223,9 @@ export default function SantaScreen() {
             .catch(() => null);
         }
         // What he says over the goodbye scene is fetched now, while he says his last line.
-        stage.current = { bag: r.bag || '', bye: r.bye || '' };
-        if (r.bag) preloadSpeech(r.bag, target, 'santa', 'reply');
-        if (r.bye) preloadSpeech(r.bye, target, 'santa', 'farewell');
+        stage.current = santaGoodbye(speakIn, base.name, variety);
+        preloadSpeech(stage.current.bag, target, 'santa', 'reply');
+        preloadSpeech(stage.current.bye, target, 'santa', 'farewell');
       }
       await sayLines(r.lines);
       if (r.done && live.current) {
@@ -344,7 +362,7 @@ export default function SantaScreen() {
   // a second into plain variables, so the screen is not redrawn by it.
   useEffect(() => {
     if (!listening || !handsFree) return;
-    const turnState = newTurn(Date.now(), quiet.current);
+    const turnState = newTurn(Date.now(), quiet.current, SANTA_SHORT_EXTRA);
     let peak = 0;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);

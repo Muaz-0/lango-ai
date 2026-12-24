@@ -7,7 +7,8 @@ export type SyncData = { profile: Profile | null; sessions: Session[]; mastery: 
 /** Recordings live only on the device that made them, so they never travel with the data. */
 export function forUpload(d: SyncData): SyncData {
   return {
-    profile: d.profile ? { ...d.profile, reminder: null } : null,
+    // The voiceprint is biometric data: like recordings, it stays on the device that made it.
+    profile: d.profile ? { ...d.profile, reminder: null, voiceId: undefined, voicePromptOff: undefined } : null,
     sessions: d.sessions.map(({ audio: _a, ...s }) => s as Session),
     mastery: d.mastery.map((m) => ({
       ...m,
@@ -129,7 +130,7 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
   // Scenarios written on either device are all kept, whichever profile was edited last.
   const scenarios = mergeScenarios(local.profile?.scenarios, remote.profile?.scenarios);
   const profile = winner
-    ? { ...winner, ...(scenarios ? { scenarios } : null), reminder: local.profile?.reminder ?? null, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
+    ? { ...winner, ...(scenarios ? { scenarios } : null), reminder: local.profile?.reminder ?? null, voiceId: local.profile?.voiceId, voicePromptOff: local.profile?.voicePromptOff, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
     : null;
   return { profile, sessions, mastery };
 }

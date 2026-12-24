@@ -122,7 +122,7 @@ function audit(ownWords) {
       const p = await ctx.newPage();
       await p.addInitScript(([s, l, w]) => {
         if (w === 'fresh') localStorage.setItem('lango:v1', JSON.stringify({ profile: null, sessions: [], mastery: [], lang: l }));
-        else localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), native: l }, sessions: w === 'used' ? [s] : [], mastery: [], lang: l }));
+        else localStorage.setItem('lango:v1', JSON.stringify({ profile: { name: 'Sam', goal: 'casual', createdAt: Date.now() - 9 * 864e5, aiConsent: Date.now(), voice: false, target: 'en', ratingAsked: Date.now(), voicePromptOff: 1, guideSeen: true, native: l }, sessions: w === 'used' ? [s] : [], mastery: [], lang: l }));
         localStorage.setItem('lango:tourSeen', '1');
       }, [S1, lang, who]);
       await p.route(/\/api\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"why":"x","kind":"grammar","lang":"en"}' }));

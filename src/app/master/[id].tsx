@@ -158,7 +158,13 @@ function MasterBody() {
             {record.items[cur]?.verified && nextOpen >= 0 ? <Button label={tr('Next card')} icon="arrow-forward" disabled={cardBusy} onPress={() => { setAt(nextOpen); scroller.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
             {!record.items[cur]?.verified && total > 1 ? <Button label={tr('Skip this card for now')} variant="ghost" disabled={cardBusy} onPress={() => setAt((cur + 1) % total)} /> : null}
             {ready ? (
+              <>
+              <View style={styles.allDone}>
+                <Ionicons name="trophy" size={20} color={colors.gold} />
+                <T w="bold" size={14} style={{ flex: 1 }}>{total === 1 ? tr('Card fixed. Now say the whole paragraph.') : tr('All {n} cards fixed. Now say the whole paragraph.', { n: total })}</T>
+              </View>
               <Button label={tr('Next: read the whole paragraph')} icon="document-text" disabled={cardBusy} onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
+              </>
             ) : (
               <View style={styles.locked}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.inkSoft} />
@@ -328,6 +334,7 @@ function Trophy({ rounds }: { rounds: number }) {
 }
 
 const styles = StyleSheet.create({
+  allDone: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.goldSoft },
   deck: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 18 },
   segs: { flexDirection: 'row', gap: 5 },
   segTap: { flex: 1, height: 44, justifyContent: 'center' },

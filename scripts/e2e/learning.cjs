@@ -460,6 +460,34 @@ const since = (i) => mock.calls.slice(i);
   await until(p, /Your completed practice has been saved!/, 20000);
   d = await stored(p);
   check('repeating does not create a second record or a second session', d.mastery.length === 1 && d.sessions.length === 2 && (d.mastery[0].rounds || 1) >= 2, [d.mastery.length, d.sessions.length, d.mastery[0].rounds]);
+
+  console.log('\nL3. Reading the paragraph: the words follow the voice (the browser\'s speech recogniser is imitated here)');
+  // An imitation of the browser's recogniser that says what the test tells it to, one part at a time.
+  await p.evaluate(() => {
+    const Fake = function () { window.__rec = this; };
+    Fake.prototype.start = function () {};
+    Fake.prototype.stop = function () { window.__stopped = true; this.onend && this.onend(); };
+    Fake.prototype.abort = function () { window.__stopped = true; };
+    window.SpeechRecognition = Fake; window.webkitSpeechRecognition = Fake;
+    window.__say = (textSoFar, final) => window.__rec.onresult({ results: [Object.assign([{ transcript: textSoFar }], { isFinal: final })] });
+  });
+  await p.getByText('Repeat the paragraph challenge', { exact: true }).click();
+  mark = mock.calls.length;
+  mock.heard = S1.analysis.improved;
+  await p.getByLabel('Start reading').first().click();
+  await until(p, /Start reading\. The words light up as you say them/);
+  check('before the first word it invites the reader to start', /0 of 14 words/.test(await text(p)), (await text(p)).slice(0, 400));
+  await p.evaluate(() => window.__say('We were playing football in the park.', true)); await p.waitForTimeout(500);
+  t = await text(p);
+  check('after the first sentence the count has moved and its fix turned green', /7 of 14 words/.test(t) && /Halfway there/.test(t) && /1 of 2 fixes green/.test(t), t.slice(0, 500));
+  check('following the voice sends nothing while reading', since(mark).length === 0, since(mark));
+  await shot(p, '12-paragraph-follows-the-voice');
+  await p.evaluate(() => window.__say('We were playing football in the park. Yesterday I went to school by', false)); await p.waitForTimeout(400);
+  check('near the end it says so', /Almost at the end/.test(await text(p)));
+  await p.evaluate(() => window.__say('We were playing football in the park. Yesterday I went to school by bus.', true)); await p.waitForTimeout(300);
+  await p.getByLabel('Stop reading').first().click();
+  const again = await until(p, /Your completed practice has been saved!/, 20000);
+  check('a paragraph followed live to the end is accepted without another check', again && !since(mark).includes('transcribe'), since(mark));
   await p.getByText('See it in my records', { exact: true }).click();
   await p.waitForURL(/\/library\/s1/, { timeout: 8000 }).catch(() => {});
   check('the completed paragraph opens from the records', /\/library\/s1/.test(p.url()), p.url());

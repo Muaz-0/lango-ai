@@ -1969,4 +1969,11 @@ export const AR: Record<string, string> = {
   "Right after {n} tries": "صح بعد {n} محاولات",
   "Try this card again": "جرّب هذا الكرت مرة أخرى",
   "Saying a sentence back is a first step. It only counts as mastered after you use it right in new sentences, on different days.": "إعادة الجملة خطوة أولى. لا تُحسب متقنة إلا بعد أن تستخدمها صح في جمل جديدة وفي أيام مختلفة.",
+  "Almost at the end!": "قرّبت تخلص!",
+  "Halfway there. Keep going!": "وصلت النص. كمّل!",
+  "I am with you. Keep reading.": "أنا معك. كمّل قراءة.",
+  "Start reading. The words light up as you say them.": "ابدأ القراءة. الكلمات تضيء وأنت تقولها.",
+  "{n} of {total} words": "{n} من {total} كلمة",
+  "Card fixed. Now say the whole paragraph.": "تم تصحيح الكرت. الآن قل الفقرة كاملة.",
+  "All {n} cards fixed. Now say the whole paragraph.": "تم تصحيح الكروت الـ {n} كلها. الآن قل الفقرة كاملة.",
 };

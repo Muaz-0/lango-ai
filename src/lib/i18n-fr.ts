@@ -1931,4 +1931,11 @@ export const FR: Record<string, string> = {
   "Right after {n} tries": "Juste après {n} essais",
   "Try this card again": "Réessayer cette carte",
   "Saying a sentence back is a first step. It only counts as mastered after you use it right in new sentences, on different days.": "Répéter une phrase est un premier pas. Elle ne compte comme maîtrisée qu'après l'avoir bien utilisée dans de nouvelles phrases, à des jours différents.",
+  "Almost at the end!": "Presque à la fin !",
+  "Halfway there. Keep going!": "À mi-chemin. Continuez !",
+  "I am with you. Keep reading.": "Je vous suis. Continuez à lire.",
+  "Start reading. The words light up as you say them.": "Commencez à lire. Les mots s'allument quand vous les dites.",
+  "{n} of {total} words": "{n} mots sur {total}",
+  "Card fixed. Now say the whole paragraph.": "Carte corrigée. Dites maintenant tout le paragraphe.",
+  "All {n} cards fixed. Now say the whole paragraph.": "Les {n} cartes sont corrigées. Dites maintenant tout le paragraphe.",
 };

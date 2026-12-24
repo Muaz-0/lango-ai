@@ -22,6 +22,8 @@ import type { Mastery, Session } from '@/lib/types';
 
 /** Share of the paragraph that must be read for the take to count as the whole paragraph. */
 const READ_ENOUGH = 0.85;
+/** Dark enough to read as small text on white and on the soft green. */
+const GOOD_TEXT = '#146C3A';
 const MAX_SEC = 300;
 const now = () => Date.now();
 
@@ -67,6 +69,8 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
   const unresolved = plan.items.filter((it, i) => it.from >= 0 && !state.green[i]).length;
   const tracked = plan.items.filter((it) => it.from >= 0).length;
   const progress = plan.words.length ? state.cursor / plan.words.length : 0;
+  // What the line under the bar says while the words follow the voice. It comes from the place in the paragraph, so it costs no update of its own.
+  const cheer = progress >= 0.85 ? 'Almost at the end!' : progress >= 0.5 ? 'Halfway there. Keep going!' : state.cursor > 0 ? 'I am with you. Keep reading.' : 'Start reading. The words light up as you say them.';
 
   async function startLiveTake() {
     if (!(await ensureAiConsent(profile, patchProfile))) return;
@@ -176,7 +180,7 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
         <View style={styles.status}>
           <View style={{ flex: 1 }}>
             <T w="semibold" size={13}>{tr('{n} of {total} fixes green', { n: tracked - unresolved, total: tracked })}</T>
-            <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+            <View style={styles.track}><View style={[styles.fill, recordingNow && styles.fillLive, { width: `${Math.round(progress * 100)}%` }]} /></View>
           </View>
           {recordingNow ? (
             <View style={styles.liveTag}>
@@ -189,6 +193,13 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
             </Pressable>
           )}
         </View>
+        {phase === 'live' ? (
+          <View style={styles.cheer} accessibilityLiveRegion="polite">
+            <Ionicons name="sparkles" size={15} color={GOOD_TEXT} />
+            <T w="semibold" size={13} color={GOOD_TEXT} style={{ flex: 1 }}>{tr(cheer)}</T>
+            <T w="bold" size={12} color={GOOD_TEXT}>{tr('{n} of {total} words', { n: Math.min(state.cursor, plan.words.length), total: plan.words.length })}</T>
+          </View>
+        ) : null}
         <ScrollView ref={scroller} style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 16 }} nestedScrollEnabled>
           {/* The paragraph flows in its own script's direction, whatever the app language is. */}
           <View style={[styles.flow, { direction: arabic ? 'rtl' : 'ltr' }]}>
@@ -251,7 +262,8 @@ function renderWords(plan: Plan, st: LiveState, peek: boolean, active: boolean, 
     const current = active && i === st.cursor;
     out.push(
       <View key={i} style={[styles.word, current && styles.current]} onLayout={(e) => at(i, e.nativeEvent.layout.y)}>
-        <T size={17} color={st.heard[i] ? colors.ink : i < st.cursor ? colors.inkSoft : colors.inkFaint} content style={{ lineHeight: 28 }}>{w.text}</T>
+        {/* Said: green. Passed over: grey. The word the reader is on: bold on gold. Still to come: faint. */}
+        <T w={st.heard[i] || current ? 'semibold' : 'regular'} size={17} color={current ? colors.ink : st.heard[i] ? GOOD_TEXT : i < st.cursor ? colors.inkSoft : colors.inkFaint} content style={{ lineHeight: 28 }}>{w.text}</T>
       </View>,
     );
   }
@@ -288,7 +300,9 @@ const styles = StyleSheet.create({
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: 5 },
   word: { borderRadius: 6, paddingHorizontal: 2 },
-  current: { backgroundColor: colors.goldSoft, borderBottomWidth: 2, borderBottomColor: colors.gold },
+  current: { backgroundColor: colors.goldSoft, borderBottomWidth: 3, borderBottomColor: colors.gold, paddingHorizontal: 5 },
+  fillLive: { backgroundColor: colors.good },
+  cheer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.goodSoft },
   // A long phrase wraps inside its chip instead of running past the card.
   fixWord: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3, paddingHorizontal: 6, borderWidth: 1, maxWidth: '100%' },
   fixRed: { backgroundColor: colors.grammarSoft, borderColor: '#F7C1C2' },

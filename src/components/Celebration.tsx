@@ -60,6 +60,8 @@ function Overlay({ run, burst, gained, reduced, small, finish }: { run: Animated
   if (small) {
     return (
       <View style={[styles.overlay, styles.top]} pointerEvents="none">
+        {/* A soft green flash behind the words: it tells the reader a fix landed without covering what they read. */}
+        {reduced ? null : <Animated.View style={[styles.glow, { opacity: run.interpolate({ inputRange: [0, 0.1, 0.5, 1], outputRange: [0, 0.2, 0, 0] }) }]} />}
         <Animated.View style={[styles.pill, { opacity }]} accessibilityLiveRegion="polite">
           <Ionicons name="checkmark-circle" size={20} color={colors.good} />
           <T w="bold" size={14}>{t(CHEERS[(burst - 1) % CHEERS.length])}</T>

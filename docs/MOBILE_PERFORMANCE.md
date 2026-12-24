@@ -99,6 +99,12 @@ start bundle 638,040 bytes gzip (budget 680,000), with the largest language chun
 and 0 long tasks, Learning records 274 ms, 10 s of recording 686 ms of script (budget 650: over; this change
 does not touch recording, and master was not measured next to it), stop to results 1,360 ms, 0 page errors.
 
+Measured back to back the same night, master (93982eb, live) then this branch, 3 runs each: 10 s of recording
+794 / 792 ms of script (budget 650), so the recording cost over budget is already on the live site and is not
+from this branch. Master / branch: start bundle 634,379 / 638,040 bytes gzip, load 3,817 / 3,942 ms, script
+while idle 23 / 25 ms in 6 s (budget 20), tab switch 319 / 292 ms, Practice 226 / 210 ms, Learning records
+296 / 258 ms, stop to results 1,481 / 1,183 ms. The machine read slower in this pair than an hour earlier.
+
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

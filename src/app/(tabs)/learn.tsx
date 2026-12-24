@@ -62,6 +62,7 @@ export default function Learn() {
   const toLearn = b.total - b.mastered.length;
   // The first of today's mistakes that has both sides: the words said and the right ones.
   const first = b.today.find((s) => s.before && s.after && !s.label) ?? null;
+  const long = Boolean(first && Math.max(first.before.length, first.after.length) > 9);
   const heroTitle = toLearn ? (toLearn === 1 ? t('1 of your mistakes is waiting') : t('{n} of your mistakes are waiting', { n: toLearn })) : t('Practice your mistakes');
   return (
     <Screen>
@@ -86,17 +87,20 @@ export default function Learn() {
                 <T w="bold" size={22} color={colors.white} style={{ lineHeight: 29 }}>{heroTitle}</T>
                 <T size={13} color={colors.white} style={{ marginTop: 4 }}>{toLearn ? t('Your own mistakes, turned into practice.') : t('Your most frequent mistakes, turned into short lessons.')}</T>
               </View>
-              {/* A small card from the pile: the learner's own first mistake (the words said, then the right ones),
-                  never an invented one. Left out on the narrowest phones, where the words need the room. */}
+              {/* A small card from the pile: the learner's own first mistake (the words said, then the right ones;
+                  a longer phrase gets a wider card, smaller letters and two lines each), or the name of the habit when it has one. Never an invented
+                  one. Left out on the narrowest phones, where the words need the room. */}
               {narrow ? null : (
-                <View style={styles.pile}>
+                <View style={[styles.pile, long ? { width: 116 } : null]}>
                   <View style={styles.pileBack} />
                   <View style={styles.pileCard}>
                     {first ? (
                       <>
-                        <T w="semibold" size={13} color="#A8201F" numberOfLines={1} style={{ textDecorationLine: 'line-through' }} content>{ltr(first.before)}</T>
-                        <T w="bold" size={15} color="#146C3A" numberOfLines={1} content>{ltr(first.after)}</T>
+                        <T w="semibold" size={long ? 11 : 13} color="#A8201F" numberOfLines={2} style={{ textAlign: 'center', textDecorationLine: 'line-through' }} content>{ltr(first.before)}</T>
+                        <T w="bold" size={long ? 11 : 15} color="#146C3A" numberOfLines={2} style={{ textAlign: 'center' }} content>{ltr(first.after)}</T>
                       </>
+                    ) : b.today[0] ? (
+                      <T w="bold" size={13} numberOfLines={3} style={{ textAlign: 'center' }} content>{skillTitle(b.today[0])}</T>
                     ) : <Ionicons name="flash" size={30} color={colors.brand} />}
                   </View>
                 </View>

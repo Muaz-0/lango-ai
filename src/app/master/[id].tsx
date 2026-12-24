@@ -159,10 +159,10 @@ function MasterBody() {
             {!record.items[cur]?.verified && total > 1 ? <Button label={tr('Skip this card for now')} variant="ghost" disabled={cardBusy} onPress={() => setAt((cur + 1) % total)} /> : null}
             {ready ? (
               <>
-              <View style={styles.allDone}>
+              {record.status === 'mastered' ? null : <View style={styles.allDone}>
                 <Ionicons name="trophy" size={20} color={colors.gold} />
                 <T w="bold" size={14} style={{ flex: 1 }}>{total === 1 ? tr('Card fixed. Now say the whole paragraph.') : tr('All {n} cards fixed. Now say the whole paragraph.', { n: total })}</T>
-              </View>
+              </View>}
               <Button label={tr('Next: read the whole paragraph')} icon="document-text" disabled={cardBusy} onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
               </>
             ) : (

@@ -9,6 +9,7 @@ import { deleteAccount, signIn, signOut, useAccount, useSyncNow } from '@/lib/ac
 import { FriendlyError } from '@/lib/api';
 import { colors, radius } from '@/lib/theme';
 import { tr } from '@/lib/i18n';
+import { usePlan } from '@/lib/planState';
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -21,6 +22,11 @@ export default function AccountScreen() {
   useEffect(() => {
     if (from === 'welcome' && account && profile) router.replace('/home');
   }, [from, account, profile, router]);
+  // Came here from the Lango Pro page to make an account: go back there once signed in.
+  useEffect(() => {
+    if (from === 'pro' && account) { if (router.canGoBack()) router.back(); else router.replace('/pro'); }
+  }, [from, account, router]);
+  const { plan } = usePlan();
   const setMode = setModeInit;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,7 +56,7 @@ export default function AccountScreen() {
       : new Promise((resolve) => Alert.alert(title, message, [{ text: tr('Cancel'), style: 'cancel', onPress: () => resolve(false) }, { text: action, style: 'destructive', onPress: () => resolve(true) }]));
 
   async function remove() {
-    if (!(await confirm(tr('Delete your account?'), tr('This deletes your account and the copy of your history stored with it. This device keeps its own history. This cannot be undone.'), tr('Delete account')))) return;
+    if (!(await confirm(tr('Delete your account?'), plan.server?.pro ? tr('This deletes your account and the copy of your history stored with it, and ends your Lango Pro subscription now. This device keeps its own history. This cannot be undone.') : tr('This deletes your account and the copy of your history stored with it. This device keeps its own history. This cannot be undone.'), tr('Delete account')))) return;
     try {
       await deleteAccount();
       setMsg(tr('Your account was deleted. Your history is still on this device.'));

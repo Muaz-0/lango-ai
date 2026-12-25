@@ -520,3 +520,17 @@ errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 
 
 Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
 one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.
+
+Lango Pro, the paid subscription (25 December 2026; see `docs/SUBSCRIPTION.md`). It is off unless the build has
+`EXPO_PUBLIC_PAYWALL=on`. Measured with `scripts/perf/measure.cjs`, 3 runs, this container, AI mocked, master
+(9add619) and this change (default build, paywall off) back to back; the container was slow in both runs.
+Master / this change: start bundle 654,653 / 656,421 bytes gzip (budget 680,000; the growth of 1,768 bytes is
+the plan rules and the locks), load 4,271 / 4,148 ms, script while idle 21 / 26 ms in 6 s (budget 20: over in
+both), tab switch 350 / 341 ms, Practice opens in 259 / 278 ms with 0 server calls and 0 recordings loaded,
+Learning records 406 / 353 ms, 10 s of recording 907 / 909 ms of script (budget 650: over on master too), stop
+to results 1,606 / 1,602 ms, heap 14.9 / 14.9 MB, 0 page errors. The Pro page is its own chunk of 3,091 bytes
+gzip, loaded only when it opens. With the paywall on: `pro.cjs` 33 of 33 (server and Stripe faked),
+`layout.cjs` 360 of 360 including `/pro`. Default build: `learning.cjs` 90 of 90, `call-iphone.cjs` passes.
+
+Not tested: the real Stripe (no key here), a real phone, Safari and its page cache on the way back from the
+payment page, the phone apps (the paywall is off there).

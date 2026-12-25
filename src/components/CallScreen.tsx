@@ -21,6 +21,7 @@ import { FriendlyError, agentChat, agentScene, agentWrap, hasApi, transcribe, ty
 import { countWords } from '@/lib/analysis';
 import { callRecorder, closeCallMic, isApplePhoneWeb, openCallMic } from '@/lib/callAudio';
 import { takeCall } from '@/lib/callStart';
+import { mayUse } from '@/lib/planState';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
 import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
 import { useMicHold } from '@/lib/liveCoach';
@@ -197,6 +198,7 @@ export default function CallScreen() {
   /** `fromTap`: "Start the call" was tapped here. Otherwise "Call" was tapped on the screen before, a moment ago. */
   async function start(fromTap: boolean) {
     if (lock.current || !cast) return;
+    if (fromTap && !mayUse('call')) { router.push({ pathname: '/pro', params: { from: 'call' } }); return; }
     lock.current = true;
     try {
       if (fromTap) {

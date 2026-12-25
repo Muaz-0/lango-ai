@@ -6,10 +6,18 @@
 // POST { action: 'pull', token }                         -> { data, updatedAt }
 // POST { action: 'push', token, data }                   -> { ok, updatedAt }
 // POST { action: 'delete', token }                       -> { ok } (removes the account and its data)
+//
+// Lango Pro (see _lib/billing.js; here because the hosting plan allows twelve functions and this is the twelfth):
+// POST { action: 'checkout', token, email?, lang? }      -> { url }   Stripe's payment page
+// POST { action: 'confirm', token, session }             -> { plan }  after coming back from that page
+// POST { action: 'plan', token }                         -> { plan }
+// POST { action: 'portal', token }                       -> { url }   Stripe's page to manage or cancel
+// A POST with a Stripe-Signature header is a notice from Stripe about a subscription.
 import crypto from 'node:crypto';
-import { cors, env, readBody, sendBad, send } from './_lib/util.js';
+import { cors, env, originAllowed, readBody, sendBad, send } from './_lib/util.js';
 import { kvDel, kvGet, kvReady, kvSet } from './_lib/kv.js';
 import { overLimit } from './_lib/rateLimit.js';
+import { BillingError, billingReady, confirmCheckout, endSubscription, handleNotice, openPortal, readPlan, startCheckout } from './_lib/billing.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_DATA = 900 * 1024;
@@ -54,10 +62,33 @@ function verify(token) {
   }
 }
 
+/** Where the person is sent back to after Stripe: the page that asked, which cors() has already checked. */
+function siteOf(req) {
+  const origin = String(req.headers.origin || '');
+  if (origin) return origin;
+  const host = String(req.headers.host || '');
+  return host && originAllowed(`https://${host}`, host) ? `https://${host}` : 'https://lango-ai-alpha.vercel.app';
+}
+
+/** A notice from Stripe. Answered 200 once handled or not for us; 5xx makes Stripe send it again later. */
+async function notice(req, res) {
+  if (await overLimit(req, res, 'billing')) return;
+  if (!billingReady() || !kvReady()) return send(res, 503, { error: 'Payments are not turned on yet.', code: 'no_billing' });
+  const body = await readBody(req).catch(() => null);
+  try {
+    const r = await handleNotice(body);
+    return send(res, r.ok ? 200 : r.status, { ok: r.ok });
+  } catch (e) {
+    console.error('billing notice failed', e?.code || e?.message);
+    return send(res, 502, { ok: false });
+  }
+}
+
 export default async function handler(req, res) {
   if (!cors(res, req)) return send(res, 403, { error: 'Not allowed from this site.', code: 'origin' });
   if (req.method === 'OPTIONS') return send(res, 200, {});
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  if (req.headers['stripe-signature']) return notice(req, res);
   if (await overLimit(req, res, 'account')) return;
   if (!kvReady() || !secret()) return send(res, 503, { error: 'Accounts are not available yet. Lango keeps working on this device.', code: 'not_configured' });
 
@@ -96,7 +127,18 @@ export default async function handler(req, res) {
 
     if (b.action === 'pull') {
       const saved = await kvGet(dataKey(id));
-      return send(res, 200, { data: saved?.data ?? null, updatedAt: saved?.updatedAt ?? 0 });
+      // The subscription rides along, so the app never asks for it on its own. A failure here must not stop the sync.
+      const plan = await readPlan(id).catch(() => undefined);
+      return send(res, 200, { data: saved?.data ?? null, updatedAt: saved?.updatedAt ?? 0, plan });
+    }
+    if (b.action === 'plan') return send(res, 200, { plan: await readPlan(id) });
+    if (b.action === 'checkout' || b.action === 'confirm' || b.action === 'portal') {
+      if (!billingReady()) return send(res, 503, { error: 'Payments are not turned on yet.', code: 'no_billing' });
+      const origin = siteOf(req);
+      if (b.action === 'confirm') return send(res, 200, { plan: await confirmCheckout(id, b.session) });
+      if (b.action === 'portal') return send(res, 200, await openPortal(id, origin));
+      const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
+      return send(res, 200, await startCheckout({ id, email: EMAIL_RE.test(email) ? email : '', origin, lang: String(b.lang || '').slice(0, 2) }));
     }
     if (b.action === 'push') {
       const data = b.data && typeof b.data === 'object' ? b.data : null;
@@ -108,6 +150,8 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true, updatedAt });
     }
     if (b.action === 'delete') {
+      // A subscription is stopped first. If that fails the account stays, so nobody pays for a deleted account.
+      await endSubscription(id);
       const uk = await kvGet(`lango:uid:${id}`);
       if (uk) await kvDel(uk);
       await kvDel(dataKey(id));
@@ -116,6 +160,7 @@ export default async function handler(req, res) {
     }
     return send(res, 400, { error: 'Unknown action' });
   } catch (e) {
+    if (e instanceof BillingError) return send(res, e.status, { error: e.message, code: e.code });
     console.error('account failed', e?.message);
     return send(res, 502, { error: 'Could not reach your account right now. Please try again.' });
   }

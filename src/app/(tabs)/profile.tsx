@@ -11,6 +11,7 @@ import { confirm, shareText, shareUrl } from '@/lib/share';
 import { TourPopup } from '@/components/TourPopup';
 import { ReminderCard } from '@/components/ReminderCard';
 import { signOut, useAccount } from '@/lib/account';
+import { usePlan } from '@/lib/planState';
 import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -31,6 +32,7 @@ import { canPickPhoto, pickPhoto } from '@/lib/photo';
 
 export default function Profile() {
   const { account } = useAccount();
+  const pro = usePlan();
   const router = useRouter();
   const { profile, patchProfile, resetAll, sessions, learning } = useStore();
   const [tour, setTour] = useState(false);
@@ -92,6 +94,18 @@ export default function Profile() {
           <T size={12} color={colors.inkFaint}>{t('Tap your name to edit')}</T>
           <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{account ? account.email : t('No account. Your history stays on this device.')}</T>
         </Card>
+        {/* Lango Pro sits right under the person's name: the plan is part of who they are here, and it is the
+            first thing on the page without being in the way of practice. Hidden while the paywall is off. */}
+        {pro.on ? (
+          <View style={{ marginTop: 10, marginBottom: -4 }}><Row
+            icon="sparkles"
+            color={pro.level === 'pro' ? colors.good : colors.brand}
+            bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
+            title={t('Lango Pro')}
+            sub={!pro.ready ? undefined : pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('Record without limits, calls and Live Coach')}
+            onPress={() => router.push('/pro')}
+          /></View>
+        ) : null}
         <Collapse title={t('Communication goal')} icon="flag-outline" summary={t(CONTEXTS.find((c) => c.key === profile.goal)?.label || 'Casual')}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {CONTEXTS.map((c) => (

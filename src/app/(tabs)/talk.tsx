@@ -16,6 +16,7 @@ import {
 } from '@/lib/api';
 import { countWords } from '@/lib/analysis';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
+import { mayUse } from '@/lib/planState';
 import { armCall } from '@/lib/callStart';
 import { restCallMeter, wakeCallMeter } from '@/lib/callMeter';
 import { Points, RehearsalReport } from '@/components/RehearsalReport';
@@ -222,6 +223,7 @@ export default function TalkScreen() {
   /** "Call": the rehearsal opens as a call on its own screen. This tap is what lets it start (src/lib/callStart.ts). */
   async function callMeeting(offer: Offer) {
     if (busy) return;
+    if (!mayUse('call')) { router.push({ pathname: '/pro', params: { from: 'call' } }); return; }
     wakeCallMeter(); // inside the tap, before anything is awaited
     if (!(await ensureAiConsent(profile, patchProfile))) { restCallMeter(); return; }
     tap();

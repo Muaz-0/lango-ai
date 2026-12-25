@@ -11,6 +11,7 @@ import { confirm, shareText, shareUrl } from '@/lib/share';
 import { TourPopup } from '@/components/TourPopup';
 import { ReminderCard } from '@/components/ReminderCard';
 import { signOut, useAccount } from '@/lib/account';
+import { usePlan } from '@/lib/planState';
 import { useStats, useStore } from '@/lib/store';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
@@ -31,6 +32,7 @@ import { canPickPhoto, pickPhoto } from '@/lib/photo';
 
 export default function Profile() {
   const { account } = useAccount();
+  const pro = usePlan();
   const router = useRouter();
   const { profile, patchProfile, resetAll, sessions, learning } = useStore();
   const [tour, setTour] = useState(false);
@@ -228,6 +230,16 @@ export default function Profile() {
         <Collapse title={t('Microphone')} icon="mic-off-outline" style={{ marginTop: 0, marginBottom: 10 }}>
           <Card><T size={13} color={colors.inkSoft}>{t('The mic is on only while the button shows stop. Recordings are used only to create your feedback and are not kept on our servers.')}</T></Card>
         </Collapse>
+        {pro.on ? (
+          <Row
+            icon="sparkles"
+            color={pro.level === 'pro' ? colors.good : colors.brand}
+            bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
+            title={t('Lango Pro')}
+            sub={pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('Record without limits, calls and Live Coach')}
+            onPress={() => router.push('/pro')}
+          />
+        ) : null}
         <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />
         <Pressable onPress={() => { tap(); checkCoach(); }} disabled={!hasApi || health === undefined} style={styles.row} accessibilityRole="button" accessibilityLabel={t('AI coach')}>
           <IconBadge icon="pulse" color={coachOnline ? colors.good : colors.inkFaint} bg={coachOnline ? colors.goodSoft : colors.cardMuted} />

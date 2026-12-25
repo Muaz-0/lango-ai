@@ -29,6 +29,7 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
+import { mayUse } from '@/lib/planState';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
 import { dirIcon, ltr, startSpace, tr } from '@/lib/i18n';
@@ -169,6 +170,8 @@ export default function Practice() {
   const sampleList = samplesFor(target);
 
   async function start() {
+    // The free plan has a few recordings a day (src/lib/plan.ts). Over that, the tap opens the Pro page.
+    if (!mayUse('record', sessions)) { router.push({ pathname: '/pro', params: { from: 'record' } }); return; }
     setProblem(null);
     setMismatch(null);
     // No request when the screen opens: whether voice coaching is up is asked on the first tap

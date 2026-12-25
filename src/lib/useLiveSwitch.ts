@@ -5,13 +5,18 @@ import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { ensureAiConsent } from './consent';
 import { setLive } from './liveCoach';
 import { useStore } from './store';
+import { useRouter } from 'expo-router';
+import { mayUse } from './planState';
 
 export function useLiveSwitch() {
   const { profile, patchProfile } = useStore();
   const busy = useRef(false);
+  const router = useRouter();
   return useCallback(async (on: boolean): Promise<boolean> => {
     if (!on) { setLive({ on: false }); return true; }
     if (busy.current) return false;
+    // Part of Lango Pro once the free days are over: the tap opens the Pro page and nothing is turned on.
+    if (!mayUse('live')) { router.push({ pathname: '/pro', params: { from: 'live' } }); return false; }
     busy.current = true;
     try {
       if (!(await ensureAiConsent(profile, patchProfile))) return false;
@@ -27,5 +32,5 @@ export function useLiveSwitch() {
     } finally {
       busy.current = false;
     }
-  }, [profile, patchProfile]);
+  }, [profile, patchProfile, router]);
 }

@@ -7,6 +7,9 @@ import { useStore } from './store';
 import { forUpload as uploadBase, mergeData as mergeBase, type SyncData as SyncBase } from './syncMerge';
 import { learningForUpload, mergeLearning } from './skills';
 import type { Learning } from './types';
+import { loadPlan, notePlan } from './planState';
+import type { ServerPlan } from './plan';
+import { getLang } from './i18n';
 
 // The learning profile travels with the rest; its recordings stay on the device like every other recording.
 type SyncData = SyncBase & { learning?: Learning };
@@ -69,6 +72,41 @@ export async function signIn(mode: 'signup' | 'login', email: string, password: 
 /** Signs out. The history stays on this device. */
 export async function signOut() {
   await save(null);
+  // The subscription belongs to the account, not to the device.
+  notePlan(null);
+}
+
+/* Lango Pro. Each of these follows a tap (or the return from the payment page that a tap opened). */
+
+/** The address of Stripe's payment page for this account. */
+export async function proCheckout(): Promise<string> {
+  if (!account) throw new FriendlyError('Please sign in again.', 'signed_out');
+  const r = await apiPost<{ url: string }>('/api/account', { action: 'checkout', token: account.token, email: account.email, lang: getLang() }, 30000);
+  return r.url;
+}
+
+/** The address of Stripe's page to change the card or cancel. */
+export async function proPortal(): Promise<string> {
+  if (!account) throw new FriendlyError('Please sign in again.', 'signed_out');
+  const r = await apiPost<{ url: string }>('/api/account', { action: 'portal', token: account.token }, 30000);
+  return r.url;
+}
+
+/** Back from the payment page: asks the server whether that payment went through. True when Pro is on. */
+export async function proConfirm(session: string): Promise<boolean> {
+  await load();
+  if (!account) throw new FriendlyError('Please sign in again.', 'signed_out');
+  const r = await apiPost<{ plan: ServerPlan | null }>('/api/account', { action: 'confirm', token: account.token, session }, 30000, { retry: true });
+  notePlan(r.plan);
+  return !!r.plan?.pro;
+}
+
+/** "Check again" on the Pro page. */
+export async function proRefresh(): Promise<boolean> {
+  if (!account) return false;
+  const r = await apiPost<{ plan: ServerPlan | null }>('/api/account', { action: 'plan', token: account.token }, 20000, { retry: true });
+  notePlan(r.plan);
+  return !!r.plan?.pro;
 }
 
 /** Deletes the account and everything stored with it. This device keeps its own copy. */
@@ -76,6 +114,7 @@ export async function deleteAccount() {
   if (!account) return;
   await apiPost('/api/account', { action: 'delete', token: account.token }, 20000);
   await save(null);
+  notePlan(null);
 }
 
 /** Pulls the account's data, merges it with this device's, and returns the result to store. */
@@ -86,7 +125,8 @@ async function syncOnce(local: SyncData): Promise<SyncData | null> {
   lastError = '';
   notify();
   try {
-    const pulled = await apiPost<{ data: SyncData | null }>('/api/account', { action: 'pull', token: a.token }, 30000);
+    const pulled = await apiPost<{ data: SyncData | null; plan?: ServerPlan | null }>('/api/account', { action: 'pull', token: a.token }, 30000);
+    notePlan(pulled.plan);
     const merged = mergeData(local, pulled.data);
     await apiPost('/api/account', { action: 'push', token: a.token, data: forUpload(merged) }, 30000);
     await save({ ...a, syncedAt: Date.now() });
@@ -113,6 +153,8 @@ export function SyncAgent() {
   const { ready, profile, sessions, mastery, learning, replaceData } = useStore();
   const { account: a } = useAccount();
   const merged = useRef<string | null>(null);
+  // The subscription as this device last knew it, from its own storage (no network).
+  useEffect(() => { loadPlan(); }, []);
   const data = { profile, sessions, mastery, learning };
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; });

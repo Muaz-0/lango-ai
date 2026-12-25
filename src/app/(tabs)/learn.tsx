@@ -131,6 +131,16 @@ export default function Learn() {
           </View>
           <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.white} />
         </Pressable>
+        {/* Car mode: the same mistakes, by voice alone. Nothing starts here; its own screen has the Start button. */}
+        <Pressable onPress={() => { tap(); router.push('/car'); }} accessibilityRole="button" accessibilityLabel={`${t('Car mode')}. ${t('Practise by voice while you drive')}`} style={({ pressed }) => [styles.own, styles.car, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+          <View style={[styles.ownLight, { backgroundColor: '#1F6B5C' }]} />
+          <View style={styles.ownIcon}><Ionicons name="car-sport" size={22} color={colors.white} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T w="bold" size={16} color={colors.white}>{t('Car mode')}</T>
+            <T size={12} color="#DDF3EC">{t('Practise by voice while you drive')}</T>
+          </View>
+          <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.white} />
+        </Pressable>
 
         {b.total === 0 ? (
           <View style={styles.empty}>
@@ -270,6 +280,7 @@ const styles = StyleSheet.create({
   tileIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2 },
   own: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#5B2FD6', overflow: 'hidden' },
+  car: { backgroundColor: '#12493F' },
   ownLight: { position: 'absolute', end: -30, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: '#7A4DF0' },
   ownIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: radius.xl, padding: 18, marginTop: 16, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },

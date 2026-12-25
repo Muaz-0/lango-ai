@@ -18,6 +18,7 @@ is not done, however good it looks on a laptop.
    - `npx expo export --clear --platform web --output-dir <dir>`
    - `node scripts/e2e/learning.cjs <dir>` (mocked AI, behaviour of the learning system)
    - `node scripts/e2e/layout.cjs <dir>` (320, 360 and 390 px wide, five languages)
+   - `node scripts/e2e/car.cjs <dir>` (mocked AI and voices, a whole drive in car mode)
    - `node scripts/perf/measure.cjs <dir>` and compare with the budgets in `docs/MOBILE_PERFORMANCE.md`
 6. Only then report the work as complete, with the numbers that were really measured and a plain list of
    what was not tested.
@@ -59,6 +60,19 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   On an iPhone or iPad browser it keeps the microphone connected and muted between turns exactly as the Santa
   call does (`src/lib/callAudio.ts`), says so on its start screen, and disconnects it when the call ends.
   Code: `src/components/CallScreen.tsx`, `src/components/CallCharacter.tsx`, `src/lib/look.ts`, `src/lib/callStart.ts`.
+- The fourth exception is **car mode** (the owner's ask, 24 December 2026: practise while driving, with nothing to
+  press at the wheel). After the person taps "Start the drive", it follows the same rules as the two calls: the
+  microphone opens by itself on their turn and closes after a silence, never while the coach is talking or a
+  recording is played, and never while the app is not in front; the screen always shows that it is on; "End the
+  drive" is always there; nothing is sent when nothing was said (a phone that reports no loudness cannot show
+  that, so there a take of eight seconds is written down to find out). Opening its address starts nothing. It asks ten of
+  the learner's own mistake cards at most and then ends by itself. When it has to stop listening it says so out
+  loud, because the driver is not looking. The answer is checked on the phone (`carJudge`), so no AI is asked
+  during a drive: keep it that way, voice is the app's largest cost. Nothing is shown to read while driving. The
+  coach's voice is labelled AI; the learner's own recording is only ever their own. Never write that it works with
+  the phone locked or in the background: a web page cannot do that.
+  Code: `src/components/CarScreen.tsx`, `src/lib/carScript.ts`. After any change to it, run
+  `node scripts/e2e/car.cjs <dir>`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.

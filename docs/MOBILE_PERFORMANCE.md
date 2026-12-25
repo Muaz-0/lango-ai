@@ -575,3 +575,11 @@ errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 
 
 Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
 one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.
+
+## Practice cards joined with master (25 December 2026)
+
+After merging master (the playful Practice page and the rehearsal changes) into the cards branch, one run of
+`node scripts/perf/measure.cjs <dir> 3`: start bundle 663,813 bytes gzip (budget 680,000), cold load 3,133 ms,
+script while idle 14 ms, tab switch 186 ms, opening Practice 162 ms with 0 server calls and 0 recordings loaded,
+learning records 199 ms, 10 s of recording 537 ms of script with 0 long tasks, stop to results 1,168 ms, memory
+14.9 MB, 0 page errors. Not measured: a real phone and Safari.

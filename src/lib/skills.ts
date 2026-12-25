@@ -251,13 +251,15 @@ export function setWhy(l: Learning, skillId: string, why: Translated): Learning 
 /**
  * Recordings of practice answers that fell off the end of the list, so the caller can delete the files.
  * A fix said back in Paragraph Mastery ("repeat") is never listed: that file belongs to the paragraph's
- * own before and after, which is still using it.
+ * own before and after, which is still using it. A sentence said back on a practice card is also a
+ * "repeat", but its file ("card-...") belongs to nothing else, so it is listed.
  */
+const ownedByCard = (ref: string) => /(^|[:/])card-/.test(ref);
 export function droppedAudio(before: Learning, after: Learning): string[] {
   const kept = new Set<string>();
   for (const s of after.skills) for (const a of s.attempts) if (a.audio) kept.add(a.audio);
   const out: string[] = [];
-  for (const s of before.skills) for (const a of s.attempts) if (a.audio && a.via !== 'recording' && a.via !== 'repeat' && !kept.has(a.audio)) out.push(a.audio);
+  for (const s of before.skills) for (const a of s.attempts) if (a.audio && a.via !== 'recording' && (a.via !== 'repeat' || ownedByCard(a.audio)) && !kept.has(a.audio)) out.push(a.audio);
   return out;
 }
 
@@ -545,6 +547,40 @@ export function beforeAfter(s: Skill): { before: SkillExample | null; after: Ski
   const before = [...s.examples].reverse().find((e) => e.kind !== 'filler' || e.span) ?? s.examples[s.examples.length - 1] ?? null;
   const after = s.attempts.find((a) => a.ok && (a.audio || (a.via === 'recording' && a.sessionId))) ?? null;
   return { before, after };
+}
+
+/** One mistake card the learner said out loud today: one sentence, not one habit. */
+export type TodayCard = { key: string; skill: Skill; quote: string | null; fix: string; before: SkillExample | null; tries: number; fixed: boolean; firstTry: boolean; after: SkillAttempt | null; at: number };
+
+/**
+ * The cards practised on the day of `now`, oldest first, from the tries that are stored. Nothing is guessed:
+ * a card is the sentence its tries were for, it counts as fixed only if a try of that day was heard right, and
+ * "first try" only if the day's first try was. A try saved before the sentence was kept with it shows what was
+ * heard, and a "before" only when one of the target's mistakes has exactly that correction.
+ */
+export function todayCards(skills: Skill[], now: number): TodayCard[] {
+  const day = dayOf(now);
+  const same = (x: string, y: string) => normWords(x).join(' ') === normWords(y).join(' ');
+  const out: TodayCard[] = [];
+  for (const s of skills) {
+    const groups = new Map<string, SkillAttempt[]>();
+    for (const a of s.attempts) {
+      if (a.via !== 'repeat' || dayOf(a.at) !== day) continue;
+      // Without the sentence, only a right try says which sentence it was; a miss alone cannot be placed.
+      const fix = a.card?.fix ?? (a.ok ? a.answer : '');
+      const k = normWords(fix).join(' ');
+      if (!k) continue;
+      groups.set(k, [...(groups.get(k) ?? []), a]);
+    }
+    for (const [k, list] of groups) {
+      const tries = list.sort((x, y) => x.at - y.at);
+      const right = tries.filter((a) => a.ok);
+      const card = tries.find((a) => a.card)?.card;
+      const before = s.examples.find((e) => (card ? same(e.quote, card.quote) : !!e.fix && same(e.fix, tries[0].answer))) ?? null;
+      out.push({ key: `${s.id}|${k}`, skill: s, quote: card?.quote ?? before?.quote ?? null, fix: card?.fix ?? before?.fix ?? tries[0].answer, before, tries: tries.length, fixed: right.length > 0, firstTry: tries[0].ok, after: [...right].reverse().find((a) => a.audio) ?? null, at: tries[0].at });
+    }
+  }
+  return out.sort((x, y) => x.at - y.at);
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, checkFix, findSpan, initialLive, listenSpan, planText, saidFix, trackLive, type Word } from '../src/lib/words.ts';
+import { buildPlan, checkFix, findSpan, heardMarks, initialLive, listenSpan, planText, saidFix, trackLive, type Word } from '../src/lib/words.ts';
 
 const words: Word[] = 'Yesterday I go to the office and we discuss about the new project'.split(' ').map((w, i) => ({ w, s: i * 0.5, e: i * 0.5 + 0.4 }));
 
@@ -112,4 +112,18 @@ test('listenSpan does not reach across a pause or play the silence after a sente
 test('listenSpan gives up on word times that are not numbers', () => {
   const broken = [{ w: 'I', s: NaN, e: NaN }, { w: 'go', s: NaN, e: NaN }] as Word[];
   assert.equal(listenSpan(broken, 'I go'), null);
+});
+
+test('heardMarks colours an extra word and counts the asked words that were heard', () => {
+  const r = heardMarks('I went to the bank yesterday.', 'I was went to the bank yesterday');
+  assert.deepEqual(r.words.filter((w) => !w.ok).map((w) => w.text), ['was']);
+  assert.deepEqual([r.right, r.total], [6, 6]);
+});
+
+test('heardMarks counts a missing or changed word, keeps punctuation and never blames a hesitation', () => {
+  const r = heardMarks('My friends were waiting', 'Um, my friends was waiting.');
+  assert.equal(r.words.map((w) => w.text).join(' '), 'Um, my friends was waiting.');
+  assert.deepEqual(r.words.map((w) => w.ok), [true, true, true, false, true]);
+  assert.deepEqual([r.right, r.total], [3, 4]);
+  assert.deepEqual(heardMarks('I went home', ''), { words: [], right: 0, total: 3 });
 });

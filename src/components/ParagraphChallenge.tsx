@@ -1,7 +1,7 @@
 // The full paragraph read back. While the learner speaks, the paragraph follows their voice:
 // the word they are on is highlighted, and each red mistake turns green the moment the fix is said.
 // Where live recognition is not available, the take is checked when it ends, and the screen says so.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -22,6 +22,8 @@ import type { Mastery, Session } from '@/lib/types';
 
 /** Share of the paragraph that must be read for the take to count as the whole paragraph. */
 const READ_ENOUGH = 0.85;
+/** Dark enough to read as small text on white and on the soft green. */
+const GOOD_TEXT = '#146C3A';
 const MAX_SEC = 300;
 const now = () => Date.now();
 
@@ -40,6 +42,8 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
   const liveTake = useRef<LiveTake | null>(null);
   const stateRef = useRef(state);
   const textRef = useRef('');
+  const paint = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (paint.current) clearTimeout(paint.current); }, []);
   const startedAt = useRef(0);
   const take = useTake(MAX_SEC, () => ensureAiConsent(profile, patchProfile));
   const arabic = mostlyArabic(mastery.original);
@@ -48,6 +52,7 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
   // Where each word sits, so the paragraph scrolls along with the reader.
   // Where each word sits, measured on layout, so the view can follow the reader.
   const [rows] = useState(() => new Map<number, number>());
+  const setRow = useCallback((i: number, y: number) => { rows.set(i, y); }, [rows]);
   useEffect(() => {
     const y = rows.get(state.cursor);
     if (y != null && (phase === 'live' || take.recording)) scroller.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
@@ -67,6 +72,9 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
   const unresolved = plan.items.filter((it, i) => it.from >= 0 && !state.green[i]).length;
   const tracked = plan.items.filter((it) => it.from >= 0).length;
   const progress = plan.words.length ? state.cursor / plan.words.length : 0;
+  // What the line under the bar says while the words follow the voice. It comes from the place in the paragraph, so it costs no update of its own.
+  const cheer = progress >= 0.85 ? 'Almost at the end!' : progress >= 0.5 ? 'Past the middle. Keep going!' : state.cursor > 0 ? 'Keep reading.' : 'Start reading.';
+  const said = useMemo(() => state.heard.filter(Boolean).length, [state.heard]);
 
   async function startLiveTake() {
     if (!(await ensureAiConsent(profile, patchProfile))) return;
@@ -86,7 +94,9 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
         // A fix that just turned green is celebrated as it is said.
         if (next.green.some((g, i) => g && !stateRef.current.green[i])) { if (onGreen) onGreen(); else tap('success'); }
         stateRef.current = next;
-        setState(next);
+        // The place is always kept, but the screen is redrawn at most four times a second, and at once when a result is final.
+        if (final) { if (paint.current) clearTimeout(paint.current); paint.current = null; setState(next); }
+        else if (!paint.current) paint.current = setTimeout(() => { paint.current = null; setState(stateRef.current); }, 250);
       },
       onError: (message, permission) => {
         setError(tr(message));
@@ -95,6 +105,7 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
       onEnd: async (uri) => {
         liveTake.current = null;
         if (!uri && !textRef.current) { setPhase('idle'); return; }
+        if (paint.current) { clearTimeout(paint.current); paint.current = null; }
         setPhase('checking');
         let text = textRef.current;
         // The last words may still be partial: count what was heard as final.
@@ -176,7 +187,7 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
         <View style={styles.status}>
           <View style={{ flex: 1 }}>
             <T w="semibold" size={13}>{tr('{n} of {total} fixes green', { n: tracked - unresolved, total: tracked })}</T>
-            <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+            <View style={styles.track}><View style={[styles.fill, recordingNow && styles.fillLive, { width: `${Math.round(progress * 100)}%` }]} /></View>
           </View>
           {recordingNow ? (
             <View style={styles.liveTag}>
@@ -189,10 +200,22 @@ export function ParagraphChallenge({ session, mastery, onDone, onGreen }: { sess
             </Pressable>
           )}
         </View>
+        {phase === 'live' ? (
+          <View style={styles.cheer}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="sparkles" size={15} color={GOOD_TEXT} />
+              {/* Only this text is announced: it changes three times in a read, the count on every word. */}
+              <T w="semibold" size={13} color={GOOD_TEXT} numberOfLines={1} style={{ flex: 1 }} accessibilityLiveRegion="polite">{tr(cheer)}</T>
+            </View>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+              <T w="bold" size={12} color={GOOD_TEXT} numberOfLines={1}>{tr('{n} of {total} words', { n: said, total: plan.words.length })}</T>
+            </View>
+          </View>
+        ) : null}
         <ScrollView ref={scroller} style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 16 }} nestedScrollEnabled>
           {/* The paragraph flows in its own script's direction, whatever the app language is. */}
           <View style={[styles.flow, { direction: arabic ? 'rtl' : 'ltr' }]}>
-            {renderWords(plan, state, peek, recordingNow, (i, y) => rows.set(i, y))}
+            {renderWords(plan, state, peek, recordingNow, setRow)}
           </View>
         </ScrollView>
       </Card>
@@ -249,14 +272,25 @@ function renderWords(plan: Plan, st: LiveState, peek: boolean, active: boolean, 
       continue;
     }
     const current = active && i === st.cursor;
-    out.push(
-      <View key={i} style={[styles.word, current && styles.current]} onLayout={(e) => at(i, e.nativeEvent.layout.y)}>
-        <T size={17} color={st.heard[i] ? colors.ink : i < st.cursor ? colors.inkSoft : colors.inkFaint} content style={{ lineHeight: 28 }}>{w.text}</T>
-      </View>,
-    );
+    out.push(<Word key={i} i={i} text={w.text} look={current ? 'now' : st.heard[i] ? 'said' : i < st.cursor ? 'passed' : 'ahead'} at={at} />);
   }
   return out;
 }
+
+const WORD_COLOR = { now: colors.ink, said: GOOD_TEXT, passed: colors.inkSoft, ahead: colors.inkFaint };
+
+/**
+ * One plain word. Said: green. Passed over: grey. The word the reader is on: on gold. Still to come: faint.
+ * Only colours change, never the width, so the lines stay where they are while the reader's eyes are on them;
+ * and only the words whose look changed are drawn again.
+ */
+const Word = memo(function Word({ i, text, look, at }: { i: number; text: string; look: keyof typeof WORD_COLOR; at: (i: number, y: number) => void }) {
+  return (
+    <View style={[styles.word, look === 'now' && styles.current]} onLayout={(e) => at(i, e.nativeEvent.layout.y)}>
+      <T size={17} color={WORD_COLOR[look]} content style={{ lineHeight: 28 }}>{text}</T>
+    </View>
+  );
+});
 
 /** A mistake in the paragraph: red until the fix is said, then green with a little pop. */
 function FixWord({ quote, fix, green, pending, peek, current, onY }: { quote: string; fix: string; green: boolean; pending: boolean; peek: boolean; current: boolean; onY: (y: number) => void }) {
@@ -287,8 +321,10 @@ const styles = StyleSheet.create({
   liveTag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.grammarSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.grammar },
   flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: 5 },
-  word: { borderRadius: 6, paddingHorizontal: 2 },
-  current: { backgroundColor: colors.goldSoft, borderBottomWidth: 2, borderBottomColor: colors.gold },
+  word: { borderRadius: 6, paddingHorizontal: 3, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  current: { backgroundColor: colors.goldSoft, borderBottomColor: colors.gold },
+  fillLive: { backgroundColor: colors.good },
+  cheer: { gap: 2, minHeight: 54, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.goodSoft },
   // A long phrase wraps inside its chip instead of running past the card.
   fixWord: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3, paddingHorizontal: 6, borderWidth: 1, maxWidth: '100%' },
   fixRed: { backgroundColor: colors.grammarSoft, borderColor: '#F7C1C2' },

@@ -1,4 +1,4 @@
-// The moment something is said right: the screen gives a short shake, confetti bursts and a badge says so,
+// The moment something is said right: the screen glows green and gives a short shake, confetti bursts and a badge says so,
 // with the points just earned when there really are some. With motion reduced only the badge shows.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
@@ -35,6 +35,8 @@ export function useCelebration(points: number) {
   useEffect(() => {
     if (!burst) return;
     tap('success');
+    // In a browser the phone buzzes where the browser allows it (Android); an iPhone browser cannot, so there the shake is on screen only.
+    if (!NATIVE && !reduced) { try { (globalThis.navigator as { vibrate?: (p: number[]) => boolean } | undefined)?.vibrate?.([30, 50, 70]); } catch {} }
     // Read after the render that saved the new attempt, so the points are the real ones.
     const gain = Math.max(0, now.current - before.current);
     before.current = now.current;
@@ -58,6 +60,8 @@ function Overlay({ run, burst, gained, reduced, small, finish }: { run: Animated
   if (small) {
     return (
       <View style={[styles.overlay, styles.top]} pointerEvents="none">
+        {/* A soft green flash behind the words: it tells the reader a fix landed without covering what they read. */}
+        {reduced ? null : <Animated.View style={[styles.glow, { opacity: run.interpolate({ inputRange: [0, 0.1, 0.5, 1], outputRange: [0, 0.2, 0, 0] }) }]} />}
         <Animated.View style={[styles.pill, { opacity }]} accessibilityLiveRegion="polite">
           <Ionicons name="checkmark-circle" size={20} color={colors.good} />
           <T w="bold" size={14}>{t(CHEERS[(burst - 1) % CHEERS.length])}</T>
@@ -67,6 +71,7 @@ function Overlay({ run, burst, gained, reduced, small, finish }: { run: Animated
   }
   return (
     <View style={styles.overlay} pointerEvents="none">
+      {reduced ? null : <Animated.View style={[styles.glow, { opacity: run.interpolate({ inputRange: [0, 0.07, 0.45, 1], outputRange: [0, 0.32, 0, 0] }) }]} />}
       {reduced ? null : PIECES.map((p, i) => (
         <Animated.View
           key={i}
@@ -89,6 +94,7 @@ function Overlay({ run, burst, gained, reduced, small, finish }: { run: Animated
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 20 },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.good },
   top: { justifyContent: 'flex-start', paddingTop: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, ...shadow },
   badge: { alignItems: 'center', gap: 6, backgroundColor: colors.white, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 26, maxWidth: 280, ...shadow },

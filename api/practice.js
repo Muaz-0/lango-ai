@@ -91,7 +91,7 @@ function challengePrompt(p, { avoid, topic, change, base, word }) {
   const system = `You are Lango, a language coach. You write one short speaking exercise for a learner of ${p.L} (around CEFR ${p.level}) whose native language is ${p.N}.
 ${describe(p)}
 ${p.same
-    ? `The exercise is a short instruction in ${p.L}: it describes a situation and asks the learner to say one sentence about it. A natural answer must need ${need(p)}. The instruction itself must not contain the words of the answer.`
+    ? `The exercise is a short instruction in ${p.L}: it is ONE short, plain question or request that the learner answers with one sentence. At most 14 simple, everyday words. No "imagine", no story, no second sentence, no rare words. A natural answer must need ${need(p)}. The instruction itself must not contain the words of the answer.`
     : `The exercise is one sentence written in ${p.N}. The learner will translate it into ${p.L} out loud, in their own words. A correct, natural translation must need ${need(p)}. The sentence must be natural ${p.N}, as people really say it, and must not contain any ${p.L} words.`}
 ${how}
 ${avoid.length ? `Do not repeat or closely copy any of these earlier exercises:\n${avoid.map((a) => `- ${a}`).join('\n')}` : ''}

@@ -1962,5 +1962,5 @@ export const DE: Record<string, string> = {
   "Practice later": "Später üben",
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "Diese Korrekturen bleiben bei deinen Fehlern unter Üben. Du kannst sie dort jederzeit üben.",
   "Open Practice": "Üben öffnen",
-  "1 time": "1 Mal",
+  "1 time": "1 mal",
 };

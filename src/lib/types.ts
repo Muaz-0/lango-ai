@@ -253,6 +253,8 @@ export type SkillAttempt = {
   note?: string;
   /** The learner's own recording of this attempt, kept on this device. */
   audio?: string | null;
+  /** For a card said out loud: the sentence that was on the card, as it was said and as it should be. */
+  card?: { quote: string; fix: string };
   /** For recordings: the session it was said in, and where. */
   sessionId?: string;
   span?: Span | null;

@@ -1,13 +1,18 @@
 // The correction journey for one session:
-// 1. fix each mistake with your own voice, 2. read the whole paragraph back while it follows you,
+// 1. the paragraph as it was said, and one card that flips for each mistake, 2. read the whole paragraph back while
+// it follows you (a part that stays red brings back only its own card),
 // 3. compare the original and final recordings. A mastered paragraph is saved to the library.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Header, Screen, SectionTitle, T, tap } from '@/components/ui';
+import { Button, Card, Header, Screen, T, tap } from '@/components/ui';
 import { Loading } from '@/components/Loading';
 import { CorrectionCard } from '@/components/CorrectionCard';
+import { AudioButton } from '@/components/AudioButton';
+import { MarkedText } from '@/components/MarkedTranscript';
+import { markRuns } from '@/lib/words';
+import { asTarget } from '@/lib/target';
 import { ParagraphChallenge, type ChallengeResult } from '@/components/ParagraphChallenge';
 import { Compare } from '@/components/Compare';
 import { useCelebration } from '@/components/Celebration';
@@ -29,7 +34,6 @@ type Step = 'fix' | 'read' | 'done';
 
 function MasterBody() {
   const { id, again, item } = useLocalSearchParams<{ id: string; again?: string; item?: string }>();
-  const jumped = useRef(false);
   const router = useRouter();
   const { sessions, mastery, saveMastery, learning } = useStore();
   const session = sessions.find((s) => s.id === id);
@@ -42,6 +46,15 @@ function MasterBody() {
   const [last, setLast] = useState<ChallengeResult | null>(null);
   const [step, setStep] = useState<Step>(() => (saved?.status === 'mastered' && !again ? 'done' : saved && allVerified(saved) ? 'read' : 'fix'));
   const scroller = useRef<ScrollViewInstance>(null);
+  // The card on top of the deck: the mistake this was opened from, else the first one not fixed yet.
+  const [at, setAt] = useState(() => {
+    const items = record?.items ?? [];
+    const from = wanted ? items.findIndex((x) => x.quote === wanted) : -1;
+    return Math.max(0, from >= 0 ? from : items.findIndex((x) => !x.verified));
+  });
+  // True while the card's mic is on or its take is being checked: nothing else on the screen may play or change the card then.
+  const [cardBusy, setCardBusy] = useState(false);
+  const runs = useMemo(() => (record ? markRuns(record.original, record.items.map((x) => ({ quote: x.quote })), [], []) : []), [record]);
 
   // Points and league, counted from what was really said right.
   const score = useMemo(() => scoreOf(learning, statusOf, source?.target || 'en'), [learning, source?.target]);
@@ -70,6 +83,11 @@ function MasterBody() {
 
   const ready = allVerified(record);
   const total = record.items.length;
+  const cur = Math.min(at, total - 1);
+  const quiet = cardBusy ? { opacity: 0.45 } : null;
+  // The next card that is not fixed yet, looking after this one first.
+  const order = [...record.items.keys()].map((i) => (cur + 1 + i) % total);
+  const nextOpen = order.find((i) => i !== cur && !record.items[i].verified) ?? -1;
 
   function onChallenge(r: ChallengeResult) {
     setLast(r);
@@ -105,22 +123,48 @@ function MasterBody() {
           <Ionicons name="trophy" size={16} color={colors.gold} />
           <T w="bold" size={13}>{tr(score.league)} · {tr('{n} points', { n: score.points })}</T>
         </View>
-        <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => setStep(s)} />
+        <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => { if (!cardBusy) setStep(s); }} />
 
         {step === 'fix' ? (
           <>
             <T size={14} color={colors.inkSoft} style={{ marginTop: 14, lineHeight: 21 }}>
-              {tr('Hear how you said each one, then record the right version from memory. It turns green when we hear you say it right.')}
+              {tr('Flip each card and say it the right way. Then you read the whole paragraph.')}
             </T>
-            <SectionTitle>{tr('Your mistakes ({n} of {total} fixed)', { n: verified, total })}</SectionTitle>
-            {record.items.map((x, i) => (
-              // Opened from one mistake's card: go to that mistake, once.
-              <View key={i} onLayout={x.quote === wanted ? (e) => { if (jumped.current) return; jumped.current = true; scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); } : undefined}>
-                <CorrectionCard session={source} index={i} mode="practice" onPass={() => celebrate()} />
+            <View style={quiet} pointerEvents={cardBusy ? 'none' : 'auto'}>
+            <Card style={{ marginTop: 14 }}>
+              <T w="semibold" size={12} color={colors.inkSoft}>{tr('YOUR PARAGRAPH, AS YOU SAID IT')}</T>
+              <View style={{ marginTop: 6 }}>
+                <MarkedText runs={runs} target={asTarget(source.target)} picked={{ kind: 'grammar', ref: cur }} onPick={(_, ref) => { if (cardBusy) return; tap(); setAt(ref); }} />
               </View>
-            ))}
+              {/* The learner's own recording, loaded only when this is pressed. */}
+              {source.audio && source.source !== 'sample' ? <AudioButton id={`para-${record.sessionId}`} audio={source.audio} label={tr('Hear the whole recording')} tone="bad" style={{ marginTop: 10 }} /> : null}
+              {total > 1 ? <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{tr('Tap a marked part to open its card.')}</T> : null}
+            </Card>
+            </View>
+            <View style={styles.deck} accessible accessibilityLabel={tr('Card {i} of {n}', { i: cur + 1, n: total })}>
+              <T w="bold" size={13} color={colors.brand}>{tr('Card {i} of {n}', { i: cur + 1, n: total })}</T>
+              <T size={13} color={colors.inkSoft}>{tr('{n} of {total} fixed', { n: verified, total })}</T>
+            </View>
+            {/* Each part of the bar is a full-size button while there is room for one; with many cards the marked text is the way to jump. */}
+            <View style={[styles.segs, quiet]} pointerEvents={cardBusy ? 'none' : 'auto'}>
+              {record.items.map((x, i) => {
+                const bar = <View style={[styles.seg, { backgroundColor: x.verified ? colors.good : i === cur ? colors.brand : colors.line }]} />;
+                return total <= 6
+                  ? <Pressable key={i} onPress={() => { tap(); setAt(i); }} style={styles.segTap} accessibilityRole="button" accessibilityLabel={tr('Card {i} of {n}', { i: i + 1, n: total })}>{bar}</Pressable>
+                  : <View key={i} style={styles.segTap}>{bar}</View>;
+              })}
+            </View>
+            <CorrectionCard key={cur} session={source} index={cur} onPass={() => celebrate()} onMic={setCardBusy} />
+            {record.items[cur]?.verified && nextOpen >= 0 ? <Button label={tr('Next card')} icon="arrow-forward" disabled={cardBusy} onPress={() => { setAt(nextOpen); scroller.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
+            {!record.items[cur]?.verified && total > 1 ? <Button label={tr('Skip this card for now')} variant="ghost" disabled={cardBusy} onPress={() => setAt((cur + 1) % total)} /> : null}
             {ready ? (
-              <Button label={tr('Next: read the whole paragraph')} icon="document-text" onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
+              <>
+              {record.status === 'mastered' ? null : <View style={styles.allDone}>
+                <Ionicons name="trophy" size={20} color={colors.gold} />
+                <T w="bold" size={14} style={{ flex: 1 }}>{total === 1 ? tr('Card fixed. Now say the whole paragraph.') : tr('All {n} cards fixed. Now say the whole paragraph.', { n: total })}</T>
+              </View>}
+              <Button label={tr('Next: read the whole paragraph')} icon="document-text" disabled={cardBusy} onPress={() => { tap(); setStep('read'); scroller.current?.scrollTo({ y: 0, animated: true }); }} style={{ marginTop: 8 }} />
+              </>
             ) : (
               <View style={styles.locked}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.inkSoft} />
@@ -138,7 +182,7 @@ function MasterBody() {
             <View style={{ marginTop: 16 }}>
               <ParagraphChallenge session={source} mastery={record} onDone={onChallenge} onGreen={() => celebrate(true)} />
             </View>
-            {last && !last.allGreen ? <TryAgain r={last} /> : null}
+            {last && !last.allGreen ? <TryAgain r={last} items={record.items} onCard={(i) => { setAt(i); setStep('fix'); scroller.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
           </>
         ) : null}
 
@@ -249,14 +293,26 @@ function Saved({ sessionId }: { sessionId: string }) {
   );
 }
 
-function TryAgain({ r }: { r: ChallengeResult }) {
-  const left = r.green.filter((g) => !g).length;
+function TryAgain({ r, items, onCard }: { r: ChallengeResult; items: { quote: string; fix: string }[]; onCard: (i: number) => void }) {
+  const missed = r.green.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0 && items[i]);
+  const whole = r.readShare >= 0.85;
   return (
-    <Card style={{ marginTop: 16, backgroundColor: colors.grammarSoft }}>
-      <T w="semibold" size={15} color={colors.grammar}>
-        {r.readShare < 0.85 ? tr('Read the whole paragraph, from start to finish.') : tr('{n} still red. Read it again and say those parts the right way.', { n: left })}
+    <Card style={{ marginTop: 16, backgroundColor: colors.fillerSoft }}>
+      <T w="semibold" size={15}>
+        {!whole ? tr('Read the whole paragraph, from start to finish.') : missed.length === 1 ? tr('So close. Only this card comes back.') : tr('So close. Only these {n} cards come back.', { n: missed.length })}
       </T>
       {r.transcript ? <T size={13} color={colors.inkSoft} style={{ marginTop: 6 }} content>{tr('We heard: "{text}"', { text: r.transcript })}</T> : null}
+      {/* Only the parts that stayed red go back to their cards; the parts said right are not practised again. */}
+      {whole ? missed.map((i) => (
+        <View key={i} style={styles.back}>
+          <View>
+            <T size={13} color={colors.grammar} style={{ textDecorationLine: 'line-through' }} content>{items[i].quote}</T>
+            <T w="semibold" size={15} content>{items[i].fix}</T>
+          </View>
+          <Button label={tr('Practise this card')} variant="dark" onPress={() => onCard(i)} />
+        </View>
+      )) : null}
+      {whole && missed.length ? <T size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>{tr('The other parts were right. After the card, read the paragraph once more.')}</T> : null}
     </Card>
   );
 }
@@ -278,6 +334,12 @@ function Trophy({ rounds }: { rounds: number }) {
 }
 
 const styles = StyleSheet.create({
+  allDone: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.goldSoft },
+  deck: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 18 },
+  segs: { flexDirection: 'row', gap: 5 },
+  segTap: { flex: 1, height: 44, justifyContent: 'center' },
+  seg: { height: 8, borderRadius: 4 },
+  back: { gap: 10, marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.white },
   points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: colors.goldSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12 },
   steps: { flexDirection: 'row', gap: 8 },
   step: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },

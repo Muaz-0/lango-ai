@@ -498,6 +498,61 @@ Not tested: real phones, Safari, the real model's answers to the new Santa promp
 - `node scripts/e2e/santa-iphone.cjs <dir>` plays the whole call under nine sets of iPhone-like rules, in Chromium.
   It is not a real iPhone.
 
+## Practice cards (24 December 2026)
+
+Measured on this branch only (3 runs, mocked AI, master was not measured next to it): start bundle 649,345 bytes
+gzip (budget 680,000), with the largest lazy chunk 716,572, load 3,327 ms, script while idle 17 ms in 6 s, tab
+switch 227 ms, Practice 196 ms with 65 ms of script, 0 long tasks, 0 server calls and 0 recordings loaded, Learning
+records 206 ms, 10 s of recording 572 ms of script, stop to results 1,066 ms, heap 14.8 MB, 0 page errors.
+The Mobile Performance Guardian also recorded 10 s on the card itself at 4x CPU: 283 ms of script, 0 long tasks.
+
+- The card sends nothing when it opens or flips without consent; with consent the flip asks for the explanation once.
+- Not tested: a real iPhone or Android phone. "Hear the difference" starts its second recording by itself after the
+  first one ends, which an iPhone browser may refuse; try it by hand before release.
+
+## Paragraph cards and today's practice (24 December 2026)
+
+Measured with `node scripts/perf/measure.cjs <dir> 3` on the branch with the paragraph deck and the `/today` page
+(Chromium, 4x CPU slowdown, mocked AI; the branch before it was not measured in the same run).
+
+| What | Measured | Budget |
+| --- | --- | --- |
+| Start bundle, gzip | 653,884 bytes (4,539 more than the single card) | 680,000 |
+| Cold load | 3,128 ms | 3,800 |
+| Script while idle for 6 s | 14 ms | 20 |
+| Tab switch | 185 ms | 350 |
+| Opening Practice | 161 ms, 44 ms script, 0 long tasks, 0 server calls, 0 recordings loaded | 400 / 200 / 0 / 0 |
+| Opening Learning records | 193 ms, 0 server calls | 450 / 0 |
+| 10 s of recording | 515 ms script, 0 long tasks | 650 / 0 |
+| Stop to results | 1,007 ms | 1,400 |
+| Memory after record and results | 14.8 MB | 30 |
+
+The reviewer's own probe, before the fixes: 10 s of recording on a paragraph card at 4x CPU took 326 ms of script.
+Not measured: a real phone, Safari, and whether an iPhone lets the second recording of "Play all my fixes in a row"
+start without another tap.
+
+## The paragraph follows the voice (24 December 2026)
+
+Same script, same machine, the build before this change and the build with it measured in turn, twice each:
+
+| What | Before | With the change | Budget |
+| --- | --- | --- | --- |
+| Start bundle, gzip | 653,884 | 654,603 | 680,000 |
+| Cold load | 3,161 / 3,147 ms | 3,146 / 3,139 ms | 3,800 |
+| Script while idle for 6 s | 18 / 14 ms | 16 / 17 ms | 20 |
+| Tab switch | 271 / 227 ms | 225 / 250 ms | 350 |
+| 10 s of recording (Record screen) | 587 / 521 ms | 536 / 534 ms | 650 |
+| Stop to results | 1,085 / 1,065 ms | 1,258 / 1,138 ms | 1,400 |
+
+Two earlier runs of the new build, made right after the long layout test, gave 688 and 689 ms for the 10 s of
+recording, over the budget, with every other number slower too. The change does not touch the Record screen and
+the four runs above did not repeat it, so it is recorded here as a noisy machine, not as a pass that was never in doubt.
+
+Following a paragraph has no budget of its own yet. The reviewer's probe (226 words, 4 results a second, 4x CPU)
+measured about 1,300 to 1,600 ms of script per 10 s before the screen was limited to four redraws a second and plain
+words were memoised; after it, one run of the same probe gave 624 ms per 10 s. Lines no longer change while reading
+because a word keeps its width in every state.
+Not measured: a real phone, Safari's own recogniser, a screen reader.
 ## Practice page: the level as a medal, and one big card first (24 December 2026)
 
 - `src/app/(tabs)/learn.tsx`: the score card is gone. The level is a small medal in the header (`LevelChip.tsx`)
@@ -520,3 +575,11 @@ errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 
 
 Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
 one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.
+
+## Practice cards joined with master (25 December 2026)
+
+After merging master (the playful Practice page and the rehearsal changes) into the cards branch, one run of
+`node scripts/perf/measure.cjs <dir> 3`: start bundle 663,813 bytes gzip (budget 680,000), cold load 3,133 ms,
+script while idle 14 ms, tab switch 186 ms, opening Practice 162 ms with 0 server calls and 0 recordings loaded,
+learning records 199 ms, 10 s of recording 537 ms of script with 0 long tasks, stop to results 1,168 ms, memory
+14.9 MB, 0 page errors. Not measured: a real phone and Safari.

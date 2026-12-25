@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE, planOf, recurring, setPlanned } from '../src/lib/skills.ts';
+import { beforeAfter, board, buildLearning, droppedAudio, emptyLearning, forgetSession, ingest, keyOf, mergeLearning, learningForUpload, priority, recordAttempt, setConfident, setWhy, shownStatus, statusOf, SCHEDULE, planOf, recurring, setPlanned, todayCards } from '../src/lib/skills.ts';
 import type { Learning, Session, SkillAttempt } from '../src/lib/types.ts';
 
 const DAY = 86400000;
@@ -266,6 +266,19 @@ test('a fix said back in Paragraph Mastery keeps its recording when the list is 
   assert.deepEqual(dropped, ['old-practice']);
 });
 
+test('a sentence said back on a practice card gives up its recording when the list is full', () => {
+  let l = ingest(emptyLearning(), session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]));
+  l = recordAttempt(l, WAS, { id: 'card-1', at: T0 + DAY, via: 'repeat', ok: false, answer: 'We was playing', audio: 'idb:card-abc' });
+  l = recordAttempt(l, WAS, { id: 'fix-1', at: T0 + DAY, via: 'repeat', ok: true, answer: 'We were playing', audio: 'idb:fix-s1-0-abc' });
+  const dropped: string[] = [];
+  for (let n = 1; n <= 30; n++) {
+    const next = recordAttempt(l, WAS, answer(n, 2, true));
+    dropped.push(...droppedAudio(l, next));
+    l = next;
+  }
+  assert.deepEqual(dropped, ['idb:card-abc']);
+});
+
 test('ordinary recordings never push practice answers out of the list', () => {
   let l = ingest(emptyLearning(), session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]));
   for (const n of [1, 2, 3]) l = recordAttempt(l, WAS, answer(n, 1, true));
@@ -371,4 +384,32 @@ test('the training plan keeps what was chosen, across two devices, without touch
   assert.equal(planOf(mergeLearning(removed, added)!, 'en', T0 + 4).length, 0);
   assert.equal(recurring(l, 'en', T0 + 1).length, 1);
   assert.equal(recurring(l, 'en', T0 + 40 * 864e5).length, 0);
+});
+
+test('today\'s cards are one per sentence, from tries that are stored for that day', () => {
+  let l = buildLearning([session('s1', 0, [{ quote: 'We was playing', fix: 'We were playing' }]), session('s2', 1, [{ quote: 'My friends was waiting', fix: 'My friends were waiting' }]), session('s3', 0, [{ quote: 'I go yesterday', fix: 'I went yesterday' }])]);
+  assert.equal(l.skills.length, 2);
+  const a = WAS;
+  const b = l.skills.find((x) => x.id !== WAS)!.id;
+  const now = T0 + 5 * DAY;
+  const waiting = { quote: 'My friends was waiting', fix: 'My friends were waiting' };
+  const say = (n: number, ago: number, ok: boolean, o: Partial<SkillAttempt>) => ({ ...answer(n, 5, ok, { via: 'repeat', ...o }), at: now - ago });
+  assert.deepEqual(todayCards(l.skills, now), []);
+  l = recordAttempt(l, a, answer(1, 4, true, { via: 'repeat', audio: 'idb:card-old', card: waiting }), T0 + 4 * DAY);
+  assert.deepEqual(todayCards(l.skills, now), [], 'a try from yesterday is not today');
+  // Two different sentences of the same habit are two cards, each with its own sentence and its own recording.
+  l = recordAttempt(l, a, say(2, 5000, false, { answer: 'My friends was waiting', audio: 'idb:card-1', card: waiting }), now);
+  l = recordAttempt(l, a, say(3, 4000, true, { answer: 'My friends were waiting', audio: 'idb:card-2', card: waiting }), now);
+  l = recordAttempt(l, a, say(4, 3000, true, { answer: 'We were playing', audio: 'idb:fix-1', card: { quote: 'We was playing', fix: 'We were playing' } }), now);
+  // A try saved by an older version has no sentence with it: it is placed by what was heard.
+  l = recordAttempt(l, b, say(5, 2000, true, { answer: 'I went yesterday.', audio: 'idb:card-3' }), now);
+  l = recordAttempt(l, b, say(6, 1500, false, { answer: 'I go', audio: 'idb:card-4' }), now);
+  l = recordAttempt(l, b, { ...answer(7, 5, true, { via: 'voice' }), at: now - 500 }, now);
+  const t = todayCards(l.skills, now);
+  assert.deepEqual(t.map((c) => [c.skill.id, c.quote, c.fix, c.tries, c.fixed, c.firstTry, c.after?.audio]), [
+    [a, 'My friends was waiting', 'My friends were waiting', 2, true, false, 'idb:card-2'],
+    [a, 'We was playing', 'We were playing', 1, true, true, 'idb:fix-1'],
+    [b, 'I go yesterday', 'I went yesterday', 1, true, true, 'idb:card-3'],
+  ]);
+  assert.equal(t[0].before?.sessionId, 's2', 'the before recording is the one of that sentence');
 });

@@ -90,6 +90,17 @@ session. The hook is only a reminder; the workflow applies even if it does not f
 - A take that ends by itself (time limit, leaving the app) is handled like one ended with the stop button:
   wait for it with `take.next()`.
 
+## Practice is done as cards (the owner's decision, 24 December 2026)
+
+Every practice of a mistake follows the card in `src/components/MistakeCard.tsx`: the front shows what the learner
+said with their own recording; a tap flips it to the right sentence (AI voice, labelled) and why; the learner says
+it; what was heard is shown word by word; every try is listed under the one before; and before and after can be
+heard one after the other. A new practice screen follows this pattern instead of inventing another one.
+
+- Green and red words mean "this word was heard" or "was not", from the transcript. Never call it a pronunciation score.
+- Saying the sentence back is saved as `via: 'repeat'`. On its own it never makes a target mastered.
+- The card sends nothing until a tap: the flip, each play button and the mic.
+
 ## Rules that keep the product honest
 
 - Never invent statistics, history, achievements or recordings. If there is no data, say so.

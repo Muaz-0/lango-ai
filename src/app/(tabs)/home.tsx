@@ -221,6 +221,15 @@ export default function Home() {
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>
           <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
+          {/* Car mode, one tap from Home so it can be opened before driving. Nothing starts here. */}
+          <Pressable onPress={() => { tap(); router.push('/car'); }} style={({ pressed }) => [styles.rowCard, { marginTop: space.md, opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={`${t('Car mode')}. ${t('Practise by voice while you drive')}`}>
+            <View style={styles.carIcon}><Ionicons name="car-sport" size={20} color={colors.white} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T w="semibold" size={15}>{t('Car mode')}</T>
+              <T size={13} color={colors.inkSoft}>{t('Practise by voice while you drive')}</T>
+            </View>
+            <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
+          </Pressable>
         </FadeIn>
 
         {/* Your week, then today in three numbers */}
@@ -446,6 +455,7 @@ const styles = StyleSheet.create({
   reportGrid: { marginTop: space.md, gap: 8 },
   reportLine: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   trend: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  carIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#12493F', alignItems: 'center', justifyContent: 'center' },
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   best: { marginTop: space.lg, borderWidth: 1.5, borderColor: colors.goodSoft },
   roundIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },

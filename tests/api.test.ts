@@ -387,6 +387,25 @@ test('a described scenario: the AI plays the person described, and what the lear
     assert.deepEqual(Object.keys(out.brief).sort(), ['goal', 'kind', 'name', 'notes', 'role', 'title', 'topic', 'traits', 'wants']);
     assert.doesNotMatch(user, /<b>/, "angle brackets are taken out of what they wrote");
     assert.equal(out.look, null, 'nothing was said about how John looks');
+    assert.match(system, /answer the question in "ask"/);
+    assert.match(system, /files cannot be added on this device yet/, 'no button is promised where there is none');
+
+    // Only a question, before anything was described: it is answered and no scene exists yet.
+    const before = answer;
+    answer = { title: '', name: '', role: '', topic: '', ask: 'Yes, add a text file with the paper clip button.' };
+    r = res();
+    await handler(req({ mode: 'brief', lang: 'en', text: 'Can I add files about him?', canAttach: true }), r);
+    assert.equal(r.statusCode, 200);
+    assert.match(system, /paper clip button/);
+    assert.equal(JSON.parse(r.body).brief, null);
+    assert.equal(JSON.parse(r.body).ask, 'Yes, add a text file with the paper clip button.');
+    // The same question once a scene exists: the scene is kept whole, whatever the model sent back.
+    answer = { answer: true, name: '', role: '', topic: '', ask: 'Yes, with the paper clip.' };
+    r = res();
+    await handler(req({ mode: 'brief', lang: 'en', text: 'Can I add files?', custom: { name: 'John', role: 'a buyer', topic: 'my car' } }), r);
+    assert.equal(JSON.parse(r.body).brief.name, 'John');
+    assert.equal(JSON.parse(r.body).answered, true);
+    answer = before;
 
     // The cartoon of the person: only known values pass, what was known stays, and Lango asks about looks only while nothing is known.
     answer = { kind: 'meeting', title: 'Car sale', name: 'John', role: 'a buyer', traits: '', topic: 'my car', wants: '', goal: '', notes: '', gender: 'male', ask: null, look: { mood: 'serious', hair: 'mohawk', skin: 'dark' }, askLook: 'What does John look like?' };

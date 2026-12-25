@@ -553,3 +553,25 @@ measured about 1,300 to 1,600 ms of script per 10 s before the screen was limite
 words were memoised; after it, one run of the same probe gave 624 ms per 10 s. Lines no longer change while reading
 because a word keeps its width in every state.
 Not measured: a real phone, Safari's own recogniser, a screen reader.
+## Practice page: the level as a medal, and one big card first (24 December 2026)
+
+- `src/app/(tabs)/learn.tsx`: the score card is gone. The level is a small medal in the header (`LevelChip.tsx`)
+  with a ring that fills, and the nearest goal is one line under the title. One big card for the learner's own
+  mistakes, then two small cards and a row. Flat colours and circles drawn by the phone: no image files and no
+  gradients on the cards (the medal keeps one).
+- `LevelSheet.tsx` mounts only when the medal is tapped; the level-up screen only when a level was just reached.
+  Both are words and shapes. No looping animation anywhere: one spring on the medal, one fade, one 700 ms entrance.
+- `src/lib/levelNews.ts` keeps "points since Practice was last on screen" in memory only (nothing stored). It is
+  cleared when the data is replaced or erased, so points that arrive with a sign in or a sync are not celebrated.
+  The level-up screen waits while the Live Coach is on, so its sign is never covered.
+
+Measured with `scripts/perf/measure.cjs`, 3 runs, this container, AI mocked, master (5193a06) and this change
+back to back. Master / this change: start bundle 646,776 / 654,491 bytes gzip (budget 680,000; the growth is the
+new texts in Arabic and the two new components), load 3,602 / 3,566 ms, script while idle 27 / 19 ms in 6 s
+(budget 20), tab switch 312 / 302 ms, Practice opens in 265 / 223 ms (93 / 69 ms script, 0 long tasks, 0 server
+calls, 0 recordings loaded), Learning records 369 / 272 ms, 10 s of recording 779 / 763 ms of script (budget
+650: over on master too, not from this change), stop to results 1,453 / 1,290 ms, heap 14.8 / 14.9 MB, 0 page
+errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 (all AI mocked).
+
+Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
+one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.

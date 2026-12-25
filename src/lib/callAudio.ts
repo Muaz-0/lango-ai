@@ -67,6 +67,7 @@ export function openCallSound(audio: AudioContext | null) {
 /** The end of the call: no sound output and no microphone are left behind. */
 export function closeCallSound() {
   setCallVoice(null);
+  needsSink = false;
   closeCallMic();
   recorder?.forget();
   if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden);
@@ -163,6 +164,8 @@ async function playLine(uri: string, rate: number, onEnd: () => void): Promise<V
 /* The microphone: one connection for the whole call, muted except on the person's turn. */
 
 let stream: MediaStream | null = null;
+/** This phone only runs the loudness meter when it leads to the output: learned once, kept for the call. */
+let needsSink = false;
 const usable = (s: MediaStream | null) => !!s && s.getAudioTracks().some((x) => x.readyState === 'live' && !x.muted);
 const mute = (s: MediaStream | null, on: boolean) => s?.getAudioTracks().forEach((x) => { x.enabled = !on; });
 
@@ -204,10 +207,13 @@ class CallRecorder {
   private rec: MediaRecorder | null = null;
   private file: Promise<Blob> | null = null;
   private began = 0;
-  private meter: { source: MediaStreamAudioSourceNode; node: AnalyserNode; data: Float32Array<ArrayBuffer> } | null = null;
+  private meter: { source: MediaStreamAudioSourceNode; node: AnalyserNode; data: Float32Array<ArrayBuffer>; sink?: GainNode } | null = null;
+  /** Readings in a row with no sound at all, which an open microphone never gives. */
+  private deadSince = 0;
 
   async prepareToRecordAsync() {
     this.forget();
+    this.unmeter();
     const s = await openCallMic();
     const type = 'audio/webm';
     const rec = new MediaRecorder(s, { ...(MediaRecorder.isTypeSupported(type) ? { mimeType: type } : null), bitsPerSecond: BITS });
@@ -226,6 +232,7 @@ class CallRecorder {
       node.fftSize = 2048;
       source.connect(node);
       this.meter = { source, node, data: new Float32Array(node.fftSize) };
+      if (needsSink) this.lead();
     }
   }
 
@@ -259,7 +266,23 @@ class CallRecorder {
     this.uri = blob.size ? URL.createObjectURL(blob) : null;
   }
 
+  /** Leads the meter to the output through a gain of zero: nothing of the microphone can be heard. */
+  private lead() {
+    const m = this.meter;
+    if (!m || !ctx || m.sink) return;
+    try {
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      // The silent end first, so that the gain is already zero when the microphone reaches it.
+      sink.connect(ctx.destination);
+      m.node.connect(sink);
+      m.sink = sink;
+    } catch {}
+  }
+
   private unmeter() {
+    this.deadSince = 0;
+    try { this.meter?.node.disconnect(); this.meter?.sink?.disconnect(); } catch {}
     this.meter?.source.disconnect();
     this.meter = null;
   }
@@ -285,7 +308,14 @@ class CallRecorder {
     let sum = 0;
     for (const x of m.data) sum += x * x;
     const rms = Math.sqrt(sum / m.data.length);
-    return rms ? 20 * Math.log10(rms) : -160;
+    if (rms) { this.deadSince = 0; return 20 * Math.log10(rms); }
+    // An open microphone never gives no sound at all. Some of these phones do not run a meter that leads
+    // nowhere, and the call would then never notice that an answer is over. After two seconds of that the
+    // meter is led to the output, silently, so the phone has a reason to run it.
+    const now = Date.now();
+    this.deadSince ||= now;
+    if (now - this.deadSince >= 2000 && !m.sink) { needsSink = true; this.lead(); }
+    return -160;
   }
 }
 

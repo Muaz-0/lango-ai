@@ -138,13 +138,13 @@ export default function MistakesHub() {
                   const look = kindOf(g.category);
                   const share = total ? Math.round((g.times / total) * 100) : 0;
                   return (
-                    <Pressable key={g.category} onPress={() => { tap(); setPicked(g.category); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${categoryName(g.category)}: ${t('{n} times', { n: g.times })}`} style={[styles.tile, on && { borderColor: look.color, backgroundColor: look.soft }]}>
+                    <Pressable key={g.category} onPress={() => { tap(); setPicked(g.category); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${categoryName(g.category)}: ${(g.times === 1 ? t('1 time') : t('{n} times', { n: g.times }))}`} style={[styles.tile, on && { borderColor: look.color, backgroundColor: look.soft }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                         <View style={[styles.kindIcon, { backgroundColor: look.color }]}><Ionicons name={look.icon} size={18} color={look.text || colors.white} /></View>
                         <T w="bold" size={13} color={look.text || look.color}>{share}%</T>
                       </View>
                       <T w="semibold" size={14} numberOfLines={2} style={{ marginTop: 10, lineHeight: 19 }}>{categoryName(g.category)}</T>
-                      <T size={12} color={colors.inkSoft}>{t('{n} times', { n: g.times })}</T>
+                      <T size={12} color={colors.inkSoft}>{(g.times === 1 ? t('1 time') : t('{n} times', { n: g.times }))}</T>
                       <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(6, share)}%`, backgroundColor: look.color }]} /></View>
                     </Pressable>
                   );

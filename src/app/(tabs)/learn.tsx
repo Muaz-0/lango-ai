@@ -1,12 +1,13 @@
-// The Practice tab: the score, three ways to practise (a meeting, a presentation, your own mistakes), and
-// under them the learner's own recurring mistakes, turned into exercises.
+// LevelWatch reports the score to levelNews while Practice is the page on screen; it draws nothing.
+// The Practice tab: the level as a medal at the top, one big card for today's practice (the learner's own
+// mistakes), smaller cards for rehearsing a meeting, a presentation or a described conversation, and under
+// them the learner's own recurring mistakes, turned into exercises.
 // Everything shown comes from saved sessions and saved answers. Nothing is loaded from the network
 // here, and no recording is opened until its play button is tapped.
-import { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
 import { SkillCard, SkillRow } from '@/components/SkillCard';
 import { CoachPlan } from '@/components/CoachPlan';
@@ -15,12 +16,23 @@ import { SectionGuideButton } from '@/components/SectionGuide';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, statusOf, whyNext } from '@/lib/skills';
-import { scoreOf, type League, type Score } from '@/lib/score';
+import { LevelChip } from '@/components/LevelChip';
+import { LevelSheet, LevelUp } from '@/components/LevelSheet';
+import { closeLevelUp, levelNews, look, onLevelNews } from '@/lib/levelNews';
+import { POINTS_RIGHT, scoreOf, type League } from '@/lib/score';
+import { useLiveCoach } from '@/lib/liveCoach';
 import { skillTitle } from '@/lib/skillText';
 import { colors, radius, shadow } from '@/lib/theme';
-import { dirIcon } from '@/lib/i18n';
+import { dirIcon, ltr } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
 import type { Skill } from '@/lib/types';
+
+/** Follows the address so that Practice itself does not draw again on every page change in the app. */
+function LevelWatch({ target, points, league }: { target: string; points: number; league: League }) {
+  const here = usePathname() === '/learn';
+  useEffect(() => { if (here) look(target, points, league); }, [here, target, points, league]);
+  return null;
+}
 
 export default function Learn() {
   const router = useRouter();
@@ -33,42 +45,92 @@ export default function Learn() {
   const b = useMemo(() => board(learning, target, now), [learning, target, now]);
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
 
+  // Points earned since the page was last seen and the level just reached (levelNews), and whether the levels are
+  // open. The score is reported only while Practice itself is the page on screen: the tab stays mounted under a
+  // practice screen, and what was earned there is celebrated when the learner is back here to see it.
+  const news = useSyncExternalStore(onLevelNews, levelNews, levelNews);
+  const [levels, setLevels] = useState(false);
+  // The level-up screen covers the whole phone, so it waits while the Live Coach is on: its sign stays in sight.
+  const live = useLiveCoach();
+  const narrow = useWindowDimensions().width < 360;
+
   const open = (s: Skill, queue: Skill[] = []) => router.push({ pathname: '/skill', params: { id: s.id, ...(queue.length ? { queue: queue.map((q) => q.id).join('|') } : null) } });
   const why = b.next ? whyNext(b.next, now) : null;
   // The suggestion is left out when today's weak spots already include it, so nothing shows twice.
   const nextIsNew = Boolean(b.next && !b.today.some((s) => s.id === b.next!.id));
 
   const toLearn = b.total - b.mastered.length;
+  // The first of today's mistakes that has both sides: the words said and the right ones.
+  const first = b.today.find((s) => s.before && s.after && !s.label) ?? null;
+  const long = Boolean(first && Math.max(first.before.length, first.after.length) > 9);
+  const heroTitle = toLearn ? (toLearn === 1 ? t('1 of your mistakes is waiting') : t('{n} of your mistakes are waiting', { n: toLearn })) : t('Practice your mistakes');
   return (
     <Screen>
+      <LevelWatch target={target} points={score.points} league={score.league} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <T w="bold" size={27} style={{ flex: 1, lineHeight: 34 }} accessibilityRole="header">{t('Practice')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 2 }}>
+          <T w="bold" size={narrow ? 22 : 27} style={{ flex: 1, minWidth: 0, lineHeight: 34 }} accessibilityRole="header">{t('Practice')}</T>
+          <LevelChip score={score} gained={news.gained} burst={news.burst} onPress={() => setLevels(true)} />
           <SectionGuideButton section="practice" />
         </View>
-        <T size={14} color={colors.inkSoft}>{t('Your own mistakes, turned into practice.')}</T>
-        {/* The score first, then the ways to practise: the learner's own mistakes, a meeting, a presentation and,
-            last, a conversation they describe themselves. Nothing starts until something is tapped there. */}
-        <ScoreCard score={score} />
-        <WayCard
-          look="red" icon="flash" title={t('Practice your mistakes')}
-          sub={toLearn ? (toLearn === 1 ? t('1 mistake of yours to work on') : t('{n} mistakes of yours to work on', { n: toLearn })) : t('Your most frequent mistakes, turned into short lessons.')}
-          onPress={() => router.push('/mistakes')}
-        />
+        {/* The nearest goal, always in sight. */}
+        <T size={14} color={colors.inkSoft}>{score.next ? t('{n} points to {league}', { n: score.toNext, league: t(score.next) }) : t('This is the top level.')}</T>
+
+        {/* One big card first: the learner's own mistakes. Then the smaller ways to rehearse. Nothing starts
+            until something is tapped. */}
+        <Pressable onPress={() => { tap(); router.push('/mistakes'); }} accessibilityRole="button" accessibilityLabel={`${heroTitle}. ${t('Start')}`} style={({ pressed }) => ({ marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+          <View style={styles.today}>
+            <View style={styles.todayLight} />
+            <View style={styles.tag}><T w="bold" size={12} color={colors.white}>{t("Today's practice")}</T></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T w="bold" size={22} color={colors.white} style={{ lineHeight: 29 }}>{heroTitle}</T>
+                <T size={13} color={colors.white} style={{ marginTop: 4 }}>{toLearn ? t('Your own mistakes, turned into practice.') : t('Your most frequent mistakes, turned into short lessons.')}</T>
+              </View>
+              {/* A small card from the pile: the learner's own first mistake (the words said, then the right ones;
+                  a longer phrase gets a wider card, smaller letters and two lines each), or the name of the habit when it has one. Never an invented
+                  one. Left out on the narrowest phones, where the words need the room. */}
+              {narrow ? null : (
+                <View style={[styles.pile, long ? { width: 116 } : null]}>
+                  <View style={styles.pileBack} />
+                  <View style={styles.pileCard}>
+                    {first ? (
+                      <>
+                        <T w="semibold" size={long ? 11 : 13} color="#A8201F" numberOfLines={2} style={{ textAlign: 'center', textDecorationLine: 'line-through' }} content>{ltr(first.before)}</T>
+                        <T w="bold" size={long ? 11 : 15} color="#146C3A" numberOfLines={2} style={{ textAlign: 'center' }} content>{ltr(first.after)}</T>
+                      </>
+                    ) : b.today[0] ? (
+                      <T w="bold" size={13} numberOfLines={3} style={{ textAlign: 'center' }} content>{skillTitle(b.today[0])}</T>
+                    ) : <Ionicons name="flash" size={30} color={colors.brand} />}
+                  </View>
+                </View>
+              )}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 14 }}>
+              <View style={styles.start}>
+                <Ionicons name={dirIcon('play')} size={14} color={START_INK} />
+                <T w="bold" size={15} color={START_INK}>{t('Start')}</T>
+              </View>
+              <T w="semibold" size={12} color={colors.white} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0 }}>{t('+{n} points for each sentence you say right', { n: POINTS_RIGHT })}</T>
+            </View>
+          </View>
+        </Pressable>
         <PlanCard target={target} now={now} />
 
-        <WayCard
-          look="dark" icon="videocam" title={t('Practice your meeting')} sub={t('Pick a ready meeting, interview or call, and rehearse it with an AI.')}
-          onPress={() => router.push('/meeting')}
-        />
-        <WayCard
-          look="blue" icon="easel" title={t('Practice your presentation')} sub={t('Present with more confidence.')}
-          onPress={() => router.push('/present')}
-        />
-        <WayCard
-          look="own" icon="sparkles" title={t('Create your own scenario')} sub={Platform.OS === 'web' ? t('Tell Lango who you will talk to and what about. Add details and text files, then rehearse by call or text.') : t('Tell Lango who you will talk to and what about. Add all the details you want, then rehearse by call or text.')}
-          onPress={() => router.push('/scenario')}
-        />
+        <T w="bold" size={12} color={colors.inkSoft} style={{ marginTop: 20, letterSpacing: 0.6 }}>{t('Rehearse a real moment')}</T>
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
+          <Tile look="dark" title={t('Meeting')} sub={t('An interview or a call, with an AI on the other side')} onPress={() => router.push('/meeting')} />
+          <Tile look="blue" title={t('Presentation')} sub={t('Present with more confidence.')} onPress={() => router.push('/present')} />
+        </View>
+        <Pressable onPress={() => { tap(); router.push('/scenario'); }} accessibilityRole="button" accessibilityLabel={`${t('Your own scenario')}. ${t('Say who you will talk to and what about')}`} style={({ pressed }) => [styles.own, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+          <View style={styles.ownLight} />
+          <View style={styles.ownIcon}><Ionicons name="sparkles" size={22} color={colors.white} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T w="bold" size={16} color={colors.white}>{t('Your own scenario')}</T>
+            <T size={12} color="#EAE2FF">{t('Say who you will talk to and what about')}</T>
+          </View>
+          <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.white} />
+        </Pressable>
 
         {b.total === 0 ? (
           <View style={styles.empty}>
@@ -143,77 +205,40 @@ export default function Learn() {
         {/* The live coach lives here now: a conversation is practice too. */}
         <MoreRow icon="chatbubbles" color={colors.brand} title={t('Talk with the live coach')} sub={t('Have a spoken conversation and get corrected as you go.')} onPress={() => router.navigate({ pathname: '/talk', params: { scene: '' } })} />
       </ScrollView>
+      {levels ? <LevelSheet score={score} onClose={() => setLevels(false)} /> : null}
+      {news.up && !live.on ? <LevelUp league={news.up} onClose={closeLevelUp} onHear={() => { closeLevelUp(); router.push('/records'); }} /> : null}
     </Screen>
   );
 }
 
-const MEDAL: Record<League, [string, string]> = {
-  Bronze: ['#E0A070', '#B8743E'],
-  Silver: ['#D5DAE4', '#98A0B3'],
-  Gold: ['#FFD95A', '#E8A800'],
-  Platinum: ['#B9ECEF', '#5FB9C2'],
-  Diamond: ['#9FB0FF', '#5B6FE6'],
-};
+// The words on the white Start button: a deep red that is easy to read on white.
+const START_INK = '#A3173D';
 
-/** The score: the league, the points and how far the next league is. Counted from real practice only. */
-function ScoreCard({ score }: { score: Score }) {
-  const { t } = useT();
-  const label = `${t(score.league)}. ${t('{n} points', { n: score.points })}`;
+// The two small cards. Each has its own flat colour with a lighter circle in the corner; all of it is drawn by
+// the phone (no image files to download). The colours are dark enough for white words.
+const TILE = {
+  dark: { bg: '#1D2247', light: '#34306B', sub: '#D9DBEA' },
+  blue: { bg: '#2158D6', light: '#3B76F2', sub: '#E3ECFF' },
+} as const;
+
+/** A way to rehearse, as a small card. The dark one carries a row of faces, like a meeting about to start. */
+function Tile({ look, title, sub, onPress }: { look: keyof typeof TILE; title: string; sub: string; onPress: () => void }) {
+  const c = TILE[look];
+  // On the narrowest phones the two cards are about 134 px wide: a little less padding and smaller letters keep
+  // a long word such as "Presentation" whole.
+  const narrow = useWindowDimensions().width < 360;
   return (
-    <LinearGradient colors={['#1C2033', '#2B2550', '#4A2A5E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.score} accessible accessibilityLabel={label}>
-      {/* A soft light behind the medal, in the league's own colour. */}
-      <View style={[styles.glow, { backgroundColor: MEDAL[score.league][0] }]} />
-      <LinearGradient colors={MEDAL[score.league]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.medal}>
-        <Ionicons name="trophy" size={26} color={colors.white} />
-      </LinearGradient>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-          <T w="bold" size={19} color={colors.white} numberOfLines={1} style={{ flexShrink: 1 }}>{t(score.league)}</T>
-          <T w="bold" size={16} color={MEDAL[score.league][0]} numberOfLines={1}>{t('{n} points', { n: score.points })}</T>
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => [styles.tile, narrow ? { padding: 12 } : null, { backgroundColor: c.bg, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      <View style={[styles.tileLight, { backgroundColor: c.light }]} />
+      {look === 'dark' ? (
+        <View style={{ flexDirection: 'row' }}>
+          {[colors.brand, colors.accent, colors.gold].map((f, k) => <View key={f} style={[styles.face, { backgroundColor: f, borderColor: c.bg, marginStart: k ? -10 : 0 }]} />)}
         </View>
-        <View style={styles.track}>
-          <LinearGradient colors={MEDAL[score.league]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${Math.max(score.points ? 4 : 0, Math.round(score.progress * 100))}%` }]} />
-        </View>
-        <T size={12} color="rgba(255,255,255,0.75)" style={{ marginTop: 6 }}>
-          {score.next ? t('{n} points to {league}', { n: score.toNext, league: t(score.next) }) : t('The top league.')}
-        </T>
-      </View>
-    </LinearGradient>
-  );
-}
-
-// Each way to practise has its own mood: colours that run into each other, a soft light, and a large faint
-// picture of what happens there. All of it is drawn by the phone (no image files to download).
-const WAY = {
-  // The first colour of each is dark enough for white words on it.
-  red: { colors: ['#EC2D5E', '#D4215F', '#A31C6B'], tile: 'rgba(255,255,255,0.22)', art: 'flash', light: '#FFB36B' },
-  dark: { colors: ['#0E1020', '#1D2247', '#34306B'], tile: 'rgba(255,255,255,0.12)', art: 'people', light: '#5B6FE6' },
-  blue: { colors: ['#2F6BF0', '#2563EB', '#1E3A8A'], tile: 'rgba(255,255,255,0.2)', art: 'easel', light: '#8FE3FF' },
-  own: { colors: ['#6D3BF5', '#B02BD6', '#EC2D5E'], tile: 'rgba(255,255,255,0.2)', art: 'chatbubbles', light: '#FFC46B' },
-} satisfies Record<string, { colors: [string, string, string]; tile: string; art: keyof typeof Ionicons.glyphMap; light: string }>;
-
-/** One way to practise, as a large card. The dark one carries a row of faces, like a meeting about to start. */
-function WayCard({ look, icon, title, sub, onPress }: { look: keyof typeof WAY; icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
-  const w = WAY[look];
-  return (
-    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-      <LinearGradient colors={w.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.way}>
-        <View style={[styles.wayLight, { backgroundColor: w.light }]} />
-        <View style={styles.wayArt}><Ionicons name={w.art} size={128} color="rgba(255,255,255,0.11)" /></View>
-        <View style={[styles.wayIcon, { backgroundColor: w.tile }]}><Ionicons name={icon} size={24} color={colors.white} /></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T w="bold" size={18} color={colors.white} style={{ lineHeight: 24 }}>{title}</T>
-          <T size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 2 }}>{sub}</T>
-          {look === 'dark' ? (
-            <View style={styles.faces}>
-              {['#EC2D5E', '#1E88E5', '#22B55E', '#F5A623'].map((c, k) => (
-                <View key={c} style={[styles.face, { backgroundColor: c, marginStart: k ? -8 : 0 }]}><Ionicons name="person" size={12} color={colors.white} /></View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-        <Ionicons name={dirIcon('chevron-forward')} size={20} color="rgba(255,255,255,0.9)" />
-      </LinearGradient>
+      ) : (
+        <View style={styles.tileIcon}><Ionicons name="easel" size={18} color={colors.white} /></View>
+      )}
+      <T w="bold" size={narrow ? 15 : 17} color={colors.white} style={{ marginTop: 10 }}>{title}</T>
+      <T size={12} color={c.sub} style={{ marginTop: 2 }}>{sub}</T>
     </Pressable>
   );
 }
@@ -233,17 +258,20 @@ function MoreRow({ icon, color, title, sub, onPress }: { icon: keyof typeof Ioni
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', marginTop: 18, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, ...shadow },
-  score: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, borderRadius: radius.xl, padding: 18, overflow: 'hidden' },
-  glow: { position: 'absolute', start: -30, top: -30, width: 130, height: 130, borderRadius: 65, opacity: 0.22 },
-  medal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
-  track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.16)', marginTop: 8, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
-  way: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.xl, padding: 18, minHeight: 112, overflow: 'hidden' },
-  wayLight: { position: 'absolute', end: -40, top: -50, width: 170, height: 170, borderRadius: 85, opacity: 0.28 },
-  wayArt: { position: 'absolute', end: 4, bottom: -26 },
-  wayIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
-  face: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#1A1E3A' },
+  today: { borderRadius: radius.xl, padding: 20, backgroundColor: colors.brandDark, overflow: 'hidden' },
+  todayLight: { position: 'absolute', end: -40, top: -50, width: 180, height: 180, borderRadius: 90, backgroundColor: colors.brand },
+  tag: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' },
+  pile: { width: 96, height: 104 },
+  pileBack: { position: 'absolute', start: 10, end: 0, top: 8, bottom: 0, borderRadius: 16, backgroundColor: '#FBD3DE', transform: [{ rotate: '9deg' }] },
+  pileCard: { position: 'absolute', start: 2, end: 8, top: 2, bottom: 6, borderRadius: 16, backgroundColor: colors.card, padding: 8, gap: 4, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-6deg' }], ...shadow },
+  start: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 22, borderRadius: radius.pill, backgroundColor: colors.white },
+  tile: { flex: 1, minWidth: 0, minHeight: 148, borderRadius: 24, padding: 16, overflow: 'hidden' },
+  tileLight: { position: 'absolute', end: -26, bottom: -26, width: 96, height: 96, borderRadius: 48 },
+  tileIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2 },
+  own: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#5B2FD6', overflow: 'hidden' },
+  ownLight: { position: 'absolute', end: -30, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: '#7A4DF0' },
+  ownIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: radius.xl, padding: 18, marginTop: 16, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.brandSoft, ...shadow },
   heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.brand },
   next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },

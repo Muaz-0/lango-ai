@@ -171,8 +171,8 @@ async function call(browser, rules) {
   const seen = new Set();
   while (Date.now() - t0 < 75000) {
     const x = await p.evaluate(() => document.body.innerText);
-    for (const s of ['Listening. Take your time.', 'Microphone off. Tap it to talk.', 'Could not start the microphone']) if (x.includes(s)) seen.add(s);
-    if (replies >= 3 && /Listening\. Take your time\./.test(x)) break;
+    for (const s of ['Listening. I answer when you stop talking.', 'Listening. Tap the microphone when you are done.', 'Microphone off. Tap it to talk.', 'Could not start the microphone']) if (x.includes(s)) seen.add(s);
+    if (replies >= 3 && /Listening\. I answer/.test(x)) break;
     await p.waitForTimeout(150);
   }
   const during = await p.evaluate(() => ({ ...window.__log, lines: window.__log.lines.map((x) => ({ length: x.length, heard: x.heard })) }));
@@ -187,7 +187,7 @@ async function call(browser, rules) {
   const lost = during.lines.filter((x) => x.heard < x.length - 0.3).map((x) => +x.heard.toFixed(2));
   console.log(`\n${name}: ${during.lines.length} lines, ${sent} answers sent, ${Math.round((Date.now() - t0) / 1000)} s, microphone connected ${log.mics}x, sound stopped ${log.cuts}x, refused ${log.refused}x`);
   check('every line is heard to its end', during.lines.length >= 4 && !lost.length, { lines: during.lines.length, 'seconds heard of the cut ones': lost, of: LINE_SEC });
-  check('three answers end by themselves, with no tap', replies >= 3 && !seen.has('Microphone off. Tap it to talk.'), { sent, replies, seen: [...seen] });
+  check('three answers end by themselves, with no tap', replies >= 3 && !seen.has('Microphone off. Tap it to talk.') && !seen.has('Listening. Tap the microphone when you are done.'), { sent, replies, seen: [...seen] });
   check('End call makes the report', report && wraps === 1, { report, wraps });
   check('the microphone hears nothing while the other voice talks', log.heardWhileTalking === 0, log.heardWhileTalking);
   check('the microphone is disconnected after the call', !mic.live, mic);

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { getLive } from './liveCoach';
 import { noteVoiceServer, voiceServerAsking } from './voiceServer';
 import type { Target } from './target';
 import { File } from 'expo-file-system';
@@ -38,8 +39,10 @@ function settle(): Promise<void> {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return new Promise((r) => setTimeout(r, 1200));
   return new Promise((resolve) => {
     let done = false;
+    // The Live Coach works with its page behind a meeting: there, do not wait to be looked at.
+    const behind = getLive().on;
     const finish = () => {
-      if (done || document.visibilityState !== 'visible') return;
+      if (done || (!behind && document.visibilityState !== 'visible')) return;
       done = true;
       document.removeEventListener('visibilitychange', finish);
       window.removeEventListener('online', finish);

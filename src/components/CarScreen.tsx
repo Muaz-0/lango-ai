@@ -8,6 +8,8 @@
 // front; the screen always shows when it is on; End is always there; a take with no voice in it is never sent
 // (a phone that reports no loudness cannot show that, so there a take of eight seconds is written down to find out).
 // It asks ten cards at most and then ends by itself. Opening this screen starts nothing.
+// After Start it never asks for a tap: whatever happens (nothing heard, no connection, the app left for a
+// moment) the coach says it out loud, and the drive either goes on or ends by itself.
 // On an iPhone or iPad browser it keeps one microphone connection, muted between turns (src/lib/callAudio.ts).
 // A web page cannot listen once the phone is locked or the app is left: the start screen says so.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -48,8 +50,8 @@ const MAX_SEC = 15;
 const BLIND_MS = 8000;
 /** The learner's own recording is played only from a take this short (seconds). */
 const OWN_MAX_SEC = 90;
-/** A paused drive ends by itself after this long. */
-const PAUSE_MAX_MS = 5 * 60 * 1000;
+/** Back in the app within this long, the drive goes on by itself. After longer it has ended. */
+const AWAY_MAX_MS = 2 * 60 * 1000;
 const PRESET = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true, web: { mimeType: 'audio/webm', bitsPerSecond: 96000 } };
 const BY = { statusOf, priority };
 
@@ -108,24 +110,22 @@ export default function CarScreen() {
   const data = useRef({ learning, sessions });
   useEffect(() => { data.current = { learning, sessions }; });
 
-  // Hands-free: the microphone opens by itself on the learner's turn. Off once it had to be closed.
-  const [handsFree, setHandsFree] = useState(true);
-  const auto = useRef(true);
-  const setAuto = (on: boolean) => {
-    auto.current = on;
-    setHandsFree(on);
-    if (!on) closeCallMic(); // nothing stays connected once it no longer listens by itself
-  };
   const live = useRef(true);
   const lock = useRef(false);
   const ended = useRef(true);
   const misses = useRef(0);
+  // Times nothing was heard on this card, cards in a row with nothing heard, right answers in a row, and lines in a row that could not be said.
+  const unheard = useRef(0);
+  const quietRow = useRef(0);
+  const streak = useRef(0);
+  const mute = useRef(0);
   const onlyNoise = useRef(false);
   // Which drive this is. A step of a drive that was ended never touches the next one ("Another drive").
   const gen = useRef(0);
   const same = (g: number) => live.current && !ended.current && gen.current === g;
-  // The app was left during the drive: nothing more is said or asked until the person is back and taps.
+  // The app was left during the drive: nothing is said, asked or heard until the person is back.
   const away = useRef(false);
+  const leftAt = useRef(0);
 
   const [ownRecorder] = useState(callRecorder);
   const mic = useMic(PRESET, { recorder: ownRecorder });
@@ -164,12 +164,15 @@ export default function CarScreen() {
     }
   }
 
-  /** The coach says one line. Nothing is shown to read. `evenAway`: the line that says practice has stopped. */
-  async function say(text: string, g: number, evenAway = false) {
-    if (!same(g) || (away.current && !evenAway)) return;
+  /** The coach says one line. Nothing is shown to read. A drive that cannot be heard is no use at the wheel: it ends. */
+  async function say(text: string, g: number) {
+    if (!same(g)) return;
     setBusy('speaking');
-    await speakAndWait(newId(), text, target, voice.key, () => same(g) && (evenAway || !away.current)).catch(() => 'silent' as const);
-    if (same(g)) setBusy(null);
+    const how = await speakAndWait(newId(), text, target, voice.key, () => same(g)).catch(() => 'silent' as const);
+    if (!same(g)) return;
+    setBusy(null);
+    mute.current = how === 'silent' ? mute.current + 1 : 0;
+    if (mute.current >= 2) { setError(t('The voice could not be played, so the drive ended.')); finish(); }
   }
 
   /** The learner's own recording of the mistake. False when there is none to play here: the coach then quotes it. */
@@ -184,7 +187,7 @@ export default function CarScreen() {
     // The whole recording is never played at the wheel: only the words, or the sentence they were in.
     if (!own || own.exact === 'full' || own.start == null || own.end == null) return false;
     await say(L.youSaidThis, g);
-    if (!same(g) || away.current) return true;
+    if (!same(g)) return true;
     const key = newId();
     setBusy('speaking');
     // Storage that does not answer must not leave the drive silent.
@@ -192,7 +195,7 @@ export default function CarScreen() {
     if (!ok) { stopClip(); if (same(g)) setBusy(null); return false; }
     const until = Date.now() + (own.end - own.start + 4) * 1000;
     await wait(300);
-    while (same(g) && !away.current && (clipNow.current.playing === key || clipNow.current.loading === key) && Date.now() < until) await wait(120);
+    while (same(g) && (clipNow.current.playing === key || clipNow.current.loading === key) && Date.now() < until) await wait(120);
     if (clipNow.current.playing === key || clipNow.current.loading === key) stopClip();
     if (same(g)) setBusy(null);
     return true;
@@ -201,9 +204,10 @@ export default function CarScreen() {
   /** A card: what they said, then the right way, then their turn. */
   async function present(i: number, g: number) {
     const c = cards.current[i];
-    if (!c || !same(g) || away.current) return;
+    if (!c || !same(g)) return;
     cardAt.current = i;
     tries.current = 0;
+    unheard.current = 0;
     setAt(i);
     preloadSpeech(L.sayIt(c.fix), target, voice.key);
     if (!(await playOwn(c, g))) await say(L.youSaid(c.quote), g);
@@ -219,7 +223,7 @@ export default function CarScreen() {
 
   /** After a card: the next one, or the end of the drive. */
   async function next(g: number) {
-    if (!same(g) || away.current) return;
+    if (!same(g)) return;
     const i = cardAt.current + 1;
     if (i < cards.current.length) return present(i, g);
     const right = done_.current.filter((r) => r.outcome === 'right').length;
@@ -243,6 +247,9 @@ export default function CarScreen() {
       away.current = false;
       gen.current++;
       misses.current = 0;
+      quietRow.current = 0;
+      streak.current = 0;
+      mute.current = 0;
       done_.current = [];
       cards.current = ready;
       cardAt.current = 0;
@@ -250,80 +257,64 @@ export default function CarScreen() {
       setResults([]);
       setDeck(ready);
       setAt(0);
-      setAuto(true);
       setPhase('drive');
     } finally {
       lock.current = false;
     }
     const g = gen.current;
     preloadSpeech(L.right[0], target, voice.key);
-    await say(L.intro, g);
+    await say(L.intro((profile?.name || '').trim().split(/\s+/)[0] || ''), g);
     await present(0, g);
   }
 
   /** The learner's turn: the microphone opens a moment after the coach stops talking. */
   function yourTurn(g: number, after = 150) {
-    setTimeout(() => { if (same(g) && auto.current && !away.current) listenRef.current(g); }, after);
+    setTimeout(() => { if (same(g)) listenRef.current(g); }, after);
   }
 
   async function listen(g: number) {
     if (lock.current || !same(g)) return;
     // It never opens the microphone while the app is not in front.
-    if (AppState.currentState !== 'active') { setAuto(false); return; }
+    if (AppState.currentState !== 'active') return;
     const r = await mic.start();
     if (!live.current) return;
     if (r === 'recording') {
-      // Ended, paused, or the app left, while it was starting: close it, send nothing.
-      if (!same(g) || !auto.current) { release((await mic.stop())?.uri); return; }
-      if (AppState.currentState !== 'active') { release((await mic.stop())?.uri); setAuto(false); return; }
+      // Ended, or the app left, while it was starting: close it, send nothing.
+      if (!same(g) || AppState.currentState !== 'active') { release((await mic.stop())?.uri); return; }
       setBusy('listening');
       tap('medium');
     } else if (!same(g)) return;
-    else if (r === 'denied') { setAuto(false); setError(t('Car mode needs the microphone. Allow it and try again.')); }
     // Right after the voice a phone can refuse the microphone for a moment: it tries once more.
-    else if (r === 'failed' && misses.current < 1) { misses.current++; yourTurn(g, 600); }
-    else if (r === 'failed') pause(g, L.trouble, t('Could not start the microphone. Tap the circle to try again.'));
+    // Or it is still putting the last take away ('busy').
+    else if ((r === 'failed' || r === 'busy') && misses.current < 2) { misses.current++; yourTurn(g, 900); }
+    else giveUp(g, L.endTrouble, t('The microphone could not be turned on again, so the drive ended.'));
   }
 
-  /** Practice stops listening by itself, and says so out loud: the driver is not looking at the screen. */
-  async function pause(g: number, line: string, message: string) {
+  /** The drive cannot go on. It says so out loud and ends by itself: the driver is never asked to touch the phone. */
+  async function giveUp(g: number, line: string, why: string) {
     if (!same(g)) return;
-    setAuto(false);
     setBusy(null);
-    setError(message);
-    await say(line, g, true);
+    setError(why); // shown on the summary, for when the car is parked
+    await say(line, g);
+    if (same(g)) finish();
   }
 
-  /** A tap on the circle while paused: the coach says the sentence again and listens. */
-  async function resume() {
-    if (lock.current || busy || ended.current) return;
-    wakeCallMeter(); // inside the tap
-    const g = gen.current;
+  /**
+   * Nothing was heard. The coach says the sentence once more and listens again; the second time the card is left
+   * for another day. Two cards in a row like that and the drive ends by itself, so the microphone never stays
+   * open in a car where nobody is answering.
+   */
+  async function missed(g: number) {
+    if (!same(g) || away.current) return;
+    setBusy(null);
+    streak.current = 0;
     const c = cards.current[cardAt.current];
-    if (!c) return;
-    lock.current = true;
-    try {
-      if (ownRecorder) { try { await openCallMic(); } catch { setError(t('Car mode needs the microphone. Allow it and try again.')); return; } }
-      if (!same(g)) return;
-      keepLit(true);
-      away.current = false;
-      misses.current = 0;
-      setError('');
-      setAuto(true);
-    } finally { if (gen.current === g) lock.current = false; }
-    // The card was already answered when practice stopped: the next one.
-    if (done_.current.some((r) => r.card === c)) return next(g);
-    await say(L.sayIt(c.fix), g);
-    if (same(g)) yourTurn(g);
-  }
-
-  /** A take with nothing usable in it: it listens once more, then pauses. */
-  function missed(g: number) {
-    if (!same(g)) return;
-    setBusy(null);
-    if (away.current) return; // said when the person is back
-    if (auto.current && misses.current < 1) { misses.current++; yourTurn(g); }
-    else pause(g, L.paused, t('I did not hear you, so the microphone is off. Tap the circle when you can.'));
+    if (++unheard.current < 2) { await say(L.unheard(c.fix), g); if (same(g)) yourTurn(g); return; }
+    note(c, 'skipped');
+    if (++quietRow.current >= 2) return giveUp(g, L.endQuiet, t('Lango could not hear you, so the drive ended.'));
+    // On the last card there is no next one to announce.
+    if (cardAt.current + 1 < cards.current.length) await say(L.unheardNext, g);
+    await next(g);
   }
 
   /** The answer is over (silence, the time limit, or a tap): it is written down and checked on the phone. */
@@ -343,8 +334,9 @@ export default function CarScreen() {
       const res = await transcribe(uri, target, true);
       if (!same(g)) return;
       const said = res.text.trim();
-      if (countWords(said) < 1 || away.current) { then = () => missed(g); return; }
+      if (countWords(said) < 1) { then = () => missed(g); return; }
       misses.current = 0;
+      quietRow.current = 0;
       const c = cards.current[cardAt.current];
       const v = carJudge(c, said, target, checkFix);
       if (v.kind === 'command') {
@@ -357,11 +349,15 @@ export default function CarScreen() {
         const known = data.current.learning.skills.some((s) => s.id === c.skillId);
         const audio = known ? await keepRecording(uri, `skill-${newId()}`) : null;
         if (known) recordSkill(c.skillId, { id: newId(), at: Date.now(), via: 'voice', ok: true, prompt: c.fix, answer: said, audio });
+        // Saved, so it is on the summary too, even if the app was left in this moment: the card is not asked again.
+        if (known && live.current && !ended.current) note(c, 'right', audio);
         if (!same(g)) return;
-        note(c, 'right', audio);
+        if (!known) note(c, 'right', audio);
         tap('success');
-        then = async () => { await say(L.right[done_.current.length % L.right.length], g); await next(g); };
+        const row = ++streak.current;
+        then = async () => { await say(row === 3 ? L.streak : L.right[done_.current.length % L.right.length], g); await next(g); };
       } else if (++tries.current < CAR_TRIES) {
+        streak.current = 0;
         then = async () => { await say(L.again(c.fix), g); if (same(g)) yourTurn(g); };
       } else {
         recordSkill(c.skillId, { id: newId(), at: Date.now(), via: 'voice', ok: false, prompt: c.fix, answer: said, audio: null });
@@ -369,10 +365,11 @@ export default function CarScreen() {
         then = async () => { await say(L.later, g); await next(g); };
       }
     } catch (e) {
-      // One lost answer does not end the drive: it listens once more. Not when the server asks to wait.
+      // One lost answer does not end the drive: the coach asks for it once more. Not when the server asks to wait.
       const limited = e instanceof FriendlyError && e.code === 'rate_limited';
-      if (!limited && auto.current && misses.current < 1) then = () => { misses.current++; setBusy(null); yourTurn(g); };
-      else then = () => pause(g, L.trouble, e instanceof FriendlyError ? e.message : t('Something went wrong. Please try again.'));
+      const c = cards.current[cardAt.current];
+      if (!limited && misses.current < 1) then = async () => { misses.current++; await say(L.unheard(c.fix), g); if (same(g)) yourTurn(g); };
+      else then = () => giveUp(g, L.endTrouble, e instanceof FriendlyError ? e.message : t('Lango could not check your answers, so the drive ended.'));
     } finally {
       release(uri);
       if (gen.current === g) lock.current = false;
@@ -381,12 +378,14 @@ export default function CarScreen() {
   }
 
   /** Closes the microphone and throws the take away: nothing is sent. */
-  async function micOff(line: string, why: string) {
+  async function micOff() {
     const g = gen.current;
     if (lock.current) return;
     lock.current = true;
-    try { release((await mic.stop())?.uri); } finally { if (gen.current === g) lock.current = false; }
-    pause(g, line, why);
+    let take;
+    try { take = await mic.stop(); release(take?.uri); } finally { if (gen.current === g) lock.current = false; }
+    // Nothing was recording any more (the app was just left): there is no turn to speak of.
+    if (take) missed(g);
   }
 
   /** The phone took the microphone away in the middle of an answer (Siri, a phone call, a headset). */
@@ -395,8 +394,9 @@ export default function CarScreen() {
     if (lock.current) return;
     if (!onlyNoise.current) { done(); return; }
     lock.current = true;
-    try { release((await mic.stop())?.uri); } finally { if (gen.current === g) lock.current = false; }
-    missed(g);
+    let take;
+    try { take = await mic.stop(); release(take?.uri); } finally { if (gen.current === g) lock.current = false; }
+    if (take) missed(g);
   }
 
   /** The end of the drive, by itself or with End: everything is closed and the summary is shown. */
@@ -413,7 +413,6 @@ export default function CarScreen() {
     restCallMeter();
     keepLit(false);
     setBusy(null);
-    setError('');
     if (live.current) setPhase('done');
   }
 
@@ -422,13 +421,13 @@ export default function CarScreen() {
   const doneRef = useRef(done);
   const micOffRef = useRef(micOff);
   const finishRef = useRef(finish);
-  const sayRef = useRef(say);
-  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; lostRef.current = lost; finishRef.current = finish; sayRef.current = say; });
+  const backRef = useRef(back);
+  useEffect(() => { listenRef.current = listen; doneRef.current = done; micOffRef.current = micOff; lostRef.current = lost; finishRef.current = finish; backRef.current = back; });
 
   // It notices when the answer is over: a voice, then a silence. The loudness is read five times a second into
   // plain variables, so the screen is not redrawn by it.
   useEffect(() => {
-    if (!listening || !handsFree) return;
+    if (!listening) return;
     const began = Date.now();
     const turnState = newTurn(began);
     let peak = 0;
@@ -458,53 +457,74 @@ export default function CarScreen() {
       if (heardNow === 'done') { clearInterval(id); doneRef.current(); }
       // Nothing like a voice for a long while: the microphone is closed and nothing is sent. With a faint
       // sound, which may be a quiet voice over the road, it stays on until the time limit.
-      else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(L.paused, t('I did not hear you, so the microphone is off. Tap the circle when you can.')); }
+      else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(); }
     }, 200);
     return () => { clearInterval(id); own?.close(); };
-  }, [listening, handsFree, mic.recorder, ownRecorder, L, t]);
+  }, [listening, mic.recorder, ownRecorder]);
 
-  // Leaving the app during a drive stops it where it is: the voice and any recording stop, the microphone is
-  // closed and that take is thrown away, and nothing more is asked. Back in the app the coach says that practice
-  // has stopped, and the screen is lit again; the person goes on with a tap.
-  useEffect(() => {
-    if (phase !== 'drive') return;
-    const sub = AppState.addEventListener('change', async (s) => {
-      if (ended.current) return;
-      const g = gen.current;
-      if (s === 'active') {
-        if (!away.current) return;
-        keepLit(true);
-        setBusy(null);
-        setError(t('Practice stopped while you were away. Tap the circle to go on.'));
-        sayRef.current(L.away, g, true);
+  /** Back in the app: the coach says so, says the sentence again and listens. Nothing has to be tapped. */
+  async function back() {
+    if (ended.current || !away.current) return;
+    // Gone for long: the drive is over, and nothing starts talking or listening by itself.
+    if (Date.now() - leftAt.current > AWAY_MAX_MS) { finish(); return; }
+    // Each return is a new step: one that was still under way from a moment ago is dropped.
+    const g = ++gen.current;
+    if (ownRecorder) {
+      try { await openCallMic(); } catch {
+        // Left again while the phone was still connecting it: the next return tries again.
+        if (gen.current !== g || AppState.currentState !== 'active') return;
+        setError(t('The microphone could not be turned on again, so the drive ended.'));
+        finish();
         return;
       }
-      if (away.current) return;
+    }
+    if (!same(g) || AppState.currentState !== 'active') return;
+    away.current = false;
+    keepLit(true);
+    misses.current = 0;
+    unheard.current = 0;
+    await say(L.back, g);
+    const c = cards.current[cardAt.current];
+    // The card was already answered when the app was left: the next one.
+    if (done_.current.some((r) => r.card === c)) return next(g);
+    await say(L.sayIt(c.fix), g);
+    if (same(g)) yourTurn(g);
+  }
+
+  // Leaving the app during a drive stops it at once: the voice and any recording stop, the microphone is closed
+  // and that take is thrown away, and every step that was under way is dropped. Nothing is heard while the app is
+  // not in front. Back within two minutes, the drive goes on by itself; after longer, it has ended.
+  useEffect(() => {
+    if (phase !== 'drive') return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (ended.current) return;
+      if (s === 'active') { backRef.current(); return; }
+      if (!away.current) leftAt.current = Date.now();
       away.current = true;
-      setAuto(false);
+      gen.current++;
+      lock.current = false;
       stopSpeaking();
       stopClip();
-      if (lock.current || !mic.live()) return;
-      lock.current = true;
-      try { release((await mic.stop())?.uri); } finally { if (gen.current === g) lock.current = false; }
-      if (same(g)) setBusy(null);
+      mic.cancel();
+      if (mic.live()) mic.stop().then((x) => release(x?.uri), () => {});
+      closeCallMic();
+      setBusy(null);
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, t]);
+  }, [phase]);
 
-  // A drive that stays paused does not keep the screen lit and the sound engine awake for ever: it ends.
-  const paused = phase === 'drive' && !handsFree && !busy;
+  // A drive left for good (the phone locked, another app in front) ends after two minutes, so nothing stays awake.
   useEffect(() => {
-    if (!paused) return;
-    const id = setTimeout(() => finishRef.current(), PAUSE_MAX_MS);
-    return () => clearTimeout(id);
-  }, [paused]);
+    if (phase !== 'drive') return;
+    const id = setInterval(() => { if (away.current && Date.now() - leftAt.current > AWAY_MAX_MS) finishRef.current(); }, 30000);
+    return () => clearInterval(id);
+  }, [phase]);
 
   // An answer that reaches the time limit ends by itself, and is handled like one ended with a tap.
   useEffect(() => {
     if (listening && seconds >= MAX_SEC) {
-      if (onlyNoise.current) micOff(L.paused, t('I did not hear you, so the microphone is off. Tap the circle when you can.'));
+      if (onlyNoise.current) micOff();
       else done();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -522,6 +542,7 @@ export default function CarScreen() {
               {results.length ? t('{right} of {n} said right', { right, n: results.length }) : t('No card was finished this time.')}
               {gained ? ` · ${t('+{n} points', { n: gained })}` : ''}
             </T>
+            {error ? <T size={13} color={colors.grammar} style={{ marginTop: 8 }}>{error}</T> : null}
             {results.map((r, k) => {
               const tone = r.outcome === 'right' ? colors.good : r.outcome === 'wrong' ? colors.grammar : colors.inkFaint;
               return (
@@ -549,7 +570,7 @@ export default function CarScreen() {
             })}
             {results.length ? <T size={12} color={colors.inkSoft} style={{ marginTop: 12 }}>{t('Checked from what Lango heard you say. A speaker button plays your own voice.')}</T> : null}
             <Button label={t('Open Practice')} icon="arrow-forward" onPress={() => router.replace('/learn')} style={{ marginTop: 18 }} />
-            {ready.length ? <Button label={t('Another drive')} variant="secondary" onPress={() => { stopClip(); setPhase('hello'); }} style={{ marginTop: 8 }} /> : null}
+            {ready.length ? <Button label={t('Another drive')} variant="secondary" onPress={() => { stopClip(); setError(''); setPhase('hello'); }} style={{ marginTop: 8 }} /> : null}
           </View>
         </ScrollView>
       </View>
@@ -607,7 +628,8 @@ export default function CarScreen() {
               <Rule icon="shield-checkmark" text={t('Tap Start before you drive. After that, keep your eyes on the road.')} />
               <Rule icon="mic" text={t('After Start, the microphone turns on by itself on your turn and off when you stop talking. The screen shows when it is on.')} />
               {ownRecorder ? <Rule icon="phone-portrait" text={t('Your phone shows its microphone sign for the whole drive, but Lango can only hear you on your turn.')} /> : null}
-              <Rule icon="sunny" text={t('Keep Lango open on the screen. It cannot listen when the phone is locked or another app is in front.')} />
+              <Rule icon="hand-left" text={t('You never have to touch the phone. If Lango cannot hear you or cannot check an answer, it says so and ends by itself.')} />
+              <Rule icon="sunny" text={t('Keep Lango open on the screen. It cannot listen when the phone is locked or another app is in front. Back within two minutes, it goes on by itself.')} />
               <Rule icon="chatbubble-ellipses" text={t('On your turn you can also say "{skip}", "{repeat}" or "{stop}".', { skip: L.commands.skip[0], repeat: L.commands.repeat[0], stop: L.commands.stop[0] })} />
             </View>
           </View>
@@ -616,8 +638,8 @@ export default function CarScreen() {
     );
   }
 
-  const status = t(listening ? 'Your turn' : busy === 'hearing' ? 'Checking...' : busy === 'speaking' ? 'Listen' : paused ? 'Paused' : 'Get ready');
-  const hint = listening ? t('The microphone is on. Say the sentence.') : paused ? t('Tap the circle to go on.') : busy === 'speaking' ? t('{name} is talking (AI voice)', { name: voice.name }) : '';
+  const status = t(listening ? 'Your turn' : busy === 'hearing' ? 'Checking...' : busy === 'speaking' ? 'Listen' : 'Get ready');
+  const hint = listening ? t('The microphone is on. Say the sentence.') : busy === 'speaking' ? t('{name} is talking (AI voice)', { name: voice.name }) : '';
   return (
     <LinearGradient colors={DARK} style={styles.fill}>
       <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
@@ -631,15 +653,15 @@ export default function CarScreen() {
 
       <View style={[styles.fill, styles.center, { paddingHorizontal: 20 }]}>
         <Pressable
-          onPress={() => { if (listening) done(); else if (paused) resume(); }}
-          disabled={!listening && !paused}
+          onPress={() => { if (listening) done(); }}
+          disabled={!listening}
           accessibilityRole="button"
-          accessibilityLabel={t(listening ? 'Done talking' : paused ? 'Go on' : 'Car mode')}
+          accessibilityLabel={t(listening ? 'Done talking' : 'Car mode')}
           style={styles.center}
         >
           {listening ? <Animated.View style={[styles.pulse, { transform: [{ scale: grow(meter.level, 0.35) }] }]} /> : null}
-          <View style={[styles.circle, listening && styles.circleOn, paused && styles.circlePaused]}>
-            {busy === 'hearing' ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={listening ? 'mic' : paused ? 'play' : 'volume-high'} size={76} color={colors.white} />}
+          <View style={[styles.circle, listening && styles.circleOn]}>
+            {busy === 'hearing' ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={listening ? 'mic' : 'volume-high'} size={76} color={colors.white} />}
           </View>
         </Pressable>
         <T w="extrabold" size={34} color={colors.white} style={{ marginTop: 26, textAlign: 'center', lineHeight: 44 }} accessibilityLiveRegion="polite">{status}</T>
@@ -691,7 +713,6 @@ const styles = StyleSheet.create({
   rules: { marginTop: 22, gap: 10 },
   circle: { width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 3, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
   circleOn: { backgroundColor: colors.brand, borderColor: colors.white },
-  circlePaused: { backgroundColor: '#15803D', borderColor: colors.white },
   pulse: { position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(236,45,94,0.4)' },
   sign: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5A7E' },

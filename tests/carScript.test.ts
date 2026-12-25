@@ -51,12 +51,13 @@ test('an answer is right only when the corrected sentence was really said', () =
 
 test('every language has every line and its own words for skip, repeat and stop', () => {
   for (const [lang, L] of Object.entries(CAR_LINES)) {
-    for (const text of [L.intro, L.youSaidThis, L.youSaid('x'), L.sayIt('x'), L.again('x'), ...L.right, L.later, L.skipped, L.paused, L.trouble, L.away, L.done(2, 3), L.stopped]) assert.ok(text.trim().length > 3, lang);
+    for (const text of [L.intro('Sam'), L.intro(''), L.youSaidThis, L.youSaid('x'), L.sayIt('x'), L.again('x'), ...L.right, L.streak, L.later, L.skipped, L.unheard('x'), L.unheardNext, L.endQuiet, L.endTrouble, L.back, L.done(2, 3), L.done(3, 3), L.stopped]) assert.ok(text.trim().length > 3, lang);
     for (const k of ['skip', 'repeat', 'stop'] as const) {
       assert.ok(L.commands[k].length >= 1, lang);
       for (const w of L.commands[k]) assert.equal(heardCommand(w, lang), k, `${lang} ${w}`);
     }
-    assert.ok(L.done(2, 3).includes('2') && L.done(2, 3).includes('3'));
+    assert.ok(L.done(2, 3).includes('2') && L.done(2, 3).includes('3') && L.done(3, 3).includes('3'));
+    assert.ok(L.intro('Sam').includes('Sam') && !L.intro('').startsWith(' '));
   }
   assert.equal(carMinutes(0), 1);
   assert.equal(carMinutes(10), 6);

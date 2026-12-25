@@ -22,8 +22,8 @@ const MAX_WORDS = 12;
 export const CAR_TRIES = 2;
 
 type Lines = {
-  /** Said once at the start. */
-  intro: string;
+  /** Said once at the start, with the learner's first name when there is one. */
+  intro: (name: string) => string;
   /** Before the learner's own recording is played. */
   youSaidThis: string;
   /** When there is no recording to play, the coach quotes the words. */
@@ -31,98 +31,121 @@ type Lines = {
   sayIt: (fix: string) => string;
   again: (fix: string) => string;
   right: string[];
+  /** Said instead of `right` at three right answers in a row. */
+  streak: string;
   later: string;
   skipped: string;
-  /** The microphone was closed because nothing was heard. */
-  paused: string;
-  /** Practice stopped because an answer could not be written down (no connection, a busy server). */
-  trouble: string;
-  /** Said when the person is back in the app after leaving it during a drive. */
-  away: string;
+  /** Nothing was heard: the coach says the sentence once more and listens again. */
+  unheard: (fix: string) => string;
+  /** Still nothing: this card is left and the next one comes. */
+  unheardNext: string;
+  /** Two cards in a row with nothing heard: the drive ends by itself. */
+  endQuiet: string;
+  /** Answers cannot be written down (no connection, a busy server): the drive ends by itself. */
+  endTrouble: string;
+  /** The person is back in the app after leaving it for a moment. */
+  back: string;
   done: (right: number, of: number) => string;
   stopped: string;
   /** What the learner can say instead of an answer. The first of each is the one shown on the start screen. */
   commands: Record<CarCommand, string[]>;
 };
 
+const hi = (word: string, name: string) => (name ? `${word} ${name}. ` : '');
+
 export const CAR_LINES: Record<CarLang, Lines> = {
   en: {
-    intro: 'Car mode is on. I say a sentence, and you say it back. Say skip to pass a card, or stop to end.',
+    intro: (n) => `${hi('Hi', n)}Car mode is on, and you do not need to touch anything. I say a sentence, and you say it back. Say skip to pass a card, or stop to end.`,
     youSaidThis: 'You said this.',
     youSaid: (q) => `You said: ${q}`,
     sayIt: (f) => `Say it like this: ${f}`,
     again: (f) => `Almost. Listen again: ${f}`,
-    right: ['Yes, that is it.', 'Well done.'],
+    right: ['Yes, that is it.', 'Well done.', 'Exactly right.', 'Nice, you got it.'],
+    streak: 'Three in a row. You are on a roll!',
     later: 'No problem. We will come back to this one.',
     skipped: 'Okay, next one.',
-    paused: 'I cannot hear you, so the microphone is off. Tap the screen when you can.',
-    trouble: 'Something went wrong, so practice is paused. Tap the screen when you can.',
-    away: "Practice stopped while you were away. Tap the screen when you can.",
-    done: (r, n) => `That is all for this drive. ${r} of ${n} right. Drive safe.`,
+    unheard: (f) => `I did not hear you. Say: ${f}`,
+    unheardNext: 'I still cannot hear you. Next one.',
+    endQuiet: 'I cannot hear you, so we stop here. Your cards are saved. Drive safe.',
+    endTrouble: 'I cannot check your answers right now, so we stop here. Drive safe.',
+    back: 'Welcome back. Let us go on.',
+    done: (r, n) => (r === n ? `That is all for this drive, and every one was right: ${r} of ${n}. Great driving, great speaking.` : `That is all for this drive. ${r} of ${n} right. Drive safe.`),
     stopped: 'Okay, stopping here. Drive safe.',
     commands: { skip: ['skip', 'next', 'pass'], repeat: ['repeat', 'again', 'say it again', 'one more time'], stop: ['stop', 'end', 'finish'] },
   },
   ar: {
-    intro: 'وضع السيارة يعمل. أقول جملة وأنت تعيدها. قل التالي لتتخطى بطاقة، أو توقف لننهي.',
+    intro: (n) => `${hi('مرحبا', n)}وضع السيارة يعمل، ولا تحتاج أن تلمس أي شيء. أقول جملة وأنت تعيدها. قل التالي لتتخطى بطاقة، أو توقف لننهي.`,
     youSaidThis: 'أنت قلت هذا.',
     youSaid: (q) => `أنت قلت: ${q}`,
     sayIt: (f) => `قلها هكذا: ${f}`,
     again: (f) => `قريب. اسمع مرة ثانية: ${f}`,
-    right: ['نعم، هكذا.', 'أحسنت.'],
+    right: ['نعم، هكذا.', 'أحسنت.', 'صحيح تماما.', 'ممتاز، أتقنتها.'],
+    streak: 'ثلاث صحيحة على التوالي. أنت رائع!',
     later: 'لا مشكلة. سنرجع لهذه لاحقا.',
     skipped: 'تمام، التالي.',
-    paused: 'لا أسمعك، لذلك أغلقت الميكروفون. المس الشاشة عندما تستطيع.',
-    trouble: 'حدث خطأ، لذلك توقف التمرين مؤقتا. المس الشاشة عندما تستطيع.',
-    away: "توقف التمرين وأنت خارج التطبيق. المس الشاشة عندما تستطيع.",
-    done: (r, n) => `هذا كل شيء لهذه الرحلة. ${r} من ${n} صحيحة. قيادة آمنة.`,
+    unheard: (f) => `لم أسمعك. قل: ${f}`,
+    unheardNext: 'ما زلت لا أسمعك. ننتقل للتالي.',
+    endQuiet: 'لا أسمعك، لذلك نتوقف هنا. بطاقاتك محفوظة. قيادة آمنة.',
+    endTrouble: 'لا أستطيع التحقق من إجاباتك الآن، لذلك نتوقف هنا. قيادة آمنة.',
+    back: 'أهلا بعودتك. نكمل.',
+    done: (r, n) => (r === n ? `هذا كل شيء لهذه الرحلة، وكلها صحيحة: ${r} من ${n}. قيادة رائعة وكلام رائع.` : `هذا كل شيء لهذه الرحلة. ${r} من ${n} صحيحة. قيادة آمنة.`),
     stopped: 'تمام، نتوقف هنا. قيادة آمنة.',
     commands: { skip: ['التالي', 'تخطي', 'تخطى'], repeat: ['أعد', 'كرر', 'مرة ثانية', 'مرة أخرى'], stop: ['توقف', 'قف', 'إنهاء', 'خلص'] },
   },
   fr: {
-    intro: 'Le mode voiture est activé. Je dis une phrase, et tu la répètes. Dis suivant pour passer une carte, ou stop pour arrêter.',
+    intro: (n) => `${hi('Salut', n)}Le mode voiture est activé, et tu n'as rien à toucher. Je dis une phrase, et tu la répètes. Dis suivant pour passer une carte, ou stop pour arrêter.`,
     youSaidThis: 'Tu as dit ceci.',
     youSaid: (q) => `Tu as dit : ${q}`,
     sayIt: (f) => `Dis-le comme ça : ${f}`,
     again: (f) => `Presque. Écoute encore : ${f}`,
-    right: ['Oui, c\'est ça.', 'Bien joué.'],
+    right: ['Oui, c\'est ça.', 'Bien joué.', 'Tout à fait juste.', 'Super, tu l\'as.'],
+    streak: 'Trois de suite. Tu es lancé !',
     later: 'Pas de souci. On y reviendra.',
     skipped: 'D\'accord, la suivante.',
-    paused: 'Je ne t\'entends pas, alors le micro est coupé. Touche l\'écran quand tu peux.',
-    trouble: 'Il y a eu un problème, alors l\'exercice est en pause. Touche l\'écran quand tu peux.',
-    away: "L'exercice s'est arrêté pendant ton absence. Touche l'écran quand tu peux.",
-    done: (r, n) => `C'est tout pour ce trajet. ${r} sur ${n} justes. Bonne route.`,
+    unheard: (f) => `Je ne t'ai pas entendu. Dis : ${f}`,
+    unheardNext: 'Je ne t\'entends toujours pas. La suivante.',
+    endQuiet: 'Je ne t\'entends pas, alors on s\'arrête là. Tes cartes sont enregistrées. Bonne route.',
+    endTrouble: 'Je ne peux pas vérifier tes réponses pour le moment, alors on s\'arrête là. Bonne route.',
+    back: 'Te revoilà. On continue.',
+    done: (r, n) => (r === n ? `C'est tout pour ce trajet, et tout était juste : ${r} sur ${n}. Bravo, et bonne route.` : `C'est tout pour ce trajet. ${r} sur ${n} justes. Bonne route.`),
     stopped: 'D\'accord, on s\'arrête là. Bonne route.',
     commands: { skip: ['suivant', 'suivante', 'passe', 'passer'], repeat: ['répète', 'répéter', 'encore', 'encore une fois'], stop: ['stop', 'arrête', 'arrêter', 'terminer'] },
   },
   es: {
-    intro: 'El modo coche está activado. Yo digo una frase y tú la repites. Di siguiente para saltar una tarjeta, o parar para terminar.',
+    intro: (n) => `${hi('Hola', n)}El modo coche está activado, y no tienes que tocar nada. Yo digo una frase y tú la repites. Di siguiente para saltar una tarjeta, o parar para terminar.`,
     youSaidThis: 'Dijiste esto.',
     youSaid: (q) => `Dijiste: ${q}`,
     sayIt: (f) => `Dilo así: ${f}`,
     again: (f) => `Casi. Escucha otra vez: ${f}`,
-    right: ['Sí, así es.', 'Muy bien.'],
+    right: ['Sí, así es.', 'Muy bien.', 'Exactamente.', 'Genial, lo tienes.'],
+    streak: 'Tres seguidas. ¡Vas lanzado!',
     later: 'No pasa nada. Volveremos a esta.',
     skipped: 'Vale, la siguiente.',
-    paused: 'No te oigo, así que el micrófono está apagado. Toca la pantalla cuando puedas.',
-    trouble: 'Algo salió mal, así que la práctica está en pausa. Toca la pantalla cuando puedas.',
-    away: "La práctica se detuvo mientras no estabas. Toca la pantalla cuando puedas.",
-    done: (r, n) => `Eso es todo por este viaje. ${r} de ${n} bien. Buen viaje.`,
+    unheard: (f) => `No te oí. Di: ${f}`,
+    unheardNext: 'Sigo sin oírte. La siguiente.',
+    endQuiet: 'No te oigo, así que paramos aquí. Tus tarjetas están guardadas. Buen viaje.',
+    endTrouble: 'Ahora no puedo comprobar tus respuestas, así que paramos aquí. Buen viaje.',
+    back: 'Bienvenido de nuevo. Seguimos.',
+    done: (r, n) => (r === n ? `Eso es todo por este viaje, y todas bien: ${r} de ${n}. Gran trabajo, y buen viaje.` : `Eso es todo por este viaje. ${r} de ${n} bien. Buen viaje.`),
     stopped: 'Vale, paramos aquí. Buen viaje.',
     commands: { skip: ['siguiente', 'saltar', 'salta', 'pasa'], repeat: ['repite', 'repetir', 'otra vez', 'de nuevo'], stop: ['parar', 'para', 'stop', 'terminar', 'alto'] },
   },
   de: {
-    intro: 'Der Automodus ist an. Ich sage einen Satz, und du sagst ihn nach. Sag weiter, um eine Karte zu überspringen, oder stopp, um aufzuhören.',
+    intro: (n) => `${hi('Hallo', n)}Der Automodus ist an, und du musst nichts anfassen. Ich sage einen Satz, und du sagst ihn nach. Sag weiter, um eine Karte zu überspringen, oder stopp, um aufzuhören.`,
     youSaidThis: 'Das hast du gesagt.',
     youSaid: (q) => `Du hast gesagt: ${q}`,
     sayIt: (f) => `Sag es so: ${f}`,
     again: (f) => `Fast. Hör noch einmal zu: ${f}`,
-    right: ['Ja, genau so.', 'Gut gemacht.'],
+    right: ['Ja, genau so.', 'Gut gemacht.', 'Ganz richtig.', 'Super, du hast es.'],
+    streak: 'Drei hintereinander. Du bist in Fahrt!',
     later: 'Kein Problem. Wir kommen darauf zurück.',
     skipped: 'Okay, die nächste.',
-    paused: 'Ich höre dich nicht, darum ist das Mikrofon aus. Tippe auf den Bildschirm, wenn du kannst.',
-    trouble: 'Etwas ist schiefgegangen, darum ist die Übung pausiert. Tippe auf den Bildschirm, wenn du kannst.',
-    away: "Die Übung hat angehalten, während du weg warst. Tippe auf den Bildschirm, wenn du kannst.",
-    done: (r, n) => `Das war alles für diese Fahrt. ${r} von ${n} richtig. Gute Fahrt.`,
+    unheard: (f) => `Ich habe dich nicht gehört. Sag: ${f}`,
+    unheardNext: 'Ich höre dich immer noch nicht. Die nächste.',
+    endQuiet: 'Ich höre dich nicht, darum hören wir hier auf. Deine Karten sind gespeichert. Gute Fahrt.',
+    endTrouble: 'Ich kann deine Antworten gerade nicht prüfen, darum hören wir hier auf. Gute Fahrt.',
+    back: 'Willkommen zurück. Weiter geht es.',
+    done: (r, n) => (r === n ? `Das war alles für diese Fahrt, und alles war richtig: ${r} von ${n}. Stark, und gute Fahrt.` : `Das war alles für diese Fahrt. ${r} von ${n} richtig. Gute Fahrt.`),
     stopped: 'Okay, wir hören hier auf. Gute Fahrt.',
     commands: { skip: ['weiter', 'nächste', 'überspringen'], repeat: ['wiederholen', 'wiederhole', 'nochmal', 'noch einmal'], stop: ['stopp', 'stop', 'ende', 'aufhören', 'beenden'] },
   },

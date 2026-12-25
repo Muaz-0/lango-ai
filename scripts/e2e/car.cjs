@@ -122,7 +122,7 @@ async function ride(s, ms, names) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     const x = await text(s.p);
-    for (const w of ['Listen', 'Your turn', 'Checking...', 'Paused', 'The microphone is on. Say the sentence.']) if (x.includes(w)) { if (!seen.has(w) && names?.[w]) await shot(s.p, names[w]); seen.add(w); }
+    for (const w of ['Listen', 'Your turn', 'Checking...', 'Paused', 'Tap the', 'The microphone is on. Say the sentence.']) if (x.includes(w)) { if (!seen.has(w) && names?.[w]) await shot(s.p, names[w]); seen.add(w); }
     if (x.includes('Your drive')) break;
     if (names?.until && x.includes(names.until)) break;
     await s.p.waitForTimeout(120);
@@ -148,6 +148,8 @@ async function drive(browser) {
   check('the learner\'s own recording was played for both cards', log.own === 2, log);
   check('the coach said the right sentence, and said it again after the wrong try', s.spoken.includes('Say it like this: We were playing football') && s.spoken.includes('Almost. Listen again: We were playing football'), s.spoken);
   check('no line was asked for twice', new Set(s.spoken).size === s.spoken.length, s.spoken);
+  check('the coach greets the learner by name and says nothing needs touching', s.spoken.some((x) => x.startsWith('Hi Sam. Car mode is on, and you do not need to touch anything.')), s.spoken[0]);
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
   check('both answers are saved with their recordings, as right', skills.length === 2 && skills.every((k) => k.right === 1 && k.wrong === 0 && k.attempts[0]?.ok && k.attempts[0].audio && k.attempts[0].via === 'voice'), skills);
   check('points come from the saved answers: +20', end.includes('+20 points'), end.slice(0, 200));
   check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);
@@ -215,14 +217,43 @@ async function noTap(browser) {
 }
 
 async function silence(browser) {
-  console.log('\nA person who says nothing');
+  console.log('\nA person who says nothing: the drive ends by itself, with no tap');
   const s = await open(browser, { answers: ['should never be asked'] });
   await s.p.getByText('Start the drive').click();
-  const r = await ride(s, 60000, { until: 'Paused', Paused: 'en-390-6-paused' });
-  await s.p.waitForTimeout(2500);
-  await shot(s.p, 'en-390-6-paused');
+  const r = await ride(s, 150000);
+  await s.p.waitForTimeout(1500);
+  const end = await text(s.p);
   const mic = await s.p.evaluate(() => window.__mic());
-  check('after a long silence the microphone goes off, the coach says so, and nothing is sent', r.seen.has('Paused') && s.sent === 0 && !mic.open && s.spoken.some((x) => x.startsWith('I cannot hear you')), { seen: [...r.seen], sent: s.sent, mic, spoken: s.spoken });
+  console.log(`  ${r.sec} s`);
+  check('the coach says the sentence once more, then leaves the card', s.spoken.includes('I did not hear you. Say: We were playing football') && s.spoken.includes('I still cannot hear you. Next one.'), s.spoken);
+  check('after two silent cards it says so and ends by itself, and nothing was sent', end.includes('Your drive') && s.sent === 0 && !mic.live && s.spoken.some((x) => x.startsWith('I cannot hear you, so we stop here')), { sent: s.sent, mic, spoken: s.spoken, end: end.slice(0, 120) });
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !/Tap the/.test(end), [...r.seen]);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
+/** The page is hidden or shown again, as when another app comes in front. */
+const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+
+async function leaving(browser) {
+  console.log('\nLeaving the app for a moment in the middle of an answer');
+  const s = await open(browser, { answers: ['We were playing football.', 'Yesterday I went to school.'] });
+  await s.p.getByText('Start the drive').click();
+  await ride(s, 30000, { until: 'The microphone is on. Say the sentence.' });
+  await hide(s.p, true);
+  await s.p.waitForTimeout(2500);
+  const gone = await s.p.evaluate(() => window.__mic());
+  const sentAway = s.sent;
+  const saidAway = s.spoken.length;
+  await s.p.waitForTimeout(2500);
+  check('while the app is not in front the microphone is closed, and nothing is sent or said', !gone.live && sentAway === 0 && s.sent === 0 && s.spoken.length === saidAway, { gone, sent: s.sent });
+  await hide(s.p, false);
+  const r = await ride(s, 90000);
+  await s.p.waitForTimeout(1000);
+  const end = await text(s.p);
+  const log = await s.p.evaluate(() => window.__log);
+  check('back in the app it says so and goes on by itself to the end, with no tap', s.spoken.includes('Welcome back. Let us go on.') && end.includes('2 of 2 said right'), { spoken: s.spoken, end: end.slice(0, 120) });
+  check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);
   check('no page errors', !s.errs.length, s.errs);
   await s.ctx.close();
 }
@@ -254,6 +285,7 @@ server.listen(0, async () => {
   let b = await launch(MIC);
   await Promise.all([run(drive, b), run(words, b)]);
   await Promise.all([run(iphone, b), run(noTap, b)]);
+  await run(leaving, b);
   await run(looks, b);
   await b.close();
   b = await launch(SILENT);

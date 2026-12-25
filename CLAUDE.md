@@ -66,8 +66,11 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   recording is played, and never while the app is not in front; the screen always shows that it is on; "End the
   drive" is always there; nothing is sent when nothing was said (a phone that reports no loudness cannot show
   that, so there a take of eight seconds is written down to find out). Opening its address starts nothing. It asks ten of
-  the learner's own mistake cards at most and then ends by itself. When it has to stop listening it says so out
-  loud, because the driver is not looking. The answer is checked on the phone (`carJudge`), so no AI is asked
+  the learner's own mistake cards at most and then ends by itself. After Start it never asks for a tap (the
+  owner's ask, 25 December 2026: safety first, the person only talks): when it hears nothing it says the sentence
+  once more, then leaves the card, and after two such cards in a row it says so and ends by itself; when an answer
+  cannot be written down it says so and ends by itself. Leaving the app stops it at once and closes the
+  microphone; back within two minutes it says so and goes on by itself, after longer it has ended. The answer is checked on the phone (`carJudge`), so no AI is asked
   during a drive: keep it that way, voice is the app's largest cost. Nothing is shown to read while driving. The
   coach's voice is labelled AI; the learner's own recording is only ever their own. Never write that it works with
   the phone locked or in the background: a web page cannot do that.

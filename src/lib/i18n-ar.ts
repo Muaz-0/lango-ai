@@ -2001,4 +2001,11 @@ export const AR: Record<string, string> = {
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "هذه التصحيحات محفوظة مع أخطائك في صفحة التمرين. تقدر تتمرّن عليها هناك في أي وقت.",
   "Open Practice": "افتح التمرين",
   "1 time": "مرة واحدة",
+  "Your own mistakes as cards. Say each one right, and it moves to your score.": "أخطاؤك أنت على شكل كروت. قل كل واحد صح فينتقل إلى نقاطك.",
+  "Start practising": "ابدأ التمرين",
+  "1 card": "كرت واحد",
+  "{n} cards": "{n} كروت",
+  "Or pick one kind of mistake": "أو اختر نوعاً واحداً من الأخطاء",
+  "All": "الكل",
+  "Your mistakes in numbers": "أخطاؤك بالأرقام",
 };

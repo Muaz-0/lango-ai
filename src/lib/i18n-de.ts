@@ -1963,4 +1963,11 @@ export const DE: Record<string, string> = {
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "Diese Korrekturen bleiben bei deinen Fehlern unter Üben. Du kannst sie dort jederzeit üben.",
   "Open Practice": "Üben öffnen",
   "1 time": "1 mal",
+  "Your own mistakes as cards. Say each one right, and it moves to your score.": "Deine eigenen Fehler als Karten. Sag jeden richtig, dann zählt er für deine Punkte.",
+  "Start practising": "Üben starten",
+  "1 card": "1 Karte",
+  "{n} cards": "{n} Karten",
+  "Or pick one kind of mistake": "Oder wähle eine Fehlerart",
+  "All": "Alle",
+  "Your mistakes in numbers": "Deine Fehler in Zahlen",
 };

@@ -520,3 +520,26 @@ errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 
 
 Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
 one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.
+
+## Live Coach in a meeting (25 December 2026)
+
+On a laptop browser that can keep a small window on top of other apps (Chrome and Edge: Document
+Picture-in-Picture), Home offers the coach for a meeting. The tap that turns the coach on also opens a small
+window (`src/lib/liveFloat.ts`) that sits over the call, says the coach is listening and has "Turn off".
+Lango's tab stays open behind the meeting; it is still the page that listens. Phones and other browsers get the
+card they had. While the Live Coach is on, a dropped request is tried again without waiting for the tab to be
+looked at (`settle` in `src/lib/api.ts`).
+
+Measured by the guardian (headless Chromium, 4x CPU slowdown, AI mocked, 3 runs, against master 9add619, before
+the last fixes to the window's wording and failure messages): start bundle 656,171 bytes gzip (+1,518, budget
+680,000), cold load 3,556 ms (3,800), idle script 18 ms (20), tab switch 261 ms (350), Practice opens 244 ms
+(400), stop to results 1,246 ms (1,400), heap 14.9 MB (30). Script during 10 s of recording 731 ms against a
+budget of 650; master measured 796 ms in the same run, so this is not from this change. `meeting.cjs` 19 of 19
+(mocked AI, fake microphone), `layout.cjs` 345 of 345, `learning.cjs` 90 of 90.
+
+Not tested: a real call (Meet, Zoom, Teams) with Lango's tab hidden for the length of a meeting, real Chrome or
+Edge on macOS or Windows, whether the small window stays over a meeting app that is not in the browser, and
+the very first use (AI agreement and microphone question before the window opens; if the browser no longer
+counts the tap by then, the card shows "Keep it on top of my meeting"). Without headphones the other people's
+voices are heard and coached as the learner's. If the person closes the small window while the tab is behind
+the meeting, the only sign left in view is the browser's own recording mark on the tab.

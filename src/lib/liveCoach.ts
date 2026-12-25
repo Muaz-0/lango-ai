@@ -28,6 +28,9 @@ function subscribe(f: () => void) {
   return () => { listeners.delete(f); };
 }
 
+/** For code outside React (the small window over a meeting): told on every change, until the returned function is called. */
+export const onLive = subscribe;
+
 export const useLiveCoach = () => useSyncExternalStore(subscribe, getLive, getLive);
 
 let holds = 0;

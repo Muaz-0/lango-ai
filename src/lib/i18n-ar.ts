@@ -1947,4 +1947,11 @@ export const AR: Record<string, string> = {
   "Practice later": "تمرّن لاحقاً",
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "هذه التصحيحات محفوظة مع أخطائك في صفحة التمرين. تقدر تتمرّن عليها هناك في أي وقت.",
   "Open Practice": "افتح التمرين",
+  "Take Lango into your next meeting": "خُذ لانجو معك إلى اجتماعك القادم",
+  "Leave this tab open behind your meeting.": "اترك هذا التبويب مفتوحاً خلف اجتماعك.",
+  "It is on top of your meeting. Leave this tab open behind it.": "هو الآن فوق اجتماعك. اترك هذا التبويب مفتوحاً خلفه.",
+  "Wear headphones so it hears only you.": "ضع سماعات حتى يسمعك أنت فقط.",
+  "Keep it on top of my meeting": "أبقِه فوق اجتماعي",
+  "It can stay on top of your call while you talk. Then see how you performed.": "يقدر يبقى فوق مكالمتك وأنت تتكلم. وبعدها شوف كيف كان أداؤك.",
+  "The small window could not open. Tap again.": "تعذّر فتح النافذة الصغيرة. اضغط مرة أخرى.",
 };

@@ -1909,4 +1909,11 @@ export const DE: Record<string, string> = {
   "Practice later": "Später üben",
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "Diese Korrekturen bleiben bei deinen Fehlern unter Üben. Du kannst sie dort jederzeit üben.",
   "Open Practice": "Üben öffnen",
+  "Take Lango into your next meeting": "Nimm Lango mit in dein nächstes Meeting",
+  "Leave this tab open behind your meeting.": "Lass diesen Tab hinter deinem Meeting geöffnet.",
+  "It is on top of your meeting. Leave this tab open behind it.": "Er liegt über deinem Meeting. Lass diesen Tab dahinter geöffnet.",
+  "Wear headphones so it hears only you.": "Trag Kopfhörer, damit er nur dich hört.",
+  "Keep it on top of my meeting": "Über meinem Meeting behalten",
+  "It can stay on top of your call while you talk. Then see how you performed.": "Er kann über deinem Anruf bleiben, während du sprichst. Dann sieh, wie du abgeschnitten hast.",
+  "The small window could not open. Tap again.": "Das kleine Fenster ließ sich nicht öffnen. Tippe noch einmal.",
 };

@@ -5,7 +5,7 @@
 // and lango:cus:<customer> = <id>, so a notice from Stripe finds its account.
 //
 // Settings: STRIPE_SECRET_KEY turns payments on. The price is EXPO_PUBLIC_PRO_PRICE_USD (default 20), the
-// same setting the app shows, so the page and the charge cannot disagree.
+// same setting the app is built with. Stripe's page always shows the amount that is really charged.
 import { env, fetchWithTimeout } from './util.js';
 import { kvGet, kvSet, kvDel } from './kv.js';
 
@@ -21,6 +21,7 @@ export function priceCents() {
 
 const subKey = (id) => `lango:sub:${id}`;
 const cusKey = (customer) => `lango:cus:${customer}`;
+const openKey = (id) => `lango:co:${id}`;
 const OK_ID = /^[A-Za-z0-9_]{6,120}$/;
 
 /** Stripe takes form fields; nested values are written as a[b][0][c]=v. */
@@ -90,6 +91,7 @@ export function recordOf(s) {
 async function saveFrom(id, s) {
   const rec = recordOf(s);
   await kvSet(subKey(id), rec);
+  if (ACTIVE.has(rec.status)) await kvDel(openKey(id)).catch(() => {});
   if (rec.customer) await kvSet(cusKey(rec.customer), id);
   return rec;
 }
@@ -106,9 +108,18 @@ async function refresh(id, subscriptionId) {
 export async function readPlan(id) {
   const sub = await kvGet(subKey(id));
   if (!sub) return null;
-  const stale = ACTIVE.has(sub.status) && sub.until && sub.until < Date.now();
-  if (stale && billingReady()) {
-    try { return planOf(await refresh(id, sub.subscription)); } catch {}
+  const now = Date.now();
+  const stale = ACTIVE.has(sub.status) && sub.until && sub.until < now;
+  // After a failed try, wait ten minutes: a sync must not hang on Stripe every time the app opens.
+  if (stale && billingReady() && !(sub.triedAt && now - sub.triedAt < 600000)) {
+    try {
+      return planOf(await refresh(id, sub.subscription));
+    } catch (e) {
+      // Stripe no longer has it: it is over. Anything else: keep the copy and note the try.
+      const next = e.stripeStatus === 404 ? { ...sub, status: 'canceled', renews: false, updatedAt: now } : { ...sub, triedAt: now };
+      await kvSet(subKey(id), next).catch(() => {});
+      return planOf(next);
+    }
   }
   return planOf(sub);
 }
@@ -119,6 +130,15 @@ const LOCALES = { en: 'en', ar: 'auto', fr: 'fr', es: 'es', de: 'de' };
 export async function startCheckout({ id, email, origin, lang }) {
   const sub = await kvGet(subKey(id));
   if (planOf(sub)?.pro) throw new BillingError('You already have Lango Pro.', 409, 'already_pro');
+  // A known customer: ask Stripe itself, in case a payment was made that is not stored here yet.
+  if (sub?.customer) {
+    const list = await stripe(`/subscriptions?customer=${encodeURIComponent(sub.customer)}&status=active&limit=1`);
+    const live = list?.data?.[0];
+    if (live) { await saveFrom(id, live); throw new BillingError('You already have Lango Pro.', 409, 'already_pro'); }
+  }
+  // A second tap, or a second device, within half an hour gets the same payment page, which can be paid once.
+  const open = await kvGet(openKey(id));
+  if (open?.url && open.cents === priceCents() && Date.now() - open.at < 30 * 60000) return { url: open.url };
   const s = await stripe('/checkout/sessions', 'POST', {
     mode: 'subscription',
     client_reference_id: id,
@@ -133,6 +153,7 @@ export async function startCheckout({ id, email, origin, lang }) {
     cancel_url: `${origin}/pro?paid=no`,
   });
   if (!s.url) throw new BillingError('The payment service could not do that. Please try again.');
+  await kvSet(openKey(id), { url: s.url, at: Date.now(), cents: priceCents() }).catch(() => {});
   return { url: s.url };
 }
 
@@ -160,6 +181,7 @@ export async function openPortal(id, origin) {
  */
 export async function endSubscription(id) {
   const sub = await kvGet(subKey(id));
+  await kvDel(openKey(id)).catch(() => {});
   if (!sub) return;
   if (ACTIVE.has(sub.status) && sub.subscription) {
     if (!billingReady()) throw new BillingError('Could not cancel your subscription, so the account was not deleted. Please try again.');
@@ -172,6 +194,7 @@ export async function endSubscription(id) {
   }
   if (sub.customer) await kvDel(cusKey(sub.customer));
   await kvDel(subKey(id));
+  await kvDel(openKey(id)).catch(() => {});
 }
 
 /**

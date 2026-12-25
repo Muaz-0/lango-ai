@@ -1950,4 +1950,5 @@ export const FR: Record<string, string> = {
   "That payment could not be found.": "Ce paiement est introuvable.",
   "There is no subscription on this account.": "Il n'y a pas d'abonnement sur ce compte.",
   "Could not cancel your subscription, so the account was not deleted. Please try again.": "Impossible d'annuler ton abonnement, le compte n'a donc pas été supprimé. Réessaie.",
+  "On the free plan": "Dans l'offre gratuite",
 };

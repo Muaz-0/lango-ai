@@ -145,6 +145,11 @@ test('subscribe, confirm, manage, and a cancellation notice from Stripe', async 
     assert.equal(sent.get('subscription_data[metadata][uid]'), a.id);
     assert.equal(sent.get('success_url'), 'https://lango-ai-alpha.vercel.app/pro?paid={CHECKOUT_SESSION_ID}');
 
+    // A second tap gets the same payment page, not a second one.
+    const twice = await a.call({ action: 'checkout', token: a.token, email: a.email }, { origin: 'https://lango-ai-alpha.vercel.app' });
+    assert.equal(twice.json.url, c.json.url);
+    assert.equal(s.calls.filter((x) => x.method === 'POST' && x.path === '/checkout/sessions').length, 1);
+
     // Someone else's payment cannot be claimed.
     const stolen = await a.call({ action: 'confirm', token: a.token, session: 'cs_test_other1' });
     assert.equal(stolen.status, 404);

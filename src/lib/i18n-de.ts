@@ -1950,4 +1950,5 @@ export const DE: Record<string, string> = {
   "That payment could not be found.": "Diese Zahlung wurde nicht gefunden.",
   "There is no subscription on this account.": "Auf diesem Konto gibt es kein Abo.",
   "Could not cancel your subscription, so the account was not deleted. Please try again.": "Dein Abo konnte nicht gekündigt werden, deshalb wurde das Konto nicht gelöscht. Bitte versuche es noch einmal.",
+  "On the free plan": "Im kostenlosen Plan",
 };

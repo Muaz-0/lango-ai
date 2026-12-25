@@ -13,6 +13,7 @@ export const PRICE_USD = num(process.env.EXPO_PUBLIC_PRO_PRICE_USD, 20, 500) || 
 /** Days of everything, free and without a card, counted from the first day the app is used. 0 turns it off. */
 export const TRIAL_DAYS = Math.floor(num(process.env.EXPO_PUBLIC_PRO_TRIAL_DAYS, 7, 90));
 /** Recordings a day on the free plan. Practising your own mistakes is never counted. */
+// Both limits are checked on the device only. The server does not count yet (see docs/SUBSCRIPTION.md).
 export const FREE_RECORDINGS_PER_DAY = 3;
 /** The paywall is off unless this is "on": until then nothing is locked and nothing about Pro is shown. */
 export const PAYWALL_SETTING = process.env.EXPO_PUBLIC_PAYWALL === 'on';
@@ -62,7 +63,8 @@ export function trialDaysLeft(plan: PlanState | null | undefined, now: number): 
 }
 
 /**
- * Recordings made today with the Record button. Sessions are stored newest first, so this stops at the
+ * Voice recordings made today (the Record button and a presentation; not what the Live Coach heard, not
+ * practice answers). Sessions are stored newest first, so this stops at the
  * first one from before today. Call it on a tap, not during render.
  */
 export function recordingsToday(sessions: Pick<Session, 'createdAt' | 'source' | 'live'>[], now: number): number {

@@ -20,12 +20,22 @@ let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 // What usePlan hands out, worked out when something changes (not while a screen is drawing). The gates
 // below read the clock themselves, so free days that end while the app is open still end.
-type View = { plan: PlanState; on: boolean; level: Level; daysLeft: number };
+type View = {
+  plan: PlanState; on: boolean; level: Level; daysLeft: number;
+  /** false until the device's storage was read: show no plan before that, it would be a guess. */
+  ready: boolean;
+  /** The renewal date is in the future and the last payment went through, so it can be shown as a fact. */
+  dateKnown: boolean;
+};
 const viewOf = (): View => {
   const now = Date.now();
-  return { plan: state, on: PAYWALL_ON, level: PAYWALL_ON ? levelOf(state, now) : 'pro', daysLeft: trialDaysLeft(state, now) };
+  const s = state.server;
+  return {
+    plan: state, on: PAYWALL_ON, ready: loaded, level: PAYWALL_ON ? levelOf(state, now) : 'pro', daysLeft: trialDaysLeft(state, now),
+    dateKnown: !!s?.pro && !!s.until && s.until > now && s.status !== 'past_due',
+  };
 };
-let view: View = { plan: state, on: PAYWALL_ON, level: 'pro', daysLeft: 0 };
+let view: View = { plan: state, on: PAYWALL_ON, ready: false, level: PAYWALL_ON ? 'free' : 'pro', daysLeft: 0, dateKnown: false };
 const emit = () => { view = viewOf(); listeners.forEach((l) => l()); };
 const persist = () => { AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); };
 
@@ -38,17 +48,31 @@ export function loadPlan(): Promise<void> {
       if (raw) saved = JSON.parse(raw) || {};
     } catch {}
     // Whatever the server said while this was loading wins over the saved copy.
+    const early = state.server !== undefined;
     state = { ...saved, ...state };
-    if (PAYWALL_ON && state.firstSeen == null) { state = { ...state, firstSeen: Date.now() }; persist(); }
+    const first = PAYWALL_ON && state.firstSeen == null;
+    if (first) state = { ...state, firstSeen: Date.now() };
+    if (first || early) persist();
     loaded = true;
     emit();
   })());
 }
 
-/** The server's answer about this account (null: no subscription, or signed out). */
-export function notePlan(server: ServerPlan | null | undefined) {
-  if (server === undefined) return;
-  state = { ...state, server: server ? { pro: !!server.pro, until: server.until, renews: server.renews, status: server.status } : null, checkedAt: Date.now() };
+let newestAsk = 0;
+/**
+ * The server's answer about this account (null: no subscription, or signed out). `askedAt` is when the
+ * question was sent: an answer to an older question never replaces the answer to a newer one. Coming back
+ * from the payment page, the app's opening sync and the payment check run side by side, and the sync may
+ * have been answered from before the payment was stored.
+ */
+export function notePlan(server: ServerPlan | null | undefined, askedAt = Date.now()) {
+  if (server === undefined || askedAt < newestAsk) return;
+  newestAsk = askedAt;
+  const next = server ? { pro: !!server.pro, until: server.until, renews: server.renews, status: server.status } : null;
+  const was = state.server;
+  const same = was !== undefined && (next === null ? was === null : !!was && was.pro === next.pro && was.until === next.until && was.renews === next.renews && was.status === next.status);
+  if (same) return;
+  state = { ...state, server: next, checkedAt: Date.now() };
   if (loaded) persist();
   emit();
 }

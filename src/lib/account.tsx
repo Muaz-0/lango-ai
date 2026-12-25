@@ -96,16 +96,18 @@ export async function proPortal(): Promise<string> {
 export async function proConfirm(session: string): Promise<boolean> {
   await load();
   if (!account) throw new FriendlyError('Please sign in again.', 'signed_out');
+  const asked = Date.now();
   const r = await apiPost<{ plan: ServerPlan | null }>('/api/account', { action: 'confirm', token: account.token, session }, 30000, { retry: true });
-  notePlan(r.plan);
+  notePlan(r.plan, asked);
   return !!r.plan?.pro;
 }
 
 /** "Check again" on the Pro page. */
 export async function proRefresh(): Promise<boolean> {
   if (!account) return false;
+  const asked = Date.now();
   const r = await apiPost<{ plan: ServerPlan | null }>('/api/account', { action: 'plan', token: account.token }, 20000, { retry: true });
-  notePlan(r.plan);
+  notePlan(r.plan, asked);
   return !!r.plan?.pro;
 }
 
@@ -125,8 +127,9 @@ async function syncOnce(local: SyncData): Promise<SyncData | null> {
   lastError = '';
   notify();
   try {
+    const asked = Date.now();
     const pulled = await apiPost<{ data: SyncData | null; plan?: ServerPlan | null }>('/api/account', { action: 'pull', token: a.token }, 30000);
-    notePlan(pulled.plan);
+    notePlan(pulled.plan, asked);
     const merged = mergeData(local, pulled.data);
     await apiPost('/api/account', { action: 'push', token: a.token, data: forUpload(merged) }, 30000);
     await save({ ...a, syncedAt: Date.now() });

@@ -94,6 +94,18 @@ export default function Profile() {
           <T size={12} color={colors.inkFaint}>{t('Tap your name to edit')}</T>
           <T size={12} color={colors.inkSoft} style={{ marginTop: 8 }}>{account ? account.email : t('No account. Your history stays on this device.')}</T>
         </Card>
+        {/* Lango Pro sits right under the person's name: the plan is part of who they are here, and it is the
+            first thing on the page without being in the way of practice. Hidden while the paywall is off. */}
+        {pro.on ? (
+          <View style={{ marginTop: 10, marginBottom: -4 }}><Row
+            icon="sparkles"
+            color={pro.level === 'pro' ? colors.good : colors.brand}
+            bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
+            title={t('Lango Pro')}
+            sub={!pro.ready ? undefined : pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('Record without limits, calls and Live Coach')}
+            onPress={() => router.push('/pro')}
+          /></View>
+        ) : null}
         <Collapse title={t('Communication goal')} icon="flag-outline" summary={t(CONTEXTS.find((c) => c.key === profile.goal)?.label || 'Casual')}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {CONTEXTS.map((c) => (
@@ -230,16 +242,6 @@ export default function Profile() {
         <Collapse title={t('Microphone')} icon="mic-off-outline" style={{ marginTop: 0, marginBottom: 10 }}>
           <Card><T size={13} color={colors.inkSoft}>{t('The mic is on only while the button shows stop. Recordings are used only to create your feedback and are not kept on our servers.')}</T></Card>
         </Collapse>
-        {pro.on ? (
-          <Row
-            icon="sparkles"
-            color={pro.level === 'pro' ? colors.good : colors.brand}
-            bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
-            title={t('Lango Pro')}
-            sub={pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('Record without limits, calls and Live Coach')}
-            onPress={() => router.push('/pro')}
-          />
-        ) : null}
         <Row icon="person-circle" color={colors.brand} bg={colors.brandSoft} title={account ? t('Account') : t('Create a free account')} sub={account ? account.email : t('Optional. Keep your progress on all your devices.')} onPress={() => router.push('/account')} />
         <Pressable onPress={() => { tap(); checkCoach(); }} disabled={!hasApi || health === undefined} style={styles.row} accessibilityRole="button" accessibilityLabel={t('AI coach')}>
           <IconBadge icon="pulse" color={coachOnline ? colors.good : colors.inkFaint} bg={coachOnline ? colors.goodSoft : colors.cardMuted} />

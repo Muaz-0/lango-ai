@@ -24,7 +24,7 @@ export default function AccountScreen() {
   }, [from, account, profile, router]);
   // Came here from the Lango Pro page to make an account: go back there once signed in.
   useEffect(() => {
-    if (from === 'pro' && account) router.replace('/pro');
+    if (from === 'pro' && account) { if (router.canGoBack()) router.back(); else router.replace('/pro'); }
   }, [from, account, router]);
   const { plan } = usePlan();
   const setMode = setModeInit;

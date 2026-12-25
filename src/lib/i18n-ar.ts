@@ -1988,4 +1988,5 @@ export const AR: Record<string, string> = {
   "That payment could not be found.": "لم يتم العثور على هذا الدفع.",
   "There is no subscription on this account.": "لا يوجد اشتراك على هذا الحساب.",
   "Could not cancel your subscription, so the account was not deleted. Please try again.": "تعذّر إلغاء اشتراكك، لذلك لم يُحذف الحساب. حاول مرة ثانية.",
+  "On the free plan": "في الخطة المجانية",
 };

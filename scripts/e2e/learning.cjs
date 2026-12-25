@@ -152,6 +152,25 @@ const since = (i) => mock.calls.slice(i);
   await p.waitForURL(/\/skill/, { timeout: 8000 }).catch(() => {});
   await p.getByText('Flip the card', { exact: true }).first().waitFor({ timeout: 8000 }).catch(() => {});
   check('one tap opens the first card, front side up, with nothing sent', /\/skill/.test(p.url()) && /YOU SAID/.test(await text(p)) && since(mark).length === 0, [p.url(), since(mark)]);
+  // A small phone, six kinds of mistakes and a filler word that was heard most often.
+  {
+    const G = [['tense', 'Yesterday I go to school', 'Yesterday I went to school'], ['preposition', 'I am good in maths', 'I am good at maths'], ['agreement', 'We was playing football', 'We were playing football'], ['article', 'I bought new car', 'I bought a new car'], ['structure', 'I like very much pizza', 'I like pizza very much'], ['expression', 'I am agree with you', 'I agree with you']];
+    const many = session('m1', DAY, G.map((g) => g[1]).join('. ') + '.', G.map(([category, quote, fix], i) => ({ quote, fix, category, issue: category, explanation: 'x', time: i })), G.map((g) => g[2]).join('. ') + '.');
+    many.analysis.fillers = [{ word: 'um', count: 9 }];
+    const q = await open(browser, { ...OLD_USER, sessions: [many] }, 320);
+    await q.setViewportSize({ width: 320, height: 568 });
+    await q.goto(`${URL0}/mistakes`);
+    await until(q, /Start practising/);
+    await q.waitForTimeout(500);
+    const box = await q.evaluate(() => { const el = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === 'Start practising'); return { bottom: el ? Math.round(el.getBoundingClientRect().bottom) : -1, h: window.innerHeight, side: document.documentElement.scrollWidth - window.innerWidth }; });
+    const tq = await text(q);
+    const kinds = (tq.match(/\d+ times? · \d+%/g) || []).length;
+    check('on a small phone with many kinds the start button is still on the first screen', box.bottom > 0 && box.bottom <= box.h && box.side <= 0 && kinds >= 6, [box, kinds]);
+    check('a filler word is never the first card, and is not said to flip', !/YOU SAID\s*\n?\s*um\b/i.test(tq) && /Flip the card to see the right way/.test(tq), tq.slice(0, 400));
+    await shot(q, '1c-practice-your-mistakes-small-phone');
+    check('no page errors', q.errs.length === 0, q.errs.slice(0, 3));
+    await q.context().close();
+  }
   await p.goto(`${URL0}/learn`);
   await until(p, /Your top mistakes/);
 

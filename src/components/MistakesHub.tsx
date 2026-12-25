@@ -61,8 +61,9 @@ export default function MistakesHub() {
     for (const g of list) g.skills.sort((a, b) => priority(b, now) - priority(a, now));
     return list;
   }, [learning, target, now]);
-  // Every mistake still to learn, the one that matters most first, whatever its kind.
-  const all = useMemo(() => groups.flatMap((g) => g.skills).sort((x, y) => priority(y, now) - priority(x, now)), [groups, now]);
+  // Every mistake still to learn, the one that matters most first, whatever its kind. Filler words come last,
+  // as everywhere else: they are practised differently and have no card to flip.
+  const all = useMemo(() => groups.flatMap((g) => g.skills).sort((x, y) => Number(x.category === 'filler') - Number(y.category === 'filler') || priority(y, now) - priority(x, now)), [groups, now]);
   // null: every kind. The kinds are a way to narrow the list, never a step before the first card.
   const [picked, setPicked] = useState<SkillCategory | null>(null);
   const open = groups.find((g) => g.category === picked) || null;
@@ -71,6 +72,8 @@ export default function MistakesHub() {
   const first = list[0];
   // What the learner said, for the front of the first card: their own words, never a made-up sentence.
   const said = first?.examples.find((e) => e.fix)?.quote || first?.examples[0]?.quote || '';
+  // Only a mistake with a right version has a card that flips: the hint is not shown for anything else.
+  const flips = !!first && first.category !== 'filler' && first.examples.some((e) => e.fix);
   const start = (from = 0) => {
     tap();
     const rest = list.slice(from + 1).concat(list.slice(0, from));
@@ -112,30 +115,31 @@ export default function MistakesHub() {
               <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 {groups.map((g) => <View key={g.category} style={{ flexGrow: Math.max(g.times, total * 0.04), flexBasis: 0, backgroundColor: kindOf(g.category).color, opacity: open && open.category !== g.category ? 0.3 : 1 }} />)}
               </View>
-              <View style={styles.chips}>
+              {/* One row that slides sideways: every kind is a swipe away and the card under it never moves down. */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
                 {(groups.length > 1 ? [null, ...groups] : groups).map((g) => {
                   const on = (g?.category ?? null) === (open?.category ?? null);
                   const look = g ? kindOf(g.category) : null;
                   const share = g && total ? Math.round((g.times / total) * 100) : 100;
                   const times = g ? (g.times === 1 ? t('1 time') : t('{n} times', { n: g.times })) : '';
                   return (
-                    <Pressable key={g?.category ?? 'all'} onPress={() => { tap(); setPicked(g?.category ?? null); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={g ? `${categoryName(g.category)}: ${times}` : t('All')} style={[styles.chip, on && { borderColor: look?.color ?? colors.brand, backgroundColor: look?.soft ?? colors.brandSoft }]}>
+                    <Pressable key={g?.category ?? 'all'} onPress={() => { tap(); setPicked(g?.category ?? null); }} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} accessibilityLabel={g ? `${categoryName(g.category)}: ${times}, ${share}%` : t('All')} style={[styles.chip, on && { borderColor: look?.color ?? colors.brand, backgroundColor: look?.soft ?? colors.brandSoft }]}>
                       {look ? <View style={[styles.dot, { backgroundColor: look.color }]}><Ionicons name={look.icon} size={12} color={look.text || colors.white} /></View> : null}
                       <T w="semibold" size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{g ? categoryName(g.category) : t('All')}</T>
                       {g ? <T size={12} color={colors.inkSoft}>{times} · {share}%</T> : null}
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
 
               {/* The card comes right under them: one tap and the practice has begun. */}
-              <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${list.length === 1 ? t('1 card') : t('{n} cards', { n: list.length })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+              <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${said}. ${list.length === 1 ? t('1 card') : t('{n} cards', { n: list.length })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <View style={styles.tag}><T w="bold" size={11} color={BAD_TEXT}>{t('YOU SAID')}</T></View>
                   <T size={12} color={colors.inkSoft}>{list.length === 1 ? t('1 card') : t('{n} cards', { n: list.length })}</T>
                 </View>
-                <T w="bold" size={21} numberOfLines={3} style={{ marginTop: 10, lineHeight: 29 }} content>{said || skillTitle(first)}</T>
-                <T size={13} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Can you tell what is off? Flip the card to check.')}</T>
+                <T w="bold" size={21} numberOfLines={2} style={{ marginTop: 10, lineHeight: 29 }} content>{said || skillTitle(first)}</T>
+                {flips ? <T size={13} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 4 }}>{t('Flip the card to see the right way.')}</T> : null}
                 <View style={styles.go}>
                   <Ionicons name="play" size={18} color={colors.white} />
                   <T w="bold" size={16} color={colors.white}>{t('Start practising')}</T>
@@ -143,7 +147,8 @@ export default function MistakesHub() {
               </Pressable>
 
               <View style={{ marginTop: 14 }}>
-                {list.slice(0, 12).map((s, k) => <SkillRow key={s.id} skill={s} now={now} onPress={() => start(k)} />)}
+                {/* The first one is the card above. */}
+                {list.slice(1, 13).map((s, k) => <SkillRow key={s.id} skill={s} now={now} onPress={() => start(k + 1)} />)}
               </View>
 
             </>
@@ -160,11 +165,12 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
-  hero: { padding: 18, borderWidth: 2, borderColor: colors.brandSoft },
+  hero: { padding: 16, borderWidth: 2, borderColor: colors.brandSoft },
   tag: { backgroundColor: colors.grammarSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  go: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, height: 52, borderRadius: radius.md, backgroundColor: colors.brand },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
+  go: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, height: 52, borderRadius: radius.md, backgroundColor: colors.brand },
+  chipRow: { marginHorizontal: -20, marginTop: 8, flexGrow: 0 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
   bar: { flexDirection: 'row', gap: 3, height: 12, borderRadius: 6, overflow: 'hidden', marginTop: 10 },
   dot: { width: 22, height: 22, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

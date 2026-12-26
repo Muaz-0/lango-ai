@@ -583,3 +583,12 @@ After merging master (the playful Practice page and the rehearsal changes) into 
 script while idle 14 ms, tab switch 186 ms, opening Practice 162 ms with 0 server calls and 0 recordings loaded,
 learning records 199 ms, 10 s of recording 537 ms of script with 0 long tasks, stop to results 1,168 ms, memory
 14.9 MB, 0 page errors. Not measured: a real phone and Safari.
+
+## Practice your mistakes, simpler (25 December 2026)
+
+The ring chart and the tiles became one slim bar and one sliding row of chips, with the first card under them.
+One run of `node scripts/perf/measure.cjs <dir> 3`: start bundle 663,819 bytes gzip (budget 680,000), cold load
+3,137 ms, script while idle 12 ms, tab switch 203 ms, opening Practice 179 ms with 0 server calls, learning records
+198 ms, 10 s of recording 472 ms of script with 0 long tasks, stop to results 1,037 ms, memory 14.9 MB, 0 page errors.
+On 320 x 568 with six kinds of mistakes and a filler word the start button is on the first screen (tested with a
+seeded account, AI mocked). Not measured: a real phone, Safari with its toolbars, a screen reader.

@@ -74,10 +74,13 @@ export default function MistakesHub() {
   const said = first?.examples.find((e) => e.fix)?.quote || first?.examples[0]?.quote || '';
   // Only a mistake with a right version has a card that flips: the hint is not shown for anything else.
   const flips = !!first && first.category !== 'filler' && first.examples.some((e) => e.fix);
+  // A session is at most 9 cards (this one and 8 more), and the card says so: the count is one the learner can reach.
+  const MAX_MORE = 8;
+  const cards = Math.min(list.length, MAX_MORE + 1);
   const start = (from = 0) => {
     tap();
-    const rest = list.slice(from + 1).concat(list.slice(0, from));
-    router.push({ pathname: '/skill', params: { id: list[from].id, ...(rest.length ? { queue: rest.slice(0, 8).map((q) => q.id).join('|') } : null) } });
+    const rest = list.slice(from + 1).concat(list.slice(0, from)).slice(0, MAX_MORE);
+    router.push({ pathname: '/skill', params: { id: list[from].id, ...(rest.length ? { queue: rest.map((q) => q.id).join('|'), of: String(rest.length + 1) } : null) } });
   };
 
   return (
@@ -118,7 +121,7 @@ export default function MistakesHub() {
               {/* One row that slides sideways: every kind is a swipe away and the card under it never moves down. */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
                 {(groups.length > 1 ? [null, ...groups] : groups).map((g) => {
-                  const on = (g?.category ?? null) === (open?.category ?? null);
+                  const on = groups.length === 1 || (g?.category ?? null) === (open?.category ?? null);
                   const look = g ? kindOf(g.category) : null;
                   const share = g && total ? Math.round((g.times / total) * 100) : 100;
                   const times = g ? (g.times === 1 ? t('1 time') : t('{n} times', { n: g.times })) : '';
@@ -133,10 +136,10 @@ export default function MistakesHub() {
               </ScrollView>
 
               {/* The card comes right under them: one tap and the practice has begun. */}
-              <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${said}. ${list.length === 1 ? t('1 card') : t('{n} cards', { n: list.length })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+              <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${said ? `${said}. ` : ''}${cards === 1 ? t('1 card') : t('{n} cards', { n: cards })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <View style={styles.tag}><T w="bold" size={11} color={BAD_TEXT}>{t('YOU SAID')}</T></View>
-                  <T size={12} color={colors.inkSoft}>{list.length === 1 ? t('1 card') : t('{n} cards', { n: list.length })}</T>
+                  {said ? <View style={styles.tag}><T w="bold" size={11} color={BAD_TEXT}>{t('YOU SAID')}</T></View> : <View />}
+                  <T size={12} color={colors.inkSoft}>{cards === 1 ? t('1 card') : t('{n} cards', { n: cards })}</T>
                 </View>
                 <T w="bold" size={21} numberOfLines={2} style={{ marginTop: 10, lineHeight: 29 }} content>{said || skillTitle(first)}</T>
                 {flips ? <T size={13} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 4 }}>{t('Flip the card to see the right way.')}</T> : null}
